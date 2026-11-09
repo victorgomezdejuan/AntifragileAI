@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_tab" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{width:100vw;margin:0;padding:0;background-color:#10141a;color:#dfe2eb;}body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { colors: { "primary-fixed-dim": "#4edea3", "secondary-fixed": "#ffddb8", "surface-bright": "#353940", "background": "#10141a", "secondary-fixed-dim": "#ffb95f", "on-tertiary-fixed-variant": "#930013", "secondary": "#ffb95f", "surface": "#10141a", "on-background": "#dfe2eb", "outline-variant": "#3c4a42", "primary-fixed": "#6ffbbe", "on-error": "#690005", "surface-variant": "#31353c", "on-primary-fixed": "#002113", "on-secondary-container": "#5b3800", "outline": "#86948a", "surface-container-high": "#262a31", "tertiary": "#ffb3ad", "on-primary-container": "#00422b", "inverse-surface": "#dfe2eb", "on-surface": "#dfe2eb", "on-surface-variant": "#bbcabf", "inverse-primary": "#006c49", "error-container": "#93000a", "tertiary-container": "#ff7a73", "on-secondary": "#472a00", "on-primary-fixed-variant": "#005236", "on-secondary-fixed": "#2a1700", "on-secondary-fixed-variant": "#653e00", "surface-container-highest": "#31353c", "surface-tint": "#4edea3", "on-tertiary-container": "#79000e", "error": "#ffb4ab", "secondary-container": "#ee9800", "inverse-on-surface": "#2d3137", "on-error-container": "#ffdad6", "on-primary": "#003824", "tertiary-fixed": "#ffdad7", "tertiary-fixed-dim": "#ffb3ad", "surface-container-low": "#181c22", "surface-container": "#1c2026", "primary-container": "#10b981", "surface-dim": "#10141a", "on-tertiary": "#68000a", "primary": "#4edea3", "surface-container-lowest": "#0a0e14", "on-tertiary-fixed": "#410004" }, borderRadius: { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" }, spacing: { "gutter-mobile": "0.75rem", "gutter": "1rem", "space-xl": "2rem", "margin": "1rem", "margin-mobile": "1rem", "space-sm": "0.5rem", "space-md": "1rem", "space-lg": "1.5rem", "space-xs": "0.25rem" }, fontFamily: { "label-lg": ["JetBrains Mono"], "headline-lg": ["Inter"], "headline-md": ["Inter"], "body-lg": ["Inter"], "body-md": ["Inter"], "label-md": ["JetBrains Mono"], "display": ["Inter"], "label-sm": ["JetBrains Mono"], "headline-lg-mobile": ["Inter"], "headline-sm": ["Inter"], "body-sm": ["Inter"] }, fontSize: { "label-lg": ["13px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "500" }], "headline-lg": ["26px", { "lineHeight": "32px", "letterSpacing": "-0.02em", "fontWeight": "600" }], "headline-md": ["20px", { "lineHeight": "26px", "letterSpacing": "-0.015em", "fontWeight": "600" }], "body-lg": ["16px", { "lineHeight": "24px", "letterSpacing": "-0.005em", "fontWeight": "400" }], "body-md": ["14px", { "lineHeight": "20px", "letterSpacing": "0em", "fontWeight": "400" }], "label-md": ["11px", { "lineHeight": "14px", "letterSpacing": "0.04em", "fontWeight": "500" }], "display": ["34px", { "lineHeight": "40px", "letterSpacing": "-0.025em", "fontWeight": "700" }], "label-sm": ["9px", { "lineHeight": "12px", "letterSpacing": "0.06em", "fontWeight": "600" }], "headline-lg-mobile": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.015em", "fontWeight": "600" }], "headline-sm": ["17px", { "lineHeight": "22px", "letterSpacing": "-0.01em", "fontWeight": "600" }], "body-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0.01em", "fontWeight": "400" }] } } } };</script><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head><body class="bg-surface text-on-surface font-body-md text-body-md antialiased min-h-screen flex flex-col selection:bg-primary-container selection:text-on-primary-container"><header class="fixed top-0 w-full z-50 pt-safe bg-surface-container-lowest/80 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.25)]"><div class="h-16 px-margin flex items-center justify-between gap-space-sm"><div class="flex items-center gap-space-sm min-w-0"><img alt="Antifragile AI Icon" class="h-8 w-auto object-contain shrink-0" src="https://lh3.googleusercontent.com/aida/ALJJyrBIEBqOFFtFl2Apq-UsDxGWHqyQP7nAdFB-0H--vB-45pshwv_73JkqnihqrTTfCxni-HuOTBUTtIGefKLuxmFZ5XvLeOFN3G12jO5h4pkbXW24f7giZ7lNQfrNwLknFcstTRi59ZSiP1o9cEyQ4gGod_HX5je31u1yWq2tTSkBcb42SJQ4w6n25ilbU51wN7icv3kLBF4zGZ8UdLKTaNKf3yUU8pvyggPsZ1oJTvTd"/><div class="flex flex-col justify-center min-w-0"><div class="flex items-center gap-space-xs"><span class="font-headline-sm text-headline-sm text-on-surface font-semibold tracking-tight truncate">Antifragile AI</span><span class="font-label-sm text-label-sm bg-surface-container-high text-primary px-1.5 py-0.5 rounded uppercase tracking-wider shrink-0">v2.4 Convex</span></div><span class="font-label-sm text-label-sm text-on-surface-variant truncate uppercase tracking-widest">Retrospective</span></div></div><div class="flex items-center gap-space-xs shrink-0"><button aria-label="Decay and Alert Notifications" class="relative w-11 h-11 flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors rounded-full"><span class="material-symbols-outlined text-[22px]">notifications</span><span class="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-secondary ring-2 ring-surface-container-lowest"></span></button><div class="w-11 h-11 flex items-center justify-center"><img alt="Profile" class="w-8 h-8 rounded-full object-cover ring-1 ring-outline-variant/40" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBpGxCzVQjFqbYvlHz7DMia1cGJQhs_YiysvIq_PfCc-us3RrJUiNfJfQRWOlmiWj_joUXIMtwFzKIArah61agcNaYKjcMBjKwmVjYA06ZJ8riJqEb4d4oY7uYv2i7xaBquoyGOV-yEHsY7g_KwPivFDvtb0qQmJlA2jG8xTAOvICrDqZ-tBAd_S5XYiA_JO8GPOumdqFME4TDbsNwJpPdzGqG1oCUvL0YJgmry_Ye2"/></div></div></div></header><main class="flex flex-col relative w-full pt-16 pb-24 bg-surface min-h-screen"><div class="flex flex-col w-full px-margin py-space-sm space-y-space-md">
+<!-- Header Block (Matches Tone of Sub-Header in Shell) -->
+<section class="flex flex-col space-y-1">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary animate-pulse"></span>
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-secondary">30-Day Blind Review</span>
+</div>
+<span class="font-label-sm text-label-sm bg-surface-container-high text-on-surface-variant px-2 py-0.5 rounded-full">Protocol 04/09</span>
+</div>
+<h1 class="font-headline-lg-mobile text-headline-lg-mobile text-on-surface font-semibold tracking-tight">Systematic Bias Mitigation</h1>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Prevent retroactive rationalization &amp; quantify overconfidence gap.</p>
+</section>
+<!-- Context Banner -->
+<div class="bg-surface-container-low rounded-xl p-space-md shadow-sm relative overflow-hidden">
+<div class="absolute -right-4 -bottom-4 w-24 h-24 bg-primary/5 rounded-full blur-2xl pointer-events-none"></div>
+<div class="flex items-start justify-between gap-space-sm">
+<div class="flex flex-col min-w-0">
+<span class="font-label-sm text-label-sm text-primary uppercase tracking-widest">Decision #89</span>
+<h2 class="font-headline-sm text-headline-sm text-on-surface font-medium truncate mt-0.5">Hired Senior Growth Marketer over Dev Agency</h2>
+</div>
+<span class="material-symbols-outlined text-on-surface-variant text-[20px] shrink-0 mt-0.5">verified_user</span>
+</div>
+<div class="mt-space-sm flex flex-wrap items-center gap-x-3 gap-y-1 text-on-surface-variant font-label-md text-label-md">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">lock_clock</span>
+        Sept 15, 2025
+      </span>
+<span>•</span>
+<span class="flex items-center gap-1 text-secondary font-medium">
+<span class="material-symbols-outlined text-[14px]">event_upcoming</span>
+        Target: Today (Day 30)
+      </span>
+</div>
+</div>
+<!-- Anti-Hindsight Shield (Frosted Sealed Vault Card) -->
+<div class="relative rounded-xl overflow-hidden bg-gradient-to-b from-surface-container-high to-surface-container p-space-md shadow-md" id="hindsight-shield">
+<div class="absolute inset-0 bg-surface-container-lowest/70 backdrop-blur-md z-0 pointer-events-none"></div>
+<div class="relative z-10 flex flex-col items-center text-center space-y-space-xs py-1">
+<div class="w-11 h-11 rounded-full bg-secondary-container/20 flex items-center justify-center text-secondary mb-1">
+<span class="material-symbols-outlined text-[24px]">shield_locked</span>
+</div>
+<span class="font-label-md text-label-md uppercase tracking-wider text-secondary font-semibold">Anti-Hindsight Shield Engaged</span>
+<h3 class="font-headline-sm text-headline-sm text-on-surface font-medium">Original reasoning is HIDDEN</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant max-w-xs leading-relaxed">
+        You cannot view your original predictions, probability weightings, or upside thesis until you log the ground truth first.
+      </p>
+<div class="pt-2 flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-error"></span>
+<span class="font-label-sm text-label-sm text-on-surface-variant font-mono">ENCRYPTED_PAYLOAD_SHA256: 9f84...2e11</span>
+</div>
+</div>
+</div>
+<!-- Blind Input Form -->
+<form class="space-y-space-md" id="retro-audit-form" onsubmit="event.preventDefault(); revealTruth();">
+<!-- Question 1: Actual Ground Reality -->
+<div class="bg-surface-container-low rounded-xl p-space-md space-y-space-xs shadow-sm">
+<div class="flex items-center justify-between">
+<label class="font-headline-sm text-headline-sm text-on-surface flex items-center gap-1.5" for="ground-truth">
+<span class="font-label-md text-label-md text-primary font-mono">01.</span>
+          Ground Reality Log
+        </label>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Realized Metrics</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">What actually happened over the last 30 days? Avoid retrospective rationalization.</p>
+<div class="pt-1">
+<textarea class="w-full bg-surface-container-lowest text-on-surface placeholder:text-on-surface-variant/50 rounded-lg p-space-sm font-body-sm text-body-sm focus:outline-none transition-colors resize-none shadow-inner" id="ground-truth" placeholder="Describe real metrics, unexpected friction, or surprise breakthroughs without rationalizing..." rows="3">Marketer onboarded quickly, but customer acquisition cost rose 22% due to ad platform policy shifts. However, retention on organic channels improved.</textarea>
+</div>
+</div>
+<!-- Question 2: Outcome vs Expectation (3-way selector) -->
+<div class="bg-surface-container-low rounded-xl p-space-md space-y-space-xs shadow-sm">
+<div class="flex items-center justify-between">
+<label class="font-headline-sm text-headline-sm text-on-surface flex items-center gap-1.5">
+<span class="font-label-md text-label-md text-primary font-mono">02.</span>
+          Expectation Delta
+        </label>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Objective Variance</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">How did the net realization compare to your initial forecast?</p>
+<!-- 3-way Segmented Buttons -->
+<div class="grid grid-cols-3 gap-2 pt-2" id="outcome-toggle-group">
+<button class="outcome-btn flex flex-col items-center justify-center py-2.5 px-2 rounded-lg bg-surface-container text-on-surface-variant transition-all hover:bg-surface-container-high" onclick="selectOutcome(this, 'better')" type="button">
+<span class="font-label-md text-label-md font-semibold tracking-wide uppercase">Better</span>
+<span class="font-label-sm text-label-sm text-primary font-mono mt-0.5">+1</span>
+</button>
+<button class="outcome-btn flex flex-col items-center justify-center py-2.5 px-2 rounded-lg bg-surface-container text-on-surface-variant transition-all hover:bg-surface-container-high" onclick="selectOutcome(this, 'neutral')" type="button">
+<span class="font-label-md text-label-md font-semibold tracking-wide uppercase">As Expected</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant font-mono mt-0.5">0</span>
+</button>
+<button class="outcome-btn selected-worse flex flex-col items-center justify-center py-2.5 px-2 rounded-lg bg-error-container text-on-error font-medium shadow-sm transition-all" onclick="selectOutcome(this, 'worse')" type="button">
+<span class="font-label-md text-label-md font-semibold tracking-wide uppercase">Worse</span>
+<span class="font-label-sm text-label-sm text-error font-mono mt-0.5">-1</span>
+</button>
+</div>
+</div>
+<!-- Question 3: Black Swan Vector / Unknown Unknowns -->
+<div class="bg-surface-container-low rounded-xl p-space-md space-y-space-xs shadow-sm">
+<div class="flex items-center justify-between">
+<label class="font-headline-sm text-headline-sm text-on-surface flex items-center gap-1.5">
+<span class="font-label-md text-label-md text-primary font-mono">03.</span>
+          Unknown Unknowns
+        </label>
+<span class="font-label-sm text-label-sm text-secondary">Taleb Filter</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Did unpredicted exogenous shocks influence this outcome?</p>
+<div class="flex flex-wrap gap-2 pt-2">
+<button class="tag-chip px-3 py-1.5 rounded-full bg-surface-container text-on-surface-variant font-label-md text-label-md transition-colors hover:text-on-surface" onclick="toggleTag(this)" type="button">
+          Competitor Price Cut
+        </button>
+<button class="tag-chip active-chip px-3 py-1.5 rounded-full bg-secondary-container text-on-secondary-container font-label-md text-label-md font-medium shadow-sm flex items-center gap-1" onclick="toggleTag(this)" type="button">
+<span class="material-symbols-outlined text-[14px]">check</span>
+          Algorithm Shock
+        </button>
+<button class="tag-chip px-3 py-1.5 rounded-full bg-surface-container text-on-surface-variant font-label-md text-label-md transition-colors hover:text-on-surface" onclick="toggleTag(this)" type="button">
+          Talent Friction
+        </button>
+<button class="tag-chip px-3 py-1.5 rounded-full bg-surface-container text-on-surface-variant font-label-md text-label-md transition-colors hover:text-on-surface" onclick="toggleTag(this)" type="button">
+          None
+        </button>
+</div>
+</div>
+<!-- Unlocking Action Button -->
+<div class="pt-1">
+<button class="w-full h-13 py-3.5 px-4 bg-primary text-on-primary font-headline-sm text-headline-sm rounded-xl font-semibold flex items-center justify-center gap-2 shadow-lg hover:opacity-95 active:scale-[0.98] transition-transform" id="reveal-btn" type="submit">
+<span class="material-symbols-outlined text-[20px]">lock_open</span>
+<span>Reveal Original Reasoning &amp; Calibrate</span>
+</button>
+<p class="font-label-sm text-label-sm text-center text-on-surface-variant mt-2 font-mono">
+        Audit logs are immutable once decrypted.
+      </p>
+</div>
+</form>
+<!-- Post-Unlock Calibration Dashboard (Revealed State Panel) -->
+<section class="flex flex-col space-y-space-md pt-2" id="revealed-dashboard">
+<!-- Status Header of the revealed audit -->
+<div class="flex items-center justify-between border-none bg-surface-container-high px-space-md py-2 rounded-lg">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-[18px]">verified</span>
+<span class="font-label-md text-label-md text-primary font-semibold uppercase tracking-wider">Calibration Output Generated</span>
+</div>
+<span class="font-label-sm text-label-sm text-on-surface-variant font-mono">Δ = -27%</span>
+</div>
+<!-- Convexity & Overconfidence Calibration Card -->
+<div class="bg-surface-container-low rounded-xl p-space-md shadow-md space-y-space-md">
+<div class="flex items-start justify-between">
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-secondary font-mono uppercase tracking-widest">Calibration Metric</span>
+<h3 class="font-headline-sm text-headline-sm text-on-surface font-semibold mt-0.5">Overconfidence Index (I<sub>s</sub>)</h3>
+</div>
+<span class="font-label-sm text-label-sm bg-error-container text-on-error-container px-2 py-0.5 rounded font-mono">MODERATE BIAS</span>
+</div>
+<!-- Radial Calibration Comparison Matrix -->
+<div class="grid grid-cols-2 gap-space-sm items-center bg-surface-container rounded-lg p-space-md">
+<!-- Left: Dial Ring (Initial vs Reality) -->
+<div class="flex flex-col items-center justify-center relative">
+<svg class="w-24 h-24 transform -rotate-90" viewbox="0 0 96 96">
+<!-- Background track -->
+<circle class="text-surface-variant" cx="48" cy="48" fill="none" r="38" stroke="currentColor" stroke-width="7"></circle>
+<!-- Predicted ring (85%) -->
+<circle class="text-secondary/40" cx="48" cy="48" fill="none" r="38" stroke="currentColor" stroke-dasharray="238.7" stroke-dashoffset="35.8" stroke-linecap="round" stroke-width="7"></circle>
+<!-- Realized ring (58%) -->
+<circle class="text-primary" cx="48" cy="48" fill="none" r="38" stroke="currentColor" stroke-dasharray="238.7" stroke-dashoffset="100.2" stroke-linecap="round" stroke-width="7"></circle>
+</svg>
+<div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+<span class="font-label-sm text-label-sm text-on-surface-variant font-mono">GAP</span>
+<span class="font-headline-md text-headline-md text-error font-mono font-bold leading-none">-27%</span>
+</div>
+</div>
+<!-- Right: Statistical Readouts -->
+<div class="flex flex-col space-y-2 justify-center">
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Original Confidence</span>
+<div class="flex items-center gap-1.5">
+<span class="w-2 h-2 rounded-full bg-secondary"></span>
+<span class="font-label-lg text-label-lg font-mono text-on-surface font-semibold">85.0%</span>
+</div>
+</div>
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Realized Outcome</span>
+<div class="flex items-center gap-1.5">
+<span class="w-2 h-2 rounded-full bg-primary"></span>
+<span class="font-label-lg text-label-lg font-mono text-primary font-semibold">58.0%</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Historical Reasoning Decrypted Vault View -->
+<div class="bg-surface-container rounded-lg p-space-sm space-y-1.5">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase font-mono flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px] text-primary">key</span>
+            Decrypted Pre-Mortem Note (Sept 15)
+          </span>
+<span class="font-label-sm text-label-sm text-on-surface-variant font-mono">Score: 8.5/10</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface italic bg-surface-container-low p-2 rounded">
+          "Assuming agency turnaround is too slow. Marketer can scale existing channels with predictable 3.2x blended ROAS immediately."
+        </p>
+</div>
+<!-- Taleb Debiasing Takeaway -->
+<div class="bg-error-container/20 rounded-lg p-space-sm space-y-1">
+<div class="flex items-center gap-1.5 text-error">
+<span class="material-symbols-outlined text-[18px]">psychology_alt</span>
+<span class="font-label-md text-label-md font-semibold uppercase tracking-wide">Epistemic Reality Check</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface">
+<strong>Prediction Gap: -27% (Moderate Overconfidence).</strong> You underestimated external system fragility by relying heavily on third-party ad network algorithm stability.
+        </p>
+</div>
+<!-- Actionable Convexity Heuristic Banner -->
+<div class="bg-primary/10 rounded-lg p-space-sm flex items-start gap-2.5">
+<span class="material-symbols-outlined text-primary text-[20px] shrink-0 mt-0.5">lightbulb</span>
+<div class="flex flex-col">
+<span class="font-label-md text-label-md font-semibold text-primary">Convexity Lesson Applied</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">
+            Structure future growth commitments as paired 14-day discovery options rather than singular quarterly trajectory bets.
+          </p>
+</div>
+</div>
+</div>
+<!-- Supporting Qualitative Evidence / Persona Context -->
+<div class="bg-surface-container-low rounded-xl p-space-md space-y-space-xs">
+<div class="flex items-center justify-between mb-1">
+<span class="font-label-sm text-label-sm text-on-surface-variant font-mono uppercase tracking-wider">Audit Artifact Archive</span>
+<span class="font-label-sm text-label-sm text-primary flex items-center gap-0.5">
+<span class="material-symbols-outlined text-[14px]">cloud_done</span> Synced
+        </span>
+</div>
+<div class="flex items-center gap-space-sm p-space-xs bg-surface-container rounded-lg">
+<img class="w-12 h-12 rounded-lg object-cover shrink-0" data-alt="Close up photograph of a minimalist sleek titanium cryptographic security key sitting on a dark matte obsidian desk next to subtle green ledger charts." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDN65K4BJezTw426Wik7ztC5S34T5u9CqZjiewkrjD06iHfNLds4JS28ZFJD2xlEWJ-hZVP32k2GvUG9AmbvmXQa8VhLupkarJxbDLY0TmibjvatlVVvuFZ5IWZzSNzyGeyfTDNQ6bn0jZofQg3ltOoxVHi16uPUpZgoQtRgu5ephnh0hMullYYVUtcw3gX7aQ3iAr6Vl16wnPzNy9hu8CZpcy1387LEg1Z0B_OeAzr"/>
+<div class="flex flex-col min-w-0">
+<span class="font-label-md text-label-md text-on-surface truncate font-medium">Growth_Role_Calibration_v1.enc</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant font-mono">Timestamped Proof • Block 19842</span>
+</div>
+</div>
+<div class="flex items-center gap-space-sm p-space-xs bg-surface-container rounded-lg">
+<img class="w-12 h-12 rounded-lg object-cover shrink-0" data-alt="Monochrome overhead view of strategic notebook sketches comparing concave fragile agency retainers versus convex internal talent experimentation." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCJ4z3huC6KYI8GVHm2_2vFu_EKXbdn3uAUcLo8KI0FbnDYXunMT1S9DI-2qHALFujZKSt5ZSXoLWtrVoyjxFidsU5ptE3N9pyTwoND2NTiPKZfl778LvjedMsO_pwo-pAfVV1dSCJ2tipavaaPIzUi6nHDpJXnuGt2GS7Clt7rPakd3oXmz_Da934H46_RjiaiUqMa-1CpqdcZIpiqPIXUEOuET3cPDq6VKcu3jeqb"/>
+<div class="flex flex-col min-w-0">
+<span class="font-label-md text-label-md text-on-surface truncate font-medium">Barbell_Allocation_Hypothesis.svg</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant font-mono">Historical Math Model • Day 0</span>
+</div>
+</div>
+</div>
+<!-- Archival / Completion Status CTA -->
+<div class="flex items-center gap-space-sm pt-1">
+<button class="w-full py-3 px-4 bg-surface-container-high hover:bg-surface-bright text-on-surface rounded-xl font-label-md text-label-md tracking-wide uppercase transition-colors flex items-center justify-center gap-2" type="button">
+<span class="material-symbols-outlined text-[18px]">history_edu</span>
+        Export Retrospective Log
+      </button>
+<button class="py-3 px-4 bg-primary text-on-primary rounded-xl font-label-md text-label-md tracking-wide uppercase font-semibold transition-colors flex items-center justify-center shrink-0" type="button">
+<span class="material-symbols-outlined text-[18px]">check</span>
+</button>
+</div>
+</section>
+</div>
+<script>
+  function selectOutcome(btn, type) {
+    const buttons = document.querySelectorAll('#outcome-toggle-group .outcome-btn');
+    buttons.forEach(b => {
+      b.className = 'outcome-btn flex flex-col items-center justify-center py-2.5 px-2 rounded-lg bg-surface-container text-on-surface-variant transition-all hover:bg-surface-container-high';
+      const microVal = b.querySelector('span:last-child');
+      if (microVal) microVal.className = 'font-label-sm text-label-sm text-on-surface-variant font-mono mt-0.5';
+    });
+
+    if (type === 'better') {
+      btn.className = 'outcome-btn flex flex-col items-center justify-center py-2.5 px-2 rounded-lg bg-primary-container text-on-primary-container font-medium shadow-sm';
+      const micro = btn.querySelector('span:last-child');
+      if (micro) micro.className = 'font-label-sm text-label-sm text-on-primary font-mono mt-0.5';
+    } else if (type === 'neutral') {
+      btn.className = 'outcome-btn flex flex-col items-center justify-center py-2.5 px-2 rounded-lg bg-surface-bright text-on-surface font-medium shadow-sm';
+      const micro = btn.querySelector('span:last-child');
+      if (micro) micro.className = 'font-label-sm text-label-sm text-primary font-mono mt-0.5';
+    } else if (type === 'worse') {
+      btn.className = 'outcome-btn flex flex-col items-center justify-center py-2.5 px-2 rounded-lg bg-error-container text-on-error font-medium shadow-sm';
+      const micro = btn.querySelector('span:last-child');
+      if (micro) micro.className = 'font-label-sm text-label-sm text-error font-mono mt-0.5';
+    }
+  }
+
+  function toggleTag(tag) {
+    const isSelected = tag.classList.contains('active-chip');
+    if (isSelected) {
+      tag.className = 'tag-chip px-3 py-1.5 rounded-full bg-surface-container text-on-surface-variant font-label-md text-label-md transition-colors hover:text-on-surface';
+      const checkIcon = tag.querySelector('span.material-symbols-outlined');
+      if (checkIcon) checkIcon.remove();
+    } else {
+      tag.className = 'tag-chip active-chip px-3 py-1.5 rounded-full bg-secondary-container text-on-secondary-container font-label-md text-label-md font-medium shadow-sm flex items-center gap-1';
+      if (!tag.querySelector('span.material-symbols-outlined')) {
+        const icon = document.createElement('span');
+        icon.className = 'material-symbols-outlined text-[14px]';
+        icon.innerText = 'check';
+        tag.prepend(icon);
+      }
+    }
+  }
+
+  function revealTruth() {
+    const shield = document.getElementById('hindsight-shield');
+    const dashboard = document.getElementById('revealed-dashboard');
+    const revealBtn = document.getElementById('reveal-btn');
+    
+    if (shield) {
+      shield.classList.add('transition-opacity', 'duration-300', 'opacity-60');
+      const shieldHeader = shield.querySelector('h3');
+      if (shieldHeader) shieldHeader.innerText = 'Hindsight Shield Deactivated';
+      const shieldSubtitle = shield.querySelector('p');
+      if (shieldSubtitle) shieldSubtitle.innerText = 'Original assumptions successfully unlocked and validated against reality.';
+    }
+
+    if (revealBtn) {
+      revealBtn.innerHTML = '<span class="material-symbols-outlined text-[20px]">check_circle</span><span>Audit Calibrated & Recorded</span>';
+      revealBtn.classList.replace('bg-primary', 'bg-surface-container-highest');
+      revealBtn.classList.replace('text-on-primary', 'text-primary');
+    }
+
+    if (dashboard) {
+      dashboard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+</script></main><nav class="fixed bottom-0 w-full z-50 pb-safe bg-surface-container-lowest/85 backdrop-blur-xl shadow-[0_-2px_12px_rgba(0,0,0,0.3)]" data-active-classes="text-primary font-semibold [&amp;_span.material-symbols-outlined]:text-primary [&amp;_.indicator]:opacity-100"><div class="flex justify-around items-center h-16 px-space-xs"><a class="flex flex-col items-center justify-center min-w-[64px] h-12 gap-0.5 text-on-surface-variant hover:text-on-surface transition-colors relative group" data-path="intake" href="#"><span class="indicator absolute top-0 w-6 h-0.5 bg-primary rounded-full opacity-0 transition-opacity"></span><span class="material-symbols-outlined text-[22px] transition-transform group-active:scale-95">add_circle</span><span class="font-label-md text-label-md tracking-tight">Intake</span></a><a class="flex flex-col items-center justify-center min-w-[64px] h-12 gap-0.5 text-on-surface-variant hover:text-on-surface transition-colors relative group" data-path="active-decisions" href="#"><span class="indicator absolute top-0 w-6 h-0.5 bg-primary rounded-full opacity-0 transition-opacity"></span><span class="material-symbols-outlined text-[22px] transition-transform group-active:scale-95">view_carousel</span><span class="font-label-md text-label-md tracking-tight">Active</span></a><a aria-current="page" class="flex flex-col items-center justify-center min-w-[64px] h-12 gap-0.5 transition-colors relative group text-primary font-semibold [&amp;_span.material-symbols-outlined]:text-primary [&amp;_.indicator]:opacity-100" data-path="retrospective" href="#"><span class="indicator absolute top-0 w-6 h-0.5 bg-primary rounded-full opacity-0 transition-opacity"></span><span class="material-symbols-outlined text-[22px] transition-transform group-active:scale-95">visibility_off</span><span class="font-label-md text-label-md tracking-tight">Retro</span></a><a class="flex flex-col items-center justify-center min-w-[64px] h-12 gap-0.5 text-on-surface-variant hover:text-on-surface transition-colors relative group" data-path="convexity-stats" href="#"><span class="indicator absolute top-0 w-6 h-0.5 bg-primary rounded-full opacity-0 transition-opacity"></span><span class="material-symbols-outlined text-[22px] transition-transform group-active:scale-95">stacked_bar_chart</span><span class="font-label-md text-label-md tracking-tight">Convexity</span></a></div></nav></body></html>

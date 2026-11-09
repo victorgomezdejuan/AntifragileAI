@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_stack" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{width:100vw;margin:0;padding:0;background-color:#10141a;color:#dfe2eb;}body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { colors: { "primary-fixed-dim": "#4edea3", "secondary-fixed": "#ffddb8", "surface-bright": "#353940", "background": "#10141a", "secondary-fixed-dim": "#ffb95f", "on-tertiary-fixed-variant": "#930013", "secondary": "#ffb95f", "surface": "#10141a", "on-background": "#dfe2eb", "outline-variant": "#3c4a42", "primary-fixed": "#6ffbbe", "on-error": "#690005", "surface-variant": "#31353c", "on-primary-fixed": "#002113", "on-secondary-container": "#5b3800", "outline": "#86948a", "surface-container-high": "#262a31", "tertiary": "#ffb3ad", "on-primary-container": "#00422b", "inverse-surface": "#dfe2eb", "on-surface": "#dfe2eb", "on-surface-variant": "#bbcabf", "inverse-primary": "#006c49", "error-container": "#93000a", "tertiary-container": "#ff7a73", "on-secondary": "#472a00", "on-primary-fixed-variant": "#005236", "on-secondary-fixed": "#2a1700", "on-secondary-fixed-variant": "#653e00", "surface-container-highest": "#31353c", "surface-tint": "#4edea3", "on-tertiary-container": "#79000e", "error": "#ffb4ab", "secondary-container": "#ee9800", "inverse-on-surface": "#2d3137", "on-error-container": "#ffdad6", "on-primary": "#003824", "tertiary-fixed": "#ffdad7", "tertiary-fixed-dim": "#ffb3ad", "surface-container-low": "#181c22", "surface-container": "#1c2026", "primary-container": "#10b981", "surface-dim": "#10141a", "on-tertiary": "#68000a", "primary": "#4edea3", "surface-container-lowest": "#0a0e14", "on-tertiary-fixed": "#410004" }, borderRadius: { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" }, spacing: { "gutter-mobile": "0.75rem", "gutter": "1rem", "space-xl": "2rem", "margin": "1rem", "margin-mobile": "1rem", "space-sm": "0.5rem", "space-md": "1rem", "space-lg": "1.5rem", "space-xs": "0.25rem" }, fontFamily: { "label-lg": ["JetBrains Mono"], "headline-lg": ["Inter"], "headline-md": ["Inter"], "body-lg": ["Inter"], "body-md": ["Inter"], "label-md": ["JetBrains Mono"], "display": ["Inter"], "label-sm": ["JetBrains Mono"], "headline-lg-mobile": ["Inter"], "headline-sm": ["Inter"], "body-sm": ["Inter"] }, fontSize: { "label-lg": ["13px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "500" }], "headline-lg": ["26px", { "lineHeight": "32px", "letterSpacing": "-0.02em", "fontWeight": "600" }], "headline-md": ["20px", { "lineHeight": "26px", "letterSpacing": "-0.015em", "fontWeight": "600" }], "body-lg": ["16px", { "lineHeight": "24px", "letterSpacing": "-0.005em", "fontWeight": "400" }], "body-md": ["14px", { "lineHeight": "20px", "letterSpacing": "0em", "fontWeight": "400" }], "label-md": ["11px", { "lineHeight": "14px", "letterSpacing": "0.04em", "fontWeight": "500" }], "display": ["34px", { "lineHeight": "40px", "letterSpacing": "-0.025em", "fontWeight": "700" }], "label-sm": ["9px", { "lineHeight": "12px", "letterSpacing": "0.06em", "fontWeight": "600" }], "headline-lg-mobile": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.015em", "fontWeight": "600" }], "headline-sm": ["17px", { "lineHeight": "22px", "letterSpacing": "-0.01em", "fontWeight": "600" }], "body-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0.01em", "fontWeight": "400" }] } } } };</script><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head><body class="bg-surface text-on-surface font-body-md text-body-md antialiased min-h-screen flex flex-col selection:bg-primary-container selection:text-on-primary-container"><header class="fixed top-0 w-full z-50 pt-safe bg-surface-container-lowest/80 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.25)]"><div class="h-16 px-margin flex items-center justify-between gap-space-sm"><div class="flex items-center gap-space-xs min-w-0"><button aria-label="Go back" class="w-11 h-11 -ml-2 flex items-center justify-center text-on-surface hover:text-primary transition-colors rounded-full" onclick="window.history.back()"><span class="material-symbols-outlined text-[24px]">arrow_back</span></button><img alt="Antifragile AI Icon" class="h-7 w-auto object-contain shrink-0 hidden sm:block" src="https://lh3.googleusercontent.com/aida/ALJJyrBIEBqOFFtFl2Apq-UsDxGWHqyQP7nAdFB-0H--vB-45pshwv_73JkqnihqrTTfCxni-HuOTBUTtIGefKLuxmFZ5XvLeOFN3G12jO5h4pkbXW24f7giZ7lNQfrNwLknFcstTRi59ZSiP1o9cEyQ4gGod_HX5je31u1yWq2tTSkBcb42SJQ4w6n25ilbU51wN7icv3kLBF4zGZ8UdLKTaNKf3yUU8pvyggPsZ1oJTvTd"/><h1 class="font-headline-sm text-headline-sm text-on-surface font-semibold tracking-tight truncate">Decision Deep Dive</h1></div><div class="flex items-center gap-space-xs shrink-0"><div class="w-11 h-11 flex items-center justify-center"><img alt="Profile" class="w-8 h-8 rounded-full object-cover ring-1 ring-outline-variant/40" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBpGxCzVQjFqbYvlHz7DMia1cGJQhs_YiysvIq_PfCc-us3RrJUiNfJfQRWOlmiWj_joUXIMtwFzKIArah61agcNaYKjcMBjKwmVjYA06ZJ8riJqEb4d4oY7uYv2i7xaBquoyGOV-yEHsY7g_KwPivFDvtb0qQmJlA2jG8xTAOvICrDqZ-tBAd_S5XYiA_JO8GPOumdqFME4TDbsNwJpPdzGqG1oCUvL0YJgmry_Ye2"/></div></div></div></header><main class="flex flex-col relative w-full pt-16 pb-safe bg-surface min-h-screen"><div class="flex flex-col w-full pb-10">
+<!-- Ribbon Context Panel -->
+<section class="px-margin pt-space-md pb-space-xs flex flex-col gap-space-xs">
+<div class="flex items-center justify-between gap-space-sm">
+<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-high text-on-surface">
+<span class="w-2 h-2 rounded-full bg-primary shadow-[0_0_8px_rgba(78,222,163,0.7)] animate-pulse"></span>
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-primary">Marble Candidate</span>
+</div>
+<span class="font-label-md text-label-md text-on-surface-variant/80 tracking-widest uppercase">LAB // ASYM-04</span>
+</div>
+<div class="bg-surface-container-low p-3.5 rounded-xl flex items-center justify-between gap-space-sm shadow-sm">
+<div class="flex items-center gap-2.5 min-w-0">
+<span class="material-symbols-outlined text-primary text-[20px] shrink-0">architecture</span>
+<div class="min-w-0">
+<p class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Target Decision Model</p>
+<p class="font-headline-sm text-headline-sm text-on-surface font-semibold truncate">B2B SaaS Hybrid Usage Pricing</p>
+</div>
+</div>
+<button aria-label="Target Details" class="shrink-0 w-8 h-8 rounded-lg bg-surface-container flex items-center justify-center text-on-surface-variant hover:text-primary transition-colors">
+<span class="material-symbols-outlined text-[18px]">tune</span>
+</button>
+</div>
+</section>
+<!-- Interactive Analysis Carousel / Module Stacks -->
+<section class="px-margin flex flex-col gap-space-md mt-space-sm">
+<!-- CARD 1: Pre-Mortem Simulator -->
+<div class="bg-surface-container rounded-xl p-4 flex flex-col gap-space-sm shadow-md relative overflow-hidden">
+<div class="absolute -right-6 -top-6 w-24 h-24 bg-tertiary-container/10 rounded-full blur-2xl pointer-events-none"></div>
+<div class="flex items-center justify-between gap-space-sm relative z-10">
+<div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-surface-container-highest text-secondary-fixed">
+<span class="material-symbols-outlined text-[14px]">psychology</span>
+<span class="font-label-md text-label-md uppercase tracking-wider">Gary Klein Pre-Mortem</span>
+</div>
+<span class="font-label-sm text-label-sm text-on-surface-variant font-medium">SIMULATION ACTIVE</span>
+</div>
+<div class="flex flex-col gap-1 relative z-10">
+<h2 class="font-headline-sm text-headline-sm text-on-surface font-semibold leading-snug">
+          Imagine it is 3 years in the future and this decision completely collapsed.
+        </h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant">What catastrophic hidden blindspot or systemic stressor triggered ruin?</p>
+</div>
+<!-- Pre-filled Editable Insight -->
+<div class="bg-surface-container-lowest rounded-lg p-3 flex flex-col gap-2 relative z-10">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-tertiary uppercase flex items-center gap-1">
+<span class="material-symbols-outlined text-[13px]">warning</span> Identified Ruin Driver
+          </span>
+<button class="text-on-surface-variant hover:text-primary transition-colors flex items-center gap-1 font-label-sm text-label-sm" id="editBtn">
+<span class="material-symbols-outlined text-[14px]">edit</span> Edit
+          </button>
+</div>
+<textarea class="w-full bg-transparent text-on-surface font-body-md text-body-md resize-none focus:outline-none focus:text-primary transition-colors" id="premortemText" rows="2">Enterprise CFOs revolted due to unpredictable budget spikes during end-of-quarter usage audits.</textarea>
+</div>
+<!-- Mitigation Toggle Interactive -->
+<div class="bg-surface-container-high rounded-lg p-3 flex items-center justify-between gap-3 relative z-10">
+<div class="flex items-start gap-2.5 min-w-0">
+<div class="w-7 h-7 rounded-md bg-primary-container/20 text-primary flex items-center justify-center shrink-0 mt-0.5">
+<span class="material-symbols-outlined text-[16px]">shield</span>
+</div>
+<div class="min-w-0">
+<p class="font-body-md text-body-md text-on-surface font-medium truncate">Cap monthly spend ceiling at 120%</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Eliminates runaway CFO audit shock entirely</p>
+</div>
+</div>
+<button aria-checked="true" class="w-12 h-6 bg-primary rounded-full relative transition-colors duration-200 ease-in-out shrink-0 focus:outline-none" id="mitigationToggle" role="switch">
+<span class="absolute left-1 top-1 bg-on-primary w-4 h-4 rounded-full transition-transform duration-200 ease-in-out translate-x-6" id="toggleKnob"></span>
+</button>
+</div>
+</div>
+<!-- CARD 2: Via Negativa Card -->
+<div class="bg-surface-container rounded-xl p-4 flex flex-col gap-space-sm shadow-md">
+<div class="flex items-center justify-between">
+<div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-secondary/15 text-secondary">
+<span class="material-symbols-outlined text-[14px]">remove_done</span>
+<span class="font-label-md text-label-md uppercase tracking-wider">Via Negativa</span>
+</div>
+<span class="font-label-sm text-label-sm text-secondary-fixed-dim">SUBTRACTION FIRST</span>
+</div>
+<div class="bg-surface-container-lowest rounded-lg p-3.5 flex flex-col gap-1.5">
+<p class="font-label-sm text-label-sm text-secondary uppercase font-semibold">Taleb's Subtractive Heuristic</p>
+<p class="font-headline-sm text-headline-sm text-on-surface font-medium leading-snug">
+          What operational drag can you ELIMINATE before compounding new execution complexity?
+        </p>
+</div>
+<!-- Action Subtractions Checklist -->
+<div class="flex flex-col gap-2" id="viaNegativaList">
+<div class="bg-surface-container-low rounded-lg p-3 flex items-center justify-between gap-3 group transition-colors">
+<div class="flex items-center gap-2.5 min-w-0">
+<button class="subtraction-check w-5 h-5 rounded bg-primary text-on-primary flex items-center justify-center shrink-0 transition-transform active:scale-90">
+<span class="material-symbols-outlined text-[16px]">check</span>
+</button>
+<span class="font-body-md text-body-md text-on-surface truncate">Cut customized SLA negotiation delays</span>
+</div>
+<span class="font-label-sm text-label-sm text-primary px-1.5 py-0.5 rounded bg-primary/10 shrink-0">-14d Lag</span>
+</div>
+<div class="bg-surface-container-low rounded-lg p-3 flex items-center justify-between gap-3 group transition-colors">
+<div class="flex items-center gap-2.5 min-w-0">
+<button class="subtraction-check w-5 h-5 rounded bg-primary text-on-primary flex items-center justify-center shrink-0 transition-transform active:scale-90">
+<span class="material-symbols-outlined text-[16px]">check</span>
+</button>
+<span class="font-body-md text-body-md text-on-surface truncate">Eliminate manual credit-card invoice chasing</span>
+</div>
+<span class="font-label-sm text-label-sm text-primary px-1.5 py-0.5 rounded bg-primary/10 shrink-0">-18 Ops Hr/mo</span>
+</div>
+</div>
+<!-- Add Rule Input Trigger -->
+<div class="pt-0.5 flex gap-2">
+<div class="relative flex-1">
+<input class="w-full bg-surface-container-lowest text-on-surface font-body-sm text-body-sm rounded-lg px-3 py-2.5 placeholder:text-outline focus:outline-none focus:text-primary transition-colors" id="subtractionInput" placeholder="Add friction point to eliminate..." type="text"/>
+</div>
+<button class="px-3.5 py-2.5 rounded-lg bg-surface-container-high text-on-surface font-label-md text-label-md hover:bg-surface-bright flex items-center gap-1 shrink-0 transition-all active:scale-95" id="addSubRuleBtn">
+<span class="material-symbols-outlined text-[16px]">add</span> Add Rule
+        </button>
+</div>
+</div>
+<!-- CARD 3: Barbell Strategy Proposal -->
+<div class="bg-surface-container rounded-xl p-4 flex flex-col gap-space-sm shadow-md">
+<div class="flex items-center justify-between">
+<div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-primary/15 text-primary">
+<span class="material-symbols-outlined text-[14px]">balance</span>
+<span class="font-label-md text-label-md uppercase tracking-wider">Antifragile Barbell</span>
+</div>
+<span class="font-label-sm text-label-sm text-on-surface-variant font-mono">ASYMMETRY RATIO 90:10</span>
+</div>
+<!-- Visual Barbell Allocation Bar -->
+<div class="flex flex-col gap-1.5 mt-1">
+<div class="flex items-center justify-between font-label-sm text-label-sm">
+<span class="text-on-surface-variant flex items-center gap-1">
+<span class="w-2 h-2 rounded-full bg-surface-variant"></span> 90% Ultra-Safe Pillar
+          </span>
+<span class="text-primary flex items-center gap-1">
+<span class="w-2 h-2 rounded-full bg-primary animate-pulse"></span> 10% Convex Speculative Bet
+          </span>
+</div>
+<div class="h-3 w-full bg-surface-container-lowest rounded-full overflow-hidden flex gap-1 p-0.5">
+<div class="h-full bg-surface-variant rounded-l-full transition-all duration-500 ease-out" style="width: 88%;"></div>
+<div class="h-full bg-primary rounded-r-full shadow-[0_0_12px_rgba(78,222,163,0.8)] transition-all duration-500 ease-out" style="width: 12%;"></div>
+</div>
+</div>
+<!-- Dual Split Deep Dive Cards -->
+<div class="grid grid-cols-1 gap-2.5 mt-1">
+<!-- 90% Safe Pillar -->
+<div class="bg-surface-container-low rounded-lg p-3 flex flex-col gap-1.5">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider font-semibold">Base Defense (Preservation)</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant px-1.5 py-0.5 rounded bg-surface-container-highest">P(Survival) 99.8%</span>
+</div>
+<p class="font-body-md text-body-md text-on-surface font-medium leading-relaxed">
+            Retain rock-solid fixed enterprise contracts with upfront annual pre-pay. Bounded downside protects payroll and overhead.
+          </p>
+</div>
+<!-- 10% Convex Bet -->
+<div class="bg-surface-container-low rounded-lg p-3 flex flex-col gap-1.5 relative overflow-hidden">
+<div class="absolute right-0 top-0 bottom-0 w-1.5 bg-primary"></div>
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-primary uppercase tracking-wider font-semibold">Convex Upside Engine</span>
+<span class="font-label-sm text-label-sm text-primary px-1.5 py-0.5 rounded bg-primary/10">Unlimited Ceiling</span>
+</div>
+<p class="font-body-md text-body-md text-on-surface font-medium leading-relaxed">
+            Launch wild zero-friction self-serve usage tier with viral open-source API telemetry.
+          </p>
+</div>
+</div>
+<!-- Quantitative Asymmetry Gauge Card -->
+<div class="bg-surface-container-lowest rounded-lg p-3 flex items-center justify-between gap-2 mt-1">
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-tertiary uppercase">Strict Downside Floor</span>
+<span class="font-headline-sm text-headline-sm text-on-surface font-mono font-semibold">-$5,000</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Setup &amp; server sandbox cost</span>
+</div>
+<div class="w-px h-10 bg-surface-container-highest"></div>
+<div class="flex flex-col text-right">
+<span class="font-label-sm text-label-sm text-primary uppercase">Convex Upside Ceiling</span>
+<span class="font-headline-sm text-headline-sm text-primary font-mono font-semibold">10x+ Scale</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">Non-linear enterprise expansion</span>
+</div>
+</div>
+</div>
+<!-- Review Timer & Assumption Locking Segment -->
+<div class="bg-surface-container rounded-xl p-4 flex flex-col gap-space-sm shadow-md mt-1">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5">
+<span class="material-symbols-outlined text-secondary text-[18px]">history_toggle_off</span>
+<span class="font-headline-sm text-headline-sm text-on-surface font-semibold">Review Horizon</span>
+</div>
+<span class="font-label-md text-label-md text-secondary-fixed font-mono" id="auditDateDisplay">Scheduled: Nov 18, 2025</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">
+        Hard-lock these cognitive bounds to prevent hindsight bias when evaluating performance.
+      </p>
+<!-- Interval Selector Buttons -->
+<div class="grid grid-cols-3 gap-2" id="intervalSelector">
+<button class="interval-btn py-2.5 px-3 rounded-lg bg-surface-container-low text-on-surface-variant hover:text-on-surface font-label-md text-label-md flex flex-col items-center gap-1 transition-all active:scale-95" data-date="Oct 19, 2025" data-days="30">
+<span class="font-semibold">30 Days</span>
+<span class="font-label-sm text-label-sm opacity-70">Rapid Pulse</span>
+</button>
+<button class="interval-btn py-2.5 px-3 rounded-lg bg-primary-container text-on-primary-container font-label-md text-label-md flex flex-col items-center gap-1 transition-all active:scale-95 shadow-[0_0_12px_rgba(16,185,129,0.3)]" data-date="Nov 18, 2025" data-days="60">
+<span class="font-semibold">60 Days</span>
+<span class="font-label-sm text-label-sm opacity-90">Optimal</span>
+</button>
+<button class="interval-btn py-2.5 px-3 rounded-lg bg-surface-container-low text-on-surface-variant hover:text-on-surface font-label-md text-label-md flex flex-col items-center gap-1 transition-all active:scale-95" data-date="Dec 18, 2025" data-days="90">
+<span class="font-semibold">90 Days</span>
+<span class="font-label-sm text-label-sm opacity-70">Quarterly</span>
+</button>
+</div>
+<!-- Primary Action Lock Button -->
+<button class="mt-2 w-full py-3.5 px-4 rounded-xl bg-primary text-on-primary font-headline-sm text-headline-sm font-semibold flex items-center justify-center gap-2 hover:bg-primary-fixed-dim transition-all shadow-[0_4px_20px_rgba(16,185,129,0.25)] active:scale-[0.98]" id="lockActionBtn">
+<span class="material-symbols-outlined text-[20px] transition-transform duration-300" id="lockIcon">lock</span>
+<span id="lockButtonLabel">Save &amp; Lock Assumptions (60-Day Timer)</span>
+</button>
+<!-- Feedback Banner (Hidden by default) -->
+<div class="hidden bg-surface-container-lowest p-3 rounded-lg flex items-center gap-2.5 animate-fadeIn" id="lockConfirmation">
+<span class="material-symbols-outlined text-primary text-[18px]">verified</span>
+<span class="font-body-sm text-body-sm text-on-surface">Assumptions cryptographically locked. Calibration alert set for <b class="text-primary font-mono" id="confirmedDate">Nov 18, 2025</b>.</span>
+</div>
+</div>
+</section>
+</div>
+<script>
+  (function() {
+    // 1. Mitigation Toggle Logic
+    const toggle = document.getElementById('mitigationToggle');
+    const knob = document.getElementById('toggleKnob');
+    let isMitigationActive = true;
+
+    if (toggle && knob) {
+      toggle.addEventListener('click', () => {
+        isMitigationActive = !isMitigationActive;
+        toggle.setAttribute('aria-checked', String(isMitigationActive));
+        if (isMitigationActive) {
+          toggle.classList.remove('bg-surface-variant');
+          toggle.classList.add('bg-primary');
+          knob.classList.remove('translate-x-1', 'bg-on-surface-variant');
+          knob.classList.add('translate-x-6', 'bg-on-primary');
+        } else {
+          toggle.classList.remove('bg-primary');
+          toggle.classList.add('bg-surface-variant');
+          knob.classList.remove('translate-x-6', 'bg-on-primary');
+          knob.classList.add('translate-x-1', 'bg-on-surface-variant');
+        }
+      });
+    }
+
+    // 2. Pre-Mortem Inline Edit Trigger
+    const editBtn = document.getElementById('editBtn');
+    const premortemText = document.getElementById('premortemText');
+    if (editBtn && premortemText) {
+      editBtn.addEventListener('click', () => {
+        premortemText.focus();
+        premortemText.select();
+      });
+    }
+
+    // 3. Via Negativa Rule Addition
+    const addRuleBtn = document.getElementById('addSubRuleBtn');
+    const subInput = document.getElementById('subtractionInput');
+    const subList = document.getElementById('viaNegativaList');
+
+    function createSubtractionItem(text) {
+      const item = document.createElement('div');
+      item.className = 'bg-surface-container-low rounded-lg p-3 flex items-center justify-between gap-3 group transition-colors';
+      item.innerHTML = `
+        <div class="flex items-center gap-2.5 min-w-0">
+          <button class="subtraction-check w-5 h-5 rounded bg-primary text-on-primary flex items-center justify-center shrink-0 transition-transform active:scale-90">
+            <span class="material-symbols-outlined text-[16px]">check</span>
+          </button>
+          <span class="font-body-md text-body-md text-on-surface truncate">${text}</span>
+        </div>
+        <span class="font-label-sm text-label-sm text-primary px-1.5 py-0.5 rounded bg-primary/10 shrink-0">Subtracted</span>
+      `;
+      const btn = item.querySelector('.subtraction-check');
+      bindCheckToggle(btn);
+      return item;
+    }
+
+    function bindCheckToggle(btn) {
+      btn.addEventListener('click', () => {
+        const textSpan = btn.parentElement.querySelector('span:nth-child(2)');
+        const isDone = btn.classList.contains('bg-primary');
+        if (isDone) {
+          btn.classList.remove('bg-primary', 'text-on-primary');
+          btn.classList.add('bg-surface-container-highest', 'text-transparent');
+          textSpan.classList.add('line-through', 'opacity-50');
+        } else {
+          btn.classList.add('bg-primary', 'text-on-primary');
+          btn.classList.remove('bg-surface-container-highest', 'text-transparent');
+          textSpan.classList.remove('line-through', 'opacity-50');
+        }
+      });
+    }
+
+    document.querySelectorAll('.subtraction-check').forEach(bindCheckToggle);
+
+    if (addRuleBtn && subInput && subList) {
+      const handleAdd = () => {
+        const val = subInput.value.trim();
+        if (val) {
+          const node = createSubtractionItem(val);
+          subList.appendChild(node);
+          subInput.value = '';
+        }
+      };
+
+      addRuleBtn.addEventListener('click', handleAdd);
+      subInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          handleAdd();
+        }
+      });
+    }
+
+    // 4. Interval Selector Handling
+    let selectedDays = '60';
+    let selectedDate = 'Nov 18, 2025';
+    const intervalButtons = document.querySelectorAll('.interval-btn');
+    const auditDisplay = document.getElementById('auditDateDisplay');
+    const lockBtnLabel = document.getElementById('lockButtonLabel');
+
+    intervalButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        intervalButtons.forEach(b => {
+          b.className = 'interval-btn py-2.5 px-3 rounded-lg bg-surface-container-low text-on-surface-variant hover:text-on-surface font-label-md text-label-md flex flex-col items-center gap-1 transition-all active:scale-95';
+        });
+
+        btn.className = 'interval-btn py-2.5 px-3 rounded-lg bg-primary-container text-on-primary-container font-label-md text-label-md flex flex-col items-center gap-1 transition-all active:scale-95 shadow-[0_0_12px_rgba(16,185,129,0.3)]';
+
+        selectedDays = btn.getAttribute('data-days');
+        selectedDate = btn.getAttribute('data-date');
+
+        if (auditDisplay) {
+          auditDisplay.textContent = `Scheduled: ${selectedDate}`;
+        }
+        if (lockBtnLabel) {
+          lockBtnLabel.textContent = `Save & Lock Assumptions (${selectedDays}-Day Timer)`;
+        }
+      });
+    });
+
+    // 5. Assumption Locking Micro-Interaction
+    const lockActionBtn = document.getElementById('lockActionBtn');
+    const lockIcon = document.getElementById('lockIcon');
+    const lockConfirmation = document.getElementById('lockConfirmation');
+    const confirmedDate = document.getElementById('confirmedDate');
+
+    if (lockActionBtn) {
+      lockActionBtn.addEventListener('click', () => {
+        lockActionBtn.classList.remove('bg-primary');
+        lockActionBtn.classList.add('bg-primary-container', 'opacity-90');
+        if (lockIcon) {
+          lockIcon.textContent = 'lock_clock';
+        }
+        if (lockConfirmation && confirmedDate) {
+          confirmedDate.textContent = selectedDate;
+          lockConfirmation.classList.remove('hidden');
+        }
+        lockActionBtn.disabled = true;
+      });
+    }
+  })();
+</script></main></body></html>

@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_tab" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{width:100vw;margin:0;padding:0;background-color:#10141a;color:#dfe2eb;}body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { colors: { "primary-fixed-dim": "#4edea3", "secondary-fixed": "#ffddb8", "surface-bright": "#353940", "background": "#10141a", "secondary-fixed-dim": "#ffb95f", "on-tertiary-fixed-variant": "#930013", "secondary": "#ffb95f", "surface": "#10141a", "on-background": "#dfe2eb", "outline-variant": "#3c4a42", "primary-fixed": "#6ffbbe", "on-error": "#690005", "surface-variant": "#31353c", "on-primary-fixed": "#002113", "on-secondary-container": "#5b3800", "outline": "#86948a", "surface-container-high": "#262a31", "tertiary": "#ffb3ad", "on-primary-container": "#00422b", "inverse-surface": "#dfe2eb", "on-surface": "#dfe2eb", "on-surface-variant": "#bbcabf", "inverse-primary": "#006c49", "error-container": "#93000a", "tertiary-container": "#ff7a73", "on-secondary": "#472a00", "on-primary-fixed-variant": "#005236", "on-secondary-fixed": "#2a1700", "on-secondary-fixed-variant": "#653e00", "surface-container-highest": "#31353c", "surface-tint": "#4edea3", "on-tertiary-container": "#79000e", "error": "#ffb4ab", "secondary-container": "#ee9800", "inverse-on-surface": "#2d3137", "on-error-container": "#ffdad6", "on-primary": "#003824", "tertiary-fixed": "#ffdad7", "tertiary-fixed-dim": "#ffb3ad", "surface-container-low": "#181c22", "surface-container": "#1c2026", "primary-container": "#10b981", "surface-dim": "#10141a", "on-tertiary": "#68000a", "primary": "#4edea3", "surface-container-lowest": "#0a0e14", "on-tertiary-fixed": "#410004" }, borderRadius: { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" }, spacing: { "gutter-mobile": "0.75rem", "gutter": "1rem", "space-xl": "2rem", "margin": "1rem", "margin-mobile": "1rem", "space-sm": "0.5rem", "space-md": "1rem", "space-lg": "1.5rem", "space-xs": "0.25rem" }, fontFamily: { "label-lg": ["JetBrains Mono"], "headline-lg": ["Inter"], "headline-md": ["Inter"], "body-lg": ["Inter"], "body-md": ["Inter"], "label-md": ["JetBrains Mono"], "display": ["Inter"], "label-sm": ["JetBrains Mono"], "headline-lg-mobile": ["Inter"], "headline-sm": ["Inter"], "body-sm": ["Inter"] }, fontSize: { "label-lg": ["13px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "500" }], "headline-lg": ["26px", { "lineHeight": "32px", "letterSpacing": "-0.02em", "fontWeight": "600" }], "headline-md": ["20px", { "lineHeight": "26px", "letterSpacing": "-0.015em", "fontWeight": "600" }], "body-lg": ["16px", { "lineHeight": "24px", "letterSpacing": "-0.005em", "fontWeight": "400" }], "body-md": ["14px", { "lineHeight": "20px", "letterSpacing": "0em", "fontWeight": "400" }], "label-md": ["11px", { "lineHeight": "14px", "letterSpacing": "0.04em", "fontWeight": "500" }], "display": ["34px", { "lineHeight": "40px", "letterSpacing": "-0.025em", "fontWeight": "700" }], "label-sm": ["9px", { "lineHeight": "12px", "letterSpacing": "0.06em", "fontWeight": "600" }], "headline-lg-mobile": ["22px", { "lineHeight": "28px", "letterSpacing": "-0.015em", "fontWeight": "600" }], "headline-sm": ["17px", { "lineHeight": "22px", "letterSpacing": "-0.01em", "fontWeight": "600" }], "body-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0.01em", "fontWeight": "400" }] } } } };</script><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head><body class="bg-surface text-on-surface font-body-md text-body-md antialiased min-h-screen flex flex-col selection:bg-primary-container selection:text-on-primary-container"><header class="fixed top-0 w-full z-50 pt-safe bg-surface-container-lowest/80 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.25)]"><div class="h-16 px-margin flex items-center justify-between gap-space-sm"><div class="flex items-center gap-space-sm min-w-0"><img alt="Antifragile AI Icon" class="h-8 w-auto object-contain shrink-0" src="https://lh3.googleusercontent.com/aida/ALJJyrBIEBqOFFtFl2Apq-UsDxGWHqyQP7nAdFB-0H--vB-45pshwv_73JkqnihqrTTfCxni-HuOTBUTtIGefKLuxmFZ5XvLeOFN3G12jO5h4pkbXW24f7giZ7lNQfrNwLknFcstTRi59ZSiP1o9cEyQ4gGod_HX5je31u1yWq2tTSkBcb42SJQ4w6n25ilbU51wN7icv3kLBF4zGZ8UdLKTaNKf3yUU8pvyggPsZ1oJTvTd"/><div class="flex flex-col justify-center min-w-0"><div class="flex items-center gap-space-xs"><span class="font-headline-sm text-headline-sm text-on-surface font-semibold tracking-tight truncate">Antifragile AI</span><span class="font-label-sm text-label-sm bg-surface-container-high text-primary px-1.5 py-0.5 rounded uppercase tracking-wider shrink-0">v2.4 Convex</span></div><span class="font-label-sm text-label-sm text-on-surface-variant truncate uppercase tracking-widest">Active Decisions</span></div></div><div class="flex items-center gap-space-xs shrink-0"><button aria-label="Decay and Alert Notifications" class="relative w-11 h-11 flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors rounded-full"><span class="material-symbols-outlined text-[22px]">notifications</span><span class="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-secondary ring-2 ring-surface-container-lowest"></span></button><div class="w-11 h-11 flex items-center justify-center"><img alt="Profile" class="w-8 h-8 rounded-full object-cover ring-1 ring-outline-variant/40" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBpGxCzVQjFqbYvlHz7DMia1cGJQhs_YiysvIq_PfCc-us3RrJUiNfJfQRWOlmiWj_joUXIMtwFzKIArah61agcNaYKjcMBjKwmVjYA06ZJ8riJqEb4d4oY7uYv2i7xaBquoyGOV-yEHsY7g_KwPivFDvtb0qQmJlA2jG8xTAOvICrDqZ-tBAd_S5XYiA_JO8GPOumdqFME4TDbsNwJpPdzGqG1oCUvL0YJgmry_Ye2"/></div></div></div></header><main class="flex flex-col relative w-full pt-16 pb-24 bg-surface min-h-screen"><div class="flex flex-col w-full px-margin pb-space-xl">
+<!-- Subtle Ambient Glow Scrim -->
+<div class="fixed top-16 left-0 right-0 h-40 bg-gradient-to-b from-primary/5 via-transparent to-transparent pointer-events-none z-0"></div>
+<!-- Screen Narrative Header -->
+<section class="relative z-10 pt-space-md pb-space-sm flex flex-col gap-1">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-primary uppercase tracking-widest flex items-center gap-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
+        Portfolio Monitor
+      </span>
+<span class="font-label-sm text-label-sm text-on-surface-variant/70 uppercase">Triage Sync Active</span>
+</div>
+<h1 class="font-headline-lg-mobile text-headline-lg-mobile text-on-surface font-semibold tracking-tight">
+      Decision Log &amp; Assumption Audit
+    </h1>
+<p class="font-body-sm text-body-sm text-on-surface-variant flex items-center gap-1.5">
+<span>Tracking 6 active decisions</span>
+<span class="text-outline-variant font-label-sm">•</span>
+<span class="text-tertiary font-medium">1 decaying assumption requires triage</span>
+</p>
+</section>
+<!-- Top Metrics Diagnostic Glass Banner -->
+<section class="relative z-10 my-space-sm rounded-xl bg-surface-container-high/60 backdrop-blur-md p-space-md shadow-lg">
+<div class="grid grid-cols-2 gap-space-md items-center">
+<!-- Metric 1: Convexity Health Ratio (Rc) with SVG Circular Dial -->
+<div class="flex items-center gap-space-sm min-w-0">
+<div class="relative w-12 h-12 shrink-0 flex items-center justify-center">
+<svg class="w-12 h-12 -rotate-90" viewbox="0 0 48 48">
+<circle class="text-surface-container-highest" cx="24" cy="24" fill="transparent" r="19" stroke="currentColor" stroke-width="3"></circle>
+<circle class="text-primary transition-all duration-700" cx="24" cy="24" fill="transparent" r="19" stroke="currentColor" stroke-dasharray="119.38" stroke-dashoffset="20.29" stroke-linecap="round" stroke-width="3.5"></circle>
+</svg>
+<span class="absolute font-label-md text-label-md text-on-surface font-semibold">83%</span>
+</div>
+<div class="flex flex-col min-w-0">
+<div class="flex items-center gap-1">
+<span class="font-label-sm text-label-sm text-on-surface-variant">RATIO (R<sub>c</sub>)</span>
+<span class="material-symbols-outlined text-[14px] text-primary" title="Convexity Yield Factor">trending_up</span>
+</div>
+<span class="font-headline-sm text-headline-sm text-primary font-bold truncate tracking-tight">Convex</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant/80 truncate">Asymmetry Intact</span>
+</div>
+</div>
+<!-- Metric 2: Decay Risk Alert Card -->
+<div class="flex items-center gap-space-sm min-w-0 pl-space-sm bg-surface-container-highest/40 py-2 px-2.5 rounded-lg">
+<div class="w-10 h-10 rounded-lg bg-error-container/40 flex items-center justify-center shrink-0 text-tertiary">
+<span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;">warning</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="font-label-sm text-label-sm text-tertiary uppercase tracking-wider font-semibold">Decay Risk</span>
+<span class="font-headline-sm text-headline-sm text-on-surface font-semibold truncate tracking-tight">1 Stale Alert</span>
+<span class="font-label-sm text-label-sm text-tertiary-container truncate">Audit overdue</span>
+</div>
+</div>
+</div>
+</section>
+<!-- Filter Pills Bar (Horizontal Scrollable) -->
+<section class="relative z-10 my-space-xs overflow-x-auto no-scrollbar py-1">
+<div class="flex items-center gap-2 min-w-max" id="filter-pill-group">
+<button class="filter-pill px-3 py-1.5 rounded-full font-label-md text-label-md transition-all flex items-center gap-1.5 bg-surface-container text-on-surface-variant hover:text-on-surface active:scale-95" data-filter="all">
+<span>All</span>
+<span class="font-label-sm text-label-sm px-1.5 py-0.2 bg-surface-container-high rounded-full">6</span>
+</button>
+<button class="filter-pill px-3 py-1.5 rounded-full font-label-md text-label-md transition-all flex items-center gap-1.5 bg-primary/15 text-primary font-semibold shadow-sm active:scale-95" data-filter="fresh">
+<span class="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
+<span>Fresh (Valid)</span>
+<span class="font-label-sm text-label-sm px-1.5 py-0.2 bg-primary/20 rounded-full">4</span>
+</button>
+<button class="filter-pill px-3 py-1.5 rounded-full font-label-md text-label-md transition-all flex items-center gap-1.5 bg-surface-container text-on-surface-variant hover:text-on-surface active:scale-95" data-filter="aging">
+<span class="w-2 h-2 rounded-full bg-secondary"></span>
+<span>Aging (Weakened)</span>
+<span class="font-label-sm text-label-sm px-1.5 py-0.2 bg-surface-container-high rounded-full">1</span>
+</button>
+<button class="filter-pill px-3 py-1.5 rounded-full font-label-md text-label-md transition-all flex items-center gap-1.5 bg-surface-container text-on-surface-variant hover:text-on-surface active:scale-95" data-filter="stale">
+<span class="w-2 h-2 rounded-full bg-tertiary"></span>
+<span>Stale (Alert)</span>
+<span class="font-label-sm text-label-sm px-1.5 py-0.2 bg-error-container text-tertiary font-bold rounded-full">1</span>
+</button>
+</div>
+</section>
+<!-- Rich Decision Cards Container -->
+<section class="relative z-10 flex flex-col gap-space-md mt-space-sm" id="decision-card-stack">
+<!-- Card 1: Reversible High Convexity (Fresh) -->
+<article class="decision-card rounded-xl bg-surface-container p-space-md shadow-md flex flex-col gap-3 transition-transform active:scale-[0.99] relative overflow-hidden" data-status="fresh">
+<div class="absolute left-0 top-0 bottom-0 w-1 bg-primary"></div>
+<!-- Card Header / Meta Badges -->
+<div class="flex items-start justify-between gap-space-sm">
+<div class="flex flex-col gap-1 min-w-0">
+<div class="flex items-center gap-2 flex-wrap">
+<span class="font-label-sm text-label-sm px-2 py-0.5 rounded bg-primary/10 text-primary font-semibold tracking-wider uppercase">
+              Marble (Two-Way)
+            </span>
+<div class="flex items-center gap-1 font-label-sm text-label-sm text-primary">
+<span class="w-1.5 h-1.5 rounded-full bg-primary animate-ping"></span>
+<span class="font-semibold tracking-wide">FRESH</span>
+</div>
+</div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface font-semibold tracking-tight mt-0.5">
+            MVP Launch with Serverless Architecture
+          </h2>
+</div>
+<button aria-label="Decision Options" class="w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface bg-surface-container-high/60 shrink-0">
+<span class="material-symbols-outlined text-[18px]">more_vert</span>
+</button>
+</div>
+<!-- Core Assumption & Schedule Metadata Box -->
+<div class="bg-surface-container-low rounded-lg p-2.5 flex flex-col gap-1.5">
+<div class="flex items-center justify-between font-label-sm text-label-sm">
+<span class="text-on-surface-variant flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">psychology</span>
+            Core Assumption:
+          </span>
+<span class="text-primary font-medium tracking-tight">P(SURVIVAL): 99.4%</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface font-mono bg-surface-container-lowest/50 px-2 py-1 rounded">
+          “Traffic &lt; 100k req/min at launch”
+        </p>
+<div class="flex items-center justify-between text-on-surface-variant font-label-sm text-label-sm pt-0.5">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px] text-primary">timer</span>
+            Next Audit: in 12 days
+          </span>
+<span class="text-on-surface-variant/80">Reversible Cost: &lt;$180</span>
+</div>
+</div>
+<!-- Visual Asymmetry / Convexity Bar -->
+<div class="flex flex-col gap-1.5 pt-0.5">
+<div class="flex justify-between items-center font-label-sm text-label-sm">
+<span class="text-on-surface-variant uppercase tracking-wider">Convex Profile</span>
+<span class="text-primary font-semibold">Asymmetric Upside</span>
+</div>
+<div class="h-2 w-full bg-surface-container-highest rounded-full overflow-hidden flex">
+<div class="h-full bg-outline-variant w-[10%]" title="Bounded Downside: 10%"></div>
+<div class="h-full bg-primary w-[90%] shadow-[0_0_8px_rgba(78,222,163,0.5)]" title="Open Ceiling: 90%"></div>
+</div>
+<div class="flex justify-between font-label-sm text-label-sm text-on-surface-variant/70">
+<span>Cap: Downside $0 Capex</span>
+<span class="text-primary font-medium">Ceiling: Limitless Scale</span>
+</div>
+</div>
+<!-- Quick Action Footnote -->
+<div class="flex items-center justify-between pt-1 font-label-sm text-label-sm text-on-surface-variant">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[15px] text-primary">verified</span>
+          Decay telemetry intact
+        </span>
+<button class="text-primary hover:underline flex items-center gap-0.5 font-semibold">
+          Audit Detail
+          <span class="material-symbols-outlined text-[14px]">chevron_right</span>
+</button>
+</div>
+</article>
+<!-- Card 2: STALE / CRITICAL ALERT (One-Way Irreversible Door) -->
+<article class="decision-card rounded-xl bg-surface-container p-space-md shadow-md flex flex-col gap-3 relative overflow-hidden" data-status="stale">
+<!-- High Severity Left Bar Indicator -->
+<div class="absolute left-0 top-0 bottom-0 w-1.5 bg-tertiary shadow-[0_0_12px_rgba(255,179,173,0.8)]"></div>
+<!-- Card Header / Stale Alert Badging -->
+<div class="flex items-start justify-between gap-space-sm">
+<div class="flex flex-col gap-1 min-w-0">
+<div class="flex items-center gap-2 flex-wrap">
+<span class="font-label-sm text-label-sm px-2 py-0.5 rounded bg-error-container text-tertiary font-bold tracking-wider uppercase flex items-center gap-1">
+<span class="material-symbols-outlined text-[12px]">door_front</span>
+              Window (One-Way)
+            </span>
+<span class="font-label-sm text-label-sm px-2 py-0.5 rounded bg-secondary/15 text-secondary font-bold flex items-center gap-1">
+<span class="material-symbols-outlined text-[13px] text-tertiary">warning</span>
+              STALE
+            </span>
+</div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface font-semibold tracking-tight mt-0.5">
+            Quit Corporate Job for Startup
+          </h2>
+</div>
+<div class="w-8 h-8 rounded-full bg-error-container/50 flex items-center justify-center text-tertiary shrink-0 animate-bounce">
+<span class="material-symbols-outlined text-[18px]">priority_high</span>
+</div>
+</div>
+<!-- Critical Alert Callout Box -->
+<div class="rounded-lg bg-error-container/30 p-space-sm flex flex-col gap-2">
+<div class="flex items-start gap-2">
+<span class="material-symbols-outlined text-tertiary text-[18px] shrink-0 mt-0.5">report</span>
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm text-tertiary font-bold uppercase tracking-wider">Assumption Degraded</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant leading-snug">
+              Core premise <strong class="text-on-surface">“Low inflation &amp; 18mo cash runway”</strong> violated by market shifts. Recalibration is critical.
+            </p>
+</div>
+</div>
+<div class="flex items-center gap-1.5 font-label-sm text-label-sm text-tertiary bg-surface-container-lowest/60 px-2 py-1 rounded">
+<span class="material-symbols-outlined text-[14px]">event_busy</span>
+<span>Audit Overdue by 4 days • Lock date was Oct 14</span>
+</div>
+</div>
+<!-- Concave Ruin Warning Strip -->
+<div class="flex items-center justify-between font-label-sm text-label-sm px-2.5 py-1.5 bg-surface-container-high rounded text-on-surface-variant">
+<span class="flex items-center gap-1 text-tertiary">
+<span class="material-symbols-outlined text-[14px]">error_outline</span>
+          Exposure: Concave Tail Risk
+        </span>
+<span class="font-mono text-tertiary font-semibold">P(RUIN): 14.2%</span>
+</div>
+<!-- Quick Action Buttons -->
+<div class="grid grid-cols-2 gap-2 pt-1">
+<button class="h-9 px-3 rounded-lg bg-primary text-on-primary font-label-md text-label-md font-semibold flex items-center justify-center gap-1 shadow-sm active:scale-95 transition-transform">
+<span class="material-symbols-outlined text-[16px]">tune</span>
+          Re-evaluate
+        </button>
+<button class="h-9 px-3 rounded-lg bg-surface-container-high text-on-surface-variant hover:text-on-surface font-label-md text-label-md font-medium flex items-center justify-center gap-1 active:scale-95 transition-transform">
+<span class="material-symbols-outlined text-[16px]">archive</span>
+          Archive Decision
+        </button>
+</div>
+</article>
+<!-- Card 3: Aging Barbell Allocation -->
+<article class="decision-card rounded-xl bg-surface-container p-space-md shadow-md flex flex-col gap-3 transition-transform active:scale-[0.99] relative overflow-hidden" data-status="aging">
+<div class="absolute left-0 top-0 bottom-0 w-1 bg-secondary"></div>
+<!-- Card Header / Badging -->
+<div class="flex items-start justify-between gap-space-sm">
+<div class="flex flex-col gap-1 min-w-0">
+<div class="flex items-center gap-2 flex-wrap">
+<span class="font-label-sm text-label-sm px-2 py-0.5 rounded bg-secondary/15 text-secondary font-semibold tracking-wider uppercase">
+              Barbell (10% Bet)
+            </span>
+<div class="flex items-center gap-1 font-label-sm text-label-sm text-secondary font-medium">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+<span>Aging (42 Days left)</span>
+</div>
+</div>
+<h2 class="font-headline-sm text-headline-sm text-on-surface font-semibold tracking-tight mt-0.5">
+            Angel Investment in Local Logistics Fleet
+          </h2>
+</div>
+<button aria-label="Decision Options" class="w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface bg-surface-container-high/60 shrink-0">
+<span class="material-symbols-outlined text-[18px]">more_vert</span>
+</button>
+</div>
+<!-- Subtitle Description -->
+<p class="font-body-sm text-body-sm text-on-surface-variant">
+        Downside strictly bounded to $10k angel check. No ongoing operational liabilities or debt guarantees.
+      </p>
+<!-- Barbell Allocation Graph Representation -->
+<div class="bg-surface-container-low rounded-lg p-2.5 flex flex-col gap-2">
+<div class="flex items-center justify-between font-label-sm text-label-sm">
+<span class="text-on-surface-variant flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px] text-secondary">balance</span>
+            Barbell Structure:
+          </span>
+<span class="font-mono text-on-surface">90 / 10 Asymmetry</span>
+</div>
+<div class="w-full h-3 bg-surface-container-highest rounded-full overflow-hidden flex relative">
+<!-- 90% Ultra Safe / Liquid Treasury -->
+<div class="h-full bg-surface-bright flex items-center justify-start pl-2" style="width: 90%;">
+<span class="font-label-sm text-label-sm text-on-surface-variant/80 font-mono text-[9px] uppercase">90% Liquid</span>
+</div>
+<!-- 10% Speculative Convex Outlier -->
+<div class="h-full bg-secondary flex items-center justify-center" style="width: 10%;"></div>
+</div>
+<div class="flex items-center justify-between font-label-sm text-label-sm text-on-surface-variant/70 pt-0.5">
+<span>Max Loss: $10,000 USD</span>
+<span class="text-secondary font-medium">Uncapped Multiplier</span>
+</div>
+</div>
+<!-- Footer Telemetry -->
+<div class="flex items-center justify-between pt-1 font-label-sm text-label-sm text-on-surface-variant">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[15px] text-secondary">update</span>
+          Next Milestone: Q4 Fleet Telematics
+        </span>
+<button class="text-on-surface hover:text-primary flex items-center gap-0.5 font-semibold transition-colors">
+          Inspect Model
+          <span class="material-symbols-outlined text-[14px]">arrow_forward</span>
+</button>
+</div>
+</article>
+<!-- Contextual Wisdom Insight / Human Micro-Moment -->
+<div class="rounded-xl bg-surface-container-lowest/80 p-space-md flex items-start gap-space-sm">
+<div class="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0 mt-0.5">
+<span class="material-symbols-outlined text-[18px]">lightbulb</span>
+</div>
+<div class="flex flex-col min-w-0">
+<span class="font-label-sm text-label-sm text-primary uppercase font-bold tracking-wider">Antifragile Heuristic</span>
+<p class="font-body-sm text-body-sm text-on-surface-variant italic mt-0.5">
+          “If you see fraud and do not say fraud, you are a fraud. When an assumption decays, re-evaluation is not failure; it is paying small insurance against systemic ruin.”
+        </p>
+</div>
+</div>
+</section>
+<!-- Floating Action Button (FAB) -->
+<div class="fixed bottom-20 right-4 z-40">
+<button aria-label="Log New Decision or Audit" class="w-14 h-14 rounded-full bg-gradient-to-tr from-primary to-primary-fixed text-on-primary font-bold shadow-[0_4px_24px_rgba(78,222,163,0.45)] hover:shadow-[0_6px_32px_rgba(78,222,163,0.6)] active:scale-90 transition-all flex items-center justify-center group" id="btn-add-decision">
+<span class="material-symbols-outlined text-[28px] transition-transform group-hover:rotate-90 group-active:scale-95">add</span>
+</button>
+</div>
+</div>
+<script>
+  // Filter pills interactive toggle and card filter logic
+  document.addEventListener('DOMContentLoaded', () => {
+    const pills = document.querySelectorAll('.filter-pill');
+    const cards = document.querySelectorAll('.decision-card');
+
+    pills.forEach(pill => {
+      pill.addEventListener('click', () => {
+        // Reset all pills
+        pills.forEach(p => {
+          p.classList.remove('bg-primary/15', 'text-primary', 'font-semibold', 'shadow-sm');
+          p.classList.add('bg-surface-container', 'text-on-surface-variant');
+        });
+
+        // Activate clicked pill
+        pill.classList.remove('bg-surface-container', 'text-on-surface-variant');
+        pill.classList.add('bg-primary/15', 'text-primary', 'font-semibold', 'shadow-sm');
+
+        const filter = pill.getAttribute('data-filter');
+
+        cards.forEach(card => {
+          if (filter === 'all' || card.getAttribute('data-status') === filter) {
+            card.style.display = 'flex';
+          } else {
+            card.style.display = 'none';
+          }
+        });
+      });
+    });
+
+    // Tactile haptic feedback for FAB
+    const fab = document.getElementById('btn-add-decision');
+    if (fab) {
+      fab.addEventListener('click', () => {
+        if ('vibrate' in navigator) {
+          navigator.vibrate(20);
+        }
+      });
+    }
+  });
+</script></main><nav class="fixed bottom-0 w-full z-50 pb-safe bg-surface-container-lowest/85 backdrop-blur-xl shadow-[0_-2px_12px_rgba(0,0,0,0.3)]" data-active-classes="text-primary font-semibold [&amp;_span.material-symbols-outlined]:text-primary [&amp;_.indicator]:opacity-100"><div class="flex justify-around items-center h-16 px-space-xs"><a class="flex flex-col items-center justify-center min-w-[64px] h-12 gap-0.5 text-on-surface-variant hover:text-on-surface transition-colors relative group" data-path="intake" href="#"><span class="indicator absolute top-0 w-6 h-0.5 bg-primary rounded-full opacity-0 transition-opacity"></span><span class="material-symbols-outlined text-[22px] transition-transform group-active:scale-95">add_circle</span><span class="font-label-md text-label-md tracking-tight">Intake</span></a><a aria-current="page" class="flex flex-col items-center justify-center min-w-[64px] h-12 gap-0.5 transition-colors relative group text-primary font-semibold [&amp;_span.material-symbols-outlined]:text-primary [&amp;_.indicator]:opacity-100" data-path="active-decisions" href="#"><span class="indicator absolute top-0 w-6 h-0.5 bg-primary rounded-full opacity-0 transition-opacity"></span><span class="material-symbols-outlined text-[22px] transition-transform group-active:scale-95">view_carousel</span><span class="font-label-md text-label-md tracking-tight">Active</span></a><a class="flex flex-col items-center justify-center min-w-[64px] h-12 gap-0.5 text-on-surface-variant hover:text-on-surface transition-colors relative group" data-path="retrospective" href="#"><span class="indicator absolute top-0 w-6 h-0.5 bg-primary rounded-full opacity-0 transition-opacity"></span><span class="material-symbols-outlined text-[22px] transition-transform group-active:scale-95">visibility_off</span><span class="font-label-md text-label-md tracking-tight">Retro</span></a><a class="flex flex-col items-center justify-center min-w-[64px] h-12 gap-0.5 text-on-surface-variant hover:text-on-surface transition-colors relative group" data-path="convexity-stats" href="#"><span class="indicator absolute top-0 w-6 h-0.5 bg-primary rounded-full opacity-0 transition-opacity"></span><span class="material-symbols-outlined text-[22px] transition-transform group-active:scale-95">stacked_bar_chart</span><span class="font-label-md text-label-md tracking-tight">Convexity</span></a></div></nav></body></html>

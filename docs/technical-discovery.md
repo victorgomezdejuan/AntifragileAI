@@ -1,0 +1,69 @@
+# Technical Discovery
+
+Separado del brief porque el modelo híbrido LLM + reglas, el enfoque local-first y la privacidad condicionan toda la arquitectura.
+
+## Superficie
+
+App móvil iOS + Android. Sin web, sin backoffice. Bilingüe ES/EN desde el MVP. Solo tema oscuro (ver `DESIGN.md`).
+
+## Stack candidato
+
+- **App**: React Native + Expo (TypeScript), Expo Router.
+- **Persistencia local**: SQLite (expo-sqlite) con migraciones versionadas.
+- **Notificaciones**: notificaciones locales programadas (expo-notifications) para Check-ins (cada 14 días) y Revisiones (día 30). Sin push remoto.
+- **i18n**: textos externalizados (p. ej. i18next) con catálogos ES/EN; prompts del LLM por idioma.
+- **Motor Heurístico**: paquete TypeScript puro, sin dependencias de UI ni red, versionado (`version del motor` se guarda en cada Evaluación).
+- **Backend proxy**: función serverless stateless que guarda la API key del LLM y reenvía peticiones. No persiste ni registra contenido de Dilemas.
+- **LLM**: Claude vía Anthropic API con salida estructurada (tool use / JSON schema) para Hechos Extraídos. Modelo concreto a decidir en implementación (ver riesgos).
+
+## Flujo LLM + reglas
+
+1. App → proxy → LLM: texto del Dilema + idioma → Hechos Extraídos + Opciones + Supuestos candidatos + flag de señal de crisis (JSON validado contra esquema).
+2. Usuario confirma/corrige en formulario estructurado.
+3. Motor Heurístico (local, determinista) → Evaluación.
+4. App → proxy → LLM: Evaluación + Hechos → explicaciones redactadas (opcional; si falla, se muestran textos de plantilla).
+
+El LLM nunca decide clasificación ni avisos. Sin conexión, el paso 1 se sustituye por el formulario vacío y el 4 por plantillas.
+
+## Datos y almacenamiento
+
+- Todo en el dispositivo. Sin cuenta ni identificador personal.
+- Única salida de datos: el texto del Dilema y los Hechos al LLM, en tránsito, vía proxy.
+- Razonamiento Sellado: inmutable a nivel de dominio (sin operaciones de edición) y oculto en UI hasta registrar el Resultado Real. No requiere cifrado criptográfico en MVP.
+- Borrado total de datos disponible en ajustes.
+
+## Integraciones
+
+Solo Anthropic API (vía proxy). Nada más en MVP.
+
+## Autenticación y autorización
+
+Sin login. El proxy limita abuso con un token anónimo por instalación + rate limiting. Política de retención de datos del proveedor LLM a verificar (ver riesgos).
+
+## Despliegue y operación
+
+- Builds con EAS; beta por TestFlight y Google Play Internal Testing.
+- Proxy en cualquier plataforma serverless; secretos fuera del repo.
+- Operador día 1: el propio equipo/autor.
+
+## Pruebas y verificación
+
+- Unitarias del Motor (tabla de casos por heurística y por regla de Validez).
+- Máquinas de estado de Dilema, Decisión, Supuesto y Revisión.
+- Integración del ciclo completo con reloj inyectable (simular día 14 y día 30).
+- Contrato del esquema de Hechos Extraídos con respuestas LLM grabadas (sin llamar a la API en CI).
+- Casos de seguridad: señales de crisis ES/EN.
+- Al menos un recorrido E2E en dispositivo/emulador (p. ej. Maestro) en ambos idiomas.
+
+## Observabilidad
+
+- Sin telemetría de contenido.
+- Eventos anónimos opt-in durante la beta para medir criterios de éxito: `dilema_evaluado`, `decision_comprometida` (clase), `checkin_completado`, `revision_revelada`.
+- Proxy: métricas de latencia, errores y uso de tokens, sin cuerpos de petición.
+- Crash reporting con scrubbing de texto de usuario.
+
+## Restricciones
+
+- Privacidad: datos sensibles (salud, finanzas, relaciones). RGPD aplica al proxy aunque no persista.
+- No consejo médico, legal ni de inversión; detección de crisis obligatoria.
+- Coste por evaluación acotado (dos llamadas LLM como máximo por Dilema evaluado).

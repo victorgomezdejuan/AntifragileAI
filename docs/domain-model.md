@@ -1,0 +1,90 @@
+# Domain Model
+
+Vocabulario según `CONTEXT.md`. Todo el dominio vive en el dispositivo de un único usuario anónimo; no hay roles, compartición ni control de acceso más allá del propio dispositivo.
+
+## Conceptos principales
+
+| Entidad | Atributos esenciales |
+| --- | --- |
+| **Dilema** | texto, arquetipo (opcional), idioma, estado, fechas |
+| **Opción** | descripción, es_statu_quo (bool) |
+| **Hechos Extraídos** | por Opción: reversibilidad (sí/parcial/no), coste de reversión, riesgo de Ruina (bool + ámbito: salud/finanzas/reputación/relaciones/legal), L_max (texto + magnitud opcional), Upside (texto + abierto/acotado), afectados ≠ decisor (bool), consejo de terceros sin riesgo (bool), novedad vs práctica longeva, complejidad añadida vs sustracción; Supuestos candidatos; confirmado_por_usuario |
+| **Evaluación** | clase (Ventana/Canica), perfil de asimetría (convexo/lineal/cóncavo) por Opción, Señales Heurísticas[], Avisos[], explicaciones redactadas, versión del motor |
+| **Decisión** | Opción elegida, Criterio de Éxito, Confianza Inicial (0–100), Barbell (parte segura / apuesta convexa, opcional), Pre-mortem y Plan de Contención (obligatorios si Ventana), L_max, fecha de compromiso, estado de ciclo, Validez (derivada) |
+| **Supuesto** | texto, peso (Clave/Secundario), estado (Intacto/Debilitado/Roto), historial de cambios |
+| **Revisión a Ciegas** | día programado (30), fecha de registro, Resultado Real (texto), Cumplimiento (cumplido=1 / parcial=0,5 / no cumplido=0), shocks imprevistos[], revelada (bool) |
+| **Índice de Sobreconfianza** | valor derivado, n de revisiones, provisional (n < 5) |
+
+## Relaciones
+
+- Dilema 1 — 1..n Opción (siempre incluye una Opción de statu quo, que el usuario puede ocultar).
+- Dilema 1 — 0..1 Hechos Extraídos confirmados — 0..1 Evaluación vigente (re-evaluar sustituye la anterior mientras el Dilema no esté comprometido).
+- Dilema comprometido 1 — 1 Decisión.
+- Decisión 1 — 2..4 Supuestos (≥ 1 Clave).
+- Decisión 1 — 1 Revisión a Ciegas (MVP).
+- Decisión 0..1 → Dilema de Reevaluación (vínculo "reemplaza a").
+- Índice de Sobreconfianza = agregado de todas las Revisiones a Ciegas reveladas.
+
+## Motor Heurístico (reglas iniciales)
+
+Determinista, versionado y sin LLM. Entrada: Hechos Extraídos confirmados. Posición inicial; los umbrales finos se afinan en implementación.
+
+1. **Reversibilidad**: Ventana si (reversibilidad = no) o (riesgo de Ruina = sí) o (coste de reversión alto); si no, Canica. Ante duda (parcial sin dato de coste) → Ventana. Error conservador por diseño.
+2. **Asimetría**: cóncavo si L_max no acotada o riesgo de Ruina; convexo si L_max acotada y Upside abierto; lineal en otro caso. Toda Opción cóncava genera Aviso.
+3. **Barbell**: Señal si la Opción elegida es "intermedia" (L_max acotada pero no pequeña, Upside acotado); sugiere partirla en núcleo seguro + apuesta pequeña convexa (~90/10).
+4. **Via Negativa**: Señal si la Opción añade complejidad/compromisos y existe una alternativa por sustracción (o el statu quo con una eliminación); pregunta "¿qué puedes quitar primero?".
+5. **Lindy**: Señal si la Opción se apoya en una novedad sin historial frente a una práctica longeva equivalente.
+6. **Skin in the Game**: Aviso si los afectados no son el decisor, o si la Opción se basa en consejo de quien no asume consecuencias.
+
+## Estados y ciclos de vida
+
+### Dilema
+`Borrador` → `Evaluado` (tras confirmar Hechos y ejecutar el Motor) → `Comprometido` (crea la Decisión, terminal) | `Descartado` (terminal, borrable).
+Editar el texto o los Hechos de un Dilema `Evaluado` lo devuelve a `Borrador`.
+
+### Decisión (ciclo)
+`Activa` → `Pendiente de revisión` (día 30, notificación) → `Revisada` → `Archivada` (manual).
+Desde `Activa` o `Pendiente de revisión` también: `Revertida` (el usuario la deshizo; la Revisión a Ciegas sigue disponible y lo registra).
+Al comprometer, el Razonamiento Sellado queda inmutable. Solo cambian los estados de Supuestos y el ciclo.
+
+### Gate de compromiso
+- Canica: requiere Criterio de Éxito, Confianza Inicial y 2–4 Supuestos (≥1 Clave).
+- Ventana: lo anterior + Pre-mortem + Plan de Contención + L_max acotada declarada + confirmación por pulsación larga. Si el usuario no puede acotar L_max, el compromiso se bloquea con explicación (no se compromete una Ruina sin acotar).
+
+### Supuesto
+`Intacto` ⇄ `Debilitado` → `Roto`. Cambia solo vía Check-in (o edición manual desde la Decisión). Check-in periódico por notificación local (posición inicial: cada 14 días por Decisión `Activa`).
+
+### Validez (derivada, nunca editable)
+- `Stale`: algún Supuesto Clave `Roto` → Alerta de Reevaluación.
+- `Aging`: algún Supuesto `Debilitado`, o algún Secundario `Roto`.
+- `Fresh`: todos `Intacto`.
+
+### Reevaluación (desde Stale)
+El usuario elige: **mantener** (registra justificación; la Decisión sigue Stale con aviso atenuado), **revertir** (→ `Revertida`) o **reabrir** (crea un Dilema nuevo vinculado; la Decisión original sigue su ciclo hasta revisión).
+
+### Revisión a Ciegas
+`Programada` → `Disponible` (día 30) → `Registrada` (Resultado Real guardado, irreversible) → `Revelada` (se muestra el Razonamiento Sellado lado a lado y se recalcula I_s).
+No se puede revelar sin registrar. No se puede editar el Resultado Real tras revelar.
+
+### Índice de Sobreconfianza
+I_s = media(Confianza Inicial / 100) − media(Cumplimiento), sobre Revisiones reveladas. Se muestra con n y como "provisional" si n < 5. Brier score como detalle opcional.
+
+## Escenarios importantes
+
+1. **Canica rápida**: "¿Pruebo un curso online de 20 € de cerámica?" → Canica, convexa, enfoque Experimento; compromiso en < 2 minutos.
+2. **Ventana con gate**: "¿Dejo mi empleo para emprender?" → Ventana; el Motor señala Barbell (mantener ingreso + proyecto lateral) y Via Negativa (reducir gastos fijos primero); compromiso bloqueado hasta completar Pre-mortem, Contención y L_max (p. ej. "12 meses de ahorro").
+3. **Decay**: Supuesto Clave "mi pareja apoya la mudanza" pasa a Roto en un Check-in → Stale → Alerta de Reevaluación.
+4. **Revisión a ciegas**: día 30, el usuario registra "no cumplido" antes de ver que puso 85% de confianza; I_s sube.
+5. **Skin in the Game**: "¿Recomiendo a mi hermano invertir en X?" → Aviso de asimetría decisor/afectado.
+
+## Casos límite
+
+- **Señal de crisis** (autolesión, violencia, emergencia médica) en cualquier texto: se interrumpe el flujo, no se evalúa y se muestran recursos de ayuda del idioma/país; no se guarda la conversación con el LLM.
+- **Dilema sin Opciones claras**: el LLM propone Opciones; mínimo una Opción + statu quo.
+- **Sin conexión**: el usuario rellena los Hechos manualmente en el formulario estructurado; el Motor funciona offline; solo faltan las explicaciones redactadas.
+- **LLM devuelve datos inválidos**: se descartan y se pide al usuario completar el formulario; nunca se evalúa con Hechos no confirmados.
+- **Revisión tardía**: la Revisión sigue disponible indefinidamente; se registra la fecha real.
+- **Notificaciones denegadas**: el dashboard muestra Check-ins y Revisiones pendientes en la app.
+- **Borrado**: el usuario puede borrar Dilemas, Decisiones o todos sus datos; el borrado de una Decisión revelada la saca del cálculo de I_s.
+- **Cambio de idioma**: los textos del usuario se conservan en su idioma original; la UI cambia.
+- **Cambio de reloj del dispositivo**: los plazos se calculan con fechas almacenadas; manipular el reloj no altera el Razonamiento Sellado.

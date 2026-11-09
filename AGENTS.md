@@ -1,0 +1,66 @@
+# Instrucciones para agentes
+
+Este repositorio contiene **AntifragileAI**, una app móvil (React Native + Expo, iOS/Android, ES/EN) que ayuda a profesionales reflexivos a evaluar dilemas con el enfoque antifrágil de Taleb, comprometer decisiones con supuestos explícitos y revisarlas a ciegas para medir su sobreconfianza.
+
+## Leer primero
+
+- `CONTEXT.md` — lenguaje de dominio. Usa sus términos en código y UI.
+- `docs/build-brief.md` — objetivos, no-objetivos y rebanada MVP.
+- `docs/domain-model.md` — entidades, reglas del Motor Heurístico y máquinas de estado.
+- `docs/risks-and-open-questions.md` — riesgos y preguntas abiertas.
+
+Solo cuando sea relevante:
+
+- `docs/technical-discovery.md` — al tocar stack, persistencia, proxy LLM, notificaciones, i18n, pruebas u observabilidad.
+- `DESIGN.md` y `docs/design/source/stitch/` — al tocar cualquier UI. Los tokens de `DESIGN.md` son vinculantes; el contenido de los mockups es ilustrativo.
+
+## Flujo de arranque
+
+Antes de escribir código:
+
+1. Confirma el directorio con `pwd`.
+2. Lee `PROGRESS.md` (estado verificado y siguiente paso).
+3. Lee `feature_list.json` y elige la primera feature no terminada cuyas `depends_on` estén todas en `passing`, en orden de lista.
+4. Ejecuta `./init.sh`.
+5. Si la verificación base falla, arréglala antes de empezar trabajo nuevo.
+
+## Reglas de trabajo
+
+- Una feature cada vez; como mucho una en `in_progress`.
+- No marques una feature como `passing` solo porque haya código: hace falta verificación ejecutada y evidencia.
+- No salgas del alcance de la feature salvo un arreglo de soporte mínimo para un bloqueo.
+- No cambies en silencio las reglas de verificación.
+- Registra el estado en los artefactos del repo, no en resúmenes de chat.
+
+## Reglas de producto que no se negocian
+
+- El **Motor Heurístico** es determinista, TypeScript puro y testeado; el LLM solo extrae y redacta, nunca clasifica.
+- Ninguna Ventana se compromete sin Pre-mortem, Plan de Contención y L_max acotada.
+- El Razonamiento Sellado es inmutable y no se muestra hasta registrar el Resultado Real.
+- Nunca se muestran probabilidades inventadas (P(ruina), "% confianza" del sistema).
+- El contenido de los Dilemas no se persiste fuera del dispositivo; el proxy no registra cuerpos de petición.
+- Las señales de crisis interrumpen el flujo y muestran recursos de ayuda.
+- Todo texto de UI va por i18n en ES y EN.
+
+## Artefactos obligatorios
+
+- `feature_list.json` — fuente de verdad del estado de las features.
+- `PROGRESS.md` — estado verificado actual y registro breve de sesiones.
+- `init.sh` — ruta estándar de arranque y verificación.
+
+## Definición de hecho
+
+Una feature está hecha solo cuando:
+
+- el comportamiento objetivo está implementado,
+- la verificación requerida se ha ejecutado de verdad,
+- la evidencia está registrada en `feature_list.json` o `PROGRESS.md`,
+- el repo sigue arrancando con `./init.sh`,
+- la documentación relevante está actualizada si cambian comportamiento, reglas de dominio o verificación.
+
+## Fin de sesión
+
+1. Actualiza `PROGRESS.md`.
+2. Actualiza `feature_list.json`.
+3. Registra riesgos o bloqueos sin resolver.
+4. Deja el repo listo para que la siguiente sesión ejecute `./init.sh` sin más.
