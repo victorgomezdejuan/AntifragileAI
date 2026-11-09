@@ -7,3 +7,12 @@ web-build/
 .env.*
 !.env.example
 .DS_Store
+
+# Expo / React Native
+expo-env.d.ts
+.metro-health-check*
+*.tsbuildinfo
+coverage/
+/ios
+/android
+.kotlin/

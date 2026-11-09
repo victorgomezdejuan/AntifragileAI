@@ -8,6 +8,8 @@ Este repositorio contiene **AntifragileAI**, una app móvil (React Native + Expo
 - `docs/build-brief.md` — objetivos, no-objetivos y rebanada MVP.
 - `docs/domain-model.md` — entidades, reglas del Motor Heurístico y máquinas de estado.
 - `docs/risks-and-open-questions.md` — riesgos y preguntas abiertas.
+- `ARCHITECTURE.md` — estructura del código (`app/` rutas, `src/` código) y reloj inyectable.
+- `CONSTRAINTS.md` — reglas operativas MUST/MUST NOT.
 
 Solo cuando sea relevante:
 
@@ -20,8 +22,8 @@ Antes de escribir código:
 
 1. Confirma el directorio con `pwd`.
 2. Lee `PROGRESS.md` (estado verificado y siguiente paso).
-3. Lee `feature_list.json` y elige la primera feature no terminada cuyas `depends_on` estén todas en `passing`, en orden de lista.
-4. Ejecuta `./init.sh`.
+3. Lee `feature_list.json` y elige la primera feature no terminada cuyas `depends_on` estén todas en `accepted` (validadas de forma independiente), en orden de lista.
+4. Ejecuta `./init.sh` (instala con `npm ci` si falta `node_modules/` y ejecuta el gate `npm run typecheck`, `npm run lint`, `npm test`). Para abrir la app: `npx expo start` (manual, no lo hace `init.sh`).
 5. Si la verificación base falla, arréglala antes de empezar trabajo nuevo.
 
 ## Reglas de trabajo

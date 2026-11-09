@@ -5,13 +5,21 @@
     "title": "La app Expo arranca con navegación de cuatro pestañas",
     "user_visible_behavior": "Al abrir la app en iOS o Android se ven las pestañas Intake, Activas, Revisión y Calibración con pantallas vacías; existe un gate de verificación (typecheck, lint, test) que pasa.",
     "depends_on": [],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "npm run typecheck && npm run lint && npm test pasa en limpio",
       "npx expo start abre la app en emulador y se navega entre las 4 pestañas",
       "init.sh actualizado a la variante bootstrapped y ./init.sh pasa"
     ],
-    "evidence": [],
+    "evidence": [
+      "2026-11-09 Expo SDK 58.0.23 (react-native 0.88.1, react 19.3.0, expo-router 58.0.30, TypeScript 6.0.3), scaffold create-expo-app --template tabs fuera del repo",
+      "rm -rf node_modules && ./init.sh: npm ci (1296 paquetes) + typecheck 0 errores + lint 0 problemas (--max-warnings=0) + jest 2 suites / 11 tests passed; exit 0, no deja procesos vivos",
+      "Pruebas negativas de ./init.sh: error de tipos -> exit 2; warning de ESLint -> exit 1; test fallido -> exit 1",
+      "npx expo-doctor: 20/20 checks passed",
+      "Emulador Android Medium_Phone_API_36.1 + Expo Go 58.0.5 via npx expo start: Android Bundled (1263 modules); barra con Intake, Activas, Revisión, Calibración en ese orden, Intake seleccionada por defecto; al pulsar cada pestaña uiautomator muestra la pestaña selected=true y header/pantalla con su título",
+      "Tests: src/__tests__/navigation.test.tsx (renderRouter sobre ./app, orden, selección por defecto, navegación por pulsación) y src/lib/__tests__/clock.test.ts",
+      "2026-11-09 validator (independiente): accept. ./init.sh limpio exit 0 (2 suites / 11 tests), prueba negativa de tipos exit 2, expo-doctor 20/20, expo export android OK; evidencia de emulador del implementer revisada, no re-ejecutada."
+    ],
     "notes": "Stack en docs/technical-discovery.md: Expo + TypeScript + Expo Router. Configurar Jest (o equivalente) y un reloj inyectable desde el inicio."
   },
   {
@@ -19,7 +27,9 @@
     "area": "design",
     "title": "La UI usa el tema oscuro de DESIGN.md",
     "user_visible_behavior": "Fondos, superficies, colores semánticos, radios y tipografías Inter y JetBrains Mono coinciden con los tokens de DESIGN.md en todas las pestañas.",
-    "depends_on": ["bootstrap-expo-app"],
+    "depends_on": [
+      "bootstrap-expo-app"
+    ],
     "status": "not_started",
     "verification": [
       "Test unitario que compara el módulo de tema con los tokens del front matter de DESIGN.md",
@@ -33,7 +43,9 @@
     "area": "platform",
     "title": "La interfaz cambia entre español e inglés",
     "user_visible_behavior": "El usuario elige ES o EN en ajustes y todos los textos de la UI cambian sin reiniciar; por defecto se usa el idioma del sistema.",
-    "depends_on": ["bootstrap-expo-app"],
+    "depends_on": [
+      "bootstrap-expo-app"
+    ],
     "status": "not_started",
     "verification": [
       "Test que verifica que los catálogos ES y EN tienen las mismas claves",
@@ -47,7 +59,9 @@
     "area": "persistence",
     "title": "Las entidades de dominio se persisten en SQLite local con migraciones",
     "user_visible_behavior": "Los datos creados en la app sobreviven a cerrar y reabrir; el esquema se crea y migra automáticamente al arrancar.",
-    "depends_on": ["bootstrap-expo-app"],
+    "depends_on": [
+      "bootstrap-expo-app"
+    ],
     "status": "not_started",
     "verification": [
       "Tests de repositorio: crear, leer y borrar Dilema, Opción, Decisión, Supuesto y Revisión",
@@ -61,7 +75,11 @@
     "area": "onboarding",
     "title": "El primer arranque muestra onboarding con disclaimer",
     "user_visible_behavior": "En el primer arranque el usuario ve qué hace y qué no hace la app (sin consejo médico, legal ni de inversión), cómo se tratan sus datos, y debe aceptar para continuar; no vuelve a aparecer.",
-    "depends_on": ["design-theme-tokens", "i18n-es-en", "local-db-schema"],
+    "depends_on": [
+      "design-theme-tokens",
+      "i18n-es-en",
+      "local-db-schema"
+    ],
     "status": "not_started",
     "verification": [
       "Test de componente: el onboarding se muestra solo si no hay aceptación guardada",
@@ -75,7 +93,9 @@
     "area": "engine",
     "title": "El Motor clasifica un Dilema como Ventana o Canica",
     "user_visible_behavior": "Dados unos Hechos Extraídos confirmados, el Motor devuelve Ventana si es irreversible, hay riesgo de Ruina o el coste de reversión es alto (y ante duda), y Canica en otro caso.",
-    "depends_on": ["bootstrap-expo-app"],
+    "depends_on": [
+      "bootstrap-expo-app"
+    ],
     "status": "not_started",
     "verification": [
       "Tabla de tests unitarios con todos los casos de la regla 1 de docs/domain-model.md, incluido el caso de duda → Ventana"
@@ -88,7 +108,9 @@
     "area": "engine",
     "title": "El Motor calcula el Perfil de Asimetría de cada Opción",
     "user_visible_behavior": "Cada Opción recibe perfil convexo, lineal o cóncavo según L_max y Upside; las cóncavas generan un Aviso.",
-    "depends_on": ["engine-reversibility-rule"],
+    "depends_on": [
+      "engine-reversibility-rule"
+    ],
     "status": "not_started",
     "verification": [
       "Tests unitarios de la regla 2 de docs/domain-model.md"
@@ -101,7 +123,9 @@
     "area": "engine",
     "title": "El Motor emite la Señal Barbell en opciones intermedias",
     "user_visible_behavior": "Si la Opción es de riesgo intermedio con Upside acotado, la Evaluación incluye la Señal Barbell sugiriendo separar núcleo seguro y apuesta convexa (~90/10).",
-    "depends_on": ["engine-asymmetry-profile"],
+    "depends_on": [
+      "engine-asymmetry-profile"
+    ],
     "status": "not_started",
     "verification": [
       "Tests unitarios de la regla 3 de docs/domain-model.md, positivos y negativos"
@@ -114,7 +138,9 @@
     "area": "engine",
     "title": "El Motor emite la Señal Via Negativa",
     "user_visible_behavior": "Si la Opción añade complejidad y existe una alternativa por sustracción, la Evaluación incluye la Señal Via Negativa.",
-    "depends_on": ["engine-reversibility-rule"],
+    "depends_on": [
+      "engine-reversibility-rule"
+    ],
     "status": "not_started",
     "verification": [
       "Tests unitarios de la regla 4 de docs/domain-model.md"
@@ -127,7 +153,9 @@
     "area": "engine",
     "title": "El Motor emite la Señal Lindy",
     "user_visible_behavior": "Si la Opción se apoya en una novedad sin historial frente a una práctica longeva equivalente, la Evaluación incluye la Señal Lindy.",
-    "depends_on": ["engine-reversibility-rule"],
+    "depends_on": [
+      "engine-reversibility-rule"
+    ],
     "status": "not_started",
     "verification": [
       "Tests unitarios de la regla 5 de docs/domain-model.md"
@@ -140,7 +168,9 @@
     "area": "engine",
     "title": "El Motor avisa de asimetría de Skin in the Game",
     "user_visible_behavior": "Si los afectados no son el decisor o la Opción se basa en consejo de quien no asume riesgo, la Evaluación incluye un Aviso de Skin in the Game.",
-    "depends_on": ["engine-reversibility-rule"],
+    "depends_on": [
+      "engine-reversibility-rule"
+    ],
     "status": "not_started",
     "verification": [
       "Tests unitarios de la regla 6 de docs/domain-model.md"
@@ -153,7 +183,11 @@
     "area": "intake",
     "title": "El usuario plantea un Dilema y se guarda como Borrador",
     "user_visible_behavior": "En la pestaña Intake el usuario escribe un Dilema (con plantillas de arquetipo opcionales), añade Opciones y la Opción 'no actuar' aparece siempre; el Borrador persiste al reabrir la app.",
-    "depends_on": ["design-theme-tokens", "i18n-es-en", "local-db-schema"],
+    "depends_on": [
+      "design-theme-tokens",
+      "i18n-es-en",
+      "local-db-schema"
+    ],
     "status": "not_started",
     "verification": [
       "Test de componente: crear Dilema con 2 Opciones + statu quo y recuperarlo tras recargar",
@@ -167,7 +201,10 @@
     "area": "intake",
     "title": "El usuario rellena y confirma los Hechos Extraídos en un formulario",
     "user_visible_behavior": "Desde un Dilema en Borrador el usuario completa el formulario estructurado de Hechos por Opción y lo confirma; funciona sin conexión.",
-    "depends_on": ["dilemma-draft-capture", "engine-reversibility-rule"],
+    "depends_on": [
+      "dilemma-draft-capture",
+      "engine-reversibility-rule"
+    ],
     "status": "not_started",
     "verification": [
       "Test de componente: no se puede confirmar con campos obligatorios vacíos",
@@ -181,7 +218,14 @@
     "area": "intake",
     "title": "El usuario ve la Evaluación de su Dilema",
     "user_visible_behavior": "Al confirmar los Hechos, el Dilema pasa a Evaluado y se muestran clase Ventana/Canica, perfil de asimetría por Opción, Señales Heurísticas y Avisos con explicaciones de plantilla en el idioma activo.",
-    "depends_on": ["facts-manual-form", "engine-asymmetry-profile", "engine-barbell-signal", "engine-via-negativa-signal", "engine-lindy-signal", "engine-skin-in-the-game-warning"],
+    "depends_on": [
+      "facts-manual-form",
+      "engine-asymmetry-profile",
+      "engine-barbell-signal",
+      "engine-via-negativa-signal",
+      "engine-lindy-signal",
+      "engine-skin-in-the-game-warning"
+    ],
     "status": "not_started",
     "verification": [
       "Test de integración: Hechos de una Ventana producen pantalla con clase Ventana y Aviso cóncavo",
@@ -195,7 +239,9 @@
     "area": "intake",
     "title": "El usuario descarta o borra un Dilema",
     "user_visible_behavior": "Un Dilema en Borrador o Evaluado puede descartarse y después borrarse; desaparece de Intake.",
-    "depends_on": ["dilemma-draft-capture"],
+    "depends_on": [
+      "dilemma-draft-capture"
+    ],
     "status": "not_started",
     "verification": [
       "Test de máquina de estados: Borrador/Evaluado → Descartado; Comprometido no puede descartarse"
@@ -208,7 +254,9 @@
     "area": "llm",
     "title": "El proxy devuelve Hechos Extraídos validados desde el texto de un Dilema",
     "user_visible_behavior": "Una llamada al proxy con texto e idioma devuelve Opciones, Hechos, Supuestos candidatos y flag de crisis validados contra esquema, sin registrar el contenido.",
-    "depends_on": ["engine-reversibility-rule"],
+    "depends_on": [
+      "engine-reversibility-rule"
+    ],
     "status": "not_started",
     "verification": [
       "Tests de contrato con respuestas LLM grabadas (sin llamar a la API en CI)",
@@ -223,7 +271,10 @@
     "area": "intake",
     "title": "La app prerrellena el formulario de Hechos con la extracción del LLM",
     "user_visible_behavior": "Al pedir análisis, el formulario de Hechos y las Opciones aparecen prerrellenados para que el usuario los confirme o corrija; si falla la red o el esquema, se abre el formulario vacío con un aviso.",
-    "depends_on": ["facts-manual-form", "llm-proxy-extraction"],
+    "depends_on": [
+      "facts-manual-form",
+      "llm-proxy-extraction"
+    ],
     "status": "not_started",
     "verification": [
       "Test con proxy simulado: éxito prerrellena, error abre formulario vacío",
@@ -237,7 +288,9 @@
     "area": "safety",
     "title": "Las señales de crisis interrumpen el flujo y muestran ayuda",
     "user_visible_behavior": "Si el texto de un Dilema contiene señales de crisis (por flag del LLM o por patrones locales ES/EN), no se evalúa y se muestra una pantalla calmada con recursos de ayuda del idioma/país.",
-    "depends_on": ["llm-facts-prefill"],
+    "depends_on": [
+      "llm-facts-prefill"
+    ],
     "status": "not_started",
     "verification": [
       "Batería de tests de seguridad ES/EN con frases de crisis y falsos positivos comunes",
@@ -251,7 +304,10 @@
     "area": "llm",
     "title": "La Evaluación muestra explicaciones redactadas por el LLM",
     "user_visible_behavior": "Las Señales y Avisos se explican en lenguaje llano adaptado al Dilema; si el LLM falla, se muestran las explicaciones de plantilla.",
-    "depends_on": ["evaluation-screen", "llm-proxy-extraction"],
+    "depends_on": [
+      "evaluation-screen",
+      "llm-proxy-extraction"
+    ],
     "status": "not_started",
     "verification": [
       "Test con respuestas grabadas y test de fallback a plantilla",
@@ -265,7 +321,9 @@
     "area": "decision",
     "title": "El usuario compromete una Canica como Decisión",
     "user_visible_behavior": "Desde un Dilema Evaluado como Canica, el usuario elige una Opción, define Criterio de Éxito, Confianza Inicial (0–100) y 2–4 Supuestos (≥1 Clave); se crea una Decisión Activa con Razonamiento Sellado y el Dilema pasa a Comprometido.",
-    "depends_on": ["evaluation-screen"],
+    "depends_on": [
+      "evaluation-screen"
+    ],
     "status": "not_started",
     "verification": [
       "Tests del gate: rechaza 1 o 5 Supuestos, ninguno Clave o sin Criterio",
@@ -279,7 +337,9 @@
     "area": "decision",
     "title": "Una Ventana exige Pre-mortem, Contención y L_max antes de comprometerse",
     "user_visible_behavior": "Para comprometer una Ventana el usuario debe completar Pre-mortem, Plan de Contención y L_max acotada y confirmar con pulsación larga (o diálogo accesible); sin L_max acotada el compromiso queda bloqueado con explicación.",
-    "depends_on": ["commit-canica-decision"],
+    "depends_on": [
+      "commit-canica-decision"
+    ],
     "status": "not_started",
     "verification": [
       "Tests del gate: cada campo ausente bloquea el compromiso",
@@ -293,7 +353,9 @@
     "area": "decision",
     "title": "El usuario estructura su Decisión como Barbell",
     "user_visible_behavior": "Al comprometer, si hubo Señal Barbell, el usuario puede describir la parte segura y la apuesta convexa; la Decisión muestra la barra 90/10.",
-    "depends_on": ["commit-canica-decision"],
+    "depends_on": [
+      "commit-canica-decision"
+    ],
     "status": "not_started",
     "verification": [
       "Test de componente: la sección aparece solo con Señal Barbell y es opcional"
@@ -306,7 +368,9 @@
     "area": "tracking",
     "title": "La pestaña Activas lista las Decisiones con clase y Validez",
     "user_visible_behavior": "El usuario ve sus Decisiones Activas con banda de color por clase, chip Fresh/Aging/Stale, filtros por Validez y estado vacío.",
-    "depends_on": ["commit-canica-decision"],
+    "depends_on": [
+      "commit-canica-decision"
+    ],
     "status": "not_started",
     "verification": [
       "Test de componente con Decisiones en los tres estados de Validez",
@@ -320,7 +384,9 @@
     "area": "tracking",
     "title": "El usuario actualiza sus Supuestos y la Validez se recalcula",
     "user_visible_behavior": "En un Check-in el usuario marca cada Supuesto como Intacto, Debilitado o Roto; la Decisión pasa a Fresh, Aging o Stale según las reglas y se guarda el historial.",
-    "depends_on": ["active-decisions-list"],
+    "depends_on": [
+      "active-decisions-list"
+    ],
     "status": "not_started",
     "verification": [
       "Tabla de tests de la regla de Validez (docs/domain-model.md)",
@@ -334,7 +400,9 @@
     "area": "tracking",
     "title": "La app recuerda el Check-in cada 14 días por notificación local",
     "user_visible_behavior": "Cada Decisión Activa programa una notificación local de Check-in cada 14 días que abre su Check-in; si las notificaciones están denegadas, Activas muestra los Check-ins pendientes.",
-    "depends_on": ["assumption-checkin"],
+    "depends_on": [
+      "assumption-checkin"
+    ],
     "status": "not_started",
     "verification": [
       "Test con reloj simulado: la notificación se programa y reprograma",
@@ -348,7 +416,9 @@
     "area": "tracking",
     "title": "Una Decisión Stale ofrece mantener, revertir o reabrir",
     "user_visible_behavior": "Al pasar a Stale aparece la Alerta de Reevaluación; el usuario mantiene (con justificación), revierte (→ Revertida) o reabre (crea un Dilema vinculado).",
-    "depends_on": ["assumption-checkin"],
+    "depends_on": [
+      "assumption-checkin"
+    ],
     "status": "not_started",
     "verification": [
       "Tests de las tres transiciones y del vínculo 'reemplaza a'"
@@ -361,7 +431,9 @@
     "area": "review",
     "title": "Al día 30 el usuario registra el Resultado Real sin ver su razonamiento",
     "user_visible_behavior": "A partir del día 30 la Decisión pasa a Pendiente de revisión; el usuario registra Resultado Real, Cumplimiento y shocks imprevistos mientras el Razonamiento Sellado permanece oculto.",
-    "depends_on": ["commit-canica-decision"],
+    "depends_on": [
+      "commit-canica-decision"
+    ],
     "status": "not_started",
     "verification": [
       "Test con reloj simulado: no disponible el día 29, disponible el día 30",
@@ -375,7 +447,9 @@
     "area": "review",
     "title": "Tras registrar, el usuario ve su razonamiento original lado a lado",
     "user_visible_behavior": "Tras registrar el Resultado Real, el usuario revela y compara Confianza Inicial, Pre-mortem y Evaluación con lo ocurrido; el Resultado Real ya no puede editarse.",
-    "depends_on": ["blind-review-record"],
+    "depends_on": [
+      "blind-review-record"
+    ],
     "status": "not_started",
     "verification": [
       "Tests de máquina de estados: Registrada → Revelada; no se revela sin registrar; no se edita tras revelar"
@@ -388,7 +462,9 @@
     "area": "review",
     "title": "La app avisa al día 30 de la Revisión a Ciegas",
     "user_visible_behavior": "Al comprometer una Decisión se programa una notificación local para el día 30 que abre su Revisión.",
-    "depends_on": ["blind-review-record"],
+    "depends_on": [
+      "blind-review-record"
+    ],
     "status": "not_started",
     "verification": [
       "Test con reloj simulado de la programación de la notificación"
@@ -401,7 +477,9 @@
     "area": "calibration",
     "title": "La pestaña Calibración muestra el Índice de Sobreconfianza",
     "user_visible_behavior": "El usuario ve su I_s acumulado (confianza media − cumplimiento medio), el número de revisiones y la etiqueta 'provisional' si n < 5; con 0 revisiones ve un estado vacío.",
-    "depends_on": ["blind-review-reveal"],
+    "depends_on": [
+      "blind-review-reveal"
+    ],
     "status": "not_started",
     "verification": [
       "Tests unitarios del cálculo de I_s con cumplido=1, parcial=0,5, no cumplido=0",
@@ -415,7 +493,10 @@
     "area": "privacy",
     "title": "El usuario borra todos sus datos desde ajustes",
     "user_visible_behavior": "En ajustes el usuario puede borrar todos sus datos tras confirmación explícita; la app vuelve al estado de primer arranque y se cancelan las notificaciones.",
-    "depends_on": ["local-db-schema", "onboarding-disclaimer"],
+    "depends_on": [
+      "local-db-schema",
+      "onboarding-disclaimer"
+    ],
     "status": "not_started",
     "verification": [
       "Test: tras borrar, la base está vacía y no quedan notificaciones programadas"
@@ -428,7 +509,10 @@
     "area": "observability",
     "title": "Durante la beta se registran eventos anónimos con consentimiento",
     "user_visible_behavior": "Si el usuario lo acepta, la app envía eventos anónimos (dilema_evaluado, decision_comprometida, checkin_completado, revision_revelada) sin ningún texto del usuario.",
-    "depends_on": ["blind-review-reveal", "checkin-reminders"],
+    "depends_on": [
+      "blind-review-reveal",
+      "checkin-reminders"
+    ],
     "status": "not_started",
     "verification": [
       "Test: sin consentimiento no se envía nada",
@@ -442,7 +526,11 @@
     "area": "verification",
     "title": "Un test de integración recorre el ciclo completo con reloj simulado",
     "user_visible_behavior": "Un test automatizado ejecuta Dilema → Evaluación → compromiso de Ventana → Check-in a Stale → Revisión a Ciegas día 30 → I_s, en ES y EN.",
-    "depends_on": ["commit-ventana-gate", "stale-reevaluation", "overconfidence-index"],
+    "depends_on": [
+      "commit-ventana-gate",
+      "stale-reevaluation",
+      "overconfidence-index"
+    ],
     "status": "not_started",
     "verification": [
       "El test pasa dentro del gate estándar de ./init.sh",
