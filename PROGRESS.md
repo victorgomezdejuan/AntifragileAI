@@ -5,10 +5,10 @@
 - Raíz del repositorio: `C:\Training\DevExpert\AntifragileAI`
 - Ruta estándar de arranque: `./init.sh`
 - Ruta estándar de verificación: `./init.sh` (= `npm ci` si falta `node_modules/` + `npm run typecheck && npm run lint && npm test`). Arranque manual de la app: `npx expo start`.
-- Feature en curso: ninguna. `bootstrap-expo-app` y `design-theme-tokens` están `accepted`.
-- Siguiente feature lista: `i18n-es-en` (dependencias aceptadas; le falta spec).
+- Feature en curso: ninguna. `bootstrap-expo-app`, `design-theme-tokens` e `i18n-es-en` están `accepted`.
+- Siguiente feature lista: `local-db-schema`.
 - Bloqueo actual: ninguno
-- Última verificación: 2026-11-20 — `./init.sh` exit 0: typecheck, lint y 5 suites / 38 tests en verde; app abierta en emulador Android con Expo Go con el tema oscuro (capturas en `docs/evidence/design-theme-tokens/`).
+- Última verificación: 2026-11-20 — `./init.sh` exit 0: typecheck, lint y 10 suites / 90 tests en verde; app en emulador Android con Expo Go cambiando ES/EN sin recargar (capturas en `docs/evidence/i18n-es-en/`).
 
 ## Registro de sesiones
 
@@ -47,3 +47,15 @@
 - Resuelto: el tema claro por defecto de React Navigation (riesgo de la sesión 002).
 - Siguiente paso: validación independiente de `design-theme-tokens`.
 - Validación independiente de `design-theme-tokens` (2026-11-20): **accept**. El validador re-ejecutó `./init.sh` (exit 0, 38 tests) y las dos negativas. No bloqueante: `expo-doctor` 19/20 por deriva de parches de paquetes Expo preexistentes (tarea de mantenimiento `npx expo install --check`); destello blanco solo verificable en build nativa; `@types/node` podría fijarse a `^22`.
+
+### Sesión 004
+
+- Fecha: 2026-11-20
+- Objetivo: implementar `i18n-es-en` (spec `docs/specs/i18n-es-en.md`).
+- Completado: `src/i18n/` (catálogos `locales/es.ts` fuente y `locales/en.ts` tipado `Catalog`; `language.ts` puro con fallback `en`; `preferenceStorage.ts` en AsyncStorage con clave `antifragile.languagePreference`; `index.ts` con instancia i18next síncrona y store de preferencia con `useSyncExternalStore`; `i18next.d.ts` con claves tipadas). Pantalla `app/ajustes.tsx` con `LanguageSelector` (radios accesibles con indicador relleno) abierta desde `SettingsHeaderButton` en el header de las pestañas; `headerOptions.ts` compartido. Pestañas, placeholders y layouts migrados a `t()`; `placeholderCopy.ts` eliminado. Splash retenido hasta cargar fuentes y preferencia. `jest.setup.ts` con mocks de AsyncStorage y `expo-localization`. Guarda `no-hardcoded-ui-strings.test.ts`. Docs: `ARCHITECTURE.md`, `CONSTRAINTS.md` (3 reglas i18n/AsyncStorage), `docs/risks-and-open-questions.md` (sección Decided).
+- Verificación ejecutada: `./init.sh` exit 0 (10 suites / 90 tests). 4 negativas de la spec fallan como se espera y se revierten. `npx expo-doctor` 19/20 (fallo preexistente). Emulador Android + Expo Go: ES por defecto, cambio a EN sin recarga, persistencia tras force-stop, vuelta a sistema, en-US -> EN, fr-FR -> EN; font_scale 1.3 observado.
+- Evidencia: `feature_list.json` -> `i18n-es-en.evidence`; capturas en `docs/evidence/i18n-es-en/`.
+- Decisiones: instancia propia con `createInstance()` (el default import de i18next disparaba `import/no-named-as-default-member` con `--max-warnings=0`); en `jest.setup.ts` `jest.requireActual` en lugar de `require` (regla `no-require-imports`); la preferencia se lee en `RootLayout` y re-evalúa `getLocales()` en cada arranque; idioma de prueba en el emulador fijado por app con `cmd locale set-app-locales host.exp.exponent` (restaurado a vacío al terminar).
+- Riesgos sin resolver: "Calibración"/"Calibration" truncados a "Calibra…" con font_scale 1.3 (pendiente de iconos/diseño); las rutas tipadas viven en `.expo/types` (ignorado) y solo se regeneran con `npx expo start` (sin ese fichero tsc acepta cualquier ruta); la guarda de literales es heurística por línea (no ve texto JSX multilínea ni props con otros nombres); etiquetas accesibles de pestaña ("…, tab, 1 of 4") las genera React Navigation en inglés; `delete-all-data` debe borrar `antifragile.languagePreference`; `expo-doctor` 19/20 por deriva de parches preexistente; iOS no verificado. Durante la sesión un `adb reboot` dejó el emulador offline y hubo que hacer arranque en frío (sin impacto en el repo).
+- Siguiente paso: validación independiente de `i18n-es-en`.
+- Validación independiente de `i18n-es-en` (2026-11-20): **accept**. El validador re-ejecutó `./init.sh` (exit 0, 90 tests) y las 4 negativas de la spec (revertidas, diff idéntico antes/después); confirmó `PlaceholderScreen.tsx` limpio, la clave `antifragile.languagePreference` y las 7 capturas. No bloqueante: los riesgos ya listados arriba.

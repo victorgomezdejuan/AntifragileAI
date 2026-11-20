@@ -1,8 +1,11 @@
 import { useFonts } from 'expo-font';
 import { SplashScreen, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
+import { restoreLanguagePreference } from '@/i18n';
+import { headerOptions } from '@/navigation/headerOptions';
 import { colors, fontMap, navigationTheme } from '@/theme';
 
 export {
@@ -14,12 +17,20 @@ export const unstable_settings = {
   anchor: '(tabs)',
 };
 
-// Mantener el splash hasta que las fuentes carguen (o fallen).
+// Mantener el splash hasta que las fuentes y la preferencia de idioma carguen (o fallen).
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
+  const { t } = useTranslation();
   const [fontsLoaded, fontError] = useFonts(fontMap);
-  const ready = fontsLoaded || fontError != null;
+  const fontsReady = fontsLoaded || fontError != null;
+  const [prefsLoaded, setPrefsLoaded] = useState(false);
+  const ready = fontsReady && prefsLoaded;
+
+  useEffect(() => {
+    // `restoreLanguagePreference` nunca lanza: si falla la lectura sigue el idioma del sistema.
+    restoreLanguagePreference().finally(() => setPrefsLoaded(true));
+  }, []);
 
   useEffect(() => {
     if (ready) {
@@ -35,8 +46,9 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={navigationTheme}>
       <StatusBar style="light" />
-      <Stack screenOptions={{ contentStyle: { backgroundColor: colors.background } }}>
+      <Stack screenOptions={{ ...headerOptions, contentStyle: { backgroundColor: colors.background } }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="ajustes" options={{ title: t('settings.title') }} />
       </Stack>
     </ThemeProvider>
   );

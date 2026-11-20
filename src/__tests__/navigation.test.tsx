@@ -1,33 +1,67 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getLocales } from 'expo-localization';
 import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 import { StyleSheet } from 'react-native';
 
-import { PLACEHOLDER_COPY } from '@/navigation/placeholderCopy';
-import { TAB_ORDER, TAB_TITLES } from '@/navigation/tabs';
+import { i18n } from '@/i18n';
+import { TAB_ORDER, TAB_TITLE_KEYS } from '@/navigation/tabs';
 import { colors } from '@/theme';
 
 // Los botones de la barra inferior exponen la etiqueta accesible "<Título>, tab, N of 4".
 const tabButton = (title: string) => screen.getByRole('button', { name: new RegExp(`^${title}, tab,`) });
 
+// Locales del sistema simulados (solo los campos que usa la resolución de idioma).
+const systemLocales = (...tags: string[]) =>
+  tags.map((languageTag) => ({ languageTag, languageCode: languageTag.split('-')[0] })) as unknown as ReturnType<typeof getLocales>;
+
+const ES_TITLES = ['Intake', 'Activas', 'Revisión', 'Calibración'];
+const EN_TITLES = ['Intake', 'Active', 'Review', 'Calibration'];
+
+beforeEach(async () => {
+  await AsyncStorage.clear();
+  jest.mocked(getLocales).mockReturnValue(systemLocales('es-ES'));
+  await i18n.changeLanguage('es');
+});
+
 describe('navegación de pestañas', () => {
   it('define las cuatro pestañas en el orden de DESIGN.md', () => {
-    expect(TAB_ORDER.map((route) => TAB_TITLES[route])).toEqual([
-      'Intake',
-      'Activas',
-      'Revisión',
-      'Calibración',
-    ]);
+    expect(TAB_ORDER.map((route) => i18n.t(TAB_TITLE_KEYS[route]))).toEqual(ES_TITLES);
   });
 
-  it('muestra las cuatro pestañas en orden con Intake seleccionada por defecto', async () => {
+  it('muestra las cuatro pestañas en orden con Intake seleccionada por defecto (sistema es-ES)', async () => {
     await renderRouter('./app', { initialUrl: '/' });
 
-    ['Intake', 'Activas', 'Revisión', 'Calibración'].forEach((title, i) => {
+    ES_TITLES.forEach((title, i) => {
       expect(screen.getByRole('button', { name: `${title}, tab, ${i + 1} of 4` })).toBeTruthy();
     });
 
     expect(screen).toHavePathname('/');
     expect(tabButton('Intake')).toBeSelected();
     expect(screen.getByRole('header', { name: 'Intake' })).toBeTruthy();
+    expect(screen.getByText('PRÓXIMAMENTE')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Plantear un Dilema' })).toBeTruthy();
+  });
+
+  it('con el sistema en en-US la UI arranca en inglés', async () => {
+    jest.mocked(getLocales).mockReturnValue(systemLocales('en-US'));
+    await renderRouter('./app', { initialUrl: '/' });
+
+    EN_TITLES.forEach((title, i) => {
+      expect(screen.getByRole('button', { name: `${title}, tab, ${i + 1} of 4` })).toBeTruthy();
+    });
+    expect(screen.getByText('COMING SOON')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Raise a Dilemma' })).toBeTruthy();
+  });
+
+  it.each([
+    [['fr-FR'], 'COMING SOON'],
+    [[], 'COMING SOON'],
+    [['ca-ES', 'es-ES'], 'PRÓXIMAMENTE'],
+    [['de-DE', 'en-GB', 'es-ES'], 'COMING SOON'],
+  ])('sistema %j -> chip "%s"', async (tags, chip) => {
+    jest.mocked(getLocales).mockReturnValue(systemLocales(...tags));
+    await renderRouter('./app', { initialUrl: '/' });
+    expect(screen.getByText(chip)).toBeTruthy();
   });
 
   it('aplica el tema oscuro: Intake muestra tarjeta, chip y botón primario sobre el fondo del tema', async () => {
@@ -37,16 +71,16 @@ describe('navegación de pestañas', () => {
       backgroundColor: colors.background,
     });
     expect(screen.getByTestId('placeholder-card')).toBeTruthy();
-    expect(screen.getByText(PLACEHOLDER_COPY.comingSoon)).toBeTruthy();
-    expect(screen.getByRole('button', { name: PLACEHOLDER_COPY.intakePrimaryAction })).toBeTruthy();
+    expect(screen.getByText('PRÓXIMAMENTE')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Plantear un Dilema' })).toBeTruthy();
   });
 
   it('las demás pestañas muestran tarjeta y chip sin botón primario', async () => {
     await renderRouter('./app', { initialUrl: '/activas' });
 
     expect(screen.getByRole('header', { name: 'Activas' })).toBeTruthy();
-    expect(screen.getByText(PLACEHOLDER_COPY.comingSoon)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: PLACEHOLDER_COPY.intakePrimaryAction })).toBeNull();
+    expect(screen.getByText('PRÓXIMAMENTE')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Plantear un Dilema' })).toBeNull();
   });
 
   it.each([
@@ -64,3 +98,4 @@ describe('navegación de pestañas', () => {
     expect(screen.getByRole('header', { name: title })).toBeTruthy();
   });
 });
+

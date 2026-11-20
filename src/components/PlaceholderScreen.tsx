@@ -1,7 +1,7 @@
+import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Card, Chip, PrimaryButton } from '@/components/ui';
-import { PLACEHOLDER_COPY } from '@/navigation/placeholderCopy';
 import { colors, spacing, typography } from '@/theme';
 
 type Props = {
@@ -12,14 +12,15 @@ type Props = {
 
 /** Pantalla de marcador de posición: tarjeta con título, prosa, chip "próximamente" y acción opcional. */
 export function PlaceholderScreen({ title, primaryAction }: Props) {
+  const { t } = useTranslation();
   return (
     <View style={styles.container} testID="placeholder-screen">
       <Card testID="placeholder-card" style={styles.card}>
         <Text style={styles.title} accessibilityRole="header">
           {title}
         </Text>
-        <Text style={styles.body}>{PLACEHOLDER_COPY.body}</Text>
-        <Chip label={PLACEHOLDER_COPY.comingSoon} tone="neutral" testID="placeholder-chip" />
+        <Text style={styles.body}>{t('placeholder.body')}</Text>
+        <Chip label={t('placeholder.comingSoon')} tone="neutral" testID="placeholder-chip" />
         {primaryAction ? (
           <PrimaryButton
             label={primaryAction.label}

@@ -1,15 +1,17 @@
+import { useTranslation } from 'react-i18next';
+
 import { PlaceholderScreen } from '@/components/PlaceholderScreen';
-import { PLACEHOLDER_COPY } from '@/navigation/placeholderCopy';
-import { TAB_TITLES } from '@/navigation/tabs';
+import { TAB_TITLE_KEYS } from '@/navigation/tabs';
 
 // TODO(dilemma-draft-capture): abrir la captura del Dilema.
 const startDilemma = () => {};
 
 export default function IntakeScreen() {
+  const { t } = useTranslation();
   return (
     <PlaceholderScreen
-      title={TAB_TITLES.index}
-      primaryAction={{ label: PLACEHOLDER_COPY.intakePrimaryAction, onPress: startDilemma }}
+      title={t(TAB_TITLE_KEYS.index)}
+      primaryAction={{ label: t('placeholder.intakePrimaryAction'), onPress: startDilemma }}
     />
   );
 }

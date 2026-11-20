@@ -14,6 +14,11 @@ Ninguna. El descubrimiento basta para derivar el harness y las primeras features
 - **Exportación local** (JSON) como mitigación de pérdida de datos: decidir si entra en MVP.
 - **Herramienta E2E**: Maestro u otra compatible con Expo.
 
+## Decided
+
+- **Idioma por defecto** (`i18n-es-en`, 2026-11-20): primer `es`/`en` en la lista de idiomas del sistema; si no hay ninguno, **inglés** (`fallbackLng: 'en'`). El usuario puede fijar ES/EN o volver a "Idioma del sistema" en Ajustes.
+- **Preferencias de UI fuera de SQLite** (`i18n-es-en`): la preferencia de idioma vive en AsyncStorage (`antifragile.languagePreference`), separada del fichero SQLite de `local-db-schema`. Si se quiere moverla a SQLite, migrar leyendo esa clave. `delete-all-data` debe borrarla.
+
 ## Later / Not MVP
 
 - Revisiones a 60 y 90 días.

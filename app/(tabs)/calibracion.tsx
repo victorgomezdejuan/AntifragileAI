@@ -1,6 +1,9 @@
+import { useTranslation } from 'react-i18next';
+
 import { PlaceholderScreen } from '@/components/PlaceholderScreen';
-import { TAB_TITLES } from '@/navigation/tabs';
+import { TAB_TITLE_KEYS } from '@/navigation/tabs';
 
 export default function CalibracionScreen() {
-  return <PlaceholderScreen title={TAB_TITLES.calibracion} />;
+  const { t } = useTranslation();
+  return <PlaceholderScreen title={t(TAB_TITLE_KEYS.calibracion)} />;
 }
