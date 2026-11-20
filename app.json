@@ -7,6 +7,7 @@
     "icon": "./assets/images/icon.png",
     "scheme": "antifragileai",
     "userInterfaceStyle": "dark",
+    "backgroundColor": "#10141a",
     "ios": {
       "supportsTablet": true
     },
@@ -30,9 +31,10 @@
         {
           "image": "./assets/images/splash-icon.png",
           "resizeMode": "contain",
-          "backgroundColor": "#ffffff"
+          "backgroundColor": "#10141a"
         }
-      ]
+      ],
+      "expo-font"
     ],
     "experiments": {
       "typedRoutes": true

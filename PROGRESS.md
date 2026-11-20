@@ -5,10 +5,10 @@
 - Raíz del repositorio: `C:\Training\DevExpert\AntifragileAI`
 - Ruta estándar de arranque: `./init.sh`
 - Ruta estándar de verificación: `./init.sh` (= `npm ci` si falta `node_modules/` + `npm run typecheck && npm run lint && npm test`). Arranque manual de la app: `npx expo start`.
-- Feature en curso: ninguna. `bootstrap-expo-app` está `accepted` (validación independiente 2026-11-09).
-- Siguiente feature lista: `design-theme-tokens` (dependencias aceptadas; le falta spec).
+- Feature en curso: ninguna. `bootstrap-expo-app` y `design-theme-tokens` están `accepted`.
+- Siguiente feature lista: `i18n-es-en` (dependencias aceptadas; le falta spec).
 - Bloqueo actual: ninguno
-- Última verificación: 2026-11-09 — `./init.sh` desde `node_modules` vacío: typecheck, lint y 11 tests en verde; app abierta en emulador Android con Expo Go.
+- Última verificación: 2026-11-20 — `./init.sh` exit 0: typecheck, lint y 5 suites / 38 tests en verde; app abierta en emulador Android con Expo Go con el tema oscuro (capturas en `docs/evidence/design-theme-tokens/`).
 
 ## Registro de sesiones
 
@@ -34,3 +34,16 @@
 - Riesgos sin resolver: etiquetas de pestaña literales en español (incumplen temporalmente la regla i18n; migrar en `i18n-es-en`); `npm audit` reporta 31 vulnerabilidades (1 baja, 30 moderadas) transitivas del toolchain de Expo, sin `npm audit fix --force` para no romper la alineación con el SDK; iOS no verificado (sin macOS); un fallo puntual no reproducido de la suite de navegación mientras el emulador cargaba la máquina (10+ ejecuciones posteriores en verde, también con caché fría), mitigado con `testTimeout` 20 s; `app.json` declara `userInterfaceStyle: "dark"` pero la UI usa el tema claro por defecto hasta `design-theme-tokens`.
 - Siguiente paso: validación independiente de `bootstrap-expo-app` (feature-validator).
 - Validación independiente (2026-11-09): **accept**. El validador re-ejecutó `./init.sh` desde limpio (exit 0, 11 tests), la prueba negativa de tipos (exit 2), `expo-doctor` 20/20 y `expo export --platform android` OK. Notas no bloqueantes: `react-dom`/`react-native-web` siguen instalados desde el template; tema oscuro pendiente de `design-theme-tokens`.
+
+### Sesión 003
+
+- Fecha: 2026-11-20
+- Objetivo: implementar `design-theme-tokens` (spec `docs/specs/design-theme-tokens.md`).
+- Completado: módulo de tema `src/theme/` (`tokens.ts`, `fonts.ts`, `navigationTheme.ts`, `index.ts`); fuentes Inter 400/500/600/700 y JetBrains Mono 500 con `useFonts` y splash retenido en `app/_layout.tsx` (si fallan, sigue con fuentes del sistema); `ThemeProvider` + `StatusBar` clara; `screenOptions` oscuros en `app/(tabs)/_layout.tsx`; primitivas `Card`, `Chip`, `PrimaryButton` en `src/components/ui/`; `PlaceholderScreen` con tarjeta, prosa, chip neutro "PRÓXIMAMENTE" y botón opcional (Intake: "Plantear un Dilema", `onPress` vacío con `TODO(dilemma-draft-capture)`); textos en `src/navigation/placeholderCopy.ts`; `app.json` con `backgroundColor` raíz y splash `#10141a` (plugin `expo-font` añadido por `expo install`). `ARCHITECTURE.md` y `CONSTRAINTS.md` actualizados.
+- Verificación ejecutada: `./init.sh` exit 0 (5 suites / 38 tests). Negativas: token `primary` alterado -> tokens.test falla nombrando la clave; `'#ffffff'` en `PlaceholderScreen.tsx` -> guarda de colores falla con archivo:línea; ambas revertidas. `npx expo export --platform android` OK con exactamente 5 `.ttf`. `npx expo-doctor` 19/20 (ver riesgos). Emulador Android + Expo Go: capturas de Intake, Activas y Calibración; muestreo de píxeles confirma `#10141a`/`#1c2026`/`#181c22`/`#4edea3`.
+- Evidencia: `feature_list.json` -> `design-theme-tokens.evidence`; capturas en `docs/evidence/design-theme-tokens/`.
+- Decisiones: dependencias de dev `yaml` (parser del test, la spec lo pide) y `@types/node` (no estaba en la spec: necesario para `fs`/`path` en los tests; se referencia con `/// <reference types="node" />` en los dos tests para no exponer tipos Node a `app/`); fuentes importadas por subruta; en `navigationTheme` `fontWeight: 'normal'` porque React Navigation lo exige; no hizo falta mockear `expo-font` en Jest.
+- Riesgos sin resolver: `expo-doctor` falla 1 check por desajustes de parche preexistentes (expo 58.0.23 -> ~58.0.26, expo-constants, expo-linking, expo-router, expo-splash-screen, expo-status-bar, jest-expo) en paquetes que esta feature no toca; arreglar con `npx expo install --check` en una tarea de mantenimiento. Con `font_scale` 1.3 la etiqueta "Calibración" se trunca a "Calibra…" (la etiqueta accesible no cambia); revisar al añadir iconos o en `i18n-es-en`. Ausencia de destello blanco al arrancar solo verificable en build nativa (Expo Go muestra su propio splash). iOS no verificado. Literales temporales en español ("PRÓXIMAMENTE", prosa, "Plantear un Dilema") hasta `i18n-es-en`. `npm audit`: 28 moderadas transitivas del toolchain.
+- Resuelto: el tema claro por defecto de React Navigation (riesgo de la sesión 002).
+- Siguiente paso: validación independiente de `design-theme-tokens`.
+- Validación independiente de `design-theme-tokens` (2026-11-20): **accept**. El validador re-ejecutó `./init.sh` (exit 0, 38 tests) y las dos negativas. No bloqueante: `expo-doctor` 19/20 por deriva de parches de paquetes Expo preexistentes (tarea de mantenimiento `npx expo install --check`); destello blanco solo verificable en build nativa; `@types/node` podría fijarse a `^22`.

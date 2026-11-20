@@ -9,3 +9,9 @@ Reglas MUST / MUST NOT que toda feature debe respetar. Añade solo reglas durade
 - **MUST** añadir dependencias de Expo/React Native con `npx expo install <paquete>` para mantenerlas alineadas con el SDK; comprobar con `npx expo-doctor`.
 - **MUST** usar `await` con `renderRouter` y con `fireEvent.*` en los tests: en `@testing-library/react-native` v14 son asíncronos y, sin `await`, la navegación no se aplica.
 - **MUST** mantener `init.sh` (y cualquier `*.sh`) con finales de línea LF (`.gitattributes`).
+- **MUST** tomar colores, tipografía, radios y espaciado de `@/theme`. **MUST NOT** escribir literales de color (`#rgb`, `#rrggbb`, `rgb(`/`rgba(`) en `app/` ni `src/` fuera de `src/theme/`; lo vigila `src/theme/__tests__/no-hardcoded-colors.test.ts`. Motivo: los tokens de `DESIGN.md` son vinculantes.
+- **MUST** cambiar primero `DESIGN.md` y después `src/theme/tokens.ts` si cambia un token; `tokens.test.ts` compara ambos leyendo el front matter real. Motivo: una sola fuente de verdad visual.
+- **MUST NOT** usar texto de menos de 11px. Motivo: legibilidad (`DESIGN.md`, Typography).
+- **MUST NOT** combinar `fontWeight` con las familias Inter / JetBrains Mono: el peso va en la familia (`Inter_600SemiBold`, etc.). Motivo: en Android provoca negrita sintética o vuelta a la fuente del sistema. (En `navigationTheme` React Navigation exige `fontWeight`; se usa `'normal'`.)
+- **MUST NOT** usar el coral (`tertiary` / `semantic.ruin`) fuera de Ventana, Ruina, perfil cóncavo, Stale o acciones irreversibles. Motivo: el color codifica el riesgo.
+- **MUST** importar fuentes de `@expo-google-fonts/*` por subruta (`@expo-google-fonts/inter/600SemiBold`), no desde la raíz del paquete. Motivo: la raíz empaqueta todos los pesos.
