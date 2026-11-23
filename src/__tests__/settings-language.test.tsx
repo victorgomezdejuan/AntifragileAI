@@ -5,6 +5,7 @@ import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-librar
 
 import { i18n } from '@/i18n';
 import { LANGUAGE_PREFERENCE_KEY } from '@/i18n/preferenceStorage';
+import { saveDisclaimerAcceptance } from '@/onboarding';
 
 type Locales = ReturnType<typeof getLocales>;
 const systemLocale = (languageTag: string) =>
@@ -19,6 +20,8 @@ const stackTitles = () => [...JSON.stringify(screen.toJSON()).matchAll(/"title":
 beforeEach(async () => {
   jest.restoreAllMocks();
   await AsyncStorage.clear();
+  // Aviso ya aceptado: estas pruebas son de Ajustes, no del onboarding.
+  await saveDisclaimerAcceptance(0);
   jest.mocked(getLocales).mockReturnValue(systemLocale('es-ES'));
   await i18n.changeLanguage('es');
 });
@@ -77,7 +80,16 @@ describe('Ajustes: idioma', () => {
 
   it.each([
     ['valor inválido "fr"', async () => AsyncStorage.setItem(LANGUAGE_PREFERENCE_KEY, 'fr')],
-    ['error de lectura', async () => void jest.spyOn(AsyncStorage, 'getItem').mockRejectedValue(new Error('disk'))],
+    [
+      'error de lectura',
+      async () => {
+        // Solo falla la lectura del idioma: la aceptación del aviso sembrada sigue legible.
+        const getItem = AsyncStorage.getItem.bind(AsyncStorage);
+        jest
+          .spyOn(AsyncStorage, 'getItem')
+          .mockImplementation((key, ...rest) => (key === LANGUAGE_PREFERENCE_KEY ? Promise.reject(new Error('disk')) : getItem(key, ...rest)));
+      },
+    ],
   ])('%s -> preferencia system, arranca sin error (escenario 5)', async (_name, arrange) => {
     await arrange();
     await renderRouter('./app', { initialUrl: '/ajustes' });

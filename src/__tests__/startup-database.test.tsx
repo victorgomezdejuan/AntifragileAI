@@ -8,6 +8,7 @@ import { openExpoSqliteDatabase } from '@/db/expoSqliteDatabase';
 import { createNodeSqliteDatabase } from '@/db/testing/nodeSqliteDatabase';
 import { i18n } from '@/i18n';
 import { LANGUAGE_PREFERENCE_KEY } from '@/i18n/preferenceStorage';
+import { saveDisclaimerAcceptance } from '@/onboarding';
 
 type Locales = ReturnType<typeof getLocales>;
 const systemLocale = (languageTag: string) =>
@@ -19,6 +20,8 @@ beforeEach(async () => {
   resetDatabaseForTests();
   jest.mocked(openExpoSqliteDatabase).mockClear();
   await AsyncStorage.clear();
+  // Aviso ya aceptado: estas pruebas son del arranque con base local, no del onboarding.
+  await saveDisclaimerAcceptance(0);
   jest.mocked(getLocales).mockReturnValue(systemLocale('es-ES'));
   await i18n.changeLanguage('es');
 });

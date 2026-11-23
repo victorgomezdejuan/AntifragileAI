@@ -5,6 +5,7 @@ import { StyleSheet } from 'react-native';
 
 import { i18n } from '@/i18n';
 import { TAB_ORDER, TAB_TITLE_KEYS } from '@/navigation/tabs';
+import { saveDisclaimerAcceptance } from '@/onboarding';
 import { colors } from '@/theme';
 
 // Los botones de la barra inferior exponen la etiqueta accesible "<Título>, tab, N of 4".
@@ -19,6 +20,8 @@ const EN_TITLES = ['Intake', 'Active', 'Review', 'Calibration'];
 
 beforeEach(async () => {
   await AsyncStorage.clear();
+  // Aviso ya aceptado: estas pruebas son de las pestañas, no del onboarding.
+  await saveDisclaimerAcceptance(0);
   jest.mocked(getLocales).mockReturnValue(systemLocales('es-ES'));
   await i18n.changeLanguage('es');
 });

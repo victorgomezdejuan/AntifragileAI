@@ -6,14 +6,16 @@ type Props = {
   label: string;
   onPress: () => void;
   disabled?: boolean;
+  accessibilityHint?: string;
   testID?: string;
 };
 
 /** Botón de acción principal: fondo `primary`, texto `on-primary`, radio 8, alto >= 44. */
-export function PrimaryButton({ label, onPress, disabled = false, testID }: Props) {
+export function PrimaryButton({ label, onPress, disabled = false, accessibilityHint, testID }: Props) {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityHint={accessibilityHint}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}

@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { StartupErrorScreen } from '@/components/StartupErrorScreen';
 import { initDatabase } from '@/db';
 import { restoreLanguagePreference } from '@/i18n';
+import { restoreDisclaimerAcceptance, useDisclaimerAccepted } from '@/onboarding';
 import { headerOptions } from '@/navigation/headerOptions';
 import { colors, fontMap, navigationTheme } from '@/theme';
 
@@ -19,8 +20,8 @@ export const unstable_settings = {
   anchor: '(tabs)',
 };
 
-// Mantener el splash hasta que las fuentes, la preferencia de idioma y la base local estén listas
-// (o fallen).
+// Mantener el splash hasta que las fuentes, la preferencia de idioma, la aceptación del aviso y la
+// base local estén listas (o fallen).
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
@@ -28,13 +29,17 @@ export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts(fontMap);
   const fontsReady = fontsLoaded || fontError != null;
   const [prefsLoaded, setPrefsLoaded] = useState(false);
+  const [disclaimerLoaded, setDisclaimerLoaded] = useState(false);
+  const accepted = useDisclaimerAccepted();
   const [dbState, setDbState] = useState<'pending' | 'ready' | 'failed'>('pending');
   const dbSettled = dbState !== 'pending';
-  const ready = fontsReady && prefsLoaded && dbSettled;
+  const ready = fontsReady && prefsLoaded && disclaimerLoaded && dbSettled;
 
   useEffect(() => {
     // `restoreLanguagePreference` nunca lanza: si falla la lectura sigue el idioma del sistema.
     restoreLanguagePreference().finally(() => setPrefsLoaded(true));
+    // `restoreDisclaimerAcceptance` nunca lanza: si falla la lectura se muestra el onboarding.
+    restoreDisclaimerAcceptance().finally(() => setDisclaimerLoaded(true));
     // La base se abre y migra en paralelo. Si falla, se muestra la pantalla de error (sin reintento).
     initDatabase().then(
       () => setDbState('ready'),
@@ -71,8 +76,16 @@ export default function RootLayout() {
     <ThemeProvider value={navigationTheme}>
       <StatusBar style="light" />
       <Stack screenOptions={{ ...headerOptions, contentStyle: { backgroundColor: colors.background } }}>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="ajustes" options={{ title: t('settings.title') }} />
+        {/* Sin aceptación vigente del aviso ninguna ruta (ni deep link) llega a la app. Toda ruta
+            nueva va dentro de este grupo. */}
+        <Stack.Protected guard={accepted} redirectTo="/onboarding">
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="ajustes" options={{ title: t('settings.title') }} />
+          <Stack.Screen name="aviso" options={{ title: t('disclaimer.screenTitle') }} />
+        </Stack.Protected>
+        <Stack.Protected guard={!accepted} redirectTo="/">
+          <Stack.Screen name="onboarding" options={{ headerShown: false }} />
+        </Stack.Protected>
       </Stack>
     </ThemeProvider>
   );
