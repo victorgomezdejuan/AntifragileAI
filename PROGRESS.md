@@ -5,10 +5,10 @@
 - Raíz del repositorio: `C:\Training\DevExpert\AntifragileAI`
 - Ruta estándar de arranque: `./init.sh`
 - Ruta estándar de verificación: `./init.sh` (= `npm ci` si falta `node_modules/` + `npm run typecheck && npm run lint && npm test`). Arranque manual de la app: `npx expo start`.
-- Feature en curso: ninguna. `bootstrap-expo-app`, `design-theme-tokens`, `i18n-es-en`, `local-db-schema` y `onboarding-disclaimer` están `accepted`.
-- Siguiente feature lista: `engine-reversibility-rule`.
+- Feature en curso: ninguna. `bootstrap-expo-app`, `design-theme-tokens`, `i18n-es-en`, `local-db-schema`, `onboarding-disclaimer` y `engine-reversibility-rule` están `accepted`.
+- Siguiente feature lista: `engine-asymmetry-profile`.
 - Bloqueo actual: ninguno
-- Última verificación: 2026-11-23 — `./init.sh` exit 0: typecheck, lint y 19 suites / 191 tests en verde; emulador Android con Expo Go: onboarding en el primer arranque, aceptar -> pestañas, sin onboarding tras force-stop (capturas en `docs/evidence/onboarding-disclaimer/`).
+- Última verificación: 2026-11-23 — `./init.sh` exit 0: typecheck, lint y 22 suites / 275 tests en verde (`engine-reversibility-rule`, sin UI).
 
 ## Registro de sesiones
 
@@ -83,3 +83,15 @@
 - Riesgos sin resolver: **texto del aviso pendiente de revisión legal/usuario (no bloqueante)**: las afirmaciones sobre el proxy (cifrado en tránsito, no guarda ni registra) anticipan `llm-proxy-extraction`; la mención de Anthropic está sin verificar frente a su política de retención/entrenamiento; los números de emergencia son ejemplos; RGPD y las tiendas pueden exigir una política de privacidad enlazada. Si cambia el contenido, subir `DISCLAIMER_VERSION`. Además: `delete-all-data` debe borrar `antifragile.disclaimerAcceptance`; el botón flotante de herramientas de Expo Go tapa la esquina superior derecha (solo en Expo Go; el primer toque sobre "Settings" abrió el menú de Expo Go); `expo-doctor` 19/20 preexistente; iOS no verificado. Incidencia de entorno: `expo start --android` colgó el servicio package al instalar Expo Go; se resolvió con arranque en frío y `adb install` desde la caché (sin impacto en el repo).
 - Siguiente paso: validación independiente de `onboarding-disclaimer` (feature-validator).
 - Validación independiente de `onboarding-disclaimer` (2026-11-23): **accept**. El validador re-ejecutó `./init.sh` (exit 0, 191 tests) y tres negativas (revertidas, sha256 idéntico); revisó el bloqueo con `Stack.Protected`, la prioridad de la pantalla de error de BD, los modos de fallo del almacenamiento, `acceptedAt` del Clock, el copy ES/EN y la accesibilidad. No bloqueante: revisión legal del texto del aviso pendiente; falta un test que combine fallo de BD sin aceptación (el orden de ramas ya lo cubre).
+
+### Sesión 007
+
+- Fecha: 2026-11-23
+- Objetivo: implementar `engine-reversibility-rule` (spec `docs/specs/engine-reversibility-rule.md`).
+- Completado: `src/engine/` (TypeScript puro): `facts.ts` (tipo canónico `HechosExtraidos`/`OptionFacts`, desconocido = `null`, constantes de categorías), `errors.ts` (`EngineInputError` con 4 códigos; mensaje con el nombre del campo, nunca su valor), `version.ts` (**`ENGINE_VERSION = '0.1.0'`**), `reversibility.ts` (regla 1: `classifyOptionReversibility`, `classifyReversibility`; Canica solo con hechos positivos, cualquier desconocido -> Ventana por duda, Dilema Ventana si alguna Opción lo es), `index.ts`. Tests: `reversibility.test.ts` (tabla literal de 48 filas, propiedades, Dilema, negativos, determinismo), `purity.test.ts` (guarda), `facts.test.ts`. Docs: `ARCHITECTURE.md`, `CONSTRAINTS.md` (3 reglas), `docs/domain-model.md` (regla 1 concretada), `docs/risks-and-open-questions.md` (Decided).
+- Verificación ejecutada: `npx jest src/engine` -> 3 suites / 84 tests. `./init.sh` exit 0 (22 suites / 275 tests; los 191 previos en verde). Negativa de la guarda: `import { Platform } from 'react-native'` + `Date.now()` en `reversibility.ts` -> `purity.test.ts` falla 2 tests nombrando el import y la línea; revertido (sha256 idéntico) y 4/4 en verde. Sin UI: emulador/E2E no aplican.
+- Evidencia: `feature_list.json` -> `engine-reversibility-rule.evidence`.
+- Decisiones: preguntas abiertas resueltas como dice la spec ("ante la duda, Ventana", también `yes` sin coste; se conservan clase de Opción y de Dilema). `classifyOptionReversibility` valida la Opción también cuando se llama sola (no solo desde `classifyReversibility`); un `hechos` no objeto lanza `invalid_fact_value`. La guarda de pureza resuelve los imports relativos y exige que queden dentro de `src/engine/`; también prohíbe `setInterval` (además de la lista de la spec) e incluye una autocomprobación de sus patrones. `Boundedness`/`UpsideShape` se exportan como tipos sin constantes (solo los usa R2–R6). No se usó Prettier (no forma parte del gate; los ficheros existentes tampoco lo pasan).
+- Riesgos sin resolver: la guarda de pureza es heurística por texto (un `Date` en un comentario también falla, lo que es conservador; un import construido dinámicamente no se detectaría). Los campos R2–R6 de `OptionFacts` son provisionales y sin validación de ejecución hasta sus features. Los códigos de motivo aún no tienen claves i18n (`evaluation-screen`).
+- Siguiente paso: validación independiente de `engine-reversibility-rule` (feature-validator).
+- Validación independiente de `engine-reversibility-rule` (2026-11-23): **accept**. El validador re-ejecutó `./init.sh` (exit 0, 275 tests) y `npx jest src/engine` (84); dos negativas de pureza y dos de lógica (partial+high -> canica: 5 fallos; ruinRisk ignorado: 34 fallos), revertidas con árbol idéntico por sha256; confirmó que la tabla de 48 filas está escrita a mano. No bloqueante: guarda de pureza basada en texto; `ruinDomains` duplicados aceptados (solo informativos).

@@ -8,7 +8,7 @@ Ninguna. El descubrimiento basta para derivar el harness y las primeras features
 
 - **Modelo LLM**: qué modelo Claude usar para extracción (prioridad: fiabilidad del JSON y coste) y para redacción. Recomendación: empezar con un único modelo y medir.
 - **Plataforma del proxy**: cualquier serverless con secretos gestionados; elegir por coste y región (UE preferible por RGPD).
-- **Umbrales del Motor**: qué es "coste de reversión alto" o "L_max no pequeña" para Barbell. Posición inicial: categorías declaradas por el usuario (bajo/medio/alto), no cifras.
+- **Umbrales del Motor (Barbell)**: qué es "L_max no pequeña" para la Señal Barbell. Posición inicial: categorías declaradas por el usuario (bajo/medio/alto), no cifras. (Los umbrales de la regla 1 ya están decididos; ver Decided.)
 - **Frecuencia de Check-in**: posición inicial 14 días; validar en beta si es molesta.
 - **Recursos de crisis por país**: lista mínima ES (España/LatAm) y EN (EE. UU./Reino Unido) con fallback internacional.
 - **Exportación local** (JSON) como mitigación de pérdida de datos: decidir si entra en MVP.
@@ -21,6 +21,7 @@ Ninguna. El descubrimiento basta para derivar el harness y las primeras features
 - **Persistencia local** (`local-db-schema`, 2026-11-20): `expo-sqlite` (fichero `antifragile.db`, sin ORM) detrás de la interfaz `SqlDatabase`; tests con `node:sqlite` real (Node >= 22.13). Migraciones versionadas con `PRAGMA user_version` (cada versión en su transacción; una base de versión futura no se toca y la app muestra un error). Ids `INTEGER PRIMARY KEY AUTOINCREMENT` (no se reutilizan tras borrar). Fechas en epoch ms desde `Clock`, nunca defaults de tiempo de SQLite.
 - **Hechos Extraídos y Evaluación diferidos** (`local-db-schema`): sin tabla en el esquema v1; los añadirán `facts-manual-form`/`evaluation-screen` como migración v2+. Lo que se sella se copia a la Decisión como JSON (`sealed_facts_json`, `sealed_evaluation_json`), de modo que el sellado no depende de tablas editables. El Razonamiento Sellado y el Resultado Real registrado se protegen además con triggers en la base.
 - **Aceptación del aviso** (`onboarding-disclaimer`, 2026-11-23): vive en AsyncStorage (`antifragile.disclaimerAcceptance`, JSON `{version, acceptedAt}`), no en SQLite (es consentimiento de UI, no entidad de dominio; no requiere migración). `DISCLAIMER_VERSION` = 1; un cambio de contenido del texto sube la versión y re-pide la aceptación (huella sha256 en test). Lectura fallida o dato inválido -> se muestra el onboarding; escritura fallida -> entra en la sesión y se re-pide al siguiente arranque. Gate con `Stack.Protected` de expo-router. `delete-all-data` la borra y la app vuelve al onboarding.
+- **Umbrales y duda de la regla 1** (`engine-reversibility-rule`, 2026-11-23, motor `0.1.0`): el coste de reversión es una categoría declarada `low`/`medium`/`high` (sin cifras); `high` → Ventana. Todo hecho de R1 desconocido (`null`) → Ventana por duda, también "reversible sí" sin coste declarado (más estricto que la letra de la regla; si en beta molesta, `facts-manual-form` puede hacer obligatorio el coste en vez de relajar el Motor). Dilema Ventana si alguna Opción evaluada es Ventana; se conservan ambas clases (Dilema y Opción) y `commit-ventana-gate`/`evaluation-screen` deciden cuál usa el gate.
 
 ## Later / Not MVP
 

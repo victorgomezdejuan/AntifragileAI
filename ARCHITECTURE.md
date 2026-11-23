@@ -1,6 +1,6 @@
 # Arquitectura
 
-Estado: bootstrap + tema oscuro + i18n ES/EN + persistencia SQLite local + onboarding con aviso (features `bootstrap-expo-app`, `design-theme-tokens`, `i18n-es-en`, `local-db-schema`, `onboarding-disclaimer`). Expo SDK 58, React Native 0.88, Expo Router, TypeScript estricto.
+Estado: bootstrap + tema oscuro + i18n ES/EN + persistencia SQLite local + onboarding con aviso + Motor Heurístico (regla 1) (features `bootstrap-expo-app`, `design-theme-tokens`, `i18n-es-en`, `local-db-schema`, `onboarding-disclaimer`, `engine-reversibility-rule`). Expo SDK 58, React Native 0.88, Expo Router, TypeScript estricto.
 
 ## Estructura
 
@@ -29,7 +29,12 @@ Estado: bootstrap + tema oscuro + i18n ES/EN + persistencia SQLite local + onboa
   - `src/navigation/headerOptions.ts` — estilo de header compartido por las pestañas y el `Stack` raíz.
   - `src/lib/clock.ts` — reloj inyectable (`Clock`, `systemClock`, `createFixedClock`, `DAY_MS`).
   - `src/__tests__/`, `src/**/__tests__/` — tests Jest.
-- Futuro: el **Motor Heurístico** vivirá en `src/` como TypeScript puro, sin importar React, React Native ni Expo.
+  - `src/engine/` — **Motor Heurístico** (`@/engine`): TypeScript puro, determinista y versionado. Sin React, React Native, Expo, `@/db`, `@/i18n`, `@/lib` ni `node:*`: solo imports relativos dentro de `src/engine/`, y sin reloj, azar, red, consola, temporizadores ni `globalThis` (lo vigila `__tests__/purity.test.ts`).
+    - `facts.ts` — tipo canónico `HechosExtraidos` (`options: OptionFacts[]`, `candidateAssumptions`, `confirmedByUser`) y constantes `REVERSIBILITY_VALUES`, `LEVEL_VALUES`, `RUIN_DOMAIN_VALUES`. **Desconocido = `null`**: el Motor nunca lo sustituye por un valor por defecto; lo trata como duda (resuelve hacia lo conservador). Los campos de R1 (`reversibility`, `reversalCost`, `ruinRisk`) son estables; los de R2–R6 son provisionales. Los textos (`lMax.text`, `upside.text`, `candidateAssumptions`) son contenido del usuario y el Motor no los lee. Lo consumirán `facts-manual-form`, el prefill del LLM y el sellado (`decision.sealed_facts_json`).
+    - `errors.ts` — `EngineInputError` con `code` (`facts_not_confirmed`, `no_options`, `duplicate_option`, `invalid_fact_value`); el mensaje nombra el campo, nunca su valor.
+    - `version.ts` — `ENGINE_VERSION` (semver, hoy `0.1.0`), incluida en cada salida y sellada en `decision.engine_version`.
+    - `reversibility.ts` — regla 1: `classifyOptionReversibility(facts)` y `classifyReversibility(hechos)` devuelven clase `ventana`/`canica`, `byDoubt` y códigos de motivo (`ReversibilityReason`) en orden canónico; sin prosa ni números (los códigos serán claves i18n en `evaluation-screen`). Valida en tiempo de ejecución los campos que usa (la entrada puede llegar como JSON del LLM o sellado). `ReversibilityClass` es mutuamente asignable con la de `@/db/records` (`__tests__/facts.test.ts`).
+    - `index.ts` — API pública.
 
 ## Tiempo
 
