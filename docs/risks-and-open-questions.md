@@ -18,6 +18,8 @@ Ninguna. El descubrimiento basta para derivar el harness y las primeras features
 
 - **Idioma por defecto** (`i18n-es-en`, 2026-11-20): primer `es`/`en` en la lista de idiomas del sistema; si no hay ninguno, **inglés** (`fallbackLng: 'en'`). El usuario puede fijar ES/EN o volver a "Idioma del sistema" en Ajustes.
 - **Preferencias de UI fuera de SQLite** (`i18n-es-en`): la preferencia de idioma vive en AsyncStorage (`antifragile.languagePreference`), separada del fichero SQLite de `local-db-schema`. Si se quiere moverla a SQLite, migrar leyendo esa clave. `delete-all-data` debe borrarla.
+- **Persistencia local** (`local-db-schema`, 2026-11-20): `expo-sqlite` (fichero `antifragile.db`, sin ORM) detrás de la interfaz `SqlDatabase`; tests con `node:sqlite` real (Node >= 22.13). Migraciones versionadas con `PRAGMA user_version` (cada versión en su transacción; una base de versión futura no se toca y la app muestra un error). Ids `INTEGER PRIMARY KEY AUTOINCREMENT` (no se reutilizan tras borrar). Fechas en epoch ms desde `Clock`, nunca defaults de tiempo de SQLite.
+- **Hechos Extraídos y Evaluación diferidos** (`local-db-schema`): sin tabla en el esquema v1; los añadirán `facts-manual-form`/`evaluation-screen` como migración v2+. Lo que se sella se copia a la Decisión como JSON (`sealed_facts_json`, `sealed_evaluation_json`), de modo que el sellado no depende de tablas editables. El Razonamiento Sellado y el Resultado Real registrado se protegen además con triggers en la base.
 
 ## Later / Not MVP
 
@@ -50,6 +52,9 @@ Ninguna. El descubrimiento basta para derivar el harness y las primeras features
 | Falsa precisión heredada de los mockups | Medio | Regla explícita en `DESIGN.md` y `CONTEXT.md`. |
 | Coste/abuso del proxy sin login | Bajo–medio | Token anónimo por instalación + rate limiting + límite de llamadas por Dilema. |
 | Bilingüe desde MVP duplica copy, prompts y QA | Medio | i18n desde el primer commit; prompts y tests de seguridad parametrizados por idioma. |
+| Borrar una Decisión deja su Dilema en `committed` sin Decisión (`local-db-schema`) | Bajo | Fuera de alcance de v1: la base permite `DELETE` y el trigger impide sacar el Dilema de `committed`. Resolver en la feature que exponga el borrado de Decisiones (borrar el Dilema completo o permitir la transición). |
+| Transacciones concurrentes sobre la única conexión (`withTransaction` sin guarda) | Bajo–medio | Hoy no hay escrituras concurrentes. Si una feature lanza dos `withTransaction` a la vez, el segundo `BEGIN` falla: añadir una cola/mutex en esa feature (`commit-canica-decision` es la primera que la usa). |
+| `node:sqlite` es experimental en Node 22 (solo tests) | Bajo | `engines.node >= 22.13` (no estricto); el `ExperimentalWarning` en Jest es esperado. Si la API cambia, el adaptador vive solo en `src/db/testing/`. |
 
 ## Research Tasks
 

@@ -1,0 +1,303 @@
+import { DAY_MS, type FixedClock } from '@/lib/clock';
+
+import { canicaDecision, FIXED_NOW, migratedDatabase, repositories } from '../testing/fixtures';
+import type { SqlDatabase } from '../types';
+
+const NOW = FIXED_NOW.getTime();
+
+let db: SqlDatabase;
+let clock: FixedClock;
+let repos: ReturnType<typeof repositories>;
+
+beforeEach(async () => {
+  ({ db, clock, repos } = await migratedDatabase());
+});
+
+afterEach(async () => {
+  await db.close();
+});
+
+const count = async (table: string) =>
+  (await db.getFirst<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table}`))?.n;
+
+/** Dilema con dos Opciones, Decisión, tres Supuestos (uno con historial) y Revisión a Ciegas. */
+async function seedFullDilemma() {
+  const dilemma = await repos.dilemmas.create({ text: '¿Acepto la oferta de Lisboa?', language: 'es' });
+  const statusQuo = await repos.options.create({
+    dilemmaId: dilemma.id,
+    position: 0,
+    description: 'Quedarme en Madrid',
+    isStatusQuo: true,
+  });
+  clock.advanceBy(1000);
+  const move = await repos.options.create({
+    dilemmaId: dilemma.id,
+    position: 1,
+    description: 'Mudarme a Lisboa',
+    isStatusQuo: false,
+    hidden: true,
+  });
+  clock.advanceBy(1000);
+  const decision = await repos.decisions.create({
+    ...canicaDecision(dilemma.id, move.id),
+    reversibilityClass: 'ventana',
+    preMortem: 'No encuentro piso y vuelvo en 3 meses',
+    containmentPlan: 'Mantener el piso de Madrid alquilado 6 meses',
+    barbellSafe: 'Excedencia de un año',
+    barbellBet: 'Proyecto propio en Lisboa',
+  });
+  const assumptions = [
+    await repos.assumptions.create({ decisionId: decision.id, position: 0, text: 'Mi pareja apoya', weight: 'key' }),
+    await repos.assumptions.create({ decisionId: decision.id, position: 1, text: 'El sueldo cubre', weight: 'key' }),
+    await repos.assumptions.create({
+      decisionId: decision.id,
+      position: 2,
+      text: 'Aprendo portugués',
+      weight: 'secondary',
+      state: 'weakened',
+    }),
+  ];
+  // El historial lo escribirá `assumption-checkin`; aquí se inserta con SQL para probar la lectura.
+  await db.run(
+    "INSERT INTO assumption_change (assumption_id, from_state, to_state, source, changed_at) VALUES (?, 'intact', 'weakened', 'checkin', ?)",
+    [assumptions[2].id, NOW + 14 * DAY_MS],
+  );
+  const review = await repos.reviews.create({ decisionId: decision.id, scheduledFor: NOW + 30 * DAY_MS });
+  return { dilemma, statusQuo, move, decision, assumptions, review };
+}
+
+describe('repositorios (escenario 3)', () => {
+  it('crean y leen Dilema, Opciones, Decisión, Supuestos y Revisión con los mismos valores', async () => {
+    const seeded = await seedFullDilemma();
+
+    expect(await repos.dilemmas.getById(seeded.dilemma.id)).toEqual({
+      id: seeded.dilemma.id,
+      text: '¿Acepto la oferta de Lisboa?',
+      archetype: null,
+      language: 'es',
+      status: 'draft',
+      replacesDecisionId: null,
+      createdAt: NOW,
+      updatedAt: NOW,
+    });
+    expect(await repos.dilemmas.list()).toEqual([seeded.dilemma]);
+
+    expect(await repos.options.listByDilemma(seeded.dilemma.id)).toEqual([
+      {
+        id: seeded.statusQuo.id,
+        dilemmaId: seeded.dilemma.id,
+        position: 0,
+        description: 'Quedarme en Madrid',
+        isStatusQuo: true,
+        hidden: false,
+        createdAt: NOW,
+      },
+      {
+        id: seeded.move.id,
+        dilemmaId: seeded.dilemma.id,
+        position: 1,
+        description: 'Mudarme a Lisboa',
+        isStatusQuo: false,
+        hidden: true,
+        createdAt: NOW + 1000,
+      },
+    ]);
+    expect(await repos.options.getById(seeded.move.id)).toEqual(seeded.move);
+
+    const decision = await repos.decisions.getById(seeded.decision.id);
+    expect(decision).toEqual({
+      id: seeded.decision.id,
+      dilemmaId: seeded.dilemma.id,
+      chosenOptionId: seeded.move.id,
+      reversibilityClass: 'ventana',
+      successCriterion: 'Seguir en el equipo nuevo dentro de 6 meses',
+      initialConfidence: 70,
+      lMax: 'Dos meses de adaptación',
+      preMortem: 'No encuentro piso y vuelvo en 3 meses',
+      containmentPlan: 'Mantener el piso de Madrid alquilado 6 meses',
+      barbellSafe: 'Excedencia de un año',
+      barbellBet: 'Proyecto propio en Lisboa',
+      sealedFacts: { options: [{ reversibility: 'yes' }] },
+      sealedEvaluation: { classification: 'canica', signals: ['lindy'] },
+      engineVersion: '0.0.0-test',
+      committedAt: NOW + 2000,
+      status: 'active',
+      updatedAt: NOW + 2000,
+    });
+    expect(await repos.decisions.getByDilemma(seeded.dilemma.id)).toEqual(decision);
+
+    const assumptions = await repos.assumptions.listByDecision(seeded.decision.id);
+    expect(assumptions.map((a) => [a.position, a.text, a.weight, a.state, a.createdAt])).toEqual([
+      [0, 'Mi pareja apoya', 'key', 'intact', NOW + 2000],
+      [1, 'El sueldo cubre', 'key', 'intact', NOW + 2000],
+      [2, 'Aprendo portugués', 'secondary', 'weakened', NOW + 2000],
+    ]);
+    expect(await repos.assumptions.getById(seeded.assumptions[0].id)).toEqual(seeded.assumptions[0]);
+    expect(await repos.assumptions.listChangesByAssumption(seeded.assumptions[2].id)).toEqual([
+      {
+        id: expect.any(Number),
+        assumptionId: seeded.assumptions[2].id,
+        fromState: 'intact',
+        toState: 'weakened',
+        source: 'checkin',
+        changedAt: NOW + 14 * DAY_MS,
+      },
+    ]);
+    expect(await repos.assumptions.listChangesByAssumption(seeded.assumptions[0].id)).toEqual([]);
+
+    const review = {
+      id: seeded.review.id,
+      decisionId: seeded.decision.id,
+      scheduledFor: NOW + 30 * DAY_MS,
+      recordedAt: null,
+      actualOutcome: null,
+      fulfillment: null,
+      unforeseenShocks: null,
+      revealedAt: null,
+    };
+    expect(await repos.reviews.getById(seeded.review.id)).toEqual(review);
+    expect(await repos.reviews.getByDecision(seeded.decision.id)).toEqual(review);
+  });
+
+  it('getById devuelve null para ids inexistentes y delete devuelve false', async () => {
+    expect(await repos.dilemmas.getById(999)).toBeNull();
+    expect(await repos.options.getById(999)).toBeNull();
+    expect(await repos.decisions.getById(999)).toBeNull();
+    expect(await repos.decisions.getByDilemma(999)).toBeNull();
+    expect(await repos.assumptions.getById(999)).toBeNull();
+    expect(await repos.reviews.getByDecision(999)).toBeNull();
+    expect(await repos.dilemmas.delete(999)).toBe(false);
+  });
+
+  it('borrar un Dilema borra en cascada Opciones, Decisión, Supuestos, cambios y Revisión', async () => {
+    const seeded = await seedFullDilemma();
+    const other = await repos.dilemmas.create({ text: 'Otro', language: 'en' });
+
+    expect(await repos.dilemmas.delete(seeded.dilemma.id)).toBe(true);
+
+    expect(await repos.dilemmas.list()).toEqual([other]);
+    for (const table of ['option', 'decision', 'assumption', 'assumption_change', 'blind_review']) {
+      expect([table, await count(table)]).toEqual([table, 0]);
+    }
+  });
+
+  it('borrar una Decisión borra sus Supuestos (con historial) y su Revisión, no el Dilema ni las Opciones', async () => {
+    const seeded = await seedFullDilemma();
+
+    expect(await repos.decisions.delete(seeded.decision.id)).toBe(true);
+
+    expect(await repos.decisions.getById(seeded.decision.id)).toBeNull();
+    expect(await repos.assumptions.listByDecision(seeded.decision.id)).toEqual([]);
+    expect(await count('assumption_change')).toBe(0);
+    expect(await repos.reviews.getByDecision(seeded.decision.id)).toBeNull();
+    expect(await repos.dilemmas.getById(seeded.dilemma.id)).not.toBeNull();
+    expect(await repos.options.listByDilemma(seeded.dilemma.id)).toHaveLength(2);
+  });
+
+  it('borra Opciones, Supuestos y Revisiones sueltos', async () => {
+    const seeded = await seedFullDilemma();
+
+    expect(await repos.reviews.delete(seeded.review.id)).toBe(true);
+    expect(await repos.assumptions.delete(seeded.assumptions[2].id)).toBe(true);
+    expect(await repos.options.delete(seeded.statusQuo.id)).toBe(true);
+
+    expect(await repos.reviews.getById(seeded.review.id)).toBeNull();
+    expect(await repos.assumptions.listByDecision(seeded.decision.id)).toHaveLength(2);
+    expect(await repos.options.listByDilemma(seeded.dilemma.id)).toEqual([seeded.move]);
+  });
+
+  it('los ids no se reutilizan tras borrar (AUTOINCREMENT)', async () => {
+    const first = await repos.dilemmas.create({ text: 'a', language: 'es' });
+    await repos.dilemmas.delete(first.id);
+    const second = await repos.dilemmas.create({ text: 'b', language: 'es' });
+    expect(second.id).toBeGreaterThan(first.id);
+  });
+
+  it('los repositorios no exponen funciones de edición', () => {
+    expect(Object.keys(repos.dilemmas).sort()).toEqual(['create', 'delete', 'getById', 'list']);
+    expect(Object.keys(repos.options).sort()).toEqual(['create', 'delete', 'getById', 'listByDilemma']);
+    expect(Object.keys(repos.decisions).sort()).toEqual(['create', 'delete', 'getByDilemma', 'getById']);
+    expect(Object.keys(repos.assumptions).sort()).toEqual([
+      'create',
+      'delete',
+      'getById',
+      'listByDecision',
+      'listChangesByAssumption',
+    ]);
+    expect(Object.keys(repos.reviews).sort()).toEqual(['create', 'delete', 'getByDecision', 'getById']);
+  });
+});
+
+describe('integridad (escenario 4)', () => {
+  it('rechaza una Opción con dilemma_id inexistente (claves foráneas activas)', async () => {
+    await expect(
+      repos.options.create({ dilemmaId: 999, position: 0, description: 'x', isStatusQuo: false }),
+    ).rejects.toThrow(/FOREIGN KEY/);
+  });
+
+  it('rechaza una segunda Opción statu quo en el mismo Dilema', async () => {
+    const dilemma = await repos.dilemmas.create({ text: 'd', language: 'es' });
+    await repos.options.create({ dilemmaId: dilemma.id, position: 0, description: 'a', isStatusQuo: true });
+
+    await expect(
+      repos.options.create({ dilemmaId: dilemma.id, position: 1, description: 'b', isStatusQuo: true }),
+    ).rejects.toThrow(/UNIQUE/);
+  });
+
+  it('rechaza dos Opciones en la misma posición', async () => {
+    const dilemma = await repos.dilemmas.create({ text: 'd', language: 'es' });
+    await repos.options.create({ dilemmaId: dilemma.id, position: 0, description: 'a', isStatusQuo: false });
+
+    await expect(
+      repos.options.create({ dilemmaId: dilemma.id, position: 0, description: 'b', isStatusQuo: false }),
+    ).rejects.toThrow(/UNIQUE/);
+  });
+
+  describe('Decisión', () => {
+    let dilemmaId: number;
+    let optionId: number;
+
+    beforeEach(async () => {
+      dilemmaId = (await repos.dilemmas.create({ text: 'd', language: 'es' })).id;
+      optionId = (
+        await repos.options.create({ dilemmaId, position: 0, description: 'a', isStatusQuo: false })
+      ).id;
+    });
+
+    it.each([
+      ['Ventana sin Pre-mortem', { reversibilityClass: 'ventana', containmentPlan: 'plan' }],
+      ['Ventana con Pre-mortem vacío', { reversibilityClass: 'ventana', preMortem: '  ', containmentPlan: 'plan' }],
+      ['Ventana sin Plan de Contención', { reversibilityClass: 'ventana', preMortem: 'pm' }],
+      ['Confianza Inicial 101', { initialConfidence: 101 }],
+      ['Confianza Inicial -1', { initialConfidence: -1 }],
+      ['Confianza Inicial no entera', { initialConfidence: 50.5 }],
+      ['Barbell con solo la parte segura', { barbellSafe: 'seguro' }],
+    ] as const)('rechaza %s', async (_name, override) => {
+      await expect(repos.decisions.create({ ...canicaDecision(dilemmaId, optionId), ...override })).rejects.toThrow(
+        /CHECK/,
+      );
+      expect(await count('decision')).toBe(0);
+    });
+
+    it('acepta una Ventana con Pre-mortem y Plan de Contención', async () => {
+      await expect(
+        repos.decisions.create({
+          ...canicaDecision(dilemmaId, optionId),
+          reversibilityClass: 'ventana',
+          preMortem: 'pm',
+          containmentPlan: 'plan',
+        }),
+      ).resolves.toMatchObject({ reversibilityClass: 'ventana' });
+    });
+
+    it('rechaza una segunda Decisión para el mismo Dilema', async () => {
+      await repos.decisions.create(canicaDecision(dilemmaId, optionId));
+      await expect(repos.decisions.create(canicaDecision(dilemmaId, optionId))).rejects.toThrow(/UNIQUE/);
+    });
+
+    it('impide borrar la Opción elegida de una Decisión', async () => {
+      await repos.decisions.create(canicaDecision(dilemmaId, optionId));
+      await expect(repos.options.delete(optionId)).rejects.toThrow(/FOREIGN KEY/);
+    });
+  });
+});

@@ -1,0 +1,127 @@
+/**
+ * Registros de persistencia (camelCase, ids y fechas en epoch ms, booleanos `boolean`).
+ * Los códigos guardados son ingleses salvo los nombres propios de Taleb (`ventana`/`canica`).
+ * Validez, estado de Revisión e I_s son derivados: no se guardan.
+ */
+
+export type Language = 'es' | 'en';
+export type DilemmaStatus = 'draft' | 'evaluated' | 'committed' | 'discarded';
+export type ReversibilityClass = 'ventana' | 'canica';
+export type DecisionStatus = 'active' | 'pending_review' | 'reviewed' | 'archived' | 'reverted';
+export type AssumptionWeight = 'key' | 'secondary';
+export type AssumptionState = 'intact' | 'weakened' | 'broken';
+export type AssumptionChangeSource = 'checkin' | 'manual';
+export type Fulfillment = 'met' | 'partial' | 'not_met';
+
+export interface DilemmaRecord {
+  id: number;
+  text: string;
+  archetype: string | null;
+  language: Language;
+  status: DilemmaStatus;
+  replacesDecisionId: number | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface NewDilemma {
+  text: string;
+  language: Language;
+  archetype?: string | null;
+  /** Por defecto `draft`. */
+  status?: DilemmaStatus;
+  replacesDecisionId?: number | null;
+}
+
+export interface OptionRecord {
+  id: number;
+  dilemmaId: number;
+  position: number;
+  description: string;
+  isStatusQuo: boolean;
+  hidden: boolean;
+  createdAt: number;
+}
+
+export interface NewOption {
+  dilemmaId: number;
+  position: number;
+  description: string;
+  isStatusQuo: boolean;
+  /** Por defecto `false`. */
+  hidden?: boolean;
+}
+
+/** Decisión comprometida: todo salvo `status`/`updatedAt` es Razonamiento Sellado (inmutable). */
+export interface DecisionRecord {
+  id: number;
+  dilemmaId: number;
+  chosenOptionId: number;
+  reversibilityClass: ReversibilityClass;
+  successCriterion: string;
+  /** Confianza Inicial del usuario, entero 0–100. */
+  initialConfidence: number;
+  lMax: string;
+  preMortem: string | null;
+  containmentPlan: string | null;
+  barbellSafe: string | null;
+  barbellBet: string | null;
+  /** Copia sellada de los Hechos Extraídos (JSON opaco para esta capa). */
+  sealedFacts: unknown;
+  /** Copia sellada de la Evaluación (JSON opaco para esta capa). */
+  sealedEvaluation: unknown;
+  engineVersion: string;
+  committedAt: number;
+  status: DecisionStatus;
+  updatedAt: number;
+}
+
+export type NewDecision = Omit<DecisionRecord, 'id' | 'committedAt' | 'updatedAt' | 'status'> & {
+  /** Por defecto `active`. */
+  status?: DecisionStatus;
+};
+
+export interface AssumptionRecord {
+  id: number;
+  decisionId: number;
+  position: number;
+  text: string;
+  weight: AssumptionWeight;
+  state: AssumptionState;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface NewAssumption {
+  decisionId: number;
+  position: number;
+  text: string;
+  weight: AssumptionWeight;
+  /** Por defecto `intact`. */
+  state?: AssumptionState;
+}
+
+export interface AssumptionChangeRecord {
+  id: number;
+  assumptionId: number;
+  fromState: AssumptionState;
+  toState: AssumptionState;
+  source: AssumptionChangeSource;
+  changedAt: number;
+}
+
+export interface BlindReviewRecord {
+  id: number;
+  decisionId: number;
+  scheduledFor: number;
+  recordedAt: number | null;
+  actualOutcome: string | null;
+  fulfillment: Fulfillment | null;
+  unforeseenShocks: unknown;
+  revealedAt: number | null;
+}
+
+export interface NewBlindReview {
+  decisionId: number;
+  scheduledFor: number;
+}

@@ -20,6 +20,12 @@ export const es = {
     languageEs: 'Español',
     languageEn: 'English',
   },
+  startup: {
+    databaseError: {
+      title: 'No se pudieron abrir tus datos',
+      body: 'AntifragileAI no ha podido preparar la base de datos local. Cierra la app por completo y vuelve a abrirla. Tus datos no salen del dispositivo.',
+    },
+  },
 } as const;
 
 type StringLeaves<T> = { readonly [K in keyof T]: T[K] extends string ? string : StringLeaves<T[K]> };

@@ -85,12 +85,24 @@
     "depends_on": [
       "bootstrap-expo-app"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Tests de repositorio: crear, leer y borrar Dilema, Opción, Decisión, Supuesto y Revisión",
       "Test de migración desde base vacía"
     ],
-    "evidence": [],
+    "evidence": [
+      "2026-11-20/23 implementer. npx expo install expo-sqlite -> expo-sqlite ~58.0.18 (añadió el plugin expo-sqlite a app.json); package.json engines.node \">=22.13\" (no estricto, requisito de node:sqlite en tests). Sin otras dependencias nuevas.",
+      "./init.sh -> exit 0: typecheck 0 errores, lint 0 problemas (--max-warnings=0), jest 16 suites / 155 tests passed (antes 10 / 90; los 90 previos siguen verdes). ExperimentalWarning de node:sqlite en la salida de Jest (esperado).",
+      "Suites nuevas (65 tests): src/db/__tests__/migrations.test.ts (escenarios 1-2: v0->v1 con 6 tablas/6 índices/9 triggers, foreign_keys=1, idempotencia con datos, user_version 99 -> DatabaseVersionError sin tocar, v2 inválida revertida con user_version=1 y sin objetos parciales, v2 válida, versiones no contiguas/sin empezar en 1 -> MigrationListError), repositories.test.ts (escenarios 3-4: create/get/list/delete de las 5 entidades con reloj fijo, camelCase, booleanos, JSON parseado; cascadas al borrar Dilema y Decisión; ids no reutilizados; repositorios sin funciones de edición; FK, segunda statu quo, posición duplicada, Ventana sin Pre-mortem/Contención, confianza 101/-1/50.5, Barbell a medias, segunda Decisión, borrar Opción elegida), sealed-immutability.test.ts (escenario 5: 14 columnas selladas de decision con SQL crudo -> sealed_reasoning_immutable y valor intacto; status/updated_at sí; texto/estado de Dilema committed/discarded; Opciones de Dilema committed; replaces_decision_id SET NULL; assumption text/weight/position sellados y state editable; assumption_change solo inserción; blind_review scheduled_for inmutable, revelar sin registrar y registro a medias -> CHECK, Resultado Real inmutable tras registrar, revealed_at una vez), persistence.test.ts (escenario 6: fichero en os.tmpdir(), cerrar/reabrir -> {from:1,to:1}, mismo Dilema; borrado en afterEach), no-db-time-defaults.test.ts (guarda), src/__tests__/startup-database.test.tsx (escenario 7: pestañas solo tras resolver openExpoSqliteDatabase; rechazo -> StartupErrorScreen ES, y EN con preferencia en; base de versión futura -> error).",
+      "Negativa 1 (revertida): DEFAULT CURRENT_TIMESTAMP en la primera created_at de v1 -> no-db-time-defaults falla: \"la migración v1 no usa defaults ni funciones de tiempo\" con \"9: created_at INTEGER NOT NULL DEFAULT CURRENT_TIMESTAMP,\".",
+      "Negativa 2 (revertida): trigger decision_sealed comentado con -- -> sealed-immutability.test.ts 14 failed / 10 passed (todas las columnas selladas de decision).",
+      "Guarda no-hardcoded-ui-strings verde; dio falsos positivos con firmas genéricas TS de una línea (Promise<T>) en src/db/types.ts y transaction.ts: se partieron en varias líneas, sin tocar la guarda.",
+      "npx expo export --platform android -> OK (bundle con expo-sqlite; src/db/testing no entra en el bundle).",
+      "npx expo-doctor -> 19/20: mismo fallo preexistente de parches (expo 58.0.23 vs ~58.0.26, expo-constants, expo-linking, expo-router, expo-splash-screen, expo-status-bar, jest-expo); expo-sqlite no aparece.",
+      "Emulador Android Medium_Phone_API_36.1 + Expo Go 58.0.5 (reinstalado: la imagen no lo tenía; el primer intento colgó el servicio package y hubo arranque en frío) con CI=1 npx expo start + adb reverse + am start exp://127.0.0.1:8081: Metro \"Android Bundled ... (1402 modules)\" y \" INFO  [db] schema v0 -> v1\"; la app llega a las pestañas Intake/Active/Review/Calibration (idioma del emulador en inglés). am force-stop host.exp.exponent + reabrir -> \" INFO  [db] schema v1 -> v1\", pestañas otra vez y 0 líneas de error en Metro. Capturas docs/evidence/local-db-schema/{first-launch,relaunch}-android.png. Metro, emulador y adb detenidos al terminar.",
+      "No verificado: iOS (sin macOS); persistencia de entidades en dispositivo (sin UI aún; cubierta por persistence.test.ts con el mismo SQL, se verificará con dilemma-draft-capture); StartupErrorScreen en dispositivo (solo por test).",
+      "2026-11-23 validator (independent): accept. ./init.sh exit 0 (16 suites / 155 tests). Spec negatives re-run and reverted (diff sha256 identical): DEFAULT CURRENT_TIMESTAMP in v1 -> no-db-time-defaults fails citing line 9; decision_sealed commented -> sealed-immutability 14 failed / 10 passed. Reviewed migrations, sealing/blind-review triggers, FK + cascades, Clock-only timestamps, expo-sqlite isolated, no content logging, StartupErrorScreen ES/EN, docs and screenshots. Non-blocking: split generic signatures work around the line-heuristic UI-string guard; a ROLLBACK error can hide the original in withTransaction."
+    ],
     "notes": "Entidades en docs/domain-model.md. Sin backend ni cuenta. El Razonamiento Sellado no expone operaciones de edición."
   },
   {

@@ -1,0 +1,101 @@
+import type { Clock } from '@/lib/clock';
+
+import type { DecisionRecord, DecisionStatus, NewDecision, ReversibilityClass } from './records';
+import type { SqlDatabase } from './types';
+
+interface DecisionRow {
+  id: number;
+  dilemma_id: number;
+  chosen_option_id: number;
+  reversibility_class: ReversibilityClass;
+  success_criterion: string;
+  initial_confidence: number;
+  l_max: string;
+  pre_mortem: string | null;
+  containment_plan: string | null;
+  barbell_safe: string | null;
+  barbell_bet: string | null;
+  sealed_facts_json: string;
+  sealed_evaluation_json: string;
+  engine_version: string;
+  committed_at: number;
+  status: DecisionStatus;
+  updated_at: number;
+}
+
+const toRecord = (row: DecisionRow): DecisionRecord => ({
+  id: row.id,
+  dilemmaId: row.dilemma_id,
+  chosenOptionId: row.chosen_option_id,
+  reversibilityClass: row.reversibility_class,
+  successCriterion: row.success_criterion,
+  initialConfidence: row.initial_confidence,
+  lMax: row.l_max,
+  preMortem: row.pre_mortem,
+  containmentPlan: row.containment_plan,
+  barbellSafe: row.barbell_safe,
+  barbellBet: row.barbell_bet,
+  sealedFacts: JSON.parse(row.sealed_facts_json),
+  sealedEvaluation: JSON.parse(row.sealed_evaluation_json),
+  engineVersion: row.engine_version,
+  committedAt: row.committed_at,
+  status: row.status,
+  updatedAt: row.updated_at,
+});
+
+/**
+ * Decisiones comprometidas. Sin funciones de edición: el Razonamiento Sellado es inmutable
+ * (lo garantiza además el trigger `decision_sealed`). El cambio de `status` lo añadirán las
+ * features del ciclo de vida.
+ */
+export function createDecisionRepository(db: SqlDatabase, clock: Clock) {
+  const getById = async (id: number): Promise<DecisionRecord | null> => {
+    const row = await db.getFirst<DecisionRow>('SELECT * FROM decision WHERE id = ?', [id]);
+    return row ? toRecord(row) : null;
+  };
+
+  return {
+    async create(input: NewDecision): Promise<DecisionRecord> {
+      const now = clock.now().getTime();
+      const { lastInsertRowId } = await db.run(
+        `INSERT INTO decision (
+           dilemma_id, chosen_option_id, reversibility_class, success_criterion, initial_confidence,
+           l_max, pre_mortem, containment_plan, barbell_safe, barbell_bet, sealed_facts_json,
+           sealed_evaluation_json, engine_version, committed_at, status, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          input.dilemmaId,
+          input.chosenOptionId,
+          input.reversibilityClass,
+          input.successCriterion,
+          input.initialConfidence,
+          input.lMax,
+          input.preMortem,
+          input.containmentPlan,
+          input.barbellSafe,
+          input.barbellBet,
+          JSON.stringify(input.sealedFacts),
+          JSON.stringify(input.sealedEvaluation),
+          input.engineVersion,
+          now,
+          input.status ?? 'active',
+          now,
+        ],
+      );
+      return (await getById(lastInsertRowId))!;
+    },
+    getById,
+    /** La Decisión de un Dilema (como mucho una). */
+    async getByDilemma(dilemmaId: number): Promise<DecisionRecord | null> {
+      const row = await db.getFirst<DecisionRow>('SELECT * FROM decision WHERE dilemma_id = ?', [dilemmaId]);
+      return row ? toRecord(row) : null;
+    },
+    /** Borra la Decisión y, en cascada, sus Supuestos (con historial) y su Revisión a Ciegas. */
+    async delete(id: number): Promise<boolean> {
+      const { changes } = await db.run('DELETE FROM decision WHERE id = ?', [id]);
+      return changes > 0;
+    },
+  };
+}
+
+export type DecisionRepository = ReturnType<typeof createDecisionRepository>;
