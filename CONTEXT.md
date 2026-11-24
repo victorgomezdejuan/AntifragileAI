@@ -59,7 +59,7 @@ Estructura de una Decisión en una parte ultra-segura (~90%) y una apuesta conve
 Mejora por sustracción: eliminar vulnerabilidades, dependencias y puntos únicos de fallo antes de añadir acciones.
 
 ### Lindy
-Preferencia por prácticas, ideas o herramientas con larga supervivencia histórica frente a novedades. Lo que ha durado mucho probablemente durará más.
+Preferencia por prácticas, ideas o herramientas con larga supervivencia histórica frente a novedades. Lo que ha durado mucho probablemente durará más. En el Motor, la Señal Lindy solo se emite cuando la Opción se apoya en una novedad sin historial **y** existe una práctica longeva equivalente; una novedad sin equivalente longevo no recibe Señal.
 
 ### Skin in the Game
 Simetría entre quien decide y quien sufre las consecuencias. Se señala cuando el usuario decide por otros sin asumir riesgo, o sigue consejo de quien no lo asume.

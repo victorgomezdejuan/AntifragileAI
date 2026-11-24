@@ -37,8 +37,8 @@ describe('Hechos Extraídos', () => {
     expect(shapes).toHaveLength(2);
   });
 
-  it('ENGINE_VERSION es semver y vale 0.4.0', () => {
+  it('ENGINE_VERSION es semver y vale 0.5.0', () => {
     expect(ENGINE_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
-    expect(ENGINE_VERSION).toBe('0.4.0');
+    expect(ENGINE_VERSION).toBe('0.5.0');
   });
 });

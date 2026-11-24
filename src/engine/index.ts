@@ -8,3 +8,4 @@ export * from './reversibility';
 export * from './asymmetry';
 export * from './barbell';
 export * from './viaNegativa';
+export * from './lindy';

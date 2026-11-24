@@ -286,7 +286,7 @@ describe('regla 3: Dilema', () => {
         facts('bounded', 'low', 'bounded', { optionId: 2, isStatusQuo: true }),
       ]),
     );
-    expect(ENGINE_VERSION).toBe('0.4.0');
+    expect(ENGINE_VERSION).toBe('0.5.0');
     expect(result).toEqual({
       engineVersion: ENGINE_VERSION,
       options: [
@@ -537,9 +537,9 @@ describe('regla 3: determinismo, independencia y no regresión de R1 y R2', () =
       upside: { text: '', shape: 'open' },
     });
     expect(classifyOptionReversibility(odd).class).toBe('canica');
-    expect(classifyReversibility(hechos([odd])).engineVersion).toBe('0.4.0');
+    expect(classifyReversibility(hechos([odd])).engineVersion).toBe('0.5.0');
     expect(classifyAsymmetry(hechos([odd]))).toEqual({
-      engineVersion: '0.4.0',
+      engineVersion: '0.5.0',
       options: [
         {
           optionId: 1,

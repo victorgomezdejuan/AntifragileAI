@@ -3,8 +3,9 @@
  * TypeScript puro, sin dependencias. Desconocido = `null` ("no declarado / no lo sé"):
  * el Motor nunca lo sustituye por un valor por defecto.
  * Estables: los de R1 (reversibilidad, coste, Ruina), los de R2 (`lMax.boundedness`,
- * `upside.shape`), el de R3 (`lMax.magnitude`) y los de R4 (`addsComplexity`,
- * `subtractiveAlternativeExists`). Provisionales: los campos de R5–R6.
+ * `upside.shape`), el de R3 (`lMax.magnitude`), los de R4 (`addsComplexity`,
+ * `subtractiveAlternativeExists`) y los de R5 (`reliesOnUntestedNovelty`,
+ * `longStandingAlternativeExists`). Provisionales: los campos de R6.
  */
 
 export const REVERSIBILITY_VALUES = ['yes', 'partial', 'no'] as const;
@@ -57,9 +58,17 @@ export interface OptionFacts {
   readonly affectsOthers: boolean | null;
   /** R6 (provisional). */
   readonly reliesOnAdviceWithoutSkin: boolean | null;
-  /** R5 (provisional). */
+  /**
+   * R5 (estable): el resultado de la Opción depende de algo nuevo (herramienta, método, proveedor,
+   * idea, producto) sin historial de supervivencia en usos comparables (`true`), no depende de
+   * nada así (`false`), no declarado (`null`). Cualitativo: sin antigüedad, años ni fechas.
+   */
   readonly reliesOnUntestedNovelty: boolean | null;
-  /** R5 (provisional). */
+  /**
+   * R5 (estable): existe una práctica longeva equivalente (persigue el mismo objetivo y ha
+   * sobrevivido largo tiempo en uso) que la Opción desplaza o podría sustituir. Se declara en la
+   * Opción que se apoya en la novedad; el Motor no mira otras Opciones ni el statu quo.
+   */
   readonly longStandingAlternativeExists: boolean | null;
   /**
    * R4 (estable): la Opción añade complejidad, compromisos, dependencias o puntos únicos de fallo
