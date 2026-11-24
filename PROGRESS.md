@@ -5,11 +5,11 @@
 - Raíz del repositorio: `C:\Training\DevExpert\AntifragileAI`
 - Ruta estándar de arranque: `./init.sh`
 - Ruta estándar de verificación: `./init.sh` (= `npm ci` si falta `node_modules/` + `npm run typecheck && npm run lint && npm test`). Arranque manual de la app: `npx expo start`.
-- Feature en curso: ninguna. `bootstrap-expo-app`, `design-theme-tokens`, `i18n-es-en`, `local-db-schema`, `onboarding-disclaimer`, `engine-reversibility-rule` y `engine-asymmetry-profile` están `accepted`.
-- Siguiente feature lista: `engine-barbell-signal`.
-- `ENGINE_VERSION = '0.2.0'` (reglas 1 y 2).
+- Feature en curso: ninguna. `bootstrap-expo-app`, `design-theme-tokens`, `i18n-es-en`, `local-db-schema`, `onboarding-disclaimer`, `engine-reversibility-rule`, `engine-asymmetry-profile` y `engine-barbell-signal` están `accepted`.
+- Siguiente feature lista: `engine-via-negativa-signal`.
+- `ENGINE_VERSION = '0.3.0'` (reglas 1, 2 y 3).
 - Bloqueo actual: ninguno
-- Última verificación: 2026-11-24 — `./init.sh` exit 0: typecheck, lint y 23 suites / 335 tests en verde (`engine-asymmetry-profile`, sin UI).
+- Última verificación: 2026-11-24 — `./init.sh` exit 0: typecheck, lint y 24 suites / 406 tests en verde (`engine-barbell-signal`, sin UI).
 
 ## Registro de sesiones
 
@@ -108,3 +108,15 @@
 - Riesgos sin resolver: "U >> L" (Upside acotado muy superior a L_max pequeña) hoy es `linear` (necesitaría magnitud de Upside y nueva versión); Avisos cóncavos por duda pueden ser ruidosos si el usuario no declara L_max/Ruina (mitigación en `facts-manual-form` y texto con `byDoubt` en `evaluation-screen`, no en el Motor); composición de R1–R6 en una Evaluación sellada sin decidir; los códigos de motivo/aviso aún no tienen claves i18n; la guarda de pureza sigue siendo heurística por texto.
 - Siguiente paso: validación independiente de `engine-asymmetry-profile` (feature-validator).
 - Validación independiente de `engine-asymmetry-profile` (2026-11-24): **accept**. El validador re-ejecutó `./init.sh` (exit 0, 335 tests) y `npx jest src/engine` (144); confirmó que la extracción a `validation.ts` no cambia la regla 1; tres negativas de lógica (14, 13 y 19 fallos) y una de pureza, revertidas con árbol idéntico por sha256; sin caracteres de control en el repo. No bloqueante: `validateEnvelope` devuelve un valor que nadie usa; guarda de pureza basada en texto.
+
+### Sesión 009
+
+- Fecha: 2026-11-24
+- Objetivo: implementar `engine-barbell-signal` (spec `docs/specs/engine-barbell-signal.md`).
+- Completado: `src/engine/barbell.ts` (regla 3: `classifyOptionBarbell`, `classifyBarbell`; `signal`, `byDoubt`, `reasons` en orden canónico por Opción y una `BarbellSignal` `barbell` por Opción con Señal, incluido el statu quo; usa solo `lMax.boundedness`, `lMax.magnitude`, `upside.shape`; Señal firme solo `bounded` + `medium`/`high` + `bounded`; Señal por duda si alguna completación la dispara; independiente de R1/R2; sin cifras ni prosa); **`ENGINE_VERSION = '0.3.0'`**; `index.ts` exporta `barbell`; `facts.ts` (comentarios: `lMax.magnitude` estable). Tests: `barbell.test.ts` (71) y los tres literales de versión en `facts.test.ts`/`asymmetry.test.ts`. Docs: `ARCHITECTURE.md`, `CONSTRAINTS.md` (duda en R3; MUST NOT cifras de reparto), `docs/domain-model.md` (regla 3 concretada; ejemplo 2 corregido), `docs/risks-and-open-questions.md` (2 Decided, U >> L, composición, 1 riesgo).
+- Verificación ejecutada: `npx jest src/engine` -> 5 suites / 215 tests (144 previos + 71). `./init.sh` exit 0 (24 suites / 406 tests; los 335 previos en verde). `git diff` de `reversibility.test.ts` y `purity.test.ts` vacío. Negativas (revertidas, hash sha256 del árbol `6886a7f7ca4072f8` idéntico antes y después): magnitud `null` como `low` -> 10 fallos; ignorar `upside.shape` -> 20 fallos; duda -> sin Señal -> 16 fallos; `Date.now()` en `barbell.ts` -> `purity.test.ts` falla citando `src\engine\barbell.ts:120: Date`. Sin UI: emulador/E2E no aplican.
+- Evidencia: `feature_list.json` -> `engine-barbell-signal.evidence`.
+- Decisiones: **decisión del usuario**: se mantiene la letra de la regla 3 (un Upside abierto es convexo y no recibe Señal Barbell); se corrigió el ejemplo 2 de `docs/domain-model.md` y se registró en Decided. No se hizo la extracción opcional a `validation.ts`: las 4 comprobaciones de R3 están duplicadas en `barbell.ts` (R2 y `validation.ts` intactos). La magnitud se valida aunque L_max sea `unbounded` (no se lee). La spec esperaba que la negativa 3 rompiera también la propiedad (c); no lo hace porque sin Señal `byDoubt` es `false`, coherente con (c); sí rompen las 10 filas por duda y (b)/(d).
+- Riesgos sin resolver: Señales Barbell por duda pueden ser frecuentes si no se declara magnitud/Upside (mitigación en `facts-manual-form` y texto con `byDoubt` en `evaluation-screen`, no en el Motor); prioridad de presentación cuando coexisten Señal, Ventana y Aviso cóncavo sin decidir (`evaluation-screen`); "U >> L" sigue diferido a beta; los códigos de motivo aún no tienen claves i18n; la guarda de pureza sigue siendo heurística por texto.
+- Siguiente paso: validación independiente de `engine-barbell-signal` (feature-validator).
+- Validación independiente de `engine-barbell-signal` (2026-11-24): **accept**. El validador re-ejecutó `./init.sh` (exit 0, 406 tests) y `npx jest src/engine` (215); confirmó diffs vacíos en R1/R2 y `validation.ts`; tres negativas de lógica (10, 20 y 15 fallos) y una de pureza, revertidas con árbol idéntico por sha256; sin caracteres de control; el ejemplo 2 y la entrada Decided reflejan la decisión del usuario (Upside abierto = convexa, sin Señal Barbell). No bloqueante: línea en blanco extra en `docs/risks-and-open-questions.md`; guarda de pureza basada en texto.

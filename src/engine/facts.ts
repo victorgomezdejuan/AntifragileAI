@@ -2,8 +2,8 @@
  * Hechos Extraídos: entrada canónica del Motor Heurístico.
  * TypeScript puro, sin dependencias. Desconocido = `null` ("no declarado / no lo sé"):
  * el Motor nunca lo sustituye por un valor por defecto.
- * Estables: los de R1 (reversibilidad, coste, Ruina) y los de R2 (`lMax.boundedness`,
- * `upside.shape`). Provisionales: `lMax.magnitude` (R3) y los campos de R4–R6.
+ * Estables: los de R1 (reversibilidad, coste, Ruina), los de R2 (`lMax.boundedness`,
+ * `upside.shape`) y el de R3 (`lMax.magnitude`). Provisionales: los campos de R4–R6.
  */
 
 export const REVERSIBILITY_VALUES = ['yes', 'partial', 'no'] as const;
@@ -40,7 +40,9 @@ export interface OptionFacts {
   /** Informativo: R1 lo valida pero no lo usa para clasificar. */
   readonly ruinDomains: readonly RuinDomain[];
   /**
-   * `boundedness`: R2 (estable). `magnitude`: R3 (provisional, Barbell).
+   * `boundedness`: R2 y R3 (estable). `magnitude`: R3 (estable, Barbell); relativa a la situación
+   * del usuario: `low` = se absorbe sin consecuencias relevantes, `medium` = duele pero se
+   * recupera, `high` = importante pero acotada y recuperable.
    * `text` es contenido del usuario: el Motor no lo lee.
    */
   readonly lMax: {
@@ -48,7 +50,7 @@ export interface OptionFacts {
     readonly boundedness: Boundedness | null;
     readonly magnitude: Level | null;
   };
-  /** `shape`: R2 (estable); también lo usará R3. `text` es contenido del usuario: el Motor no lo lee. */
+  /** `shape`: R2 y R3 (estable). `text` es contenido del usuario: el Motor no lo lee. */
   readonly upside: { readonly text: string; readonly shape: UpsideShape | null };
   /** R6 (provisional): afectados distintos del decisor. */
   readonly affectsOthers: boolean | null;

@@ -6,3 +6,4 @@ export * from './errors';
 export * from './version';
 export * from './reversibility';
 export * from './asymmetry';
+export * from './barbell';
