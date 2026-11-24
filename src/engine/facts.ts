@@ -3,7 +3,8 @@
  * TypeScript puro, sin dependencias. Desconocido = `null` ("no declarado / no lo sé"):
  * el Motor nunca lo sustituye por un valor por defecto.
  * Estables: los de R1 (reversibilidad, coste, Ruina), los de R2 (`lMax.boundedness`,
- * `upside.shape`) y el de R3 (`lMax.magnitude`). Provisionales: los campos de R4–R6.
+ * `upside.shape`), el de R3 (`lMax.magnitude`) y los de R4 (`addsComplexity`,
+ * `subtractiveAlternativeExists`). Provisionales: los campos de R5–R6.
  */
 
 export const REVERSIBILITY_VALUES = ['yes', 'partial', 'no'] as const;
@@ -60,9 +61,17 @@ export interface OptionFacts {
   readonly reliesOnUntestedNovelty: boolean | null;
   /** R5 (provisional). */
   readonly longStandingAlternativeExists: boolean | null;
-  /** R4 (provisional). */
+  /**
+   * R4 (estable): la Opción añade complejidad, compromisos, dependencias o puntos únicos de fallo
+   * respecto a la situación actual (`true`), no los añade (`false`), no declarado (`null`).
+   */
   readonly addsComplexity: boolean | null;
-  /** R4 (provisional). */
+  /**
+   * R4 (estable): existe una vía por sustracción para esta Opción (quitar un gasto, dependencia,
+   * compromiso o punto único de fallo que persigue el mismo objetivo o reduce la vulnerabilidad
+   * antes de o en lugar de la Opción), incluido "mantener el statu quo con una eliminación".
+   * Se declara en la Opción que añade complejidad; el Motor no mira otras Opciones.
+   */
   readonly subtractiveAlternativeExists: boolean | null;
 }
 

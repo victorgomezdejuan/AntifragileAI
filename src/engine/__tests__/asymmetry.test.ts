@@ -253,7 +253,7 @@ describe('regla 2: Dilema', () => {
         facts(false, 'bounded', 'bounded', { optionId: 2, isStatusQuo: true }),
       ]),
     );
-    expect(ENGINE_VERSION).toBe('0.3.0');
+    expect(ENGINE_VERSION).toBe('0.4.0');
     expect(result).toEqual({
       engineVersion: ENGINE_VERSION,
       options: [
@@ -483,7 +483,7 @@ describe('regla 2: determinismo, independencia y no regresión de R1', () => {
       ]),
     );
     expect(r1).toEqual({
-      engineVersion: '0.3.0',
+      engineVersion: '0.4.0',
       class: 'canica',
       byDoubt: false,
       options: [

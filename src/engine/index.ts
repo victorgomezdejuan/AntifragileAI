@@ -7,3 +7,4 @@ export * from './version';
 export * from './reversibility';
 export * from './asymmetry';
 export * from './barbell';
+export * from './viaNegativa';

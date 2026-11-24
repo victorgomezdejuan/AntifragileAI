@@ -5,11 +5,11 @@
 - Raíz del repositorio: `C:\Training\DevExpert\AntifragileAI`
 - Ruta estándar de arranque: `./init.sh`
 - Ruta estándar de verificación: `./init.sh` (= `npm ci` si falta `node_modules/` + `npm run typecheck && npm run lint && npm test`). Arranque manual de la app: `npx expo start`.
-- Feature en curso: ninguna. `bootstrap-expo-app`, `design-theme-tokens`, `i18n-es-en`, `local-db-schema`, `onboarding-disclaimer`, `engine-reversibility-rule`, `engine-asymmetry-profile` y `engine-barbell-signal` están `accepted`.
-- Siguiente feature lista: `engine-via-negativa-signal`.
-- `ENGINE_VERSION = '0.3.0'` (reglas 1, 2 y 3).
+- Feature en curso: ninguna. `bootstrap-expo-app`, `design-theme-tokens`, `i18n-es-en`, `local-db-schema`, `onboarding-disclaimer`, `engine-reversibility-rule`, `engine-asymmetry-profile`, `engine-barbell-signal` y `engine-via-negativa-signal` están `accepted`.
+- Siguiente feature lista: `engine-lindy-signal`.
+- `ENGINE_VERSION = '0.4.0'` (reglas 1, 2, 3 y 4).
 - Bloqueo actual: ninguno
-- Última verificación: 2026-11-24 — `./init.sh` exit 0: typecheck, lint y 24 suites / 406 tests en verde (`engine-barbell-signal`, sin UI).
+- Última verificación: 2026-11-24 — `./init.sh` exit 0: typecheck, lint y 25 suites / 452 tests en verde (`engine-via-negativa-signal`, sin UI).
 
 ## Registro de sesiones
 
@@ -120,3 +120,15 @@
 - Riesgos sin resolver: Señales Barbell por duda pueden ser frecuentes si no se declara magnitud/Upside (mitigación en `facts-manual-form` y texto con `byDoubt` en `evaluation-screen`, no en el Motor); prioridad de presentación cuando coexisten Señal, Ventana y Aviso cóncavo sin decidir (`evaluation-screen`); "U >> L" sigue diferido a beta; los códigos de motivo aún no tienen claves i18n; la guarda de pureza sigue siendo heurística por texto.
 - Siguiente paso: validación independiente de `engine-barbell-signal` (feature-validator).
 - Validación independiente de `engine-barbell-signal` (2026-11-24): **accept**. El validador re-ejecutó `./init.sh` (exit 0, 406 tests) y `npx jest src/engine` (215); confirmó diffs vacíos en R1/R2 y `validation.ts`; tres negativas de lógica (10, 20 y 15 fallos) y una de pureza, revertidas con árbol idéntico por sha256; sin caracteres de control; el ejemplo 2 y la entrada Decided reflejan la decisión del usuario (Upside abierto = convexa, sin Señal Barbell). No bloqueante: línea en blanco extra en `docs/risks-and-open-questions.md`; guarda de pureza basada en texto.
+
+### Sesión 010
+
+- Fecha: 2026-11-24
+- Objetivo: implementar `engine-via-negativa-signal` (spec `docs/specs/engine-via-negativa-signal.md`).
+- Completado: `src/engine/viaNegativa.ts` (regla 4: `classifyOptionViaNegativa`, `classifyViaNegativa`; `signal`, `byDoubt`, `reasons` en orden canónico por Opción y una `ViaNegativaSignal` `via_negativa` por Opción con Señal, incluido el statu quo si sus hechos la disparan; usa solo `addsComplexity` y `subtractiveAlternativeExists` de la propia Opción; Señal firme solo `true`/`true`; Señal por duda si alguna completación la dispara; un `false` declarado la excluye; no lee `isStatusQuo` ni otras Opciones; independiente de R1–R3; sin cifras, prosa ni texto de alternativa); **`ENGINE_VERSION = '0.4.0'`**; `index.ts` exporta `viaNegativa`; `facts.ts` (comentarios: campos R4 estables). Tests: `viaNegativa.test.ts` (46) y los siete literales de versión en `facts.test.ts`/`asymmetry.test.ts`/`barbell.test.ts`. Docs: `ARCHITECTURE.md`, `CONSTRAINTS.md` (duda en R4; MUST NOT texto de alternativas/preguntas desde el Motor), `docs/domain-model.md` (regla 4 concretada; ejemplo 2 reformulado), `docs/risks-and-open-questions.md` (3 Decided, composición, 1 riesgo).
+- Verificación ejecutada: `npx jest src/engine` -> 6 suites / 261 tests (215 previos + 46). `./init.sh` exit 0 (25 suites / 452 tests; los 406 previos en verde). `git diff` vacío en `reversibility.test.ts`, `purity.test.ts`, `reversibility.ts`, `asymmetry.ts`, `barbell.ts`, `validation.ts`, `app/`, `src/db/`, `src/i18n/`, `package*.json`. Negativas (revertidas, hash sha256 del árbol `a33a39dc96081fdd` idéntico antes y después): `null` como `false` -> 12 fallos; `subtractiveAlternativeExists` ignorado -> 11 fallos; caso especial de statu quo -> 5 fallos; `Date.now()` en `viaNegativa.ts` -> `purity.test.ts` falla citando `src\engine\viaNegativa.ts:92: Date`. Sin UI: emulador/E2E no aplican.
+- Evidencia: `feature_list.json` -> `engine-via-negativa-signal.evidence`.
+- Decisiones: **decisiones del usuario**: Q1 opción A (el statu quo cuenta solo "con una eliminación", declarado como `subtractiveAlternativeExists = true` en la Opción que añade complejidad; el Motor no mira otras Opciones; nota de la feature reformulada); Q3 Señal por duda con `byDoubt` (coherente con R3); Q2 ejemplo 2 reformulado para que "reducir gastos fijos primero" sea texto declarado por el usuario o redactado por el LLM. No se añadió el helper opcional `isNullableBoolean` (`validation.ts` intacto). La negativa 2 se aplicó quitando solo el excluyente `no_subtractive_alternative`.
+- Riesgos sin resolver: Señales Via Negativa por duda frecuentes si no se declaran los dos hechos (mitigación en `facts-manual-form`/prompt del LLM y texto con `byDoubt` en `evaluation-screen`, no en el Motor); prioridad de presentación con Barbell, Ventana y Aviso cóncavo sin decidir (`evaluation-screen`); los códigos de motivo aún no tienen claves i18n; la guarda de pureza sigue siendo heurística por texto.
+- Siguiente paso: validación independiente de `engine-via-negativa-signal` (feature-validator).
+- Validación independiente de `engine-via-negativa-signal` (2026-11-24): **accept**. El validador re-ejecutó `./init.sh` (exit 0, 452 tests) y `npx jest src/engine` (261); negativas de lógica (null como false: 12 fallos; caso especial de statu quo: 5) y de pureza, revertidas con árbol idéntico por sha256; diffs vacíos en R1–R3 y `validation.ts`; decisiones del usuario Q1=A y Q3 (Señal por duda) y la reescritura del ejemplo 2 aplicadas fielmente; sin caracteres de control.
