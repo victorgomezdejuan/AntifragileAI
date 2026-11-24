@@ -13,6 +13,8 @@ Ninguna. El descubrimiento basta para derivar el harness y las primeras features
 - **Recursos de crisis por país**: lista mínima ES (España/LatAm) y EN (EE. UU./Reino Unido) con fallback internacional.
 - **Exportación local** (JSON) como mitigación de pérdida de datos: decidir si entra en MVP.
 - **Herramienta E2E**: Maestro u otra compatible con Expo.
+- **"U >> L" en la regla 2** (`engine-asymmetry-profile`): un Upside acotado pero muy superior a una L_max pequeña hoy es `linear`. Capturarlo exige una magnitud de Upside declarada (cambio de `OptionFacts` y de `ENGINE_VERSION`); diferido a beta o a `engine-barbell-signal`.
+- **Composición de R1–R6** en una única Evaluación y su forma sellada: la decide `evaluation-screen` (o una feature de composición si se separa). Hoy cada regla es una función independiente con su propia salida y `engineVersion`.
 
 ## Decided
 
@@ -22,6 +24,7 @@ Ninguna. El descubrimiento basta para derivar el harness y las primeras features
 - **Hechos Extraídos y Evaluación diferidos** (`local-db-schema`): sin tabla en el esquema v1; los añadirán `facts-manual-form`/`evaluation-screen` como migración v2+. Lo que se sella se copia a la Decisión como JSON (`sealed_facts_json`, `sealed_evaluation_json`), de modo que el sellado no depende de tablas editables. El Razonamiento Sellado y el Resultado Real registrado se protegen además con triggers en la base.
 - **Aceptación del aviso** (`onboarding-disclaimer`, 2026-11-23): vive en AsyncStorage (`antifragile.disclaimerAcceptance`, JSON `{version, acceptedAt}`), no en SQLite (es consentimiento de UI, no entidad de dominio; no requiere migración). `DISCLAIMER_VERSION` = 1; un cambio de contenido del texto sube la versión y re-pide la aceptación (huella sha256 en test). Lectura fallida o dato inválido -> se muestra el onboarding; escritura fallida -> entra en la sesión y se re-pide al siguiente arranque. Gate con `Stack.Protected` de expo-router. `delete-all-data` la borra y la app vuelve al onboarding.
 - **Umbrales y duda de la regla 1** (`engine-reversibility-rule`, 2026-11-23, motor `0.1.0`): el coste de reversión es una categoría declarada `low`/`medium`/`high` (sin cifras); `high` → Ventana. Todo hecho de R1 desconocido (`null`) → Ventana por duda, también "reversible sí" sin coste declarado (más estricto que la letra de la regla; si en beta molesta, `facts-manual-form` puede hacer obligatorio el coste en vez de relajar el Motor). Dilema Ventana si alguna Opción evaluada es Ventana; se conservan ambas clases (Dilema y Opción) y `commit-ventana-gate`/`evaluation-screen` deciden cuál usa el gate.
+- **Duda y hechos de la regla 2** (`engine-asymmetry-profile`, 2026-11-24, motor `0.2.0`): R2 usa solo `ruinRisk`, `lMax.boundedness` (`bounded`/`unbounded`) y `upside.shape` (`open`/`bounded`), sin cifras ni magnitud de Upside. Ante hechos desconocidos, el peor perfil compatible (L_max o Ruina sin declarar → cóncavo por duda con Aviso; Upside sin declarar → lineal por duda). Si el Aviso por duda resulta ruidoso en beta, la mitigación es `facts-manual-form` (pedir L_max/Ruina) y un texto distinto en la UI con `byDoubt`, **no** relajar el Motor. Sin perfil agregado del Dilema; R2 es independiente de R1 y comparte con ella solo la validación del sobre (`src/engine/validation.ts`). La magnitud de L_max sigue provisional (Barbell, ver arriba).
 
 ## Later / Not MVP
 
@@ -59,6 +62,7 @@ Ninguna. El descubrimiento basta para derivar el harness y las primeras features
 | `node:sqlite` es experimental en Node 22 (solo tests) | Bajo | `engines.node >= 22.13` (no estricto); el `ExperimentalWarning` en Jest es esperado. Si la API cambia, el adaptador vive solo en `src/db/testing/`. |
 | Texto del aviso pendiente de revisión legal/usuario (`onboarding-disclaimer`) | Medio | No bloquea. Afirmaciones que anticipan `llm-proxy-extraction` (cifrado en tránsito, el proxy no guarda ni registra el texto); mención de Anthropic sin verificar su retención/uso para entrenamiento (ver Research Tasks); números de emergencia de ejemplo (112 / 911 / 999); RGPD y App Store / Google Play pueden exigir una política de privacidad enlazada. Si cambia el contenido, subir `DISCLAIMER_VERSION`. |
 | La aceptación del aviso se pierde al borrar los datos de la app o desinstalarla | Bajo | Se vuelve a pedir (comportamiento aceptable). |
+| Avisos cóncavos por duda ruidosos si el usuario no declara L_max o Ruina (`engine-asymmetry-profile`) | Bajo–medio | No se relaja el Motor. `facts-manual-form` pide L_max/Ruina; `evaluation-screen` usa `byDoubt` para decir "declara L_max / Ruina" en vez de "es cóncava". |
 
 ## Research Tasks
 

@@ -2,7 +2,8 @@
  * Hechos Extraídos: entrada canónica del Motor Heurístico.
  * TypeScript puro, sin dependencias. Desconocido = `null` ("no declarado / no lo sé"):
  * el Motor nunca lo sustituye por un valor por defecto.
- * Los campos de R2–R6 son provisionales; los de R1 (reversibilidad, coste, Ruina) son estables.
+ * Estables: los de R1 (reversibilidad, coste, Ruina) y los de R2 (`lMax.boundedness`,
+ * `upside.shape`). Provisionales: `lMax.magnitude` (R3) y los campos de R4–R6.
  */
 
 export const REVERSIBILITY_VALUES = ['yes', 'partial', 'no'] as const;
@@ -14,13 +15,17 @@ export const RUIN_DOMAIN_VALUES = [
   'relationships',
   'legal',
 ] as const;
+/** L_max acotada o no (R2). */
+export const BOUNDEDNESS_VALUES = ['bounded', 'unbounded'] as const;
+/** Upside abierto o acotado (R2). */
+export const UPSIDE_SHAPE_VALUES = ['open', 'bounded'] as const;
 
 export type Reversibility = (typeof REVERSIBILITY_VALUES)[number];
 export type Level = (typeof LEVEL_VALUES)[number];
 export type RuinDomain = (typeof RUIN_DOMAIN_VALUES)[number];
 /** L_max acotada o no. */
-export type Boundedness = 'bounded' | 'unbounded';
-export type UpsideShape = 'open' | 'bounded';
+export type Boundedness = (typeof BOUNDEDNESS_VALUES)[number];
+export type UpsideShape = (typeof UPSIDE_SHAPE_VALUES)[number];
 
 export interface OptionFacts {
   /** Id de la Opción (entero > 0, único en el Dilema). */
@@ -34,13 +39,16 @@ export interface OptionFacts {
   readonly ruinRisk: boolean | null;
   /** Informativo: R1 lo valida pero no lo usa para clasificar. */
   readonly ruinDomains: readonly RuinDomain[];
-  /** R2, R3 (provisional). `text` es contenido del usuario: el Motor no lo lee. */
+  /**
+   * `boundedness`: R2 (estable). `magnitude`: R3 (provisional, Barbell).
+   * `text` es contenido del usuario: el Motor no lo lee.
+   */
   readonly lMax: {
     readonly text: string;
     readonly boundedness: Boundedness | null;
     readonly magnitude: Level | null;
   };
-  /** R2, R3 (provisional). `text` es contenido del usuario: el Motor no lo lee. */
+  /** `shape`: R2 (estable); también lo usará R3. `text` es contenido del usuario: el Motor no lo lee. */
   readonly upside: { readonly text: string; readonly shape: UpsideShape | null };
   /** R6 (provisional): afectados distintos del decisor. */
   readonly affectsOthers: boolean | null;

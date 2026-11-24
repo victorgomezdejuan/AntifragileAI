@@ -12,6 +12,7 @@ import {
   type HechosExtraidos,
   type OptionFacts,
 } from './facts';
+import { createDuplicateGuard, isOneOf, validateEnvelope, validateOptionBase } from './validation';
 import { ENGINE_VERSION } from './version';
 
 export type ReversibilityClass = 'ventana' | 'canica';
@@ -57,22 +58,9 @@ const FIRM_REASONS: readonly ReversibilityReason[] = [
   'reversal_cost_high',
 ];
 
-function isOneOf<T extends string>(values: readonly T[], value: unknown): value is T {
-  return typeof value === 'string' && (values as readonly string[]).includes(value);
-}
-
 /** Valida en tiempo de ejecución los campos que usa la regla 1 (la entrada puede venir de JSON). */
 function validateOption(facts: unknown): asserts facts is OptionFacts {
-  if (facts === null || typeof facts !== 'object') {
-    throw new EngineInputError('invalid_fact_value', 'option');
-  }
-  const { optionId, reversibility, reversalCost, ruinRisk, ruinDomains } = facts as Record<
-    string,
-    unknown
-  >;
-  if (typeof optionId !== 'number' || !Number.isInteger(optionId) || optionId <= 0) {
-    throw new EngineInputError('invalid_fact_value', 'optionId');
-  }
+  const { reversibility, reversalCost, ruinRisk, ruinDomains } = validateOptionBase(facts);
   if (reversibility !== null && !isOneOf(REVERSIBILITY_VALUES, reversibility)) {
     throw new EngineInputError('invalid_fact_value', 'reversibility');
   }
@@ -132,24 +120,12 @@ export function classifyOptionReversibility(facts: OptionFacts): OptionReversibi
  * Solo evalúa Hechos confirmados por el usuario. El llamador decide qué Opciones pasa.
  */
 export function classifyReversibility(hechos: HechosExtraidos): ReversibilityEvaluation {
-  const input: unknown = hechos;
-  if (input === null || typeof input !== 'object') {
-    throw new EngineInputError('invalid_fact_value', 'hechos');
-  }
-  if (hechos.confirmedByUser !== true) {
-    throw new EngineInputError('facts_not_confirmed');
-  }
-  if (!Array.isArray(hechos.options) || hechos.options.length === 0) {
-    throw new EngineInputError('no_options');
-  }
+  validateEnvelope(hechos);
 
-  const seen: number[] = [];
+  const checkDuplicate = createDuplicateGuard();
   const options = hechos.options.map((facts) => {
     const result = classifyOptionReversibility(facts);
-    if (seen.includes(result.optionId)) {
-      throw new EngineInputError('duplicate_option', 'optionId');
-    }
-    seen.push(result.optionId);
+    checkDuplicate(result.optionId);
     return result;
   });
 

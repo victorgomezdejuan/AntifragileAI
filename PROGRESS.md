@@ -5,10 +5,11 @@
 - Raíz del repositorio: `C:\Training\DevExpert\AntifragileAI`
 - Ruta estándar de arranque: `./init.sh`
 - Ruta estándar de verificación: `./init.sh` (= `npm ci` si falta `node_modules/` + `npm run typecheck && npm run lint && npm test`). Arranque manual de la app: `npx expo start`.
-- Feature en curso: ninguna. `bootstrap-expo-app`, `design-theme-tokens`, `i18n-es-en`, `local-db-schema`, `onboarding-disclaimer` y `engine-reversibility-rule` están `accepted`.
-- Siguiente feature lista: `engine-asymmetry-profile`.
+- Feature en curso: ninguna. `bootstrap-expo-app`, `design-theme-tokens`, `i18n-es-en`, `local-db-schema`, `onboarding-disclaimer`, `engine-reversibility-rule` y `engine-asymmetry-profile` están `accepted`.
+- Siguiente feature lista: `engine-barbell-signal`.
+- `ENGINE_VERSION = '0.2.0'` (reglas 1 y 2).
 - Bloqueo actual: ninguno
-- Última verificación: 2026-11-23 — `./init.sh` exit 0: typecheck, lint y 22 suites / 275 tests en verde (`engine-reversibility-rule`, sin UI).
+- Última verificación: 2026-11-24 — `./init.sh` exit 0: typecheck, lint y 23 suites / 335 tests en verde (`engine-asymmetry-profile`, sin UI).
 
 ## Registro de sesiones
 
@@ -95,3 +96,15 @@
 - Riesgos sin resolver: la guarda de pureza es heurística por texto (un `Date` en un comentario también falla, lo que es conservador; un import construido dinámicamente no se detectaría). Los campos R2–R6 de `OptionFacts` son provisionales y sin validación de ejecución hasta sus features. Los códigos de motivo aún no tienen claves i18n (`evaluation-screen`).
 - Siguiente paso: validación independiente de `engine-reversibility-rule` (feature-validator).
 - Validación independiente de `engine-reversibility-rule` (2026-11-23): **accept**. El validador re-ejecutó `./init.sh` (exit 0, 275 tests) y `npx jest src/engine` (84); dos negativas de pureza y dos de lógica (partial+high -> canica: 5 fallos; ruinRisk ignorado: 34 fallos), revertidas con árbol idéntico por sha256; confirmó que la tabla de 48 filas está escrita a mano. No bloqueante: guarda de pureza basada en texto; `ruinDomains` duplicados aceptados (solo informativos).
+
+### Sesión 008
+
+- Fecha: 2026-11-24
+- Objetivo: implementar `engine-asymmetry-profile` (spec `docs/specs/engine-asymmetry-profile.md`).
+- Completado: `src/engine/validation.ts` (interno: `isOneOf`, `validateEnvelope`, `validateOptionBase`, `createDuplicateGuard`) extraído de `reversibility.ts` sin cambiar su orden de validación ni sus mensajes; `src/engine/asymmetry.ts` (regla 2: `classifyOptionAsymmetry`, `classifyAsymmetry`; perfil `convex`/`linear`/`concave` por Opción, `byDoubt`, `reasons` en orden canónico y un Aviso `concave_profile` por Opción cóncava; peor perfil compatible ante `null`; independiente de R1; sin números ni prosa); `facts.ts` (`BOUNDEDNESS_VALUES`, `UPSIDE_SHAPE_VALUES`, tipos derivados; `lMax.boundedness`/`upside.shape` estables, `lMax.magnitude` provisional); **`ENGINE_VERSION = '0.2.0'`**; `index.ts` exporta `asymmetry`. Tests: `asymmetry.test.ts` (59) y `facts.test.ts` (+1, versión `0.2.0`). Docs: `ARCHITECTURE.md`, `CONSTRAINTS.md` (2 reglas precisadas), `docs/domain-model.md` (regla 2 concretada), `docs/risks-and-open-questions.md` (Decided + 2 preguntas abiertas + 1 riesgo).
+- Verificación ejecutada: tras el refactor y antes de la regla 2, `npx jest src/engine` -> 3 suites / 84 tests (sin tocar `reversibility.test.ts` ni `purity.test.ts`). Final: `npx jest src/engine` -> 4 suites / 144 tests; `./init.sh` exit 0 (23 suites / 335 tests; los 275 previos en verde). Negativas (revertidas, sha256 del árbol idéntico): `upside.shape` null como `open` -> 5 fallos (fila `false/bounded/null`, propiedades (a)(b)(d), escenario 3); `ruinRisk` null como `false` -> 14 fallos (9 filas `null/*/*`, (a)(b)(d)(g), Avisos en orden); `Date.now()` en `asymmetry.ts` -> `purity.test.ts` falla citando `src\engine\asymmetry.ts:133: Date`. Sin UI: emulador/E2E no aplican.
+- Evidencia: `feature_list.json` -> `engine-asymmetry-profile.evidence`.
+- Decisiones: preguntas abiertas resueltas como dice la spec ("U >> L" diferido; sin relajar el Motor por Avisos por duda; composición R1–R6 para `evaluation-screen`). `createDuplicateGuard` devuelve un detector nuevo por evaluación (sin estado de módulo). La spec esperaba que la negativa 1 rompiera también la propiedad (c); no lo hace porque con `null` tratado como `open` el resultado es `convex` sin completación mejor (coherente), y sí rompen la fila literal y (a)/(b)/(d). Las pruebas de R1 frente a campos de R2 inválidos se añadieron en `asymmetry.test.ts` (no se tocó `reversibility.test.ts`).
+- Riesgos sin resolver: "U >> L" (Upside acotado muy superior a L_max pequeña) hoy es `linear` (necesitaría magnitud de Upside y nueva versión); Avisos cóncavos por duda pueden ser ruidosos si el usuario no declara L_max/Ruina (mitigación en `facts-manual-form` y texto con `byDoubt` en `evaluation-screen`, no en el Motor); composición de R1–R6 en una Evaluación sellada sin decidir; los códigos de motivo/aviso aún no tienen claves i18n; la guarda de pureza sigue siendo heurística por texto.
+- Siguiente paso: validación independiente de `engine-asymmetry-profile` (feature-validator).
+- Validación independiente de `engine-asymmetry-profile` (2026-11-24): **accept**. El validador re-ejecutó `./init.sh` (exit 0, 335 tests) y `npx jest src/engine` (144); confirmó que la extracción a `validation.ts` no cambia la regla 1; tres negativas de lógica (14, 13 y 19 fallos) y una de pureza, revertidas con árbol idéntico por sha256; sin caracteres de control en el repo. No bloqueante: `validateEnvelope` devuelve un valor que nadie usa; guarda de pureza basada en texto.
