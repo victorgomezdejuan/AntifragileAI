@@ -9,3 +9,4 @@ export * from './asymmetry';
 export * from './barbell';
 export * from './viaNegativa';
 export * from './lindy';
+export * from './skinInTheGame';

@@ -227,9 +227,9 @@ describe('regla 5: Dilema', () => {
         facts(true, true, { optionId: 2 }),
       ]),
     );
-    expect(ENGINE_VERSION).toBe('0.5.0');
+    expect(ENGINE_VERSION).toBe('0.6.0');
     expect(result).toEqual({
-      engineVersion: '0.5.0',
+      engineVersion: '0.6.0',
       options: [
         { optionId: 1, signal: false, byDoubt: false, reasons: ['no_novelty_reliance'] },
         {
@@ -555,7 +555,7 @@ describe('regla 5: determinismo, independencia y no regresión de R1-R4', () => 
     const r3 = classifyBarbell(hechos([odd]));
     const r4 = classifyViaNegativa(hechos([odd]));
     for (const r of [r1, r2, r3, r4]) {
-      expect(r.engineVersion).toBe('0.5.0');
+      expect(r.engineVersion).toBe('0.6.0');
     }
     expect(r1).toEqual(classifyReversibility(hechos([clean])));
     expect(r2).toEqual(classifyAsymmetry(hechos([clean])));

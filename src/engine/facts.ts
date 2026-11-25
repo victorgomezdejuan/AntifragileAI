@@ -2,10 +2,11 @@
  * Hechos Extraídos: entrada canónica del Motor Heurístico.
  * TypeScript puro, sin dependencias. Desconocido = `null` ("no declarado / no lo sé"):
  * el Motor nunca lo sustituye por un valor por defecto.
- * Estables: los de R1 (reversibilidad, coste, Ruina), los de R2 (`lMax.boundedness`,
- * `upside.shape`), el de R3 (`lMax.magnitude`), los de R4 (`addsComplexity`,
- * `subtractiveAlternativeExists`) y los de R5 (`reliesOnUntestedNovelty`,
- * `longStandingAlternativeExists`). Provisionales: los campos de R6.
+ * Todos los campos son estables: los de R1 (reversibilidad, coste, Ruina), los de R2
+ * (`lMax.boundedness`, `upside.shape`), el de R3 (`lMax.magnitude`), los de R4 (`addsComplexity`,
+ * `subtractiveAlternativeExists`), los de R5 (`reliesOnUntestedNovelty`,
+ * `longStandingAlternativeExists`) y los de R6 (`affectsOthers`, `reliesOnAdviceWithoutSkin`).
+ * `ruinDomains` es informativo.
  */
 
 export const REVERSIBILITY_VALUES = ['yes', 'partial', 'no'] as const;
@@ -54,9 +55,18 @@ export interface OptionFacts {
   };
   /** `shape`: R2 y R3 (estable). `text` es contenido del usuario: el Motor no lo lee. */
   readonly upside: { readonly text: string; readonly shape: UpsideShape | null };
-  /** R6 (provisional): afectados distintos del decisor. */
+  /**
+   * R6 (estable): las consecuencias de la Opción recaen sobre otras personas y el decisor no las
+   * asume en medida comparable (decide por otros o recomienda sin arriesgar nada) → `true`; el
+   * decisor asume las consecuencias que impone, o nadie más se ve afectado → `false`; no declarado
+   * → `null`. Que la decisión "afecte" a otros no basta si el decisor comparte el riesgo.
+   */
   readonly affectsOthers: boolean | null;
-  /** R6 (provisional). */
+  /**
+   * R6 (estable): la Opción se basa en consejo o recomendación de alguien que no asume
+   * consecuencias si sale mal (`true`), no se basa en un consejo así (`false`), no declarado
+   * (`null`). El Motor no nombra al asesor.
+   */
   readonly reliesOnAdviceWithoutSkin: boolean | null;
   /**
    * R5 (estable): el resultado de la Opción depende de algo nuevo (herramienta, método, proveedor,
