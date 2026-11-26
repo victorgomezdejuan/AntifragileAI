@@ -281,13 +281,20 @@
       "i18n-es-en",
       "local-db-schema"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Test de componente: crear Dilema con 2 Opciones + statu quo y recuperarlo tras recargar",
       "Captura en ES"
     ],
-    "evidence": [],
-    "notes": "Referencia visual: docs/design/source/stitch/1_decision_intake.png, sin dictado por voz."
+    "evidence": [
+      "2026-11-26 implementer (self-verification, not acceptance): ./init.sh exit 0 -> typecheck, lint, 30 suites / 599 tests (543 previous + 56 new: repositories +7, src/intake drafts+archetypes 27, dilemma-draft.test.tsx 21, navigation +1). Previous tests adjusted deliberately: navigation.test.tsx (Intake placeholder checks moved to /activas, Intake now checked by its own card/button/Drafts header), settings-language.test.tsx (2 'COMING SOON' checks on / replaced by the English Intake card/drafts list), repositories.test.ts (exact repository key lists now include listByStatus, updateDraftContent, deleteUserOptionsByDilemma). Guard tests unchanged.",
+      "Negatives (each applied, seen failing, reverted; tree sha256 identical before/after): (1) no status quo insert in createDraft -> 10 failures (createDraft x3, saveDraft x2, screen scenarios 1, 2, 4, 11, 11bis); (2) drop AND status='draft' from updateDraftContent -> 3 failures (repository evaluated/committed/discarded; saveDraft is also guarded by loadDraft); (3) console.log(input.text) in saveDraft -> 2 privacy failures (service + UI); (4) dilema/nuevo outside Stack.Protected -> scenario 10 fails; (5) literal label='Guardar borrador' -> no-hardcoded-ui-strings fails citing DilemmaDraftEditor.tsx (re-run after the last editor edits, still fails).",
+      "Persistence: dilemma-draft.test.tsx scenario 3 uses a node:sqlite file in os.tmpdir(), unmount + close + resetDatabaseForTests + remount with real migrations (logs v0 -> v1 then v1 -> v1), Intake lists the draft and the editor shows text, archetype, 2 Options and status quo.",
+      "Android emulator (Medium_Phone_API_36.1, Expo Go 58.0.5, Metro): onboarding -> Espanol -> Intake empty -> new Dilemma with Carrera + 2 Options -> Android back shows the leave dialog (usePreventRemove works with hardware back; beforeRemove fallback not needed) -> Seguir editando -> Guardar borrador -> Intake lists '2 Opciones + statu quo' -> am force-stop host.exp.exponent (pidof empty) -> relaunch (Metro: [db] schema v1 -> v1) -> draft listed and editor intact; English via Ajustes (UI in English, saved text and status quo untranslated); font_scale 1.3 (editor, 5 Options with Anadir disabled, inline error by the save button); header back arrow with changes -> dialog -> Salir -> nothing saved. Metro log contains no Dilemma content. Screenshots: docs/evidence/dilemma-draft-capture/{intake-empty-es,editor-filled-es,leave-dialog-es,intake-list-es,after-force-stop-es,editor-reopened-es,editor-en,font-scale-1.3,editor-error-es,options-max-es}.png (10 files, 9 distinct: after-force-stop-es.png and intake-list-es.png are byte-identical, same screen in the same minute, so restart persistence rests on scenario 3 with a file DB and real migrations, on editor-reopened-es.png and on Metro's [db] schema v1 -> v1 after the force-stop). Reset afterwards: font_scale 1.0, pm clear host.exp.exponent, Metro/emulator/adb stopped.",
+      "npx expo-doctor: 19/20, only the pre-existing patch-version drift (no dependency changes).",
+      "Validación independiente (validator, 2026-11-26): ACCEPT tras revise de docs. ./init.sh 30 suites/599 tests; negativos N1-N4 re-ejecutados (10/3/2/1 fallos) con sha256 de árbol idéntico tras revertir; rutas dentro de Stack.Protected; sin contenido en logs/AsyncStorage/params/errores; sin migración; Q1-Q8 en Decided; domain-model alineado con Q2; evidencia corregida a 9 capturas distintas."
+    ],
+    "notes": "Referencia visual: docs/design/source/stitch/1_decision_intake.png, sin dictado por voz. Decisiones Q1 (5 arquetipos con plantilla solo con texto vacio), Q2 (statu quo siempre visible, no ocultable), Q4 (guardado explicito + dialogo al salir) y Q5 (0..5 Opciones propias en Borrador) del usuario; Q3, Q6, Q7, Q8 recomendacion de la spec (docs/risks-and-open-questions.md). Sin migracion."
   },
   {
     "id": "facts-manual-form",

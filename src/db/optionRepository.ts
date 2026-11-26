@@ -52,6 +52,11 @@ export function createOptionRepository(db: SqlDatabase, clock: Clock) {
       ]);
       return rows.map(toRecord);
     },
+    /** Borra las Opciones propias (no el statu quo) de un Dilema; devuelve cuántas borró. */
+    async deleteUserOptionsByDilemma(dilemmaId: number): Promise<number> {
+      const { changes } = await db.run('DELETE FROM option WHERE dilemma_id = ? AND is_status_quo = 0', [dilemmaId]);
+      return changes;
+    },
     async delete(id: number): Promise<boolean> {
       const { changes } = await db.run('DELETE FROM option WHERE id = ?', [id]);
       return changes > 0;

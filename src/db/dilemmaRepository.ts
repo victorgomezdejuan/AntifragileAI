@@ -55,6 +55,25 @@ export function createDilemmaRepository(db: SqlDatabase, clock: Clock) {
       const rows = await db.getAll<DilemmaRow>('SELECT * FROM dilemma ORDER BY created_at DESC, id DESC');
       return rows.map(toRecord);
     },
+    /** Dilemas en un estado, del modificado más recientemente al más antiguo. */
+    async listByStatus(status: DilemmaStatus): Promise<DilemmaRecord[]> {
+      const rows = await db.getAll<DilemmaRow>(
+        'SELECT * FROM dilemma WHERE status = ? ORDER BY updated_at DESC, id DESC',
+        [status],
+      );
+      return rows.map(toRecord);
+    },
+    /**
+     * Actualiza texto y arquetipo de un Borrador (`updated_at` del Clock). Solo edita Dilemas en
+     * `draft` (la cláusula `WHERE` lo impone): devuelve `false` si no existe o no es `draft`.
+     */
+    async updateDraftContent(id: number, input: { text: string; archetype: string | null }): Promise<boolean> {
+      const { changes } = await db.run(
+        "UPDATE dilemma SET text = ?, archetype = ?, updated_at = ? WHERE id = ? AND status = 'draft'",
+        [input.text, input.archetype, clock.now().getTime(), id],
+      );
+      return changes > 0;
+    },
     /** Borra el Dilema y, en cascada, sus Opciones, Decisión, Supuestos y Revisión. */
     async delete(id: number): Promise<boolean> {
       const { changes } = await db.run('DELETE FROM dilemma WHERE id = ?', [id]);

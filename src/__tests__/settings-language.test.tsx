@@ -53,7 +53,9 @@ describe('Ajustes: idioma', () => {
     ['Intake', 'Active', 'Review', 'Calibration'].forEach((title, i) => {
       expect(screen.getByRole('button', { name: `${title}, tab, ${i + 1} of 4` })).toBeTruthy();
     });
-    expect(screen.getByText('COMING SOON')).toBeTruthy();
+    // dilemma-draft-capture: Intake ya no es marcador de posición; su tarjeta propia sale en inglés.
+    expect(screen.getByRole('button', { name: 'Raise a Dilemma' })).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Drafts' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Settings' })).toBeTruthy();
   });
 
@@ -62,7 +64,8 @@ describe('Ajustes: idioma', () => {
     await renderRouter('./app', { initialUrl: '/' });
 
     expect(tabButton('Active')).toBeTruthy();
-    expect(screen.getByText('COMING SOON')).toBeTruthy();
+    // dilemma-draft-capture: en lugar del chip del marcador de posición, la lista de Borradores de Intake.
+    expect(await screen.findByText('You have no drafts yet. Raise your first Dilemma.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Raise a Dilemma' })).toBeTruthy();
   });
 

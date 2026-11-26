@@ -17,7 +17,7 @@ Vocabulario según `CONTEXT.md`. Todo el dominio vive en el dispositivo de un ú
 
 ## Relaciones
 
-- Dilema 1 — 1..n Opción (siempre incluye una Opción de statu quo, que el usuario puede ocultar).
+- Dilema 1 — 1..n Opción (siempre incluye una Opción de statu quo, creada por el sistema con el Dilema). En el MVP es siempre visible y no es ocultable ni editable (`dilemma-draft-capture`, Q2); ocultarla queda diferido a `facts-manual-form`/`evaluation-screen` (columna `option.hidden` ya prevista).
 - Dilema 1 — 0..1 Hechos Extraídos confirmados — 0..1 Evaluación vigente (re-evaluar sustituye la anterior mientras el Dilema no esté comprometido).
 - Dilema comprometido 1 — 1 Decisión.
 - Decisión 1 — 2..4 Supuestos (≥ 1 Clave).
@@ -113,7 +113,7 @@ I_s = media(Confianza Inicial / 100) − media(Cumplimiento), sobre Revisiones r
 ## Casos límite
 
 - **Señal de crisis** (autolesión, violencia, emergencia médica) en cualquier texto: se interrumpe el flujo, no se evalúa y se muestran recursos de ayuda del idioma/país; no se guarda la conversación con el LLM.
-- **Dilema sin Opciones claras**: el LLM propone Opciones; mínimo una Opción + statu quo.
+- **Dilema sin Opciones claras**: el LLM propone Opciones; mínimo una Opción + statu quo para confirmar Hechos y evaluar (lo exige `facts-manual-form`). Un Borrador sí puede guardarse con 0 Opciones propias (solo el statu quo), para que el LLM las proponga después (`dilemma-draft-capture`, máximo 5 propias).
 - **Sin conexión**: el usuario rellena los Hechos manualmente en el formulario estructurado; el Motor funciona offline; solo faltan las explicaciones redactadas.
 - **LLM devuelve datos inválidos**: se descartan y se pide al usuario completar el formulario; nunca se evalúa con Hechos no confirmados.
 - **Revisión tardía**: la Revisión sigue disponible indefinidamente; se registra la fecha real.

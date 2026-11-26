@@ -213,9 +213,23 @@ describe('repositorios (escenario 3)', () => {
     expect(second.id).toBeGreaterThan(first.id);
   });
 
-  it('los repositorios no exponen funciones de edición', () => {
-    expect(Object.keys(repos.dilemmas).sort()).toEqual(['create', 'delete', 'getById', 'list']);
-    expect(Object.keys(repos.options).sort()).toEqual(['create', 'delete', 'getById', 'listByDilemma']);
+  // `dilemma-draft-capture` añade la única edición permitida: contenido de Borradores (`draft`).
+  it('los repositorios no exponen funciones de edición salvo la del contenido de Borradores', () => {
+    expect(Object.keys(repos.dilemmas).sort()).toEqual([
+      'create',
+      'delete',
+      'getById',
+      'list',
+      'listByStatus',
+      'updateDraftContent',
+    ]);
+    expect(Object.keys(repos.options).sort()).toEqual([
+      'create',
+      'delete',
+      'deleteUserOptionsByDilemma',
+      'getById',
+      'listByDilemma',
+    ]);
     expect(Object.keys(repos.decisions).sort()).toEqual(['create', 'delete', 'getByDilemma', 'getById']);
     expect(Object.keys(repos.assumptions).sort()).toEqual([
       'create',
@@ -299,5 +313,65 @@ describe('integridad (escenario 4)', () => {
       await repos.decisions.create(canicaDecision(dilemmaId, optionId));
       await expect(repos.options.delete(optionId)).rejects.toThrow(/FOREIGN KEY/);
     });
+  });
+});
+
+describe('Borradores (dilemma-draft-capture)', () => {
+  async function draftWithOptions(text = 'Borrador') {
+    const dilemma = await repos.dilemmas.create({ text, language: 'es', archetype: 'career' });
+    const statusQuo = await repos.options.create({ dilemmaId: dilemma.id, position: 0, description: 'SQ', isStatusQuo: true });
+    await repos.options.create({ dilemmaId: dilemma.id, position: 1, description: 'A', isStatusQuo: false });
+    await repos.options.create({ dilemmaId: dilemma.id, position: 2, description: 'B', isStatusQuo: false });
+    return { dilemma, statusQuo };
+  }
+
+  it('updateDraftContent cambia texto, arquetipo y updated_at (Clock) de un draft, no created_at ni idioma', async () => {
+    const { dilemma } = await draftWithOptions();
+    clock.advanceBy(5000);
+    await expect(repos.dilemmas.updateDraftContent(dilemma.id, { text: 'Nuevo', archetype: null })).resolves.toBe(true);
+    expect(await repos.dilemmas.getById(dilemma.id)).toEqual({
+      ...dilemma,
+      text: 'Nuevo',
+      archetype: null,
+      updatedAt: NOW + 5000,
+    });
+  });
+
+  it.each(['evaluated', 'committed', 'discarded'] as const)(
+    'updateDraftContent devuelve false y no cambia nada en un Dilema %s',
+    async (status) => {
+      const dilemma = await repos.dilemmas.create({ text: 'Original', language: 'es', status });
+      clock.advanceBy(5000);
+      await expect(repos.dilemmas.updateDraftContent(dilemma.id, { text: 'Otro', archetype: 'money' })).resolves.toBe(
+        false,
+      );
+      expect(await repos.dilemmas.getById(dilemma.id)).toEqual(dilemma);
+    },
+  );
+
+  it('updateDraftContent devuelve false si el id no existe', async () => {
+    await expect(repos.dilemmas.updateDraftContent(999, { text: 'x', archetype: null })).resolves.toBe(false);
+  });
+
+  it('listByStatus filtra por estado y ordena por updated_at desc, luego id desc', async () => {
+    const a = await repos.dilemmas.create({ text: 'a', language: 'es' });
+    const b = await repos.dilemmas.create({ text: 'b', language: 'es' });
+    clock.advanceBy(1000);
+    const c = await repos.dilemmas.create({ text: 'c', language: 'es' });
+    await repos.dilemmas.create({ text: 'd', language: 'es', status: 'discarded' });
+    expect((await repos.dilemmas.listByStatus('draft')).map((d) => d.id)).toEqual([c.id, b.id, a.id]);
+    clock.advanceBy(1000);
+    await repos.dilemmas.updateDraftContent(a.id, { text: 'a2', archetype: null });
+    expect((await repos.dilemmas.listByStatus('draft')).map((d) => d.id)).toEqual([a.id, c.id, b.id]);
+    expect((await repos.dilemmas.listByStatus('discarded')).map((d) => d.text)).toEqual(['d']);
+  });
+
+  it('deleteUserOptionsByDilemma borra solo las Opciones propias de ese Dilema', async () => {
+    const { dilemma, statusQuo } = await draftWithOptions();
+    const other = await draftWithOptions('Otro');
+    await expect(repos.options.deleteUserOptionsByDilemma(dilemma.id)).resolves.toBe(2);
+    expect(await repos.options.listByDilemma(dilemma.id)).toEqual([statusQuo]);
+    expect(await repos.options.listByDilemma(other.dilemma.id)).toHaveLength(3);
+    await expect(repos.options.deleteUserOptionsByDilemma(dilemma.id)).resolves.toBe(0);
   });
 });

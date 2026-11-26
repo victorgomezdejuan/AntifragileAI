@@ -41,7 +41,9 @@ describe('navegación de pestañas', () => {
     expect(screen).toHavePathname('/');
     expect(tabButton('Intake')).toBeSelected();
     expect(screen.getByRole('header', { name: 'Intake' })).toBeTruthy();
-    expect(screen.getByText('PRÓXIMAMENTE')).toBeTruthy();
+    // dilemma-draft-capture: Intake ya no es un marcador de posición (tarjeta propia + lista de Borradores).
+    expect(screen.getByTestId('intake-card')).toBeTruthy();
+    expect(screen.queryByText('PRÓXIMAMENTE')).toBeNull();
     expect(screen.getByRole('button', { name: 'Plantear un Dilema' })).toBeTruthy();
   });
 
@@ -52,8 +54,12 @@ describe('navegación de pestañas', () => {
     EN_TITLES.forEach((title, i) => {
       expect(screen.getByRole('button', { name: `${title}, tab, ${i + 1} of 4` })).toBeTruthy();
     });
-    expect(screen.getByText('COMING SOON')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Raise a Dilemma' })).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Drafts' })).toBeTruthy();
+
+    // El chip del marcador de posición se comprueba ahora en una pestaña que sigue siéndolo.
+    await fireEvent.press(tabButton('Active'));
+    expect(screen.getByText('COMING SOON')).toBeTruthy();
   });
 
   it.each([
@@ -61,21 +67,30 @@ describe('navegación de pestañas', () => {
     [[], 'COMING SOON'],
     [['ca-ES', 'es-ES'], 'PRÓXIMAMENTE'],
     [['de-DE', 'en-GB', 'es-ES'], 'COMING SOON'],
-  ])('sistema %j -> chip "%s"', async (tags, chip) => {
+  ])('sistema %j -> chip "%s" (en /activas: Intake ya no es marcador de posición)', async (tags, chip) => {
     jest.mocked(getLocales).mockReturnValue(systemLocales(...tags));
-    await renderRouter('./app', { initialUrl: '/' });
+    await renderRouter('./app', { initialUrl: '/activas' });
     expect(screen.getByText(chip)).toBeTruthy();
   });
 
-  it('aplica el tema oscuro: Intake muestra tarjeta, chip y botón primario sobre el fondo del tema', async () => {
+  it('aplica el tema oscuro: Intake muestra tarjeta y botón primario sobre el fondo del tema', async () => {
     await renderRouter('./app', { initialUrl: '/' });
+
+    expect(StyleSheet.flatten(screen.getByTestId('intake-screen').props.style)).toMatchObject({
+      backgroundColor: colors.background,
+    });
+    expect(screen.getByTestId('intake-card')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Plantear un Dilema' })).toBeTruthy();
+  });
+
+  it('aplica el tema oscuro: el marcador de posición (/activas) muestra tarjeta y chip sobre el fondo del tema', async () => {
+    await renderRouter('./app', { initialUrl: '/activas' });
 
     expect(StyleSheet.flatten(screen.getByTestId('placeholder-screen').props.style)).toMatchObject({
       backgroundColor: colors.background,
     });
     expect(screen.getByTestId('placeholder-card')).toBeTruthy();
     expect(screen.getByText('PRÓXIMAMENTE')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Plantear un Dilema' })).toBeTruthy();
   });
 
   it('las demás pestañas muestran tarjeta y chip sin botón primario', async () => {
