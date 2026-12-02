@@ -34,6 +34,12 @@ Antes de escribir código:
 - No cambies en silencio las reglas de verificación.
 - Registra el estado en los artefactos del repo, no en resúmenes de chat.
 
+## Flujo multi-feature en GitHub
+
+- Para varias features en paralelo usa la skill `github-flow` (`.claude/skills/github-flow/SKILL.md`): un issue, una rama `feature/<id>`, un worktree en `../AntifragileAI-worktrees/<id>` y una sesión `claude -p` con `feature-flow` por feature.
+- `plan` es solo lectura; `execute` deja commits locales; `publish` hace push y abre PRs solo con features `accepted` y permiso explícito de push. Nunca hace merge: el merge es humano.
+- Dentro de un worktree de feature se siguen estas mismas reglas (una feature, `./init.sh`, sin push).
+
 ## Reglas de producto que no se negocian
 
 - El **Motor Heurístico** es determinista, TypeScript puro y testeado; el LLM solo extrae y redacta, nunca clasifica.
