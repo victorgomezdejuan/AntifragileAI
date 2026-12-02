@@ -12,6 +12,7 @@ interface DilemmaRow {
   replaces_decision_id: number | null;
   created_at: number;
   updated_at: number;
+  facts_confirmed_at: number | null;
 }
 
 const toRecord = (row: DilemmaRow): DilemmaRecord => ({
@@ -23,6 +24,7 @@ const toRecord = (row: DilemmaRow): DilemmaRecord => ({
   replacesDecisionId: row.replaces_decision_id,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
+  factsConfirmedAt: row.facts_confirmed_at,
 });
 
 export function createDilemmaRepository(db: SqlDatabase, clock: Clock) {
@@ -64,13 +66,26 @@ export function createDilemmaRepository(db: SqlDatabase, clock: Clock) {
       return rows.map(toRecord);
     },
     /**
-     * Actualiza texto y arquetipo de un Borrador (`updated_at` del Clock). Solo edita Dilemas en
+     * Actualiza texto y arquetipo de un Borrador (`updated_at` del Clock) y anula la confirmación de
+     * sus Hechos (`facts_confirmed_at = NULL`: editar obliga a reconfirmar). Solo edita Dilemas en
      * `draft` (la cláusula `WHERE` lo impone): devuelve `false` si no existe o no es `draft`.
      */
     async updateDraftContent(id: number, input: { text: string; archetype: string | null }): Promise<boolean> {
       const { changes } = await db.run(
-        "UPDATE dilemma SET text = ?, archetype = ?, updated_at = ? WHERE id = ? AND status = 'draft'",
+        "UPDATE dilemma SET text = ?, archetype = ?, updated_at = ?, facts_confirmed_at = NULL WHERE id = ? AND status = 'draft'",
         [input.text, input.archetype, clock.now().getTime(), id],
+      );
+      return changes > 0;
+    },
+    /**
+     * Marca los Hechos de un Borrador como confirmados (`facts_confirmed_at` y `updated_at` del
+     * Clock). Solo en `draft` (cláusula `WHERE`): devuelve `false` si no existe o no es `draft`.
+     */
+    async markFactsConfirmed(id: number): Promise<boolean> {
+      const now = clock.now().getTime();
+      const { changes } = await db.run(
+        "UPDATE dilemma SET facts_confirmed_at = ?, updated_at = ? WHERE id = ? AND status = 'draft'",
+        [now, now, id],
       );
       return changes > 0;
     },

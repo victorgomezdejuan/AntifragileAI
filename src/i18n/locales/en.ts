@@ -65,6 +65,7 @@ export const en: Catalog = {
       duplicate_option: 'Two Options are the same (or one matches the status quo). Change one of them.',
       invalid_archetype: 'The chosen archetype is not valid.',
       save_failed: 'The draft could not be saved. Please try again.',
+      unknown_option: 'One of the Options no longer exists. Open the draft again.',
     },
     leave: {
       title: 'Leave without saving?',
@@ -75,6 +76,128 @@ export const en: Catalog = {
     unavailable: {
       title: 'This Dilemma is no longer available',
       back: 'Back to Intake',
+    },
+    facts: {
+      section: 'Facts',
+      pending: 'Pending confirmation',
+      confirmed: 'Facts confirmed',
+      open: 'Complete Facts',
+      review: 'Review Facts',
+      saveFirst: 'Save the draft before completing the Facts.',
+    },
+    factsConfirmedChip: 'FACTS CONFIRMED',
+  },
+  facts: {
+    title: 'Facts',
+    intro:
+      'Answer for each Option, including doing nothing. The rules will evaluate your Dilemma from these answers. Everything is stored only on this device.',
+    doubtNote: 'If you do not know, choose "I don\'t know": it is treated with caution, never as a yes or a no.',
+    progress: '{{answered}}/{{total}} answers',
+    confirm: 'Confirm Facts',
+    confirming: 'Confirming…',
+    missing_one: '{{count}} answer is missing. Answer the marked question (you can choose "I don\'t know").',
+    missing_other: '{{count}} answers are missing. Answer the marked questions (you can choose "I don\'t know").',
+    questionMissing: 'Answer this question.',
+    textCount: '{{count}}/{{max}}',
+    needsOptions: {
+      body: 'Add at least one Option of your own to the draft before completing the Facts. Keeping things as they are is already included.',
+      back: 'Back to the draft',
+    },
+    unavailable: {
+      title: 'The Facts of this Dilemma cannot be edited',
+      back: 'Back',
+    },
+    answers: {
+      yes: 'Yes',
+      no: 'No',
+      unknown: "I don't know",
+    },
+    questions: {
+      reversibility: {
+        label: 'Can it be undone if it goes wrong?',
+        hint: 'Going back to how things were, even at a cost.',
+        yes: 'Yes',
+        partial: 'Partly',
+        no: 'No',
+      },
+      reversalCost: {
+        label: 'How much would undoing it cost?',
+        hint: 'Money, time, relationships or reputation.',
+        low: 'Little',
+        medium: 'Some',
+        high: 'A lot',
+      },
+      ruinRisk: {
+        label: 'Could it lead to a loss you would not recover from?',
+        hint: 'Ruin: health, solvency, reputation, key relationships or serious legal trouble.',
+      },
+      ruinDomains: {
+        label: 'In which areas? (optional)',
+        health: 'Health',
+        finances: 'Finances',
+        reputation: 'Reputation',
+        relationships: 'Relationships',
+        legal: 'Legal',
+      },
+      lMaxText: {
+        label: 'The worst that can happen (optional)',
+        placeholder: 'Describe it in your own words',
+      },
+      lMaxBoundedness: {
+        label: 'Does that loss have a clear limit?',
+        hint: 'You know the most you could lose.',
+        bounded: 'Yes, bounded',
+        unbounded: 'No clear limit',
+      },
+      lMaxMagnitude: {
+        label: 'How big is that loss for you?',
+        hint: 'Small: you absorb it without consequences. Medium: it hurts but you recover. Large: significant, yet recoverable.',
+        low: 'Small',
+        medium: 'Medium',
+        high: 'Large',
+      },
+      upsideText: {
+        label: 'The best that can happen (optional)',
+        placeholder: 'Possible benefit or learning',
+      },
+      upsideShape: {
+        label: 'Does the possible benefit have a ceiling?',
+        hint: 'Open: it could grow far beyond what you expect.',
+        open: 'Open, no clear ceiling',
+        bounded: 'Has a ceiling',
+      },
+      addsComplexity: {
+        label: 'Does it add commitments, dependencies or single points of failure?',
+        hint: 'Compared with your current situation.',
+      },
+      subtractiveAlternativeExists: {
+        label: 'Could you remove something first, or instead, to achieve the same?',
+        hint: 'An expense, a dependency or a commitment.',
+      },
+      reliesOnUntestedNovelty: {
+        label: 'Does it depend on something new with no track record?',
+        hint: 'A tool, method, provider or idea that has not proven it lasts.',
+      },
+      longStandingAlternativeExists: {
+        label: 'Is there a long-standing practice that achieves the same?',
+        hint: 'Something that has worked for that goal for a long time.',
+      },
+      affectsOthers: {
+        label: 'Do the consequences fall on other people without you bearing them equally?',
+        hint: 'You decide for others or recommend without risking anything.',
+      },
+      reliesOnAdviceWithoutSkin: {
+        label: 'Are you relying on advice from someone who loses nothing if it goes wrong?',
+        hint: 'For example, someone who gets paid either way.',
+      },
+    },
+    errors: {
+      options_required: 'Add at least one Option of your own before confirming.',
+      answer_required: 'Answer every question before confirming.',
+      option_mismatch: 'The Options of the draft have changed. Open the Facts again.',
+      invalid_answer: 'One answer is not valid. Please review it.',
+      text_too_long: 'Each text can be at most {{max}} characters long.',
+      confirm_failed: 'The Facts could not be confirmed. Please try again.',
     },
   },
   settings: {

@@ -22,6 +22,8 @@ export interface DilemmaRecord {
   replacesDecisionId: number | null;
   createdAt: number;
   updatedAt: number;
+  /** Momento (Clock) en que el usuario confirmó los Hechos; `null` si no están confirmados. */
+  factsConfirmedAt: number | null;
 }
 
 export interface NewDilemma {
@@ -51,6 +53,34 @@ export interface NewOption {
   /** Por defecto `false`. */
   hidden?: boolean;
 }
+
+/**
+ * Hechos Extraídos confirmados de una Opción (`option_facts`, v2). `null` = "No lo sé" o pregunta
+ * no aplicable. Los códigos son los del Motor (`src/engine/facts.ts`); esta capa no los interpreta.
+ * Los textos son contenido del usuario.
+ */
+export interface OptionFactsRecord {
+  optionId: number;
+  reversibility: 'yes' | 'partial' | 'no' | null;
+  reversalCost: 'low' | 'medium' | 'high' | null;
+  ruinRisk: boolean | null;
+  ruinDomains: string[];
+  lMaxText: string;
+  lMaxBoundedness: 'bounded' | 'unbounded' | null;
+  lMaxMagnitude: 'low' | 'medium' | 'high' | null;
+  upsideText: string;
+  upsideShape: 'open' | 'bounded' | null;
+  affectsOthers: boolean | null;
+  reliesOnAdviceWithoutSkin: boolean | null;
+  reliesOnUntestedNovelty: boolean | null;
+  longStandingAlternativeExists: boolean | null;
+  addsComplexity: boolean | null;
+  subtractiveAlternativeExists: boolean | null;
+  /** Epoch ms (Clock) de la última confirmación. */
+  updatedAt: number;
+}
+
+export type NewOptionFacts = Omit<OptionFactsRecord, 'updatedAt'>;
 
 /** Decisión comprometida: todo salvo `status`/`updatedAt` es Razonamiento Sellado (inmutable). */
 export interface DecisionRecord {

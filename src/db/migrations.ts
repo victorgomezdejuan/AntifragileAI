@@ -183,8 +183,59 @@ BEGIN
 END;
 `;
 
+/**
+ * Esquema v2 (`facts-manual-form`): Hechos Extraídos por Opción y confirmación del Dilema.
+ * Una fila de `option_facts` por Opción (solo se escribe al confirmar, siempre completa); `NULL` =
+ * "No lo sé" o pregunta no aplicable. `facts_confirmed_at` se anula al editar el Borrador.
+ * Los Hechos de un Dilema `committed` son Razonamiento Sellado (trigger `option_facts_sealed`).
+ */
+const V2 = `
+ALTER TABLE dilemma ADD COLUMN facts_confirmed_at INTEGER;
+
+CREATE TABLE option_facts (
+  option_id INTEGER PRIMARY KEY REFERENCES option (id) ON DELETE CASCADE,
+  reversibility TEXT CHECK (reversibility IN ('yes', 'partial', 'no')),
+  reversal_cost TEXT CHECK (reversal_cost IN ('low', 'medium', 'high')),
+  ruin_risk INTEGER CHECK (ruin_risk IN (0, 1)),
+  ruin_domains_json TEXT NOT NULL,
+  l_max_text TEXT NOT NULL,
+  l_max_boundedness TEXT CHECK (l_max_boundedness IN ('bounded', 'unbounded')),
+  l_max_magnitude TEXT CHECK (l_max_magnitude IN ('low', 'medium', 'high')),
+  upside_text TEXT NOT NULL,
+  upside_shape TEXT CHECK (upside_shape IN ('open', 'bounded')),
+  affects_others INTEGER CHECK (affects_others IN (0, 1)),
+  relies_on_advice_without_skin INTEGER CHECK (relies_on_advice_without_skin IN (0, 1)),
+  relies_on_untested_novelty INTEGER CHECK (relies_on_untested_novelty IN (0, 1)),
+  long_standing_alternative_exists INTEGER CHECK (long_standing_alternative_exists IN (0, 1)),
+  adds_complexity INTEGER CHECK (adds_complexity IN (0, 1)),
+  subtractive_alternative_exists INTEGER CHECK (subtractive_alternative_exists IN (0, 1)),
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TRIGGER option_facts_sealed_update
+BEFORE UPDATE ON option_facts
+WHEN (
+  SELECT d.status FROM option o JOIN dilemma d ON d.id = o.dilemma_id WHERE o.id = OLD.option_id
+) = 'committed'
+BEGIN
+  SELECT RAISE(ABORT, 'sealed_reasoning_immutable');
+END;
+
+CREATE TRIGGER option_facts_sealed_delete
+BEFORE DELETE ON option_facts
+WHEN (
+  SELECT d.status FROM option o JOIN dilemma d ON d.id = o.dilemma_id WHERE o.id = OLD.option_id
+) = 'committed'
+BEGIN
+  SELECT RAISE(ABORT, 'sealed_reasoning_immutable');
+END;
+`;
+
 /** Migraciones publicadas: nunca se editan; un cambio de esquema es una versión nueva. */
-export const MIGRATIONS: readonly Migration[] = [{ version: 1, sql: V1 }];
+export const MIGRATIONS: readonly Migration[] = [
+  { version: 1, sql: V1 },
+  { version: 2, sql: V2 },
+];
 
 function assertContiguous(migrations: readonly Migration[]): void {
   migrations.forEach((migration, index) => {

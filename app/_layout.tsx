@@ -84,6 +84,7 @@ export default function RootLayout() {
           <Stack.Screen name="aviso" options={{ title: t('disclaimer.screenTitle') }} />
           <Stack.Screen name="dilema/nuevo" options={{ title: t('intake.newTitle') }} />
           <Stack.Screen name="dilema/[id]" options={{ title: t('intake.editTitle') }} />
+          <Stack.Screen name="hechos/[id]" options={{ title: t('facts.title') }} />
         </Stack.Protected>
         <Stack.Protected guard={!accepted} redirectTo="/">
           <Stack.Screen name="onboarding" options={{ headerShown: false }} />
