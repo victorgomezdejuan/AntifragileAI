@@ -35,7 +35,7 @@ Use this skill to turn one harness feature into an implementation-ready contract
    - `../../../docs/risks-and-open-questions.md` (open questions the feature must decide or leave explicit)
 7. Existing application files relevant to the selected feature. Inspect enough of the repo to identify expected file changes, patterns, commands, and risks.
 
-If `feature_list.json` is missing, stop and tell the user to run the startup harness skill first.
+If `feature_list.json` is missing or `node scripts/check-feature-list.mjs` fails, stop and report it: the harness is broken and must be repaired before planning.
 
 ## Workflow
 
