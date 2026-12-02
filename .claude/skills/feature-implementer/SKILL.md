@@ -24,7 +24,7 @@ You are the implementer/generator, not the planner and not the final validator.
 
 1. `../../../AGENTS.md`
 2. `../../../PROGRESS.md`
-3. `feature_list.json`
+3. `../../../feature_list.json`
 4. Selected feature spec: `../../../docs/specs/<feature-id>.md`
 5. Durable docs if present and relevant:
    - `../../../ARCHITECTURE.md`
@@ -35,7 +35,7 @@ You are the implementer/generator, not the planner and not the final validator.
 
 If no feature id is provided, choose the feature that is currently `in_progress`; otherwise choose the first feature in `feature_list.json` order whose status is neither `passing` nor `accepted`, whose `depends_on` prerequisites are satisfied, and that already has `../../../docs/specs/<feature-id>.md`.
 
-A dependency is satisfied when the referenced feature id exists and has status `accepted`. For legacy feature lists, a dependency with status `passing` may be treated as satisfied only when durable evidence shows independent validator acceptance. If `depends_on` is absent in an older feature list, treat it as `[]` for backward compatibility.
+A dependency is satisfied when the referenced feature id exists and has status `accepted`. `passing` never satisfies a dependency; `scripts/check-feature-list.mjs` enforces this.
 
 If no spec exists for the selected feature, stop and ask the user to run the planner/spec step first.
 
@@ -74,7 +74,9 @@ Rules:
 - Keep WIP=1.
 - Do not implement adjacent features from `feature_list.json`.
 - Add regression/unit/integration/smoke tests when they fit the feature and current repo maturity.
-- If the repo has a persistent E2E command such as `pnpm test:e2e` and the selected feature changes user-visible behavior, authentication, authorization, routing, or API flows, add or update focused E2E coverage unless the spec explicitly justifies not doing so.
+- If the selected feature changes user-visible behavior, navigation or a data flow, add or update a `renderRouter` integration test (this repo's persistent flow coverage; there is no Detox/Maestro harness) unless the spec explicitly justifies not doing so.
+- Respect the non-negotiable product rules in `AGENTS.md` and every rule in `CONSTRAINTS.md`; never relax, skip or delete a guard test to make the gate pass.
+- Add dependencies only with `npx expo install <package>` and check `npx expo-doctor`.
 - Use `references/implementation-rules.md` for durable documentation rules.
 
 ### 4. Self-Verify
@@ -85,10 +87,10 @@ If the feature creates or updates `init.sh`, make it an executable non-blocking 
 
 Self-verification should include the strongest applicable levels available today:
 
-1. static/syntax checks,
-2. tests and runtime/startup checks,
-3. persistent E2E checks when the repo has them and the feature affects an observable user/API flow,
-4. manual user-flow or smoke checks when persistent E2E is not yet available or cannot cover the case.
+1. static/syntax checks (`./init.sh`: feature list, typecheck, lint),
+2. unit and `renderRouter` integration tests (`npm test`),
+3. the spec's negative checks: apply each breakage, see the named tests fail, revert, and confirm the tree is unchanged,
+4. device smoke on the Android emulator with Expo Go when the feature has UI, with screenshots in `docs/evidence/<feature-id>/`; stop Metro and the emulator afterwards and leave no long-running process.
 
 If any required check fails, fix it or leave the feature non-passing with a clear blocker. Do not hide failures.
 
@@ -98,8 +100,7 @@ After verification:
 
 - update `feature_list.json` for the selected feature only,
 - record exact evidence for checks that passed,
-- update `../../../PROGRESS.md` with what changed, what ran, what failed, and the next best step,
-- update the session handoff note if it exists or if the session leaves meaningful incomplete state,
+- update `../../../PROGRESS.md`: refresh "Estado verificado actual" and add one concise session entry (what changed, what ran, what failed, risks, next step); detailed command output and evidence go in the feature's `evidence` array, not in `PROGRESS.md`,
 - update durable docs required by the spec or discovered during implementation.
 
 CONSTRAINTS.md rule: read `../../../CONSTRAINTS.md` before implementing (see Inputs To Read First). When implementation or verification reveals a durable operational constraint (a MUST/MUST NOT rule future features have to respect), append it to `../../../CONSTRAINTS.md` with a short reason. Do not add speculative rules or restate what the spec, `../../../AGENTS.md`, or `../../../ARCHITECTURE.md` already cover; follow the durable documentation rules in `references/implementation-rules.md`.

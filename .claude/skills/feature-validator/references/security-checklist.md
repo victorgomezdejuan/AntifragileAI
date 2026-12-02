@@ -1,196 +1,135 @@
-# Feature Security Checklist
+# Feature Security And Privacy Checklist
 
-Use this checklist during feature validation. It is intentionally portable: do not assume Codex Security or any specific plugin is available.
+Use this checklist during feature validation. It is portable: do not assume any security plugin or scanner is available.
 
-This is not a full repository security audit. It is a feature-scoped security review anchored to:
+This is not a full repository audit. It is a feature-scoped review anchored to:
 
 - the selected feature spec,
 - the implementation diff,
 - files changed by the implementation,
-- directly supporting files needed to understand the changed security behavior.
+- directly supporting files needed to understand the changed behavior.
 
-## Security Review Principles
+AntifragileAI is an offline-first mobile app (Expo / React Native) with no user accounts. Its main assets are the user's **Dilema content** (text, Opciones, Hechos, Supuestos, Pre-mortem, Razonamiento Sellado, Resultado Real), which may be highly personal, and the **integrity of sealed decisions**. Read `../../../../CONSTRAINTS.md` alongside this list: many of its rules are the controls checked here.
 
-- Stay diff-focused: review changed behavior and directly supporting code, not the whole repo.
-- Think in source -> control -> sink paths: where input/data comes from, what checks transform or restrict it, and where it is used.
-- Preserve evidence: cite file paths, relevant code behavior, commands, or missing controls.
-- Prefer concrete findings over generic advice.
-- If a risk is theoretical but not exploitable in this feature slice, record it as a note, not a blocking finding.
-- If a security issue blocks acceptance, produce a repair brief that an implementer can execute.
+## Review Principles
+
+- Stay diff-focused: changed behavior and directly supporting code.
+- Think in source -> control -> sink: where Dilema content or input comes from, what restricts it, where it ends up.
+- Cite evidence: file paths, code behavior, test names, command output, missing controls.
+- Prefer concrete findings over generic advice. A theoretical risk outside this slice is a note, not a blocker.
+- Every blocking finding gets a repair brief an implementer can execute.
 
 ## Core Checks
 
-### 1. Secrets And Configuration
+### 1. Dilema Content Stays On Device
 
-Check for:
+The content may only live in `antifragile.db` (SQLite). Check that it does not reach:
 
-- committed API keys, tokens, private URLs, passwords, cookies, service credentials, or `.env` contents,
-- secrets embedded in tests, fixtures, screenshots, logs, or docs,
-- unsafe default credentials,
-- config values that should be environment variables.
+- `console.*` or any logger, including error paths and `catch` blocks,
+- AsyncStorage (only `antifragile.`-prefixed UI preferences documented in `ARCHITECTURE.md`),
+- route params or deep links (only numeric ids),
+- error messages or error objects (codes only, never user text),
+- notifications (titles/bodies must be generic copy, never Dilema text),
+- analytics or beta events (`beta-anonymous-events`: counts and enums only),
+- screenshots or fixtures in `docs/evidence/` beyond synthetic test content,
+- network requests, except the explicit LLM proxy call designed for it (section 3).
 
-Pass signal:
+Pass signal: a test asserts the absence of a sample secret string in the relevant sinks (as `dilemma-draft-capture` does for logs and storage).
 
-- no secrets in the diff,
-- `.env*` files are ignored or represented by safe examples,
-- docs use placeholders for sensitive values.
+### 2. Sealed Data Integrity
 
-### 2. Authentication And Authorization
+When the feature touches Decisiones, Supuestos, Revisión a ciegas or their tables, check:
 
-When the feature touches identity, sessions, roles, API keys, enrollment, certificates, admin, or teacher flows, check:
+- the sealing triggers/CHECKs (`decision_sealed`, `assumption_sealed`, `dilemma_text_sealed`, `option_sealed`, `blind_review_*`) are untouched or only tightened,
+- repositories expose no function that edits the Razonamiento Sellado or a recorded Resultado Real,
+- the Razonamiento Sellado is not rendered before the Resultado Real is recorded (blind review),
+- updates use `WHERE id = ? AND status = ...` guards so stale screens cannot write sealed rows.
 
-- unauthenticated access is intentionally public,
-- authenticated-only routes enforce auth server-side,
-- role checks are server-side and cannot be bypassed by UI changes,
-- service/API keys are checked before side effects,
-- revoked or expired access is respected,
-- public certificate verification does not expose private learner data.
+Pass signal: tests try the forbidden write and see it rejected.
 
-Pass signal:
+### 3. LLM Proxy And Network
 
-- access checks are explicit at the correct boundary,
-- negative cases are tested or manually verified.
+When the feature calls the LLM proxy or any network service, check:
 
-### 3. Input Validation And Injection
+- the proxy URL comes from trusted config; no user-provided URLs are fetched,
+- the proxy does not log request or response bodies (only status, latency, sizes),
+- no API keys ship in the app bundle; `EXPO_PUBLIC_*` variables hold only public values,
+- the payload carries only what extraction/drafting needs, never the whole history,
+- LLM output is treated as untrusted text: it is parsed/validated against a schema, never executed, never used to classify (the Motor classifies), and never shown as a probability,
+- timeouts and failures are bounded and the app keeps working offline with the manual flow.
 
-When the feature handles user/API input, search, transcript text, file names, URLs, SQL, templates, or external payloads, check:
+### 4. Input Validation And SQL
 
-- input is parsed/validated at the boundary,
-- SQL uses parameterized queries or ORM-safe APIs,
-- search queries cannot break query syntax or access unintended records,
-- HTML/Markdown/template rendering avoids XSS,
-- URLs are validated before redirects or fetches,
-- file paths cannot traverse outside allowed directories.
+When the feature handles user input or writes to SQLite, check:
 
-Pass signal:
+- input is normalized and validated at the service boundary (length limits, enums such as archetypes),
+- SQL uses `?` parameters only; no string interpolation of values,
+- schema changes are a new contiguous migration, never an edit of a published one,
+- dates come from the injected `Clock`, not SQLite time functions.
 
-- boundary validation is visible,
-- dangerous sinks have nearby controls,
-- tests cover at least one invalid or malicious input where practical.
+### 5. Crisis Signals
 
-### 4. Data Exposure And Privacy
+When the feature handles free text that could contain crisis signals (Dilema text, LLM extraction), check:
 
-When the feature returns or renders learner, cohort, transcript, progress, certificate, or attendance data, check:
+- crisis detection runs before the content is sent anywhere or processed further,
+- a detected signal interrupts the flow and shows help resources (ES/EN),
+- the flow cannot be silently bypassed and the detection is not logged with the content.
 
-- responses include only required fields,
-- private data does not appear in public pages, logs, screenshots, or error messages,
-- one learner cannot access another learner's private state,
-- public verification pages expose only intentionally public certificate fields.
+### 6. No False Precision
 
-Pass signal:
+Check that no UI, copy, notification or engine output shows invented probabilities, "% confianza", P(ruina), or numeric splits produced by the system. Motor outputs keep their exact-keys / no-digits tests.
 
-- data selection is explicit,
-- public/private boundaries are clear,
-- logs avoid sensitive payloads.
+### 7. Local Data Inventory And Deletion
 
-### 5. External Services And SSRF-Like Risks
+When the feature adds a table, file or storage key, check:
 
-When the feature calls Mux, Zoom, SendGrid, n8n, webhooks, user-provided URLs, or other external services, check:
+- it is listed in the local data inventory in `ARCHITECTURE.md`,
+- `delete-all-data` (once it exists) deletes it, or the spec records that it must.
 
-- outbound URLs are allowlisted or constructed from trusted config,
-- webhooks verify signatures or secrets,
-- retries/timeouts are bounded,
-- failures do not leak secrets,
-- service clients isolate credentials from UI/client code.
+### 8. Dependencies And Tooling
 
-Pass signal:
+When dependencies change, check:
 
-- external calls go through server-side adapters/providers,
-- credentials stay server-side,
-- failure modes are handled deliberately.
+- packages were added with `npx expo install` and `npx expo-doctor` shows no new problems,
+- each new package is necessary, maintained and has no suspicious install scripts,
+- `package-lock.json` changes match `package.json`,
+- generated artifacts (`.expo/`, `dist/`, `/android`, `/ios`, `coverage/`) stay ignored.
 
-### 6. Dependency And Tooling Risk
+### 9. Secrets
 
-When dependencies or tooling change, check:
-
-- new packages are necessary for the feature,
-- packages are current and plausibly maintained,
-- install/build scripts do not introduce suspicious behavior,
-- lockfile changes match package changes,
-- generated build artifacts are ignored unless intentionally tracked.
-
-Pass signal:
-
-- dependency additions are justified,
-- no obvious abandoned or unrelated package is introduced,
-- generated artifacts such as `.next/`, coverage, and tsbuild info are ignored.
-
-### 7. Server/Client Boundary
-
-For web apps, especially Next.js/React, check:
-
-- secrets and server-only logic are not imported into client components,
-- server actions/routes validate input server-side,
-- client UI checks are not treated as authorization,
-- public environment variables contain only public values,
-- sensitive code uses server-only modules or boundaries where applicable.
-
-Pass signal:
-
-- client/server split is obvious,
-- sensitive operations happen server-side.
-
-### 8. File Uploads And Media
-
-When the feature touches uploads, recordings, transcripts, generated PDFs, or local files, check:
-
-- file type and size limits exist,
-- paths and names are sanitized,
-- untrusted files are not executed or served with unsafe content types,
-- generated files do not include private data unintentionally.
-
-Pass signal:
-
-- upload/media constraints are explicit,
-- storage and serving paths are controlled.
-
-### 9. Auditability And Abuse Controls
-
-When the feature changes enrollment, access, certificate, admin, teacher review, or service APIs, check:
-
-- important state changes are auditable,
-- destructive/revocation actions are explicit,
-- rate limits or abuse controls are considered for public endpoints,
-- errors are actionable without leaking internals.
-
-Pass signal:
-
-- audit fields/logging hooks are planned or implemented at the appropriate maturity level,
-- public endpoints have basic abuse considerations.
+- no API keys, tokens, `.env` contents or private URLs in the diff, tests, fixtures, screenshots or docs,
+- `.env*` stays ignored except `.env.example` with placeholders.
 
 ## Finding Format
 
-Use the validator's required finding format. Security findings should add:
+Use the validator's required finding format. Security findings also add:
 
-- Attack path: how an attacker or unauthorized actor reaches the issue.
-- Affected asset: learner data, certificate validity, service credential, admin capability, etc.
-- Closest missing or weak control: auth check, validation, allowlist, server/client boundary, escaping, parameterization, etc.
+- Leak/attack path: how content or control escapes (e.g. "error thrown with the Dilema text reaches the dev red box and crash logs").
+- Affected asset: Dilema content, sealed reasoning integrity, proxy credentials, user's trust in the evaluation.
+- Closest missing or weak control: validation, parameterization, sealing trigger, generic notification copy, schema validation of LLM output, etc.
 
-Example:
+Example (hypothetical, not a real finding in this repo):
 
 ```md
-### Finding: Enrollment API accepts unauthenticated writes
+### Finding: Draft text included in thrown error
 
 - Severity: High
-- Evidence: `src/app/api/enroll/route.ts` creates enrollments without checking the service API key described in the spec.
-- Attack path: Anyone who can reach the route can create learner enrollments.
-- Affected asset: Academy access and learner records.
-- Closest missing control: Server-side service API key verification before side effects.
-- Why it matters: Unauthorized enrollments grant private course access.
-- Required change: Reject requests without the configured service API key before parsing or writing enrollment data.
+- Evidence: `src/intake/drafts.ts` throws an `Error` whose message interpolates `input.text` when the update affects 0 rows.
+- Leak path: the message reaches `console.error` in dev and any crash reporter in production.
+- Affected asset: Dilema content.
+- Closest missing control: error objects carry codes only (`DraftNotEditableError`).
+- Why it matters: Dilema content must never leave `antifragile.db` (AGENTS.md, non-negotiable).
+- Required change: throw `DraftNotEditableError` without user text.
 - Suggested implementation:
-  1. Add a server-side service API key guard for this route.
-  2. Return 401/403 before any database write when the key is absent or invalid.
-  3. Add tests for missing, invalid, and valid keys.
+  1. Replace the generic error with `DraftNotEditableError`.
+  2. Add a test that saves a non-draft Dilema with a sentinel text and asserts the sentinel is absent from the error and from `console` calls.
 - Verification after fix:
-  - `pnpm test`
-  - API call without key returns 401/403 and creates no enrollment.
-  - API call with valid key succeeds.
+  - `npm test -- drafts`
+  - `./init.sh` exits 0.
 ```
 
 ## Acceptance Guidance
 
-- Critical/High exploitable security findings should produce `revise` or `block`.
-- Missing security tests for a security-sensitive feature usually produces `revise`.
-- Purely future-facing risks outside the feature scope can be recorded as notes, not blockers.
-- If a full security audit is needed, recommend a dedicated security scan rather than overloading feature validation.
+- Any leak of Dilema content, editable sealed data, or invented probabilities is at least High and produces `revise` or `block`.
+- Missing privacy tests for a feature that handles Dilema content usually produces `revise`.
+- Future-facing risks outside the feature scope are notes, not blockers; record them in `docs/risks-and-open-questions.md` when durable.

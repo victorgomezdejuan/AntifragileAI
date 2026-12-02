@@ -45,6 +45,8 @@ Estado: bootstrap + tema oscuro + i18n ES/EN + persistencia SQLite local + onboa
     - `validation.ts` — interno (no se exporta en `index.ts`): `isOneOf`, comprobación del sobre de Hechos (`validateEnvelope`), comprobación base de Opción (`validateOptionBase`) y detector de duplicados (`createDuplicateGuard`), compartidos por las reglas. Cada regla valida además solo los campos que usa.
     - `index.ts` — API pública.
 
+- `scripts/` — utilidades de Node para el harness (no forman parte de la app ni las importa `src/`). Hoy: `check-feature-list.mjs`.
+
 ## Tiempo
 
 `Clock` es la única fuente de tiempo para el código de dominio (cálculo de día 14/30, revisiones, etc.). El código de producción recibe un `Clock` (por parámetro o, más adelante, por contexto React); los tests usan `createFixedClock` y `advanceBy`.
@@ -54,7 +56,7 @@ Estado: bootstrap + tema oscuro + i18n ES/EN + persistencia SQLite local + onboa
 - `npm run typecheck` (`tsc --noEmit`), `npm run lint` (ESLint flat config `eslint-config-expo`, `--max-warnings=0`), `npm test` (Jest con preset `jest-expo`, `@testing-library/react-native` y `expo-router/testing-library`).
 - `jest.setup.ts` (`jest.setupFiles`): mock oficial de AsyncStorage (`@react-native-async-storage/async-storage/jest/async-storage-mock`) y `expo-localization` mockeado con `es-ES` por defecto (`jest.mocked(getLocales).mockReturnValue(...)` por test). `@/db/expoSqliteDatabase` mockeado: `openExpoSqliteDatabase` devuelve `createNodeSqliteDatabase(':memory:')`, de modo que `app/_layout.tsx` ejecuta las migraciones reales en los tests de navegación. Los tests de `src/db/` usan `node:sqlite` real (requiere Node >= 22.13, `engines` en `package.json`; el `ExperimentalWarning` de Node en la salida de Jest es esperado). Los tests de pantalla limpian AsyncStorage y fijan `i18n.changeLanguage('es')` en `beforeEach`; los que no prueban el onboarding siembran la aceptación con `saveDisclaimerAcceptance(0)` (si no, aterrizan en `/onboarding`). El mock oficial de AsyncStorage define `getItem`/`setItem` como `jest.fn`: `jest.spyOn(...).mockRejectedValue` modifica esa misma función y `jest.restoreAllMocks()` no lo deshace (restaurar la implementación a mano, como en `onboarding.test.tsx`).
 - Las rutas tipadas (`experiments.typedRoutes`) se generan en `.expo/types/router.d.ts` (ignorado por git) al ejecutar `npx expo start`; tras añadir una ruta, arrancar Metro una vez para que `router.push('/nueva')` tipe.
-- `./init.sh` ejecuta los tres (instala con `npm ci` si falta `node_modules/`).
+- `./init.sh` comprueba la integridad de `feature_list.json` (`scripts/check-feature-list.mjs`: campos obligatorios, ids únicos, estados válidos, dependencias existentes y sin ciclos, dependencias `accepted` para lo que está en curso o terminado, como mucho una `in_progress`) y ejecuta los tres. Instala con `npm ci` si falta `node_modules/` o si `package-lock.json` es más reciente que `node_modules/.package-lock.json` (tras un merge o un cambio de rama).
 
 ## Datos locales (inventario)
 

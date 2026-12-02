@@ -94,6 +94,20 @@ Use these rules:
 - Create or update `../../../../CONSTRAINTS.md` when this feature introduces a durable MUST/MUST NOT rule that future agents must obey.
 - Avoid duplicating product behavior already captured in discovery docs unless the implemented behavior changes the source of truth.
 
+## Product Rules Impact
+
+Mark each non-negotiable rule from `../../../../AGENTS.md` as applies / not applicable, and for each one that applies say how the feature respects it and which test guards it:
+
+- Motor Heurístico deterministic, pure TypeScript; the LLM only extracts and drafts, never classifies: <applies/n.a.>
+- No Ventana committed without Pre-mortem, Plan de Contención and bounded L_max: <applies/n.a.>
+- Razonamiento Sellado immutable and hidden until the Resultado Real is recorded: <applies/n.a.>
+- No invented probabilities or system "% confidence": <applies/n.a.>
+- Dilema content never leaves the device; the proxy never logs request bodies: <applies/n.a.>
+- Crisis signals interrupt the flow and show help resources: <applies/n.a.>
+- All UI text through i18n in ES and EN: <applies/n.a.> — new keys: <list or none>
+
+Also list the `../../../../CONSTRAINTS.md` rules the feature touches (e.g. `Clock`, SQL parameters, migrations, `ENGINE_VERSION`, AsyncStorage keys).
+
 ## Implementation Plan
 
 1. <First implementation step.>
@@ -110,12 +124,21 @@ Use these rules:
 
 - <Command or manual scenario to run.>
 - <Expected result.>
-- If the repo has a persistent E2E command such as `pnpm test:e2e` and this feature changes user-visible behavior, authentication, authorization, routing, or API flows, add or update focused E2E coverage and include the E2E command here. If E2E is not appropriate, state why.
+- Standard gate: `./init.sh` (feature_list.json check + `npm run typecheck` + `npm run lint` + `npm test`).
+- Flow coverage: if this feature changes user-visible behavior, navigation or a data flow, add or update a `renderRouter` integration test (Jest + `@testing-library/react-native`, under `src/`) and name it here. If unit coverage is enough, state why.
+- Device smoke: Android emulator + Expo Go (`npx expo start --android`) steps, in ES and EN when there is UI, with screenshots saved to `docs/evidence/<feature-id>/`. State that iOS is not verified.
+
+### Negative Checks
+
+Deliberate breakages the implementer applies, runs, sees fail and reverts (record the number of failing tests for each):
+
+1. <breakage> -> <test(s) that must fail>
+2. <breakage> -> <test(s) that must fail>
 
 For `init.sh`, be explicit:
 
 - `./init.sh` should execute the non-blocking standard gate for the current repo state.
-- `./init.sh` must not start long-running processes such as `pnpm dev`.
+- `./init.sh` must not start long-running processes such as `npx expo start`, Metro or emulators.
 - It may print manual follow-up commands after the non-blocking checks pass.
 
 ## Evidence To Capture
@@ -127,7 +150,10 @@ For `init.sh`, be explicit:
 - [ ] Implementation stays within this feature's scope.
 - [ ] Acceptance scenarios pass.
 - [ ] Verification evidence is present.
-- [ ] Persistent E2E coverage was added/updated when the feature has an observable user/API flow and an E2E harness exists, or the spec explains why it is not needed.
+- [ ] Flow coverage (`renderRouter` integration test) was added/updated when the feature has an observable user flow, or the spec explains why it is not needed.
+- [ ] Negative checks fail as described and the tree is identical after reverting them.
+- [ ] Every applicable product rule from `AGENTS.md` is respected and guarded by a test.
+- [ ] Guard tests were not relaxed or deleted.
 - [ ] `feature_list.json` and `../../../../PROGRESS.md` were updated correctly.
 - [ ] No unrelated product behavior or extra feature work was added.
 ```

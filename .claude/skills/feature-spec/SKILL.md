@@ -21,21 +21,19 @@ Use this skill to turn one harness feature into an implementation-ready contract
 
 ## Inputs To Read First
 
-1. `../../../AGENTS.md`
+1. `../../../AGENTS.md` (including its non-negotiable product rules)
 2. `../../../PROGRESS.md`
-3. `feature_list.json`
+3. `../../../feature_list.json`
 4. Existing feature spec if present: `../../../docs/specs/<feature-id>.md`
-5. Product/discovery docs as needed:
-   - `../../../CONTEXT.md`
-   - `../../../docs/product-brief.md`
-   - `../../../docs/domain-model.md`
-   - `../../../docs/user-and-access-model.md`
-   - `../../../docs/technical-discovery.md`
-   - `../../../docs/mvp-scope.md`
-   - `../../../DESIGN.md` when the selected feature has UI or visual behavior
-   - `../../../docs/risks-and-open-questions.md`
-   - `../../../docs/adr/*.md`
-6. Existing application files relevant to the selected feature. Inspect enough of the repo to identify expected file changes, patterns, commands, and risks.
+5. Durable rules: `../../../ARCHITECTURE.md` and `../../../CONSTRAINTS.md` (every MUST/MUST NOT rule that the feature touches must be named in the spec).
+6. Product/discovery docs as needed:
+   - `../../../CONTEXT.md` (domain language: use its terms in code, UI keys and the spec)
+   - `../../../docs/build-brief.md`
+   - `../../../docs/domain-model.md` (entities, Motor Heurístico rules, state machines)
+   - `../../../docs/technical-discovery.md` when the feature touches stack, persistence, LLM proxy, notifications, i18n, tests or observability
+   - `../../../DESIGN.md` and `../../../docs/design/source/stitch/` when the selected feature has UI or visual behavior
+   - `../../../docs/risks-and-open-questions.md` (open questions the feature must decide or leave explicit)
+7. Existing application files relevant to the selected feature. Inspect enough of the repo to identify expected file changes, patterns, commands, and risks.
 
 If `feature_list.json` is missing, stop and tell the user to run the startup harness skill first.
 
@@ -45,7 +43,7 @@ If `feature_list.json` is missing, stop and tell the user to run the startup har
 
 Use a user-provided feature id when present. Otherwise, choose the first feature in `feature_list.json` order with status other than `passing` or `accepted` whose `depends_on` prerequisites are satisfied. Prefer an `in_progress` feature over a `not_started` feature if one exists.
 
-A dependency is satisfied when the referenced feature id exists and has status `accepted`. For legacy feature lists, a dependency with status `passing` may be treated as satisfied only when durable evidence shows independent validator acceptance. If `depends_on` is absent in an older feature list, treat it as `[]` for backward compatibility. If the first unfinished features are blocked by dependencies, skip them only when looking for a later dependency-ready feature; report the skipped blockers in the summary.
+A dependency is satisfied when the referenced feature id exists and has status `accepted`. `passing` never satisfies a dependency; `scripts/check-feature-list.mjs` enforces this. If the first unfinished features are blocked by dependencies, skip them only when looking for a later dependency-ready feature; report the skipped blockers in the summary.
 
 Before planning, verify the feature has enough scope information: `id`, `title`, `user_visible_behavior`, `depends_on`, and `verification`. If not, improve the feature entry only if the user explicitly asked for feature-list maintenance; otherwise stop and report the missing fields.
 
@@ -59,14 +57,16 @@ Investigate how to implement the selected feature in this specific repo:
 - relevant API boundaries,
 - relevant auth/permission patterns,
 - verification commands available today,
-- persistent E2E commands available today, such as `pnpm test:e2e`, when the feature has user-facing or API-flow behavior,
-- gaps caused by pre-bootstrap or missing infrastructure.
+- flow-level coverage available today: Jest + `@testing-library/react-native` integration tests with `renderRouter` over `./app` (see `src/__tests__/`) are this repo's persistent user-flow tests; there is no Detox/Maestro E2E harness,
+- manual device checks: Android emulator + Expo Go (`npx expo start --android`), screenshots under `docs/evidence/<feature-id>/`; iOS cannot be verified (no macOS),
+- existing guard tests the feature must keep green (`no-hardcoded-colors`, `no-hardcoded-ui-strings`, i18n `catalogs`, engine `purity`, `no-db-time-defaults`),
+- gaps caused by missing infrastructure (LLM proxy, notifications, etc.).
 
 Record inspected files in the spec. Do not pretend to have inspected files that do not exist.
 
 ### 3. Write The Feature Implementation Spec
 
-Create or update `../../../docs/specs/<feature-id>.md` using `references/spec-template.md`. For a sense of the right level of detail, look at an existing accepted spec such as `../../../docs/specs/bootstrap-nextjs-shell.md`.
+Create or update `../../../docs/specs/<feature-id>.md` using `references/spec-template.md`. For a sense of the right level of detail, look at an existing accepted spec such as `../../../docs/specs/dilemma-draft-capture.md` (UI + persistence) or `../../../docs/specs/engine-reversibility-rule.md` (pure Motor rule). Write the spec in Spanish, the repository's document language.
 
 The spec must include:
 
@@ -79,6 +79,9 @@ The spec must include:
 - expected file changes,
 - visual design impact when UI is involved,
 - durable documentation impact,
+- product rules impact (which non-negotiable rules from `AGENTS.md` apply and how the feature respects them),
+- i18n impact (new `t()` keys in ES and EN) when there is UI text,
+- negative checks: deliberate breakages the implementer must apply, see fail and revert (as in the accepted specs),
 - implementation plan,
 - implementation tasks,
 - verification plan,
@@ -96,8 +99,9 @@ Before finishing, check:
 - The plan names concrete files or directories where possible.
 - The tasks are ordered and executable.
 - Verification includes commands or manual checks available in the repo's current state.
-- If a persistent E2E command exists and the feature changes user-visible behavior, authentication, authorization, routing, or API flows, the verification plan should include adding/updating focused E2E coverage or explicitly justify why unit/integration coverage is enough.
-- For shell scripts such as `init.sh`, the spec states whether the script must execute checks, print guidance, start services, or provide modes. The default harness rule is: `init.sh` executes non-blocking startup/verification checks and must not start long-running dev servers.
+- If the feature changes user-visible behavior, navigation or a data flow, the verification plan adds/updates a `renderRouter` integration test for the flow and names the emulator smoke steps and screenshots to capture, or explicitly justifies why unit coverage is enough.
+- The product rules impact is explicit: Motor determinism, Ventana gate, sealed reasoning, no invented probabilities, on-device Dilema content, crisis interruption and i18n are each marked applies/not applicable.
+- For shell scripts such as `init.sh`, the spec states whether the script must execute checks, print guidance, start services, or provide modes. The default harness rule is: `init.sh` executes non-blocking startup/verification checks and must not start long-running processes (`expo start`, Metro, emulators).
 - Durable documentation impact is explicit: `../../../ARCHITECTURE.md`, `../../../CONSTRAINTS.md`, `../../../AGENTS.md`, and other durable docs are each marked create/update/not needed with a reason.
 - Non-goals prevent scope creep.
 - Unknowns are explicit and do not hide blocking ambiguity.

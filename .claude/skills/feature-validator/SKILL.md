@@ -24,7 +24,7 @@ You are the validator/evaluator, not the planner and not the implementer.
 
 1. `../../../AGENTS.md`
 2. `../../../PROGRESS.md`
-3. `feature_list.json`
+3. `../../../feature_list.json`
 4. Selected feature spec: `../../../docs/specs/<feature-id>.md`
 5. Current git status and diff
 6. Durable docs if present:
@@ -76,12 +76,26 @@ If `init.sh` exists after a runnable baseline has been created, treat it as the 
 
 Use this hierarchy:
 
-1. static/syntax checks,
-2. tests and runtime/startup checks,
-3. persistent E2E checks such as `pnpm test:e2e` when available and relevant,
-4. user-flow or manual smoke checks when persistent E2E is not yet available or cannot cover the case.
+1. static/syntax checks (`./init.sh`: feature list integrity, typecheck, lint),
+2. unit and `renderRouter` integration tests (`npm test`),
+3. the spec's negative checks: rerun at least the most important ones yourself, confirm the named tests fail, revert and confirm the tree is identical,
+4. device smoke evidence: review the screenshots in `docs/evidence/<feature-id>/` and the recorded steps; rerun on the emulator only when the evidence is weak or contradictory. Say explicitly what was not rerun (usually iOS and the emulator).
 
-If the repo has a persistent E2E command and the feature changes user-visible behavior, authentication, authorization, routing, or API flows, verify that focused E2E coverage was added/updated or that the spec/implementation gives a credible reason it was not needed. Missing relevant E2E coverage is normally a `revise` finding once the E2E harness exists.
+If the feature changes user-visible behavior, navigation or a data flow, verify that a `renderRouter` integration test covers it or that the spec gives a credible reason it was not needed. Missing flow coverage is normally a `revise` finding.
+
+Also check that no guard test was relaxed or deleted (`no-hardcoded-colors`, `no-hardcoded-ui-strings`, i18n `catalogs`, engine `purity`, `no-db-time-defaults`, the exact-keys tests of the Motor rules): compare them with `git diff <base>` and treat any weakening without a spec-level reason as `revise`.
+
+### 3b. Product Rules Gate
+
+Check each non-negotiable product rule in `../../../AGENTS.md` that the spec's "Product Rules Impact" marks as applicable, plus any the diff touches even if the spec missed it. A violation of these rules is at least High and blocks `accept`:
+
+- the Motor Heurístico stays deterministic pure TypeScript and the LLM never classifies,
+- no Ventana commits without Pre-mortem, Plan de Contención and bounded L_max,
+- the Razonamiento Sellado cannot be edited and is not shown before the Resultado Real,
+- no invented probabilities or system "% confidence" in UI, copy or engine output,
+- Dilema content stays on device (not in logs, AsyncStorage, route params, error messages, network payloads, notifications or analytics),
+- crisis signals interrupt the flow and show help resources,
+- every UI string goes through `t()` in ES and EN.
 
 ### 4. Review Quality And Risk
 
@@ -108,7 +122,9 @@ Validate the spec's `Durable Documentation Impact` section:
 - `../../../ARCHITECTURE.md` captures durable boundaries without becoming a file inventory,
 - `../../../CONSTRAINTS.md` uses operational MUST/MUST NOT rules rather than vague preferences,
 - docs do not contradict the implemented behavior.
-- UI or visual changes follow `../../../DESIGN.md` when the feature involves product screens, public verification pages, or generated design assets.
+- UI or visual changes follow `../../../DESIGN.md` tokens when the feature involves product screens or generated design assets.
+- domain terms follow `../../../CONTEXT.md`.
+- `../../../PROGRESS.md` gained a concise session entry, with detailed evidence in `feature_list.json` rather than in the log.
 
 ### 6. Produce Verdict
 

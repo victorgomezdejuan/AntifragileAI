@@ -23,7 +23,7 @@ Antes de escribir código:
 1. Confirma el directorio con `pwd`.
 2. Lee `PROGRESS.md` (estado verificado y siguiente paso).
 3. Lee `feature_list.json` y elige la primera feature no terminada cuyas `depends_on` estén todas en `accepted` (validadas de forma independiente), en orden de lista.
-4. Ejecuta `./init.sh` (instala con `npm ci` si falta `node_modules/` y ejecuta el gate `npm run typecheck`, `npm run lint`, `npm test`). Para abrir la app: `npx expo start` (manual, no lo hace `init.sh`).
+4. Ejecuta `./init.sh` (instala con `npm ci` si falta `node_modules/` o está desfasado, comprueba la integridad de `feature_list.json` y ejecuta el gate `npm run typecheck`, `npm run lint`, `npm test`). Para abrir la app: `npx expo start` (manual, no lo hace `init.sh`).
 5. Si la verificación base falla, arréglala antes de empezar trabajo nuevo.
 
 ## Reglas de trabajo
@@ -32,7 +32,8 @@ Antes de escribir código:
 - No marques una feature como `passing` solo porque haya código: hace falta verificación ejecutada y evidencia.
 - No salgas del alcance de la feature salvo un arreglo de soporte mínimo para un bloqueo.
 - No cambies en silencio las reglas de verificación.
-- Registra el estado en los artefactos del repo, no en resúmenes de chat.
+- Registra el estado en los artefactos del repo, no en resúmenes de chat. En `PROGRESS.md`, una entrada breve por sesión; la evidencia detallada va en `feature_list.json`.
+- Para una feature completa usa la skill `feature-flow` (planner → implementer → validator, subagentes en `.claude/agents/`).
 
 ## Flujo multi-feature en GitHub
 
