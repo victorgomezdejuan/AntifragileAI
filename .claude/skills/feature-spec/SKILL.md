@@ -23,7 +23,7 @@ Use this skill to turn one harness feature into an implementation-ready contract
 
 1. `../../../AGENTS.md` (including its non-negotiable product rules)
 2. `../../../PROGRESS.md`
-3. `../../../feature_list.json`
+3. The selected entry via `node scripts/features.mjs show <feature-id>` (and `ready` to pick one); do not load the whole `../../../feature_list.json`
 4. Existing feature spec if present: `../../../docs/specs/<feature-id>.md`
 5. Durable rules: `../../../ARCHITECTURE.md` and `../../../CONSTRAINTS.md` (every MUST/MUST NOT rule that the feature touches must be named in the spec). For the modules the feature touches, also read their section in `../../../docs/architecture/modules.md`.
 6. Product/discovery docs as needed:

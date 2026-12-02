@@ -24,7 +24,7 @@ You are the implementer/generator, not the planner and not the final validator.
 
 1. `../../../AGENTS.md`
 2. `../../../PROGRESS.md`
-3. `../../../feature_list.json`
+3. The selected entry via `node scripts/features.mjs show <feature-id>`; open `../../../feature_list.json` only to edit that entry
 4. Selected feature spec: `../../../docs/specs/<feature-id>.md`
 5. Durable docs if present and relevant:
    - `../../../ARCHITECTURE.md` (and `../../../docs/architecture/modules.md` for the modules in the spec)
