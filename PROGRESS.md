@@ -8,7 +8,7 @@
 - Feature en curso: ninguna. `bootstrap-expo-app`, `design-theme-tokens`, `i18n-es-en`, `local-db-schema`, `onboarding-disclaimer` y las seis reglas del Motor (`engine-reversibility-rule`, `engine-asymmetry-profile`, `engine-barbell-signal`, `engine-via-negativa-signal`, `engine-lindy-signal`, `engine-skin-in-the-game-warning`) y `dilemma-draft-capture` están `accepted`.
 - Siguiente feature lista: `facts-manual-form`.
 - `ENGINE_VERSION = '0.6.0'` (reglas 1–6). `OptionFacts` sin campos provisionales (`ruinDomains` informativo).
-- Bloqueo actual: ninguno
+- Bloqueo actual: ninguno para features. Para `github-flow` falta remoto `origin` en GitHub y `gh auth login` (Sesión 014).
 - Última verificación: 2026-11-26 — `./init.sh` exit 0: typecheck, lint y 30 suites / 599 tests en verde (`dilemma-draft-capture`), más recorrido en emulador Android.
 
 ## Registro de sesiones
@@ -170,3 +170,12 @@
 - Siguiente paso: validación independiente de `dilemma-draft-capture` (feature-validator).
 - Reparación tras el veredicto REVISE del validador (2026-11-26, solo docs y evidencia, sin código): las ocho entradas Q1–Q8 de `docs/risks-and-open-questions.md` se movieron de `## Assumptions` al final de `## Decided` sin cambiar la redacción (las dos filas de Risks siguen en su sitio); `docs/domain-model.md` ya no dice que el usuario pueda ocultar el statu quo (siempre visible en el MVP, Q2; ocultarlo diferido); la evidencia se corrige a 9 capturas distintas (`after-force-stop-es.png` = `intake-list-es.png`) sin recapturar (no se usó el emulador). `./init.sh` exit 0: 30 suites / 599 tests. Estado sigue `passing`.
 - Validación independiente de `dilemma-draft-capture` (2026-11-26): **revise** (Q1–Q8 bajo Assumptions; domain-model aún decía que el statu quo se puede ocultar; dos capturas idénticas) y, tras la reparación de docs, **accept**. El validador re-ejecutó `./init.sh` (exit 0, 599 tests) y cuatro negativas (10/3/2/1 fallos) con árbol idéntico por sha256 tras revertir; rutas dentro de `Stack.Protected`; sin contenido del Dilema en logs, AsyncStorage, params ni errores; sin migración; tests previos no relajados y guardas sin cambios; sin caracteres de control. Nota menor: la entrada Q2 de risks aún menciona "como dice `docs/domain-model.md`" (referencia histórica).
+
+### Sesión 014
+
+- Fecha: 2026-12-02
+- Objetivo: incorporar la skill `github-flow` (origen: `devexpert-io/ai-expert-project`, `.agents/skills/github-flow`) adaptada a este repo. Solo tooling; ninguna feature cambia de estado.
+- Completado: `.claude/skills/github-flow/SKILL.md` adaptada: sesiones headless de Claude Code (`claude -p --permission-mode auto`) en lugar de `opencode run`; raíz de worktrees derivada del checkout principal con `git rev-parse --git-common-dir` (`../AntifragileAI-worktrees/<id>`, funciona también desde `.claude/worktrees/`); dependencias leídas de `main:feature_list.json`; entorno independiente por worktree (`node_modules` propio, `./init.sh`, sin `expo start`); issues/PRs en español sin contenido de Dilemas, con `Closes #<issue>`; sección de conflictos (`feature_list.json` y `PROGRESS.md` en paralelo). `references/evals.md` con features reales (`evaluation-screen` bloqueada por `facts-manual-form`; `facts-manual-form` + `llm-proxy-extraction` listas; `dilemma-discard` rechazada en publish) y un eval nuevo para invocación desde un worktree de Claude. `AGENTS.md`: sección "Flujo multi-feature en GitHub".
+- Verificación ejecutada: resolución de `<worktrees-root>` desde un worktree de Claude -> `C:/Training/DevExpert/AntifragileAI-worktrees`; estados de los evals comprobados con `git show main:feature_list.json`. `./init.sh` exit 0 (npm ci + typecheck + lint + 30 suites / 599 tests). Evals de la skill no ejecutados: el repo no tiene remoto `origin` y `gh` no está autenticado.
+- Bloqueo para usar `github-flow`: falta crear el repositorio en GitHub, añadir `origin`, hacer push de `main` y `gh auth login` (acciones manuales del usuario).
+- Siguiente paso: tras las acciones manuales, `github-flow` en modo `plan` para `facts-manual-form`, `dilemma-discard`, `llm-proxy-extraction` y `delete-all-data` (las cuatro features listas).
