@@ -100,3 +100,12 @@ Sesiones archivadas (texto literal en `docs/progress/sessions-001-013.md`):
 - Verificación ejecutada: script que compara la lista de `main` con la nueva: 0 líneas de evidencia perdidas y ningún otro campo cambiado. Negativas del chequeo: `evidence_file` inexistente, `evidence_file` en una feature no aceptada y feature `accepted` sin `evidence_file` -> exit 1; el chequeo resuelve `evidence_file` desde la raíz del repo, así que una copia de la lista en otra carpeta pasa igual. `./init.sh` exit 0 (33 features, 599 tests). `feature_list.json` 73 -> 31 KB.
 - Riesgos sin resolver: ninguno nuevo. El chequeo exige `evidence_file` en toda feature `accepted` (decisión del usuario), así que aceptar y archivar van en el mismo commit.
 - Siguiente paso: `facts-manual-form`.
+
+### Sesión 018
+
+- Fecha: 2026-12-02
+- Objetivo: retirar las skills de la fase de descubrimiento, que ya terminó. Solo tooling; ninguna feature cambia de estado.
+- Completado: eliminadas `.claude/skills/build-brief/` y `.claude/skills/harness-starter/`. Sus artefactos siguen vigentes (`docs/build-brief.md`, `CONTEXT.md`, `docs/domain-model.md`, `AGENTS.md`, `init.sh`, `feature_list.json`); la fuente original está en `devexpert-io/ai-expert-project` y en el historial de git (commit anterior a esta sesión). `feature-spec` ya no remite a la skill de harness si falta `feature_list.json`.
+- Verificación ejecutada: búsqueda de referencias a ambas skills fuera de su carpeta (solo quedan menciones al documento `docs/build-brief.md` y registros históricos); `./init.sh` exit 0.
+- Riesgos sin resolver: si llega un cambio de producto grande (post-MVP), no hay skill de entrevista; recuperarla del historial o del repo de origen.
+- Siguiente paso: `facts-manual-form`.
