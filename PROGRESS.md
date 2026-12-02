@@ -109,3 +109,12 @@ Sesiones archivadas (texto literal en `docs/progress/sessions-001-013.md`):
 - Verificación ejecutada: búsqueda de referencias a ambas skills fuera de su carpeta (solo quedan menciones al documento `docs/build-brief.md` y registros históricos); `./init.sh` exit 0.
 - Riesgos sin resolver: si llega un cambio de producto grande (post-MVP), no hay skill de entrevista; recuperarla del historial o del repo de origen.
 - Siguiente paso: `facts-manual-form`.
+
+### Sesión 019
+
+- Fecha: 2026-12-02
+- Objetivo: permisos de Claude Code y publicación automática: el agente hace push y abre la PR; los únicos pasos humanos son revisar y mergear (decisión del usuario). Solo tooling; ninguna feature cambia de estado.
+- Completado: `.claude/settings.json` (compartido) con **deny** (push forzado, push directo a `main`, `--no-verify`, `gh pr merge`, aprobar PRs, `npm audit fix --force`, leer/editar `.env` reales) y **ask** (`git reset --hard`, `git clean`, borrar ramas/worktrees, cerrar issues/PRs, `npm install`). Sin reglas allow (decisión personal en `.claude/settings.local.json`, ahora en `.gitignore`). `github-flow`: `execute` publica (push + PR) cada feature aceptada sin permiso por ejecución; `publish` vuelve a publicar y resuelve conflictos con un merge normal de `main` (revalidando si toca código de producto). `feature-flow` fuera de `github-flow`: trabaja en `feature/<id>`, nunca en `main`, y al aceptar hace push y abre la PR. `AGENTS.md` actualizado.
+- Verificación ejecutada: JSON válido; sintaxis de reglas contrastada con la documentación oficial de permisos. Las reglas no se han probado en vivo: los ajustes se cargan al iniciar sesión.
+- Riesgos sin resolver: las reglas de Bash casan por texto (`git push` sin argumentos estando en `main` no lo detectan); la protección real de `main` es la regla de rama en GitHub (paso manual recomendado). Sin reglas allow, la sesión puede pedir confirmación para el push según su modo de permisos.
+- Siguiente paso: activar la protección de `main` en GitHub y abrir una sesión nueva para comprobar las reglas; después, `facts-manual-form`.
