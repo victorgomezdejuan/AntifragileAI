@@ -56,7 +56,7 @@ Antes de escribir código:
 
 ## Artefactos obligatorios
 
-- `feature_list.json` — fuente de verdad del estado de las features. Consúltalo con `node scripts/features.mjs`; edita solo la entrada de tu feature. Al aceptar una feature, su evidencia detallada pasa a `docs/evidence/<id>/evidence.md` (`evidence_file`) y en la lista queda la línea de la validación.
+- `feature_list.json` — fuente de verdad del estado de las features. Consúltalo con `node scripts/features.mjs`; edita solo la entrada de tu feature. Al aceptar una feature, su evidencia detallada pasa a `docs/evidence/<id>/evidence.md` (`evidence_file`, obligatorio en toda feature `accepted`: lo exige `./init.sh`) y en la lista queda la línea de la validación.
 - `PROGRESS.md` — estado verificado actual, pendientes y riesgos abiertos, y registro breve de las últimas sesiones. Cuando el registro pase de 5 sesiones, mueve las más antiguas tal cual a `docs/progress/` y deja una línea por sesión en el índice.
 - `init.sh` — ruta estándar de arranque y verificación.
 

@@ -44,7 +44,7 @@ Patrón para una feature nueva con datos: servicio sin React en `src/<feature>/`
 - `npm run typecheck` (`tsc --noEmit`), `npm run lint` (ESLint flat config `eslint-config-expo`, `--max-warnings=0`), `npm test` (Jest con preset `jest-expo`, `@testing-library/react-native` y `expo-router/testing-library`).
 - En Jest, `expo-sqlite` se sustituye por `node:sqlite` en memoria, AsyncStorage por su mock oficial y `expo-localization` por `es-ES`; detalles y trampas conocidas en `docs/architecture/modules.md`, "Configuración de tests".
 - Las rutas tipadas (`experiments.typedRoutes`) se generan en `.expo/types/router.d.ts` (ignorado por git) al ejecutar `npx expo start`; tras añadir una ruta, arrancar Metro una vez para que `router.push('/nueva')` tipe.
-- `./init.sh` comprueba la integridad de `feature_list.json` (`scripts/check-feature-list.mjs`: campos obligatorios, ids únicos, estados válidos, dependencias existentes y sin ciclos, dependencias `accepted` para lo que está en curso o terminado, como mucho una `in_progress`) y ejecuta los tres. Instala con `npm ci` si falta `node_modules/` o si `package-lock.json` es más reciente que `node_modules/.package-lock.json` (tras un merge o un cambio de rama).
+- `./init.sh` comprueba la integridad de `feature_list.json` (`scripts/check-feature-list.mjs`: campos obligatorios, ids únicos, estados válidos, dependencias existentes y sin ciclos, dependencias `accepted` para lo que está en curso o terminado, como mucho una `in_progress`, `evidence_file` en toda feature `accepted` y solo en ellas) y ejecuta los tres. Instala con `npm ci` si falta `node_modules/` o si `package-lock.json` es más reciente que `node_modules/.package-lock.json` (tras un merge o un cambio de rama).
 
 ## Datos locales (inventario)
 
