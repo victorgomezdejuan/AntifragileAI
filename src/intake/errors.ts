@@ -8,7 +8,8 @@ export type DraftValidationCode =
   | 'option_too_long'
   | 'too_many_options'
   | 'duplicate_option'
-  | 'invalid_archetype';
+  | 'invalid_archetype'
+  | 'unknown_option';
 
 export class DraftValidationError extends Error {
   readonly code: DraftValidationCode;
@@ -28,5 +29,26 @@ export class DraftNotEditableError extends Error {
     super(`draft_not_editable: ${dilemmaId}`);
     this.name = 'DraftNotEditableError';
     this.dilemmaId = dilemmaId;
+  }
+}
+
+/** Errores del formulario de Hechos Extraídos (`src/intake/facts.ts`). */
+export type FactsValidationCode =
+  | 'options_required'
+  | 'answer_required'
+  | 'option_mismatch'
+  | 'invalid_answer'
+  | 'text_too_long';
+
+export class FactsValidationError extends Error {
+  readonly code: FactsValidationCode;
+  /** Opción afectada (solo su id), si aplica. */
+  readonly optionId: number | null;
+
+  constructor(code: FactsValidationCode, optionId?: number) {
+    super(optionId === undefined ? `facts_invalid: ${code}` : `facts_invalid: ${code} (option ${optionId})`);
+    this.name = 'FactsValidationError';
+    this.code = code;
+    this.optionId = optionId ?? null;
   }
 }

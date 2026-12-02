@@ -233,12 +233,15 @@
       "dilemma-draft-capture",
       "engine-reversibility-rule"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Test de componente: no se puede confirmar con campos obligatorios vacíos",
       "Prueba manual en modo avión"
     ],
-    "evidence": [],
+    "evidence": [
+      "Validación independiente (validator, 2026-12-02): ACCEPT. ./init.sh exit 0, 32 suites/692 tests; negativos N1, N2, N4, N5 re-ejecutados (9/4/1/1 fallos) con hash de árbol idéntico tras revertir; Motor intacto (ENGINE_VERSION 0.6.0); /hechos/[id] dentro de Stack.Protected; sin console/fetch ni contenido en errores; triggers option_facts_sealed_update/_delete probados; capturas en modo avión revisadas (font_scale 1.3 con red por limitación de Expo Go). Nota: option_facts sin trigger de sellado en INSERT (igual que option_sealed; confirmFacts comprueba draft)."
+    ],
+    "evidence_file": "docs/evidence/facts-manual-form/evidence.md",
     "notes": "Es también la ruta offline y el destino del prefill del LLM. Editar Hechos devuelve el Dilema a Borrador."
   },
   {

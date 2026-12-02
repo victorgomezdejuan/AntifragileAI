@@ -64,6 +64,7 @@ export const es = {
       duplicate_option: 'Hay dos Opciones iguales (o una igual al statu quo). Cambia una de ellas.',
       invalid_archetype: 'El arquetipo elegido no es válido.',
       save_failed: 'No se pudo guardar el borrador. Inténtalo de nuevo.',
+      unknown_option: 'Una de las Opciones ya no existe. Vuelve a abrir el borrador.',
     },
     leave: {
       title: '¿Salir sin guardar?',
@@ -74,6 +75,128 @@ export const es = {
     unavailable: {
       title: 'Este Dilema ya no está disponible',
       back: 'Volver a Intake',
+    },
+    facts: {
+      section: 'Hechos',
+      pending: 'Pendientes de confirmar',
+      confirmed: 'Hechos confirmados',
+      open: 'Completar Hechos',
+      review: 'Revisar Hechos',
+      saveFirst: 'Guarda el borrador antes de completar los Hechos.',
+    },
+    factsConfirmedChip: 'HECHOS CONFIRMADOS',
+  },
+  facts: {
+    title: 'Hechos',
+    intro:
+      'Responde por cada Opción, también por no actuar. Con estas respuestas las reglas evaluarán tu Dilema. Todo se guarda solo en este dispositivo.',
+    doubtNote: 'Si no lo sabes, elige "No lo sé": se trata con prudencia, nunca como un sí o un no.',
+    progress: '{{answered}}/{{total}} respuestas',
+    confirm: 'Confirmar Hechos',
+    confirming: 'Confirmando…',
+    missing_one: 'Falta {{count}} respuesta. Responde la pregunta marcada (puedes elegir "No lo sé").',
+    missing_other: 'Faltan {{count}} respuestas. Responde las preguntas marcadas (puedes elegir "No lo sé").',
+    questionMissing: 'Responde esta pregunta.',
+    textCount: '{{count}}/{{max}}',
+    needsOptions: {
+      body: 'Añade al menos una Opción propia al borrador antes de completar los Hechos. Mantener la situación actual ya está incluido.',
+      back: 'Volver al borrador',
+    },
+    unavailable: {
+      title: 'Los Hechos de este Dilema no se pueden editar',
+      back: 'Volver',
+    },
+    answers: {
+      yes: 'Sí',
+      no: 'No',
+      unknown: 'No lo sé',
+    },
+    questions: {
+      reversibility: {
+        label: '¿Se puede deshacer si sale mal?',
+        hint: 'Volver a la situación anterior, aunque cueste.',
+        yes: 'Sí',
+        partial: 'En parte',
+        no: 'No',
+      },
+      reversalCost: {
+        label: '¿Cuánto costaría deshacerlo?',
+        hint: 'Dinero, tiempo, relaciones o reputación.',
+        low: 'Poco',
+        medium: 'Algo',
+        high: 'Mucho',
+      },
+      ruinRisk: {
+        label: '¿Puede llevarte a una pérdida de la que no te recuperes?',
+        hint: 'Ruina: salud, solvencia, reputación, relaciones clave o problemas legales graves.',
+      },
+      ruinDomains: {
+        label: '¿En qué ámbitos? (opcional)',
+        health: 'Salud',
+        finances: 'Finanzas',
+        reputation: 'Reputación',
+        relationships: 'Relaciones',
+        legal: 'Legal',
+      },
+      lMaxText: {
+        label: 'Lo peor que puede pasar (opcional)',
+        placeholder: 'Descríbelo con tus palabras',
+      },
+      lMaxBoundedness: {
+        label: '¿Esa pérdida tiene un límite claro?',
+        hint: 'Sabes hasta dónde puedes perder como mucho.',
+        bounded: 'Sí, acotada',
+        unbounded: 'No, sin límite claro',
+      },
+      lMaxMagnitude: {
+        label: '¿Cómo de grande es esa pérdida para ti?',
+        hint: 'Pequeña: la absorbes sin consecuencias. Media: duele pero te recuperas. Grande: importante, aunque recuperable.',
+        low: 'Pequeña',
+        medium: 'Media',
+        high: 'Grande',
+      },
+      upsideText: {
+        label: 'Lo mejor que puede pasar (opcional)',
+        placeholder: 'Beneficio o aprendizaje posible',
+      },
+      upsideShape: {
+        label: '¿El beneficio posible tiene techo?',
+        hint: 'Abierto: podría crecer mucho más de lo previsto.',
+        open: 'Abierto, sin techo claro',
+        bounded: 'Con techo',
+      },
+      addsComplexity: {
+        label: '¿Añade compromisos, dependencias o puntos únicos de fallo?',
+        hint: 'Respecto a tu situación actual.',
+      },
+      subtractiveAlternativeExists: {
+        label: '¿Podrías quitar algo antes, o en su lugar, para lograr lo mismo?',
+        hint: 'Un gasto, una dependencia o un compromiso.',
+      },
+      reliesOnUntestedNovelty: {
+        label: '¿Depende de algo nuevo y sin historial?',
+        hint: 'Una herramienta, método, proveedor o idea que no ha demostrado aguantar.',
+      },
+      longStandingAlternativeExists: {
+        label: '¿Hay una práctica de toda la vida que consiga lo mismo?',
+        hint: 'Algo que lleva mucho tiempo funcionando para ese objetivo.',
+      },
+      affectsOthers: {
+        label: '¿Las consecuencias recaen en otras personas sin que tú las asumas igual?',
+        hint: 'Decides por otros o recomiendas sin arriesgar nada.',
+      },
+      reliesOnAdviceWithoutSkin: {
+        label: '¿Te basas en el consejo de alguien que no pierde nada si sale mal?',
+        hint: 'Por ejemplo, alguien que cobra igual pase lo que pase.',
+      },
+    },
+    errors: {
+      options_required: 'Añade al menos una Opción propia antes de confirmar.',
+      answer_required: 'Responde todas las preguntas antes de confirmar.',
+      option_mismatch: 'Las Opciones del borrador han cambiado. Vuelve a abrir los Hechos.',
+      invalid_answer: 'Hay una respuesta no válida. Revísala.',
+      text_too_long: 'Cada texto puede tener como mucho {{max}} caracteres.',
+      confirm_failed: 'No se pudieron confirmar los Hechos. Inténtalo de nuevo.',
     },
   },
   settings: {

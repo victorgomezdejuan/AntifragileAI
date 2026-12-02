@@ -1,5 +1,5 @@
-import { usePreventRemove, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useFocusEffect, usePreventRemove, useRouter } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -21,7 +21,8 @@ type Props = {
   dilemmaId?: number | null;
 };
 
-type OptionField = { key: number; value: string };
+/** `optionId`: id de la Opción guardada (conserva sus Hechos al guardar); ausente = Opción nueva. */
+type OptionField = { key: number; value: string; optionId?: number };
 type FormState = { text: string; archetype: Archetype | null; options: OptionField[] };
 type ErrorCode = DraftValidationCode | 'save_failed';
 
@@ -29,6 +30,8 @@ const NEW_FORM_EMPTY_OPTIONS = 2;
 
 // Claves de las filas de Opción (solo para React; no se guardan): únicas dentro del formulario.
 const toOptionFields = (values: readonly string[]): OptionField[] => values.map((value, key) => ({ key, value }));
+const toSavedOptionFields = (options: readonly { id: number; description: string }[]): OptionField[] =>
+  options.map((option, key) => ({ key, value: option.description, optionId: option.id }));
 const withNewOption = (options: OptionField[]): OptionField[] => [
   ...options,
   { key: options.reduce((max, option) => Math.max(max, option.key), -1) + 1, value: '' },
@@ -38,7 +41,7 @@ const sameContent = (a: FormState, b: FormState) =>
   a.text === b.text &&
   a.archetype === b.archetype &&
   a.options.length === b.options.length &&
-  a.options.every((option, i) => option.value === b.options[i].value);
+  a.options.every((option, i) => option.value === b.options[i].value && option.optionId === b.options[i].optionId);
 
 const currentLanguage = (): Language => (i18n.resolvedLanguage === 'es' ? 'es' : 'en');
 
@@ -61,6 +64,8 @@ export function DilemmaDraftEditor({ dilemmaId }: Props) {
   const [error, setError] = useState<ErrorCode | null>(null);
   const [saving, setSaving] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  // Estado de los Hechos del Borrador guardado (se refresca al volver del formulario de Hechos).
+  const [factsConfirmed, setFactsConfirmed] = useState(false);
 
   useEffect(() => {
     if (dilemmaId === undefined || dilemmaId === null) return;
@@ -75,11 +80,12 @@ export function DilemmaDraftEditor({ dilemmaId }: Props) {
         const loaded: FormState = {
           text: draft.dilemma.text,
           archetype: isArchetype(draft.dilemma.archetype) ? draft.dilemma.archetype : null,
-          options: toOptionFields(draft.options.map((option) => option.description)),
+          options: toSavedOptionFields(draft.options),
         };
         setInitial(loaded);
         setForm(loaded);
         setSavedStatusQuo(draft.statusQuo?.description ?? null);
+        setFactsConfirmed(draft.dilemma.factsConfirmedAt !== null);
         setStatus('ready');
       },
       () => {
@@ -90,6 +96,22 @@ export function DilemmaDraftEditor({ dilemmaId }: Props) {
       active = false;
     };
   }, [dilemmaId]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (dilemmaId === undefined || dilemmaId === null) return;
+      let active = true;
+      loadDraft(getDatabase(), dilemmaId).then(
+        (draft) => {
+          if (active && draft) setFactsConfirmed(draft.dilemma.factsConfirmedAt !== null);
+        },
+        () => undefined,
+      );
+      return () => {
+        active = false;
+      };
+    }, [dilemmaId]),
+  );
 
   const dirty = status === 'ready' && !sameContent(form, initial);
   const disablePrevention = usePreventRemove(dirty && !leaving, ({ repeat }) => {
@@ -133,7 +155,11 @@ export function DilemmaDraftEditor({ dilemmaId }: Props) {
 
   const save = async () => {
     if (saving) return;
-    const input = { text: form.text, archetype: form.archetype, options: form.options.map((o) => o.value) };
+    const input = {
+      text: form.text,
+      archetype: form.archetype,
+      options: form.options.map((o) => (o.optionId === undefined ? o.value : { id: o.optionId, description: o.value })),
+    };
     const language = currentLanguage();
     // Para un Dilema nuevo el statu quo se guarda en el idioma del Dilema.
     const label = isNew ? i18n.getFixedT(language)('intake.statusQuoOption') : statusQuoLabel;
@@ -239,6 +265,29 @@ export function DilemmaDraftEditor({ dilemmaId }: Props) {
             testID="add-option"
           />
         </Card>
+
+        {isNew ? null : (
+          <Card style={styles.card} testID="draft-facts">
+            <Text style={styles.section} accessibilityRole="header">
+              {t('intake.facts.section')}
+            </Text>
+            <Text style={styles.factsStatus} testID="draft-facts-status">
+              {factsConfirmed ? t('intake.facts.confirmed') : t('intake.facts.pending')}
+            </Text>
+            {dirty ? (
+              <Text style={styles.counter} testID="draft-facts-save-first">
+                {t('intake.facts.saveFirst')}
+              </Text>
+            ) : null}
+            <GhostButton
+              label={factsConfirmed ? t('intake.facts.review') : t('intake.facts.open')}
+              onPress={() => router.push({ pathname: '/hechos/[id]', params: { id: String(dilemmaId) } })}
+              disabled={dirty || saving}
+              accessibilityHint={dirty ? t('intake.facts.saveFirst') : undefined}
+              testID="open-facts"
+            />
+          </Card>
+        )}
       </ScrollView>
       {/* Botón fijo abajo, por encima de la barra de gestos. */}
       <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.footer}>
@@ -286,6 +335,10 @@ const styles = StyleSheet.create({
     ...typography.labelMd,
     color: colors.onSurfaceVariant,
     alignSelf: 'flex-end',
+  },
+  factsStatus: {
+    ...typography.bodyLg,
+    color: colors.onSurface,
   },
   error: {
     ...typography.bodyMd,

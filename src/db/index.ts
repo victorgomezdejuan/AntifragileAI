@@ -11,6 +11,7 @@ export type { RunResult, SqlDatabase, SqlValue } from './types';
 export * from './records';
 export { createDilemmaRepository } from './dilemmaRepository';
 export { createOptionRepository } from './optionRepository';
+export { createOptionFactsRepository } from './optionFactsRepository';
 export { createDecisionRepository } from './decisionRepository';
 export { createAssumptionRepository } from './assumptionRepository';
 export { createBlindReviewRepository } from './blindReviewRepository';

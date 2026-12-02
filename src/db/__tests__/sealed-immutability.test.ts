@@ -1,6 +1,8 @@
 // Escenario 5: el Razonamiento Sellado y el Resultado Real registrado son inmutables en la propia
 // base. Se prueba con SQL crudo, saltándose los repositorios (que no exponen edición).
-import { DAY_MS } from '@/lib/clock';
+import { createFixedClock, DAY_MS } from '@/lib/clock';
+
+import { createOptionFactsRepository } from '../optionFactsRepository';
 
 import { committedDecision, FIXED_NOW, migratedDatabase, repositories } from '../testing/fixtures';
 import type { SqlDatabase, SqlValue } from '../types';
@@ -191,5 +193,76 @@ describe('Revisión a Ciegas: Resultado Real', () => {
       'revealed_at_immutable',
     );
     expect(await repos.reviews.getById(reviewId)).toMatchObject({ revealedAt: NOW + 32 * DAY_MS });
+  });
+});
+
+// facts-manual-form (v2): los Hechos por Opción de un Dilema comprometido son Razonamiento Sellado.
+describe('Hechos de Opciones comprometidas (option_facts)', () => {
+  const insertFacts = (optionId: number) =>
+    db.run(
+      `INSERT INTO option_facts (option_id, reversibility, ruin_risk, ruin_domains_json, l_max_text, upside_text, updated_at)
+       VALUES (?, 'yes', 0, '[]', 'Perder dos meses', '', ?)`,
+      [optionId, NOW],
+    );
+  const factsOf = (optionId: number) =>
+    db.getFirst<Record<string, SqlValue>>('SELECT reversibility, l_max_text FROM option_facts WHERE option_id = ?', [
+      optionId,
+    ]);
+
+  it('UPDATE y DELETE de option_facts fallan con sealed_reasoning_immutable si el Dilema está committed', async () => {
+    await insertFacts(seeded.change.id);
+
+    await expect(
+      db.run("UPDATE option_facts SET reversibility = 'no' WHERE option_id = ?", [seeded.change.id]),
+    ).rejects.toThrow('sealed_reasoning_immutable');
+    await expect(db.run('DELETE FROM option_facts WHERE option_id = ?', [seeded.change.id])).rejects.toThrow(
+      'sealed_reasoning_immutable',
+    );
+    expect(await factsOf(seeded.change.id)).toEqual({ reversibility: 'yes', l_max_text: 'Perder dos meses' });
+  });
+
+  it('el upsert del repositorio también falla sobre una Opción comprometida', async () => {
+    await insertFacts(seeded.change.id);
+    const repo = createOptionFactsRepository(db, createFixedClock(new Date(NOW + 1)));
+    await expect(
+      repo.upsert({
+        optionId: seeded.change.id,
+        reversibility: 'no',
+        reversalCost: null,
+        ruinRisk: true,
+        ruinDomains: [],
+        lMaxText: '',
+        lMaxBoundedness: null,
+        lMaxMagnitude: null,
+        upsideText: '',
+        upsideShape: null,
+        affectsOthers: null,
+        reliesOnAdviceWithoutSkin: null,
+        reliesOnUntestedNovelty: null,
+        longStandingAlternativeExists: null,
+        addsComplexity: null,
+        subtractiveAlternativeExists: null,
+      }),
+    ).rejects.toThrow('sealed_reasoning_immutable');
+    expect(await factsOf(seeded.change.id)).toEqual({ reversibility: 'yes', l_max_text: 'Perder dos meses' });
+  });
+
+  it('en un Dilema draft los Hechos se pueden cambiar y borrar', async () => {
+    const draft = await repos.dilemmas.create({ text: 'd', language: 'es' });
+    const option = await repos.options.create({ dilemmaId: draft.id, position: 1, description: 'o', isStatusQuo: false });
+    await insertFacts(option.id);
+
+    await db.run("UPDATE option_facts SET reversibility = 'no' WHERE option_id = ?", [option.id]);
+    expect(await factsOf(option.id)).toEqual({ reversibility: 'no', l_max_text: 'Perder dos meses' });
+    await db.run('DELETE FROM option_facts WHERE option_id = ?', [option.id]);
+    expect(await factsOf(option.id)).toBeNull();
+  });
+
+  it('borrar el Dilema comprometido entero (p. ej. borrar todos los datos) sigue funcionando en cascada', async () => {
+    await insertFacts(seeded.change.id);
+
+    expect(await repos.dilemmas.delete(seeded.dilemma.id)).toBe(true);
+
+    expect(await db.getFirst('SELECT COUNT(*) AS n FROM option_facts')).toEqual({ n: 0 });
   });
 });

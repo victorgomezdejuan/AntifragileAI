@@ -1,5 +1,7 @@
 import { DAY_MS, type FixedClock } from '@/lib/clock';
 
+import { createOptionFactsRepository } from '../optionFactsRepository';
+import type { NewOptionFacts } from '../records';
 import { canicaDecision, FIXED_NOW, migratedDatabase, repositories } from '../testing/fixtures';
 import type { SqlDatabase } from '../types';
 
@@ -79,6 +81,7 @@ describe('repositorios (escenario 3)', () => {
       replacesDecisionId: null,
       createdAt: NOW,
       updatedAt: NOW,
+      factsConfirmedAt: null,
     });
     expect(await repos.dilemmas.list()).toEqual([seeded.dilemma]);
 
@@ -213,22 +216,27 @@ describe('repositorios (escenario 3)', () => {
     expect(second.id).toBeGreaterThan(first.id);
   });
 
-  // `dilemma-draft-capture` añade la única edición permitida: contenido de Borradores (`draft`).
-  it('los repositorios no exponen funciones de edición salvo la del contenido de Borradores', () => {
+  // `dilemma-draft-capture` añade la única edición permitida: contenido de Borradores (`draft`);
+  // `facts-manual-form` añade la confirmación de Hechos y la edición en sitio de Opciones propias
+  // (ambas protegidas por `status = 'draft'` / triggers de sellado).
+  it('los repositorios no exponen funciones de edición salvo la del contenido y los Hechos de Borradores', () => {
     expect(Object.keys(repos.dilemmas).sort()).toEqual([
       'create',
       'delete',
       'getById',
       'list',
       'listByStatus',
+      'markFactsConfirmed',
       'updateDraftContent',
     ]);
     expect(Object.keys(repos.options).sort()).toEqual([
       'create',
       'delete',
       'deleteUserOptionsByDilemma',
+      'deleteUserOptionsExcept',
       'getById',
       'listByDilemma',
+      'updateUserOption',
     ]);
     expect(Object.keys(repos.decisions).sort()).toEqual(['create', 'delete', 'getByDilemma', 'getById']);
     expect(Object.keys(repos.assumptions).sort()).toEqual([
@@ -373,5 +381,100 @@ describe('Borradores (dilemma-draft-capture)', () => {
     expect(await repos.options.listByDilemma(dilemma.id)).toEqual([statusQuo]);
     expect(await repos.options.listByDilemma(other.dilemma.id)).toHaveLength(3);
     await expect(repos.options.deleteUserOptionsByDilemma(dilemma.id)).resolves.toBe(0);
+  });
+});
+
+describe('Hechos por Opción (facts-manual-form)', () => {
+  const facts = (optionId: number, overrides: Partial<NewOptionFacts> = {}): NewOptionFacts => ({
+    optionId,
+    reversibility: 'partial',
+    reversalCost: 'medium',
+    ruinRisk: true,
+    ruinDomains: ['finances', 'health'],
+    lMaxText: 'Perder 3.000 €',
+    lMaxBoundedness: 'bounded',
+    lMaxMagnitude: null,
+    upsideText: "Aprender con 'comillas'",
+    upsideShape: 'open',
+    affectsOthers: false,
+    reliesOnAdviceWithoutSkin: false,
+    reliesOnUntestedNovelty: true,
+    longStandingAlternativeExists: null,
+    addsComplexity: false,
+    subtractiveAlternativeExists: null,
+    ...overrides,
+  });
+
+  async function draft() {
+    const dilemma = await repos.dilemmas.create({ text: 'Borrador', language: 'es' });
+    const statusQuo = await repos.options.create({ dilemmaId: dilemma.id, position: 0, description: 'SQ', isStatusQuo: true });
+    const a = await repos.options.create({ dilemmaId: dilemma.id, position: 1, description: 'A', isStatusQuo: false });
+    const b = await repos.options.create({ dilemmaId: dilemma.id, position: 2, description: 'B', isStatusQuo: false });
+    return { dilemma, statusQuo, a, b };
+  }
+
+  it('upsert inserta y reemplaza una fila por Opción (updated_at del Clock); listByDilemma ordena por position', async () => {
+    const { dilemma, statusQuo, a } = await draft();
+    const repo = createOptionFactsRepository(db, clock);
+    await repo.upsert(facts(a.id));
+    await repo.upsert(facts(statusQuo.id, { ruinRisk: null, ruinDomains: [] }));
+    expect(await repo.getByOption(a.id)).toEqual({ ...facts(a.id), updatedAt: NOW });
+
+    clock.advanceBy(1000);
+    await repo.upsert(facts(a.id, { reversibility: 'no', reversalCost: null }));
+    expect(await count('option_facts')).toBe(2);
+    expect(await repo.listByDilemma(dilemma.id)).toEqual([
+      { ...facts(statusQuo.id, { ruinRisk: null, ruinDomains: [] }), updatedAt: NOW },
+      { ...facts(a.id, { reversibility: 'no', reversalCost: null }), updatedAt: NOW + 1000 },
+    ]);
+    expect(await repo.getByOption(999)).toBeNull();
+  });
+
+  it('markFactsConfirmed fija facts_confirmed_at y updated_at (Clock) solo en draft; updateDraftContent la anula', async () => {
+    const { dilemma } = await draft();
+    clock.advanceBy(1000);
+    await expect(repos.dilemmas.markFactsConfirmed(dilemma.id)).resolves.toBe(true);
+    expect(await repos.dilemmas.getById(dilemma.id)).toMatchObject({ factsConfirmedAt: NOW + 1000, updatedAt: NOW + 1000 });
+
+    clock.advanceBy(1000);
+    await repos.dilemmas.updateDraftContent(dilemma.id, { text: 'Otro', archetype: null });
+    expect(await repos.dilemmas.getById(dilemma.id)).toMatchObject({ factsConfirmedAt: null, updatedAt: NOW + 2000 });
+
+    for (const status of ['evaluated', 'committed', 'discarded'] as const) {
+      const other = await repos.dilemmas.create({ text: 'x', language: 'es', status });
+      await expect(repos.dilemmas.markFactsConfirmed(other.id)).resolves.toBe(false);
+      expect(await repos.dilemmas.getById(other.id)).toEqual(other);
+    }
+    await expect(repos.dilemmas.markFactsConfirmed(999)).resolves.toBe(false);
+  });
+
+  it('updateUserOption cambia descripción y posición conservando id y Hechos; nunca toca el statu quo', async () => {
+    const { statusQuo, a } = await draft();
+    const repo = createOptionFactsRepository(db, clock);
+    await repo.upsert(facts(a.id));
+
+    await expect(repos.options.updateUserOption(a.id, { description: 'A renombrada', position: 7 })).resolves.toBe(true);
+    expect(await repos.options.getById(a.id)).toEqual({ ...a, description: 'A renombrada', position: 7 });
+    expect(await repo.getByOption(a.id)).not.toBeNull();
+
+    await expect(repos.options.updateUserOption(statusQuo.id, { description: 'x', position: 9 })).resolves.toBe(false);
+    expect(await repos.options.getById(statusQuo.id)).toEqual(statusQuo);
+  });
+
+  it('deleteUserOptionsExcept borra las propias no conservadas (y sus Hechos en cascada), nunca el statu quo', async () => {
+    const { dilemma, statusQuo, a, b } = await draft();
+    const other = await draft();
+    const repo = createOptionFactsRepository(db, clock);
+    await repo.upsert(facts(a.id));
+    await repo.upsert(facts(b.id));
+
+    await expect(repos.options.deleteUserOptionsExcept(dilemma.id, [b.id])).resolves.toBe(1);
+    expect((await repos.options.listByDilemma(dilemma.id)).map((o) => o.id)).toEqual([statusQuo.id, b.id]);
+    expect(await repo.getByOption(a.id)).toBeNull();
+    expect(await repo.getByOption(b.id)).not.toBeNull();
+
+    await expect(repos.options.deleteUserOptionsExcept(dilemma.id, [])).resolves.toBe(1);
+    expect(await repos.options.listByDilemma(dilemma.id)).toEqual([statusQuo]);
+    expect(await repos.options.listByDilemma(other.dilemma.id)).toHaveLength(3);
   });
 });

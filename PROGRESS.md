@@ -7,11 +7,12 @@ Estado verificado, pendientes abiertos y registro breve de las últimas sesiones
 - Raíz del repositorio: `C:\Training\DevExpert\AntifragileAI`
 - Ruta estándar de arranque: `./init.sh`
 - Ruta estándar de verificación: `./init.sh` (= `npm ci` si falta `node_modules/` o está desfasado + `node scripts/check-feature-list.mjs` + `npm run typecheck && npm run lint && npm test`). Arranque manual de la app: `npx expo start`.
-- Feature en curso: ninguna. `bootstrap-expo-app`, `design-theme-tokens`, `i18n-es-en`, `local-db-schema`, `onboarding-disclaimer` y las seis reglas del Motor (`engine-reversibility-rule`, `engine-asymmetry-profile`, `engine-barbell-signal`, `engine-via-negativa-signal`, `engine-lindy-signal`, `engine-skin-in-the-game-warning`) y `dilemma-draft-capture` están `accepted`.
-- Siguiente feature lista: `facts-manual-form` (también listas: `dilemma-discard`, `llm-proxy-extraction`, `delete-all-data`).
+- Feature en curso: ninguna. `bootstrap-expo-app`, `design-theme-tokens`, `i18n-es-en`, `local-db-schema`, `onboarding-disclaimer` y las seis reglas del Motor (`engine-reversibility-rule`, `engine-asymmetry-profile`, `engine-barbell-signal`, `engine-via-negativa-signal`, `engine-lindy-signal`, `engine-skin-in-the-game-warning`) `dilemma-draft-capture` y `facts-manual-form` están `accepted`.
+- Siguiente feature lista: `evaluation-screen` (también listas: `dilemma-discard`, `llm-proxy-extraction`, `delete-all-data`).
 - `ENGINE_VERSION = '0.6.0'` (reglas 1–6). `OptionFacts` sin campos provisionales (`ruinDomains` informativo).
 - Bloqueo actual: ninguno. Remoto `origin` en GitHub y `gh` autenticado; `github-flow` disponible en `main`.
-- Última verificación de producto: 2026-11-26 — `./init.sh` exit 0: typecheck, lint y 30 suites / 599 tests en verde (`dilemma-draft-capture`), más recorrido en emulador Android.
+- Esquema de `antifragile.db`: v2 (`option_facts`, `dilemma.facts_confirmed_at`).
+- Última verificación de producto: 2026-12-02 — `./init.sh` exit 0: typecheck, lint y 32 suites / 692 tests en verde (`facts-manual-form`), más recorrido en emulador Android en modo avión.
 
 ## Pendientes y riesgos abiertos
 
@@ -20,8 +21,9 @@ Consolidado el 2026-12-02 a partir de los "Riesgos sin resolver" de las sesiones
 ### Obligaciones de features futuras
 
 - `delete-all-data`: borrar `antifragile.db` (incluidos los Borradores) y las claves de AsyncStorage `antifragile.languagePreference` y `antifragile.disclaimerAcceptance`; después, la app vuelve al onboarding (inventario en `ARCHITECTURE.md`).
-- `facts-manual-form`: decidir cómo ligar Hechos a Opciones, porque los ids de las Opciones propias cambian al guardar un Borrador (Q8 en `docs/risks-and-open-questions.md`). Mitigar las Señales y Avisos por duda (Barbell, Via Negativa, Lindy, Skin in the Game casi universal, cóncavo) pidiendo los hechos que los evitan; lo mismo para el prompt del LLM en `llm-facts-prefill`.
-- `evaluation-screen`: claves i18n para los códigos de motivo/aviso del Motor; prioridad de presentación entre Señales, Ventana y Aviso cóncavo; composición de R1–R6 en la Evaluación sellada; texto específico cuando `byDoubt`.
+- `llm-proxy-extraction` / `llm-facts-prefill`: el prompt debe pedir explícitamente los hechos que evitan las Señales y Avisos por duda (Barbell, Via Negativa, Lindy, Skin in the Game casi universal, cóncavo); el prefill escribe en `OptionFactsAnswers` (`src/intake/facts.ts`) y nunca confirma por el usuario.
+- `evaluation-screen`: leer los Hechos con `loadConfirmedFacts` (`src/intake/facts.ts`); pasar el Dilema a `evaluated` y extender la edición de Hechos a Dilemas `evaluated` (devolviéndolos a `draft`; hoy `loadFactsForm`/`markFactsConfirmed` solo aceptan `draft`); claves i18n para los códigos de motivo/aviso del Motor; prioridad de presentación entre Señales, Ventana y Aviso cóncavo; composición de R1–R6 en la Evaluación sellada; texto específico cuando `byDoubt`.
+- `commit-canica-decision` / `evaluation-screen`: `option_facts` no tiene trigger de sellado en INSERT (igual que `option_sealed`); hoy solo escribe `confirmFacts`, que exige `draft`. Todo escritor nuevo debe comprobar el estado o añadir el trigger.
 - `commit-canica-decision`: añadir un mutex a `withTransaction` (`src/db/transaction.ts`) antes de usar transacciones concurrentes; hoy dos a la vez fallarían en `BEGIN` (mitigado en el editor deshabilitando el guardado en curso).
 - `crisis-signal-interruption`: hasta entonces el texto sensible se persiste antes de cualquier detección de crisis (solo en el dispositivo).
 - `llm-proxy-extraction`: el aviso ya afirma que el proxy cifra en tránsito y no guarda ni registra; la implementación debe cumplirlo.
@@ -43,11 +45,12 @@ Consolidado el 2026-12-02 a partir de los "Riesgos sin resolver" de las sesiones
 
 ### Notas de entorno
 
-- Emulador Android (Medium_Phone_API_36.1 + Expo Go 58.0.5): el primer `adb install`/`expo start --android` puede colgar el servicio package; se resuelve con arranque en frío del emulador. El botón flotante de Expo Go tapa la esquina superior derecha del header (solo Expo Go).
+- Con Expo Go, cambiar `font_scale` (o cualquier cambio de configuración que recargue) con el modo avión activo hace fallar la recarga del bundle ("Failed to download remote update"): las pruebas offline se hacen con el bundle ya cargado y sin tocar la configuración. El arranque en frío sin red queda sin verificar hasta tener una build.
+- Emulador Android (Medium_Phone_API_36.1 + Expo Go 58.0.6, actualizado por `expo start` desde 58.0.5): el primer `adb install`/`expo start --android` puede colgar el servicio package; se resuelve con arranque en frío del emulador. El botón flotante de Expo Go tapa la esquina superior derecha del header (solo Expo Go).
 
 ## Registro de sesiones
 
-Sesiones archivadas (texto literal en `docs/progress/sessions-001-013.md`):
+Sesiones archivadas (texto literal en `docs/progress/sessions-001-013.md` y `docs/progress/sessions-014-015.md`):
 
 | Sesión | Fecha | Feature / objetivo | Resultado |
 | --- | --- | --- | --- |
@@ -64,24 +67,8 @@ Sesiones archivadas (texto literal en `docs/progress/sessions-001-013.md`):
 | 011 | 2026-11-24 | `engine-lindy-signal` | accepted |
 | 012 | 2026-11-25 | `engine-skin-in-the-game-warning` | accepted |
 | 013 | 2026-11-26 | `dilemma-draft-capture` | accepted (tras un revise de docs) |
-
-### Sesión 014
-
-- Fecha: 2026-12-02
-- Objetivo: incorporar la skill `github-flow` (origen: `devexpert-io/ai-expert-project`, `.agents/skills/github-flow`) adaptada a este repo. Solo tooling; ninguna feature cambia de estado.
-- Completado: `.claude/skills/github-flow/SKILL.md` adaptada: sesiones headless de Claude Code (`claude -p --permission-mode auto`) en lugar de `opencode run`; raíz de worktrees derivada del checkout principal con `git rev-parse --git-common-dir` (`../AntifragileAI-worktrees/<id>`, funciona también desde `.claude/worktrees/`); dependencias leídas de `main:feature_list.json`; entorno independiente por worktree (`node_modules` propio, `./init.sh`, sin `expo start`); issues/PRs en español sin contenido de Dilemas, con `Closes #<issue>`; sección de conflictos (`feature_list.json` y `PROGRESS.md` en paralelo). `references/evals.md` con features reales (`evaluation-screen` bloqueada por `facts-manual-form`; `facts-manual-form` + `llm-proxy-extraction` listas; `dilemma-discard` rechazada en publish) y un eval nuevo para invocación desde un worktree de Claude. `AGENTS.md`: sección "Flujo multi-feature en GitHub".
-- Verificación ejecutada: resolución de `<worktrees-root>` desde un worktree de Claude -> `C:/Training/DevExpert/AntifragileAI-worktrees`; estados de los evals comprobados con `git show main:feature_list.json`. `./init.sh` exit 0 (npm ci + typecheck + lint + 30 suites / 599 tests). Evals de la skill no ejecutados: el repo no tiene remoto `origin` y `gh` no está autenticado.
-- Bloqueo para usar `github-flow`: falta crear el repositorio en GitHub, añadir `origin`, hacer push de `main` y `gh auth login` (acciones manuales del usuario).
-- Siguiente paso: tras las acciones manuales, `github-flow` en modo `plan` para `facts-manual-form`, `dilemma-discard`, `llm-proxy-extraction` y `delete-all-data` (las cuatro features listas).
-
-### Sesión 015
-
-- Fecha: 2026-12-02
-- Objetivo: revisar skills y harness y corregir lo que no encaja con este repo. Solo tooling; ninguna feature cambia de estado.
-- Completado: `scripts/check-feature-list.mjs` (integridad de `feature_list.json`) y `init.sh` lo ejecuta y reinstala con `npm ci` si `package-lock.json` es más reciente que `node_modules`. Skills `feature-spec`, `feature-implementer`, `feature-validator` y `feature-flow` sin restos de otro proyecto (pnpm, Next.js, `docs/product-brief.md`, `docs/validations/`, `bootstrap-nextjs-shell.md`); cobertura de flujo = tests `renderRouter` + smoke en emulador Android; secciones "Product Rules Impact" y "Negative Checks" en la plantilla de spec; "Product Rules Gate" en el validador; rúbrica alineada con el estado `accepted`; checklist de seguridad reescrita para la app (contenido del Dilema en el dispositivo, sellado, proxy LLM, crisis, sin falsa precisión). Subagentes, `AGENTS.md`, `ARCHITECTURE.md` y `CONSTRAINTS.md` actualizados.
-- Verificación ejecutada: `./init.sh` exit 0 con `package-lock.json` más reciente (ejecuta `npm ci`; chequeo OK 33 features; typecheck y lint limpios; 30 suites / 599 tests); segunda ejecución sin `npm ci`. Negativas del chequeo sobre copias (id duplicado, dependencia inexistente, ciclo, dos `in_progress`, `passing` con dependencia no aceptada, estado inválido, campo ausente, JSON roto): todas exit 1 con el motivo. `init.sh` con `evaluation-screen` en `passing` -> exit 1 antes del typecheck; revertido con `git checkout`.
-- Riesgos sin resolver: `PROGRESS.md` (~50 KB) y `ARCHITECTURE.md` (inventario de ficheros) son largos para el contexto de los agentes; las skills `build-brief` y `harness-starter` siguen genéricas (fase de descubrimiento ya cerrada).
-- Siguiente paso: `facts-manual-form`.
+| 014 | 2026-12-02 | Skill `github-flow` adaptada (tooling) | sin cambio de estado |
+| 015 | 2026-12-02 | Revisión de skills y harness (`check-feature-list.mjs`) | sin cambio de estado |
 
 ### Sesión 016
 
@@ -118,3 +105,13 @@ Sesiones archivadas (texto literal en `docs/progress/sessions-001-013.md`):
 - Verificación ejecutada: JSON válido; sintaxis de reglas contrastada con la documentación oficial de permisos. Las reglas no se han probado en vivo: los ajustes se cargan al iniciar sesión.
 - Riesgos sin resolver: las reglas de Bash casan por texto (`git push` sin argumentos estando en `main` no lo detectan); la protección real de `main` es la regla de rama en GitHub (paso manual recomendado). Sin reglas allow, la sesión puede pedir confirmación para el push según su modo de permisos.
 - Siguiente paso: activar la protección de `main` en GitHub y abrir una sesión nueva para comprobar las reglas; después, `facts-manual-form`.
+
+### Sesión 020
+
+- Fecha: 2026-12-02
+- Objetivo: `facts-manual-form` (implementer; spec `docs/specs/facts-manual-form.md`, D1–D10, Q8 decidida).
+- Completado: migración v2 (`option_facts` con CHECK y cascada, `dilemma.facts_confirmed_at`, triggers `option_facts_sealed_update`/`_delete`); `saveDraft` actualiza las Opciones en sitio por id (Q8) y anula la confirmación; servicio `src/intake/facts.ts` (aplicabilidad condicional, obligatorias con "No lo sé" -> `null`, `confirmFacts` en transacción solo en `draft`, `loadConfirmedFacts` para `evaluation-screen`); UI `FactsForm`/`FactQuestion`, ruta protegida `/hechos/[id]`, sección "Hechos" en el editor y chip `HECHOS CONFIRMADOS` en Intake; i18n ES/EN. Docs: `ARCHITECTURE.md`, `docs/architecture/modules.md`, `CONSTRAINTS.md` (3 reglas), `docs/domain-model.md`. Sesiones 014–015 archivadas en `docs/progress/sessions-014-015.md`.
+- Verificación ejecutada: `./init.sh` exit 0 (32 suites / 692 tests); 8 negativas de la spec ejecutadas y revertidas (todas fallan donde deben; árbol idéntico); recorrido en emulador Android con modo avión (capturas en `docs/evidence/facts-manual-form/`). Detalle en `feature_list.json`.
+- Riesgos sin resolver: formulario largo (hasta 6 Opciones x 12 preguntas) pendiente de validar con usuarios; renombrar una Opción hasta cambiar su sentido conserva sus Hechos (mitigado: hay que reconfirmar); arranque en frío offline sin verificar (Expo Go).
+- Validación: validator independiente ACCEPT (2026-12-02): `./init.sh` 32 suites / 692 tests, negativos N1, N2, N4, N5 re-ejecutados; evidencia en `docs/evidence/facts-manual-form/evidence.md`.
+- Siguiente paso: `evaluation-screen`.

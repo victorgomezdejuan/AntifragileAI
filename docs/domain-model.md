@@ -74,6 +74,8 @@ Determinista, versionado y sin LLM. Entrada: Hechos Extraídos confirmados. Posi
 `Borrador` → `Evaluado` (tras confirmar Hechos y ejecutar el Motor) → `Comprometido` (crea la Decisión, terminal) | `Descartado` (terminal, borrable).
 Editar el texto o los Hechos de un Dilema `Evaluado` lo devuelve a `Borrador`.
 
+Hechos de un Borrador (`facts-manual-form`): se guardan por Opción (`option_facts`, ligados al id estable de la Opción; quitar una Opción borra sus Hechos y renombrarla los conserva) y se confirman todos a la vez con "Confirmar Hechos" (`dilemma.facts_confirmed_at`); confirmar no cambia el estado (`draft` → `evaluated` lo hace `evaluation-screen` al ejecutar el Motor). Editar el Borrador anula la confirmación pero conserva las respuestas para prerrellenar el formulario. Cada pregunta que lee el Motor es obligatoria y admite "No lo sé" (→ `null`); las condicionales solo se piden cuando pueden cambiar la salida (coste de reversión si reversibilidad sí/parcial; magnitud de L_max si acotada o "No lo sé"; alternativa sustractiva si añade complejidad o "No lo sé"; práctica longeva si depende de novedad o "No lo sé"; ámbitos de Ruina, opcionales, si hay riesgo de Ruina); las no aplicables se guardan `null`. Los textos de L_max y Upside son opcionales (máx. 200).
+
 ### Decisión (ciclo)
 `Activa` → `Pendiente de revisión` (día 30, notificación) → `Revisada` → `Archivada` (manual).
 Desde `Activa` o `Pendiente de revisión` también: `Revertida` (el usuario la deshizo; la Revisión a Ciegas sigue disponible y lo registra).
@@ -114,7 +116,7 @@ I_s = media(Confianza Inicial / 100) − media(Cumplimiento), sobre Revisiones r
 
 - **Señal de crisis** (autolesión, violencia, emergencia médica) en cualquier texto: se interrumpe el flujo, no se evalúa y se muestran recursos de ayuda del idioma/país; no se guarda la conversación con el LLM.
 - **Dilema sin Opciones claras**: el LLM propone Opciones; mínimo una Opción + statu quo para confirmar Hechos y evaluar (lo exige `facts-manual-form`). Un Borrador sí puede guardarse con 0 Opciones propias (solo el statu quo), para que el LLM las proponga después (`dilemma-draft-capture`, máximo 5 propias).
-- **Sin conexión**: el usuario rellena los Hechos manualmente en el formulario estructurado; el Motor funciona offline; solo faltan las explicaciones redactadas.
+- **Sin conexión**: el usuario rellena los Hechos manualmente en el formulario estructurado (`facts-manual-form`, `/hechos/<id>`): sin red, sin LLM ni proxy; el Motor funciona offline; solo faltan las explicaciones redactadas.
 - **LLM devuelve datos inválidos**: se descartan y se pide al usuario completar el formulario; nunca se evalúa con Hechos no confirmados.
 - **Revisión tardía**: la Revisión sigue disponible indefinidamente; se registra la fecha real.
 - **Notificaciones denegadas**: el dashboard muestra Check-ins y Revisiones pendientes en la app.

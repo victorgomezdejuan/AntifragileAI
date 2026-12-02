@@ -68,6 +68,7 @@ describe('createDraft', () => {
       replacesDecisionId: null,
       createdAt: NOW,
       updatedAt: NOW,
+      factsConfirmedAt: null,
     });
     const options = await createOptionRepository(db, clock).listByDilemma(id);
     expect(options.map(({ position, description, isStatusQuo, hidden, createdAt }) => ({
@@ -154,12 +155,17 @@ describe('validación (nada se escribe si falla)', () => {
 });
 
 describe('saveDraft', () => {
-  it('actualiza texto, arquetipo y updated_at; conserva created_at, idioma y el id del statu quo; reemplaza las propias en orden', async () => {
+  it('actualiza texto, arquetipo y updated_at; conserva created_at, idioma y el id del statu quo; actualiza en sitio las propias conservadas', async () => {
     const id = await createDraft(db, clock, newDraft());
     const before = await loadDraft(db, id);
     clock.advanceBy(60_000);
+    const kept = before!.options[1]; // 'Negociar teletrabajo', antes en position 2
 
-    await saveDraft(db, clock, id, { text: ' Nuevo texto ', archetype: 'money', options: ['Negociar teletrabajo', 'Esperar un año', ''] });
+    await saveDraft(db, clock, id, {
+      text: ' Nuevo texto ',
+      archetype: 'money',
+      options: [{ id: kept.id, description: ' Negociar teletrabajo ' }, 'Esperar un año', ''],
+    });
 
     const after = await loadDraft(db, id);
     expect(after?.dilemma).toEqual({
@@ -170,12 +176,14 @@ describe('saveDraft', () => {
     });
     expect(after?.statusQuo).toEqual(before!.statusQuo);
     expect(after?.options.map((o) => [o.position, o.description, o.createdAt])).toEqual([
-      [1, 'Negociar teletrabajo', NOW + 60_000],
+      [1, 'Negociar teletrabajo', NOW],
       [2, 'Esperar un año', NOW + 60_000],
     ]);
-    // Q8: las Opciones propias se re-insertan con ids nuevos.
+    // Q8 (decidida en facts-manual-form): la Opción conservada mantiene su id; la quitada se borra y
+    // la nueva (texto) recibe un id nuevo.
+    expect(after?.options[0].id).toBe(kept.id);
     const beforeIds = before!.options.map((o) => o.id);
-    expect(after?.options.every((o) => !beforeIds.includes(o.id))).toBe(true);
+    expect(beforeIds).not.toContain(after?.options[1].id);
     expect(await count('option')).toBe(3);
   });
 
@@ -239,9 +247,9 @@ describe('listDrafts', () => {
     await createDilemmaRepository(db, clock).create({ text: 'Descartado', language: 'es', status: 'discarded' });
 
     expect(await listDrafts(db)).toEqual([
-      { id: c, text: 'C', archetype: 'career', userOptionCount: 2, updatedAt: NOW + 1000 },
-      { id: b, text: 'B', archetype: 'career', userOptionCount: 1, updatedAt: NOW },
-      { id: a, text: 'A', archetype: 'career', userOptionCount: 0, updatedAt: NOW },
+      { id: c, text: 'C', archetype: 'career', userOptionCount: 2, updatedAt: NOW + 1000, factsConfirmed: false },
+      { id: b, text: 'B', archetype: 'career', userOptionCount: 1, updatedAt: NOW, factsConfirmed: false },
+      { id: a, text: 'A', archetype: 'career', userOptionCount: 0, updatedAt: NOW, factsConfirmed: false },
     ]);
 
     clock.advanceBy(1000);

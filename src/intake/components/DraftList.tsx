@@ -61,6 +61,9 @@ export function DraftList() {
           </Text>
           <View style={styles.meta}>
             <Chip label={t('intake.draftChip')} tone="neutral" />
+            {draft.factsConfirmed ? (
+              <Chip label={t('intake.factsConfirmedChip')} tone="neutral" testID={`draft-facts-confirmed-${draft.id}`} />
+            ) : null}
             <Text style={styles.count}>{t('intake.optionCount', { count: draft.userOptionCount })}</Text>
           </View>
         </Pressable>

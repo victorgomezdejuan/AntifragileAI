@@ -57,6 +57,28 @@ export function createOptionRepository(db: SqlDatabase, clock: Clock) {
       const { changes } = await db.run('DELETE FROM option WHERE dilemma_id = ? AND is_status_quo = 0', [dilemmaId]);
       return changes;
     },
+    /**
+     * Cambia descripción y posición de una Opción propia (nunca el statu quo) conservando su id y
+     * sus Hechos. El trigger `option_sealed` lo impide en un Dilema `committed`.
+     */
+    async updateUserOption(id: number, input: { description: string; position: number }): Promise<boolean> {
+      const { changes } = await db.run(
+        'UPDATE option SET description = ?, position = ? WHERE id = ? AND is_status_quo = 0',
+        [input.description, input.position, id],
+      );
+      return changes > 0;
+    },
+    /** Borra las Opciones propias de un Dilema salvo las de `keepIds` (sus Hechos caen en cascada). */
+    async deleteUserOptionsExcept(dilemmaId: number, keepIds: readonly number[]): Promise<number> {
+      // Solo se generan marcadores `?`: los valores van siempre como parámetros.
+      const placeholders = keepIds.map(() => '?').join(', ');
+      const keep = keepIds.length > 0 ? ` AND id NOT IN (${placeholders})` : '';
+      const { changes } = await db.run(`DELETE FROM option WHERE dilemma_id = ? AND is_status_quo = 0${keep}`, [
+        dilemmaId,
+        ...keepIds,
+      ]);
+      return changes;
+    },
     async delete(id: number): Promise<boolean> {
       const { changes } = await db.run('DELETE FROM option WHERE id = ?', [id]);
       return changes > 0;
