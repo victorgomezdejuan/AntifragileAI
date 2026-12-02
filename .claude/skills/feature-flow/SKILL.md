@@ -33,7 +33,7 @@ The main agent is the orchestrator. It chooses the next role, launches the right
 
 1. `../../../AGENTS.md`
 2. `../../../PROGRESS.md`
-3. `../../../feature_list.json`
+3. Feature state via `node scripts/features.mjs` (`summary`, `next`, `ready`, `show <id>`); open `../../../feature_list.json` only to edit the selected entry
 4. `../../../docs/specs/<feature-id>.md` if present
 5. Current branch and git status (`git rev-parse --abbrev-ref HEAD`, `git status --short`)
 
@@ -98,7 +98,7 @@ Mode summary: until-accepted is the default full pipeline for one feature; one-s
 Creating the commit is the main orchestrator's final step after the validator returns `accept`; subagents never commit (see Hard Rules). The orchestrator must commit the accepted feature before reporting the flow complete.
 
 1. Run `git status --short` and inspect the relevant diff.
-2. Persist acceptance by updating `feature_list.json` for the selected feature to status `accepted` and appending concise validator evidence, plus a short validation line in `../../../PROGRESS.md`. Update "Estado verificado actual" (accepted features, next ready feature). Run `node scripts/check-feature-list.mjs` to confirm the list is still consistent.
+2. Persist acceptance by updating `feature_list.json` for the selected feature to status `accepted` and appending concise validator evidence, plus a short validation line in `../../../PROGRESS.md`. Then archive the detailed evidence: move the feature's `verification` list and full `evidence` array verbatim to `../../../docs/evidence/<feature-id>/evidence.md` (same layout as the existing files), keep only the validator line in `evidence`, and add `"evidence_file": "docs/evidence/<feature-id>/evidence.md"` right after `evidence`. Update "Estado verificado actual" (accepted features, next ready feature). Run `node scripts/check-feature-list.mjs` to confirm the list is still consistent.
 3. Identify the files changed for the accepted feature, including required harness/docs/evidence updates.
 4. Stage only those files. Do not stage unrelated user or other-agent changes.
 5. Create one Conventional Commit, using a message that names the feature. Prefer:

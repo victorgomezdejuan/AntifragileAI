@@ -31,7 +31,7 @@ src/theme, src/i18n, src/components, src/lib/clock  (transversales)
   - `src/navigation/` — orden y títulos de pestañas, opciones de header.
   - `src/lib/clock.ts` — reloj inyectable.
   - Tests en `src/__tests__/` (flujos con `renderRouter`) y `src/**/__tests__/` (unidad).
-- `scripts/` — utilidades de Node para el harness (no forman parte de la app ni las importa `src/`). Hoy: `check-feature-list.mjs`.
+- `scripts/` — utilidades de Node para el harness (no forman parte de la app ni las importa `src/`). Hoy: `check-feature-list.mjs` (integridad, lo ejecuta `init.sh`) y `features.mjs` (consultas de solo lectura: resumen, `ready`, `next`, `show <id>`, `list`).
 
 Patrón para una feature nueva con datos: servicio sin React en `src/<feature>/` (recibe `db` y `Clock`, valida, usa `withTransaction`, lanza errores con código y sin contenido) + componentes en `src/<feature>/components/` + ruta fina en `app/`. Referencia: `src/intake/`.
 

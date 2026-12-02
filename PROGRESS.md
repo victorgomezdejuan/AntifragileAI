@@ -91,3 +91,12 @@ Sesiones archivadas (texto literal en `docs/progress/sessions-001-013.md`):
 - Verificación ejecutada: script que compara cada línea no vacía de `PROGRESS.md` y `ARCHITECTURE.md` de `main` con los ficheros nuevos: solo faltan las 5 reescritas a propósito (estado actual, encabezado y línea de estado de la arquitectura). `./init.sh` exit 0 (33 features, 599 tests). Tamaños: `PROGRESS.md` 54 -> 11 KB, `ARCHITECTURE.md` 19 -> 5 KB.
 - Riesgos sin resolver: `feature_list.json` (~73 KB) sigue siendo el fichero más grande que leen los agentes.
 - Siguiente paso: `facts-manual-form`.
+
+### Sesión 017
+
+- Fecha: 2026-12-02
+- Objetivo: reducir `feature_list.json` (~73 KB, dos tercios evidencia de features ya aceptadas) y evitar que los agentes lo lean entero. Solo tooling y docs; ninguna feature cambia de estado.
+- Completado: la evidencia de las 12 features `accepted` pasa literal a `docs/evidence/<id>/evidence.md` (con su lista `verification`); en la lista queda la línea de la validación independiente y el campo `evidence_file`. `scripts/features.mjs` para consultas de solo lectura (resumen, `ready`, `next`, `show <id>`, `list`, `--file`). `check-feature-list.mjs` valida `evidence_file`. Skills, `AGENTS.md`, `ARCHITECTURE.md` y `CONSTRAINTS.md` usan el comando y describen el archivado al aceptar (lo hace `feature-flow`).
+- Verificación ejecutada: script que compara la lista de `main` con la nueva: 0 líneas de evidencia perdidas y ningún otro campo cambiado. Negativas del chequeo: `evidence_file` inexistente y `evidence_file` en una feature no aceptada -> exit 1. `./init.sh` exit 0 (33 features, 599 tests). `feature_list.json` 73 -> 31 KB.
+- Riesgos sin resolver: ninguno nuevo. El archivado al aceptar depende de que `feature-flow` lo haga; si se olvida, el chequeo no falla (solo crece la lista).
+- Siguiente paso: `facts-manual-form`.

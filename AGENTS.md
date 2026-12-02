@@ -25,7 +25,7 @@ Antes de escribir código:
 
 1. Confirma el directorio con `pwd`.
 2. Lee `PROGRESS.md` (estado verificado y siguiente paso).
-3. Lee `feature_list.json` y elige la primera feature no terminada cuyas `depends_on` estén todas en `accepted` (validadas de forma independiente), en orden de lista.
+3. Consulta `node scripts/features.mjs` (resumen, `ready`, `next`, `show <id>`) en lugar de leer `feature_list.json` entero, y elige la primera feature no terminada cuyas `depends_on` estén todas en `accepted` (validadas de forma independiente), en orden de lista.
 4. Ejecuta `./init.sh` (instala con `npm ci` si falta `node_modules/` o está desfasado, comprueba la integridad de `feature_list.json` y ejecuta el gate `npm run typecheck`, `npm run lint`, `npm test`). Para abrir la app: `npx expo start` (manual, no lo hace `init.sh`).
 5. Si la verificación base falla, arréglala antes de empezar trabajo nuevo.
 
@@ -56,7 +56,7 @@ Antes de escribir código:
 
 ## Artefactos obligatorios
 
-- `feature_list.json` — fuente de verdad del estado de las features.
+- `feature_list.json` — fuente de verdad del estado de las features. Consúltalo con `node scripts/features.mjs`; edita solo la entrada de tu feature. Al aceptar una feature, su evidencia detallada pasa a `docs/evidence/<id>/evidence.md` (`evidence_file`) y en la lista queda la línea de la validación.
 - `PROGRESS.md` — estado verificado actual, pendientes y riesgos abiertos, y registro breve de las últimas sesiones. Cuando el registro pase de 5 sesiones, mueve las más antiguas tal cual a `docs/progress/` y deja una línea por sesión en el índice.
 - `init.sh` — ruta estándar de arranque y verificación.
 

@@ -1,8 +1,8 @@
 // Comprueba la integridad de feature_list.json (fuente de verdad del estado de las features).
 // Lo ejecuta init.sh antes del gate. Sin dependencias: solo Node.
 // Uso: node scripts/check-feature-list.mjs [ruta]   (por defecto ./feature_list.json)
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 
 const STATUSES = ['not_started', 'in_progress', 'passing', 'accepted', 'blocked'];
 const REQUIRED = {
@@ -51,6 +51,15 @@ features.forEach((feature, index) => {
   }
   if (['passing', 'accepted'].includes(feature.status) && Array.isArray(feature.evidence) && feature.evidence.length === 0) {
     errors.push(`${where}: está "${feature.status}" sin evidencia`);
+  }
+  if ('evidence_file' in feature) {
+    const evidenceFile = feature.evidence_file;
+    if (typeof evidenceFile !== 'string' || !existsSync(resolve(dirname(file), evidenceFile))) {
+      errors.push(`${where}: "evidence_file" apunta a un fichero que no existe (${evidenceFile})`);
+    }
+    if (feature.status !== 'accepted') {
+      errors.push(`${where}: solo una feature accepted puede tener "evidence_file" (la evidencia en curso va en "evidence")`);
+    }
   }
 });
 
