@@ -33,10 +33,13 @@ The main agent is the orchestrator. It chooses the next role, launches the right
 
 1. `../../../AGENTS.md`
 2. `../../../PROGRESS.md`
-3. `feature_list.json`
-4. `docs/specs/` if present
-5. `docs/validations/` if present
-6. Current git status
+3. `../../../feature_list.json`
+4. `../../../docs/specs/<feature-id>.md` if present
+5. Current branch and git status (`git rev-parse --abbrev-ref HEAD`, `git status --short`)
+
+Before launching any role, run `./init.sh` once. If it fails on the base state, stop and report it: the baseline must be green before new work starts (`AGENTS.md`, "Flujo de arranque").
+
+When this skill runs inside a `github-flow` worktree, the branch is `feature/<feature-id>`: work only on that feature, commit on that branch, never switch branches and never push.
 
 ## Feature Selection
 
@@ -49,7 +52,7 @@ If no feature id is provided, select in this order:
 3. The first feature whose status is neither `passing` nor `accepted` in `feature_list.json` order whose `depends_on` prerequisites are satisfied and that already has a spec.
 4. The first feature whose status is neither `passing` nor `accepted` in `feature_list.json` order whose `depends_on` prerequisites are satisfied and that has no spec.
 
-A feature is dependency-ready when every id in `depends_on` references a feature whose status is `accepted`. For legacy feature lists, a dependency with status `passing` may be treated as ready only when `feature_list.json`, `../../../PROGRESS.md`, or `../../../docs/validations/<feature-id>.md` contains explicit independent validator acceptance evidence. If `depends_on` is absent in an older feature list, treat it as `[]` for backward compatibility, but prefer adding it when maintaining the list.
+A feature is dependency-ready when every id in `depends_on` references a feature whose status is `accepted`. `passing` never satisfies a dependency; `scripts/check-feature-list.mjs` enforces this.
 
 If no unfinished feature is dependency-ready, report the blocking dependency ids instead of selecting a later blocked feature. When the user asks what can run in parallel, list all dependency-ready unfinished features in `feature_list.json` order.
 
@@ -62,7 +65,7 @@ For the selected feature:
 2. Else if the feature is neither `passing` nor `accepted`, run `implementer`.
 3. Else if the feature is `passing`, run `validator`.
 
-Validation records should live under `../../../docs/validations/<feature-id>.md` when the validator or main agent persists them. If the validator only reports in chat, the main agent should ask before writing a validation record unless the user requested persistence.
+Validation results are recorded as concise evidence lines in the feature's `evidence` array in `feature_list.json` (prefixed with the date and "validator (independiente)") and in the feature's session entry in `../../../PROGRESS.md`. This repo does not use a separate `docs/validations/` folder.
 
 ## Configured Subagents
 
@@ -95,7 +98,7 @@ Mode summary: until-accepted is the default full pipeline for one feature; one-s
 Creating the commit is the main orchestrator's final step after the validator returns `accept`; subagents never commit (see Hard Rules). The orchestrator must commit the accepted feature before reporting the flow complete.
 
 1. Run `git status --short` and inspect the relevant diff.
-2. Persist acceptance by updating `feature_list.json` for the selected feature to status `accepted` and appending concise validator evidence. If a validation artifact is useful, create or update `../../../docs/validations/<feature-id>.md`; otherwise `feature_list.json` plus `../../../PROGRESS.md` evidence is sufficient.
+2. Persist acceptance by updating `feature_list.json` for the selected feature to status `accepted` and appending concise validator evidence, plus a short validation line in `../../../PROGRESS.md`. Update "Estado verificado actual" (accepted features, next ready feature). Run `node scripts/check-feature-list.mjs` to confirm the list is still consistent.
 3. Identify the files changed for the accepted feature, including required harness/docs/evidence updates.
 4. Stage only those files. Do not stage unrelated user or other-agent changes.
 5. Create one Conventional Commit, using a message that names the feature. Prefer:
@@ -115,7 +118,7 @@ The handoff headings below are intentionally in Spanish: the skill is written in
 Include:
 
 - `Qué se ha hecho`: 2-5 bullets summarizing the accepted behavior, not internal noise.
-- `Cómo probarlo`: the automatic command, usually `CI=true ./init.sh`, plus concrete manual/local steps when the feature has observable behavior. Prefer commands the user can run directly. If manual testing needs env vars, database, a dev server, or a port, state that explicitly.
+- `Cómo probarlo`: the automatic command, usually `./init.sh`, plus concrete manual/local steps when the feature has observable behavior. Prefer commands the user can run directly. If manual testing needs the Android emulator, Expo Go, `npx expo start` or a specific port, state that explicitly.
 - `Validación`: validator verdict and the most relevant checks/smokes that actually ran.
 - `Commit`: hash and Conventional Commit message.
 - `Siguiente`: next feature id and next required role/action.

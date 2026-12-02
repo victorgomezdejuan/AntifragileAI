@@ -7,13 +7,15 @@ Status convention:
 - `passing` in `feature_list.json` means the implementer self-verified the feature and recorded evidence.
 - `passing` does not mean independent acceptance.
 - `accept`, `revise`, and `block` are validator verdicts.
-- Unless the project explicitly extends the feature state machine, record validator acceptance in `../../../../PROGRESS.md` or a validation artifact rather than adding a new feature status.
+- This project extends the feature state machine with `accepted`: after a validator `accept`, the feature-flow orchestrator (never the validator or the implementer) sets the status to `accepted` and appends the validator evidence in `feature_list.json` and `../../../../PROGRESS.md`.
 
 | Category | Question | Pass Signal | Fail Signal |
 | --- | --- | --- | --- |
 | Correctness | Does the implementation match the feature spec? | Acceptance scenarios pass or have strong evidence. | Behavior missing, fake, or materially different from the spec. |
 | Verification | Did required checks actually run with evidence? | Exact commands/results are recorded and rerunnable where possible. | No evidence, failed checks hidden, or only verbal confidence. |
-| E2E coverage | For observable user/API flows, did persistent E2E coverage exist and get updated when available? | `pnpm test:e2e` or repo-equivalent coverage exercises the changed flow, or the spec justifies why it is not needed. | Only manual smoke evidence remains after an E2E harness exists and the changed flow is E2E-testable. |
+| Flow coverage | For observable user flows, is there a persistent integration test? | A `renderRouter` test exercises the changed flow, or the spec justifies why it is not needed. | Only manual emulator evidence for a flow that `renderRouter` could cover. |
+| Negative checks | Do the guards actually catch the failure modes? | The spec's negative checks fail as described and the tree is identical after reverting. | Tests that cannot fail, or guard tests relaxed/deleted. |
+| Product rules | Are the non-negotiable rules in `AGENTS.md` respected? | Each applicable rule is respected and guarded by a test. | Dilema content leaks off device, invented probabilities, LLM classifying, sealed reasoning editable/visible, untranslated UI text. |
 | Scope discipline | Did implementation stay inside the selected feature? | No unrelated feature work or broad refactors. | Adjacent features implemented opportunistically. |
 | Architecture | Does code respect documented boundaries and patterns? | Dependencies and layers match `../../../../ARCHITECTURE.md`/repo patterns. | New ad hoc architecture, boundary violations, tangled coupling. |
 | Security/access | Does the diff avoid obvious security/privacy regressions? | Auth, secrets, input, data exposure, and external calls are handled appropriately for this slice. | Secrets committed, unsafe auth bypass, unchecked input, private data exposure. |
@@ -27,14 +29,14 @@ After the repo has a runnable baseline, `init.sh` is expected to execute the non
 
 Acceptable:
 
-- runs lint/typecheck/tests/build or the repo-equivalent non-blocking checks,
+- runs the feature list check, typecheck, lint and tests (`npm run typecheck`, `npm run lint`, `npm test`),
 - exits non-zero when those checks fail,
-- prints manual commands such as `pnpm dev` only after checks pass.
+- prints manual commands such as `npx expo start` only after checks pass.
 
 Not acceptable after bootstrap:
 
-- only echoes "run pnpm lint && pnpm test",
-- starts a long-running dev server by default,
+- only echoes "run npm run lint && npm test",
+- starts Metro, `expo start` or an emulator by default,
 - reports success without executing any check.
 
 If this rule is violated, use verdict `revise` unless the repository is still explicitly pre-bootstrap.
@@ -99,4 +101,4 @@ Update:
 - <state/doc artifact>
 ```
 
-The repair brief should not be vague. Prefer "change `init.sh` so it executes `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build`, but does not start `pnpm dev`" over "improve init.sh".
+The repair brief should not be vague. Prefer "add a `renderRouter` test in `src/__tests__/` that opens `/dilema/nuevo`, saves without text and expects the `text_required` error" over "add more tests".

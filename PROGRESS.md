@@ -4,11 +4,11 @@
 
 - Raíz del repositorio: `C:\Training\DevExpert\AntifragileAI`
 - Ruta estándar de arranque: `./init.sh`
-- Ruta estándar de verificación: `./init.sh` (= `npm ci` si falta `node_modules/` + `npm run typecheck && npm run lint && npm test`). Arranque manual de la app: `npx expo start`.
+- Ruta estándar de verificación: `./init.sh` (= `npm ci` si falta `node_modules/` o está desfasado + `node scripts/check-feature-list.mjs` + `npm run typecheck && npm run lint && npm test`). Arranque manual de la app: `npx expo start`.
 - Feature en curso: ninguna. `bootstrap-expo-app`, `design-theme-tokens`, `i18n-es-en`, `local-db-schema`, `onboarding-disclaimer` y las seis reglas del Motor (`engine-reversibility-rule`, `engine-asymmetry-profile`, `engine-barbell-signal`, `engine-via-negativa-signal`, `engine-lindy-signal`, `engine-skin-in-the-game-warning`) y `dilemma-draft-capture` están `accepted`.
 - Siguiente feature lista: `facts-manual-form`.
 - `ENGINE_VERSION = '0.6.0'` (reglas 1–6). `OptionFacts` sin campos provisionales (`ruinDomains` informativo).
-- Bloqueo actual: ninguno para features. Para `github-flow` falta remoto `origin` en GitHub y `gh auth login` (Sesión 014).
+- Bloqueo actual: ninguno. Remoto `origin` en GitHub y `gh` autenticado desde 2026-12-02; `github-flow` necesita que la PR #1 esté mergeada en `main`.
 - Última verificación: 2026-11-26 — `./init.sh` exit 0: typecheck, lint y 30 suites / 599 tests en verde (`dilemma-draft-capture`), más recorrido en emulador Android.
 
 ## Registro de sesiones
@@ -179,3 +179,12 @@
 - Verificación ejecutada: resolución de `<worktrees-root>` desde un worktree de Claude -> `C:/Training/DevExpert/AntifragileAI-worktrees`; estados de los evals comprobados con `git show main:feature_list.json`. `./init.sh` exit 0 (npm ci + typecheck + lint + 30 suites / 599 tests). Evals de la skill no ejecutados: el repo no tiene remoto `origin` y `gh` no está autenticado.
 - Bloqueo para usar `github-flow`: falta crear el repositorio en GitHub, añadir `origin`, hacer push de `main` y `gh auth login` (acciones manuales del usuario).
 - Siguiente paso: tras las acciones manuales, `github-flow` en modo `plan` para `facts-manual-form`, `dilemma-discard`, `llm-proxy-extraction` y `delete-all-data` (las cuatro features listas).
+
+### Sesión 015
+
+- Fecha: 2026-12-02
+- Objetivo: revisar skills y harness y corregir lo que no encaja con este repo. Solo tooling; ninguna feature cambia de estado.
+- Completado: `scripts/check-feature-list.mjs` (integridad de `feature_list.json`) y `init.sh` lo ejecuta y reinstala con `npm ci` si `package-lock.json` es más reciente que `node_modules`. Skills `feature-spec`, `feature-implementer`, `feature-validator` y `feature-flow` sin restos de otro proyecto (pnpm, Next.js, `docs/product-brief.md`, `docs/validations/`, `bootstrap-nextjs-shell.md`); cobertura de flujo = tests `renderRouter` + smoke en emulador Android; secciones "Product Rules Impact" y "Negative Checks" en la plantilla de spec; "Product Rules Gate" en el validador; rúbrica alineada con el estado `accepted`; checklist de seguridad reescrita para la app (contenido del Dilema en el dispositivo, sellado, proxy LLM, crisis, sin falsa precisión). Subagentes, `AGENTS.md`, `ARCHITECTURE.md` y `CONSTRAINTS.md` actualizados.
+- Verificación ejecutada: `./init.sh` exit 0 con `package-lock.json` más reciente (ejecuta `npm ci`; chequeo OK 33 features; typecheck y lint limpios; 30 suites / 599 tests); segunda ejecución sin `npm ci`. Negativas del chequeo sobre copias (id duplicado, dependencia inexistente, ciclo, dos `in_progress`, `passing` con dependencia no aceptada, estado inválido, campo ausente, JSON roto): todas exit 1 con el motivo. `init.sh` con `evaluation-screen` en `passing` -> exit 1 antes del typecheck; revertido con `git checkout`.
+- Riesgos sin resolver: `PROGRESS.md` (~50 KB) y `ARCHITECTURE.md` (inventario de ficheros) son largos para el contexto de los agentes; las skills `build-brief` y `harness-starter` siguen genéricas (fase de descubrimiento ya cerrada).
+- Siguiente paso: `facts-manual-form`.

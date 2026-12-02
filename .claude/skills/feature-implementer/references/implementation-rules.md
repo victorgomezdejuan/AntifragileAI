@@ -10,8 +10,9 @@ Update docs only when the change creates or changes knowledge future agents need
 - `../../../../ARCHITECTURE.md`: create/update when domains, layers, runtime surfaces, dependency direction, adapters/providers, or architectural boundaries are established or changed.
 - `../../../../CONSTRAINTS.md`: create/update when a durable MUST/MUST NOT rule appears that future agents must obey.
 - `../../../../docs/specs/<feature-id>.md`: update if implementation discovers that the spec was wrong, incomplete, or materially changed by necessary findings.
-- `../../../../PROGRESS.md`: update every implementation session.
-- `feature_list.json`: update selected feature status and evidence every implementation session.
+- `../../../../PROGRESS.md`: update every implementation session. Keep it a short log (`AGENTS.md`: "registro breve"): refresh "Estado verificado actual" and add one session entry of roughly 10-15 lines. Long command output, negative-check counts and screenshot lists belong in `feature_list.json` evidence or the spec, not here.
+- `../../../../feature_list.json`: update selected feature status and evidence every implementation session. `./init.sh` checks its integrity (`scripts/check-feature-list.mjs`).
+- `../../../../docs/evidence/<feature-id>/`: screenshots and captures from device smoke checks. Never include real personal data or Dilema content beyond test fixtures.
 
 Do not create architecture or constraints docs just to look complete. Create them when they reduce future rediscovery or prevent future mistakes.
 
@@ -36,16 +37,17 @@ Default behavior:
 
 - execute the standard checks that can run without external long-lived services,
 - fail fast on errors via `set -euo pipefail`,
-- avoid starting blocking commands such as `pnpm dev`,
+- avoid starting blocking commands such as `npx expo start`, Metro or emulators,
 - optionally print manual follow-up commands after checks pass.
 
-For a Next.js baseline, a good default is:
+For this Expo baseline `init.sh` runs:
 
 ```bash
-pnpm lint
-pnpm typecheck
-pnpm test
-pnpm build
+npm ci                                # only if node_modules is missing or older than package-lock.json
+node scripts/check-feature-list.mjs   # harness integrity
+npm run typecheck
+npm run lint                          # --max-warnings=0
+npm test                              # jest --ci
 ```
 
 Only allow an informational-only `init.sh` during an explicitly pre-bootstrap phase.
