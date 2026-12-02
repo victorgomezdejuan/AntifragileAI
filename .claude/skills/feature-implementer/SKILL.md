@@ -27,7 +27,7 @@ You are the implementer/generator, not the planner and not the final validator.
 3. `../../../feature_list.json`
 4. Selected feature spec: `../../../docs/specs/<feature-id>.md`
 5. Durable docs if present and relevant:
-   - `../../../ARCHITECTURE.md`
+   - `../../../ARCHITECTURE.md` (and `../../../docs/architecture/modules.md` for the modules in the spec)
    - `../../../CONSTRAINTS.md`
    - `../../../DESIGN.md` when the spec has UI or visual behavior
    - relevant docs under `docs/`

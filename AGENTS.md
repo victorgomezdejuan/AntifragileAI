@@ -8,10 +8,13 @@ Este repositorio contiene **AntifragileAI**, una app móvil (React Native + Expo
 - `docs/build-brief.md` — objetivos, no-objetivos y rebanada MVP.
 - `docs/domain-model.md` — entidades, reglas del Motor Heurístico y máquinas de estado.
 - `docs/risks-and-open-questions.md` — riesgos y preguntas abiertas.
-- `ARCHITECTURE.md` — estructura del código (`app/` rutas, `src/` código) y reloj inyectable.
+- `ARCHITECTURE.md` — capas, fronteras, reloj inyectable e inventario de datos locales.
 - `CONSTRAINTS.md` — reglas operativas MUST/MUST NOT.
 
 Solo cuando sea relevante:
+
+- `docs/architecture/modules.md` — detalle de cada ruta y módulo; lee solo la parte del módulo que vas a tocar.
+- `docs/progress/` — sesiones archivadas; solo para investigar una decisión antigua.
 
 - `docs/technical-discovery.md` — al tocar stack, persistencia, proxy LLM, notificaciones, i18n, pruebas u observabilidad.
 - `DESIGN.md` y `docs/design/source/stitch/` — al tocar cualquier UI. Los tokens de `DESIGN.md` son vinculantes; el contenido de los mockups es ilustrativo.
@@ -54,7 +57,7 @@ Antes de escribir código:
 ## Artefactos obligatorios
 
 - `feature_list.json` — fuente de verdad del estado de las features.
-- `PROGRESS.md` — estado verificado actual y registro breve de sesiones.
+- `PROGRESS.md` — estado verificado actual, pendientes y riesgos abiertos, y registro breve de las últimas sesiones. Cuando el registro pase de 5 sesiones, mueve las más antiguas tal cual a `docs/progress/` y deja una línea por sesión en el índice.
 - `init.sh` — ruta estándar de arranque y verificación.
 
 ## Definición de hecho
@@ -71,5 +74,5 @@ Una feature está hecha solo cuando:
 
 1. Actualiza `PROGRESS.md`.
 2. Actualiza `feature_list.json`.
-3. Registra riesgos o bloqueos sin resolver.
+3. Registra riesgos o bloqueos sin resolver en "Pendientes y riesgos abiertos" de `PROGRESS.md` (y borra los que cierres).
 4. Deja el repo listo para que la siguiente sesión ejecute `./init.sh` sin más.
