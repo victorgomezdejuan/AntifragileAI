@@ -22,7 +22,7 @@ All four inputs are required. If any is missing, ask before doing anything.
 
 - Plan mode is read-only. It must not mutate git, GitHub, or files: no fetch, push, commit, checkout, stash, or worktree add; no issue/PR create, comment, or edit; no file writes; no session launch.
 - Without acceptance there is no publish. `publish` requires each feature's status to be `accepted` in `feature_list.json` **on its feature branch** (independent validator `accept` recorded by `feature-flow`). `passing` is not accepted.
-- Without explicit push permission there is no push. Push permission is granted per run by the user in chat; the default is denied. `execute` keeps commits local; `publish` pushes and opens PRs only with that permission.
+- Push and PR creation are automatic for `accepted` features: the repository policy grants them, so no per-run permission is needed. The only human steps are reviewing and merging the PR. Pushes are always normal pushes of `feature/<feature-id>` (never `--force`, never to `base_branch`); `.claude/settings.json` denies force pushes, `gh pr merge` and PR approvals.
 - Merge is always out of scope. Never merge a PR, never enable auto-merge, never approve a PR. Merging is the human's step.
 - If a request repeats, reuse the existing issue, worktree, branch, and PR. Never duplicate them. Never delete or rewrite existing work: no worktree removal, branch deletion, rebase of pushed branches, force push, or issue/PR closing.
 - One feature per session. Never two features in the same session. One independent headless Claude Code session per worktree (see Session Command).
@@ -38,7 +38,7 @@ Checked before `execute` is allowed to mutate anything. `plan` runs the same che
 
 1. Dependencies accepted: every id in `depends_on` has status `accepted` in `feature_list.json` **at `base_branch`** (read it with `git show <base_branch>:feature_list.json`, not from the current working tree, which may be a different branch; save it to a temporary file and query it with `node scripts/features.mjs list --file <tmp>`). A dependency accepted only on another unmerged `feature/*` branch does not count: the dependent feature stays blocked until that PR is merged into `base_branch`.
 2. Clean base: the base checkout has no staged, modified, or deleted tracked files (`git status --porcelain` has no tracked entries; untracked files are allowed and reported), no merge/rebase in progress, and `base_branch` resolves.
-3. Permissions: `git remote get-url origin` resolves to the GitHub repository, `gh auth status` shows an account that can manage issues and PRs in it, and the user explicitly granted push permission for `publish` (otherwise work stays local and `publish` cannot push or open PRs).
+3. Permissions: `git remote get-url origin` resolves to the GitHub repository, `gh auth status` shows an account that can manage issues and PRs in it, and the account can push branches to `origin`.
 4. Independent environments: one worktree per feature outside the base checkout, one session per worktree, no shared mutable state between features. Each worktree has its own `node_modules/` (its first `./init.sh` runs `npm ci`), its own Jest run and its own in-memory test database; nothing is shared through the base checkout. `npx expo start` is never run by sessions; if a human tests two worktrees at once, each needs its own Metro port (`npx expo start --port <n>`).
 
 If any precondition fails, report the failing features and stop before mutating anything.
@@ -92,37 +92,42 @@ Read-only. Produce the plan report only.
 
 1. Run the precondition gate. Split the request into ready and blocked features and report both lists; continue with ready features only.
 2. Fix the common base SHA: `git fetch origin <base_branch>` then `base_sha=$(git rev-parse origin/<base_branch>)`. Every new worktree branches from this exact SHA. Reused worktrees keep their branch; report their actual merge base.
-3. Record whether the user granted push permission. Without it, do not push anything.
 4. For each ready feature, independently:
    1. Reuse or create the issue (lookup first). Body: feature id, `user_visible_behavior`, `depends_on`, `verification` list from `feature_list.json`, and the branch name.
    2. Reuse or create the worktree and branch from `base_sha`: `git worktree add "<worktrees-root>/<feature-id>" -b feature/<feature-id> <base_sha>`.
    3. Launch exactly one background session with the Session Command. Never two features in one session. Different features use different worktrees and different sessions; they may run concurrently because the environments are independent.
    4. When the session ends, collect the outcome from the worktree, not from the session's claims: status of the feature in `<worktree>/feature_list.json`, `git -C <worktree> log --oneline <base_sha>..HEAD`, `git -C <worktree> status --porcelain` (must be clean after an accept), and the validator verdict (`accept` / `revise` / `block`) from the session output.
-   5. Update the issue with a comment carrying status, commit and evidence summary (GitHub writes are allowed here; push is still gated).
-5. Emit the output report. Features ending in `block` or with a dirty worktree are reported with the blocker and left as they are for the human.
+   5. Update the issue with a comment carrying status, commit and evidence summary.
+   6. If the feature ended `accepted`, publish it right away with the steps of Mode: publish (push + PR). Features that ended `revise`/`block` or with a dirty worktree are not published.
+4. Emit the output report. Features ending in `block` or with a dirty worktree are reported with the blocker and left as they are for the human.
 
 ## Mode: publish (publicar)
 
 1. Acceptance gate: every feature must be `accepted` in `git show feature/<feature-id>:feature_list.json`, with a `complete <feature-id>` commit on the branch and a clean worktree. If any is not, refuse that feature: without acceptance there is no publish. `passing` does not qualify.
-2. Push gate: if push permission was not explicitly granted in this run, refuse: without permission there is no push, and therefore no PR.
-3. `git push -u origin feature/<feature-id>` (never `--force`).
-4. Reuse or create the PR into `base_branch`:
+2. `git push -u origin feature/<feature-id>` (never `--force`, never to `base_branch`).
+3. Reuse or create the PR into `base_branch`:
    - `gh pr create --base <base_branch> --head feature/<feature-id> --title "[<feature-id>] <title>" --body-file <tmp>` with a Spanish body: summary of the accepted behavior, `Cómo probarlo` (`./init.sh` plus manual steps from the feature-flow handoff), validator verdict and evidence, commit list, and `Closes #<issue>` so the human merge closes the issue.
    - The temporary body file lives outside the repository (scratchpad or `<worktrees-root>`).
-5. Check mergeability with `gh pr view <pr> --json mergeable,mergeStateStatus` and report it (see Conflicts).
-6. Never merge. Report the PR URL per published feature.
+4. Check mergeability with `gh pr view <pr> --json mergeable,mergeStateStatus`; if it is `CONFLICTING`, apply Conflicts.
+5. Never merge. Report the PR URL per published feature.
+
+Running `publish` again on already published features refreshes them: it pushes new local commits and resolves conflicts. It is how the orchestrator keeps open PRs mergeable after the human merges another one.
 
 ## Conflicts
 
 Parallel features always touch `feature_list.json` and `PROGRESS.md` (and sometimes shared files such as i18n catalogs or `src/db/`). After the human merges one PR, the remaining ones may become `CONFLICTING`.
 
-- The skill never resolves conflicts by force push or rebase of a pushed branch on its own.
-- Report the feature as `published (conflict)` with the conflicting files. The human chooses: resolve it in GitHub's editor or locally, or ask explicitly for a merge of `origin/<base_branch>` into `feature/<feature-id>` inside its worktree (a normal merge commit, rerun `./init.sh`, then a normal push).
-- To reduce conflicts, prefer publishing and merging features one by one in `feature_list.json` order.
+- The skill resolves conflicts itself so that the human only reviews and merges, and never by force push or rebase of a pushed branch:
+  1. In the feature worktree: `git fetch origin <base_branch>` and `git merge origin/<base_branch>` (a normal merge commit).
+  2. Harness files: `feature_list.json` keeps every other feature's entry from `<base_branch>` and this feature's entry from the branch; `PROGRESS.md` keeps both session entries in date order and the "Estado verificado actual" / "Pendientes" content of both sides; `docs/evidence/` and specs never overlap between features.
+  3. Product code conflicts (`src/`, `app/`, i18n catalogs, migrations): resolve them, then run the `feature-flow` validator role again for this feature before pushing; if it does not return `accept`, stop and report `published (conflict)`.
+  4. Run `./init.sh`; only if it exits 0, push normally and report `published` with the merge commit.
+- If a conflict cannot be resolved with confidence, leave the branch unpushed and report `published (conflict)` with the files; that is the one case that needs the human beyond review.
+- To reduce conflicts, prefer merging features one by one in `feature_list.json` order and rerun `publish` after each merge.
 
 ## Output Report
 
-Header: mode, repository, base branch, base SHA, push permission (granted/denied), reused vs created artifacts, ready vs blocked lists.
+Header: mode, repository, base branch, base SHA, reused vs created artifacts, ready vs blocked lists.
 
 Per feature, one row/block with exactly these fields:
 

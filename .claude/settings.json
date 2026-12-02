@@ -8,6 +8,9 @@
       "Bash(git push *--no-verify*)",
       "Bash(git commit *--no-verify*)",
       "Bash(git commit * -n *)",
+      "Bash(git push * main)",
+      "Bash(git push *:main)",
+      "Bash(git push *:refs/heads/main)",
       "Bash(gh pr merge *)",
       "Bash(gh pr review *--approve*)",
       "Bash(npm audit fix *--force*)",
@@ -23,7 +26,6 @@
       "Edit(**/.env.production)"
     ],
     "ask": [
-      "Bash(git push *)",
       "Bash(git reset --hard *)",
       "Bash(git clean *)",
       "Bash(git branch -D *)",

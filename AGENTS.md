@@ -41,12 +41,14 @@ Antes de escribir código:
 ## Flujo multi-feature en GitHub
 
 - Para varias features en paralelo usa la skill `github-flow` (`.claude/skills/github-flow/SKILL.md`): un issue, una rama `feature/<id>`, un worktree en `../AntifragileAI-worktrees/<id>` y una sesión `claude -p` con `feature-flow` por feature.
-- `plan` es solo lectura; `execute` deja commits locales; `publish` hace push y abre PRs solo con features `accepted` y permiso explícito de push. Nunca hace merge: el merge es humano.
-- Dentro de un worktree de feature se siguen estas mismas reglas (una feature, `./init.sh`, sin push).
+- `plan` es solo lectura; `execute` implementa y, para cada feature `accepted`, hace push de su rama y abre la PR; `publish` vuelve a publicar y resuelve conflictos tras cada merge. Nunca hace merge: el merge es humano.
+- Dentro de un worktree de feature se siguen estas mismas reglas (una feature, `./init.sh`); la sesión del worktree no hace push, publica el orquestador.
+- Fuera de `github-flow`, `feature-flow` trabaja en `feature/<id>` (nunca en `main`) y, al aceptar, hace push y abre la PR.
+- **Únicos pasos humanos**: revisar la PR y mergearla.
 
 ## Permisos del agente
 
-`.claude/settings.json` (compartido) solo endurece: **deny** para push forzado, saltarse hooks (`--no-verify`), `gh pr merge`, aprobar PRs, `npm audit fix --force` y leer o editar ficheros `.env` reales; **ask** para cualquier `git push`, borrados de ramas/worktrees, `git reset --hard`, `git clean`, cerrar issues/PRs y `npm install` (las dependencias van con `npx expo install`). Una sesión `claude -p` no puede responder a un `ask`, así que las sesiones de `github-flow` no pueden hacer push. Las reglas **allow** para no tener que aprobar las órdenes de verificación son una decisión de cada persona: van en `.claude/settings.local.json` (no se versiona).
+`.claude/settings.json` (compartido) solo endurece: **deny** para push forzado, saltarse hooks (`--no-verify`), `gh pr merge`, aprobar PRs, `npm audit fix --force` y leer o editar ficheros `.env` reales y el push directo a `main`; **ask** para borrados de ramas/worktrees, `git reset --hard`, `git clean`, cerrar issues/PRs y `npm install` (las dependencias van con `npx expo install`). El push normal de ramas `feature/*` y `gh pr create` no están en ask: el agente publica solo. Para que no pida permiso según el modo de la sesión, añade a tus reglas allow `Bash(git push -u origin feature/*)`, `Bash(git push origin feature/*)` y `Bash(gh pr create *)`. Las reglas **allow** para no tener que aprobar las órdenes de verificación son una decisión de cada persona: van en `.claude/settings.local.json` (no se versiona).
 
 ## Reglas de producto que no se negocian
 

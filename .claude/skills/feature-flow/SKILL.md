@@ -27,7 +27,7 @@ The main agent is the orchestrator. It chooses the next role, launches the right
 - If validation returns `block`, stop and report the blocker.
 - After validation returns `accept`, stage only the accepted feature's changes and create a Conventional Commit before selecting or reporting the next feature.
 - After every accepted feature pass, the main orchestrator must report what changed and how the user can try it locally. The implementer supplies raw verification notes, the validator checks they are real, and the orchestrator presents the final user-facing testing steps after the commit.
-- Do not push commits unless the user explicitly asks for a push.
+- Push the feature branch and open its PR after the accepted commit (see Publish On Acceptance); never push to `main`, never force push, never merge. Inside a `github-flow` worktree, do not push: the `github-flow` orchestrator publishes.
 
 ## Inputs To Read First
 
@@ -40,6 +40,8 @@ The main agent is the orchestrator. It chooses the next role, launches the right
 Before launching any role, run `./init.sh` once. If it fails on the base state, stop and report it: the baseline must be green before new work starts (`AGENTS.md`, "Flujo de arranque").
 
 When this skill runs inside a `github-flow` worktree, the branch is `feature/<feature-id>`: work only on that feature, commit on that branch, never switch branches and never push.
+
+Outside `github-flow`, once the feature is selected and before launching any role: if the current branch is `main`, create and switch to `feature/<feature-id>` from an up-to-date `origin/main` (`git fetch origin main`, `git switch -c feature/<feature-id> origin/main`); if `feature/<feature-id>` already exists, switch to it. Never work or commit on `main`.
 
 ## Feature Selection
 
@@ -106,8 +108,17 @@ Creating the commit is the main orchestrator's final step after the validator re
    - `docs: complete <feature-id>` for documentation-only features,
    - `chore: complete <feature-id>` for workflow/tooling-only features.
 6. If the accepted feature's changes cannot be isolated from unrelated work, stop and report the commit blocker instead of making a mixed commit.
-7. Do not push the commit unless the user explicitly requested a push.
+7. Publish it as described in Publish On Acceptance (skipped inside a `github-flow` worktree).
 8. After the commit succeeds, select the next available feature and report the next required role. Do not start the next feature unless asked.
+
+## Publish On Acceptance
+
+Outside a `github-flow` worktree, after the accepted commit the orchestrator publishes without asking; the human only reviews and merges.
+
+1. Push: `git push -u origin feature/<feature-id>` (never `--force`, never to `main`).
+2. Reuse or create the PR into `main` (`gh pr list --head feature/<feature-id> --state all` first). Title `[<feature-id>] <feature title>`, Spanish body written to a temporary file outside the repo: what changed, `Cómo probarlo`, validator verdict and the checks that ran, commits. Reference the feature's GitHub issue with `Closes #<n>` if one exists. No Dilema content or personal data.
+3. Check `gh pr view <pr> --json mergeable,mergeStateStatus`; if it is `CONFLICTING`, resolve it as in `../github-flow/SKILL.md` ("Conflicts") and push again.
+4. Never merge, never enable auto-merge, never approve. Include the PR URL in the handoff.
 
 ## Final User Handoff
 
@@ -121,6 +132,7 @@ Include:
 - `Cómo probarlo`: the automatic command, usually `./init.sh`, plus concrete manual/local steps when the feature has observable behavior. Prefer commands the user can run directly. If manual testing needs the Android emulator, Expo Go, `npx expo start` or a specific port, state that explicitly.
 - `Validación`: validator verdict and the most relevant checks/smokes that actually ran.
 - `Commit`: hash and Conventional Commit message.
+- `PR`: URL of the PR to review and merge (or "publicará `github-flow`" inside its worktree).
 - `Siguiente`: next feature id and next required role/action.
 
 When no meaningful manual test exists, say so and explain the closest verification command. Do not invent product behavior that was not implemented.
