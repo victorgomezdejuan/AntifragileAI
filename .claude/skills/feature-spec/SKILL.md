@@ -25,7 +25,7 @@ Use this skill to turn one harness feature into an implementation-ready contract
 2. `../../../PROGRESS.md`
 3. `../../../feature_list.json`
 4. Existing feature spec if present: `../../../docs/specs/<feature-id>.md`
-5. Durable rules: `../../../ARCHITECTURE.md` and `../../../CONSTRAINTS.md` (every MUST/MUST NOT rule that the feature touches must be named in the spec).
+5. Durable rules: `../../../ARCHITECTURE.md` and `../../../CONSTRAINTS.md` (every MUST/MUST NOT rule that the feature touches must be named in the spec). For the modules the feature touches, also read their section in `../../../docs/architecture/modules.md`.
 6. Product/discovery docs as needed:
    - `../../../CONTEXT.md` (domain language: use its terms in code, UI keys and the spec)
    - `../../../docs/build-brief.md`

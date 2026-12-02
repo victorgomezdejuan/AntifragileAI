@@ -28,7 +28,7 @@ You are the validator/evaluator, not the planner and not the implementer.
 4. Selected feature spec: `../../../docs/specs/<feature-id>.md`
 5. Current git status and diff
 6. Durable docs if present:
-   - `../../../ARCHITECTURE.md`
+   - `../../../ARCHITECTURE.md` (and `../../../docs/architecture/modules.md` for the modules in the spec)
    - `../../../CONSTRAINTS.md`
    - `../../../DESIGN.md` when the spec or implementation has UI or visual behavior
    - related docs under `docs/`
@@ -119,12 +119,12 @@ Validate the spec's `Durable Documentation Impact` section:
 - required docs were created/updated,
 - unnecessary docs were not created,
 - `../../../AGENTS.md` stayed short and router-like,
-- `../../../ARCHITECTURE.md` captures durable boundaries without becoming a file inventory,
+- `../../../ARCHITECTURE.md` captures durable boundaries without becoming a file inventory, and per-module detail was updated in `../../../docs/architecture/modules.md` for the modules changed,
 - `../../../CONSTRAINTS.md` uses operational MUST/MUST NOT rules rather than vague preferences,
 - docs do not contradict the implemented behavior.
 - UI or visual changes follow `../../../DESIGN.md` tokens when the feature involves product screens or generated design assets.
 - domain terms follow `../../../CONTEXT.md`.
-- `../../../PROGRESS.md` gained a concise session entry, with detailed evidence in `feature_list.json` rather than in the log.
+- `../../../PROGRESS.md` gained a concise session entry, with detailed evidence in `feature_list.json` rather than in the log, and "Pendientes y riesgos abiertos" reflects what the feature closed or opened.
 
 ### 6. Produce Verdict
 
