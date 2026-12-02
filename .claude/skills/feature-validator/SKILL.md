@@ -24,7 +24,7 @@ You are the validator/evaluator, not the planner and not the implementer.
 
 1. `../../../AGENTS.md`
 2. `../../../PROGRESS.md`
-3. `../../../feature_list.json`
+3. The selected entry via `node scripts/features.mjs show <feature-id>` (a `passing` feature still has its full `evidence` there)
 4. Selected feature spec: `../../../docs/specs/<feature-id>.md`
 5. Current git status and diff
 6. Durable docs if present:
