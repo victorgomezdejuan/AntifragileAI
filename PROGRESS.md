@@ -109,3 +109,12 @@ Sesiones archivadas (texto literal en `docs/progress/sessions-001-013.md`):
 - Verificación ejecutada: búsqueda de referencias a ambas skills fuera de su carpeta (solo quedan menciones al documento `docs/build-brief.md` y registros históricos); `./init.sh` exit 0.
 - Riesgos sin resolver: si llega un cambio de producto grande (post-MVP), no hay skill de entrevista; recuperarla del historial o del repo de origen.
 - Siguiente paso: `facts-manual-form`.
+
+### Sesión 019
+
+- Fecha: 2026-12-02
+- Objetivo: permisos de Claude Code para el flujo. Solo tooling; ninguna feature cambia de estado.
+- Completado: `.claude/settings.json` (compartido) con reglas **deny** (push forzado, `--no-verify`, `gh pr merge`, aprobar PRs, `npm audit fix --force`, leer/editar `.env` reales) y **ask** (`git push`, `git reset --hard`, `git clean`, borrar ramas/worktrees, cerrar issues/PRs, `npm install`). Sin reglas allow: ampliar permisos lo decide cada persona en `.claude/settings.local.json`, ahora en `.gitignore`. Sección "Permisos del agente" en `AGENTS.md`.
+- Verificación ejecutada: JSON válido y 28 reglas con forma `Bash|Read|Edit(...)`; sintaxis contrastada con la documentación oficial de permisos. Las reglas no se han probado en vivo: los ajustes se cargan al iniciar sesión.
+- Riesgos sin resolver: las reglas de Bash casan por texto (un `git push` con la opción en una variable no se detectaría); `ask` para `git push` añade una confirmación en `github-flow publish`.
+- Siguiente paso: abrir una sesión nueva y comprobar que `git push --force --dry-run` queda bloqueado; después, `facts-manual-form`.

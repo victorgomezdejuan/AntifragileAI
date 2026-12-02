@@ -44,6 +44,10 @@ Antes de escribir código:
 - `plan` es solo lectura; `execute` deja commits locales; `publish` hace push y abre PRs solo con features `accepted` y permiso explícito de push. Nunca hace merge: el merge es humano.
 - Dentro de un worktree de feature se siguen estas mismas reglas (una feature, `./init.sh`, sin push).
 
+## Permisos del agente
+
+`.claude/settings.json` (compartido) solo endurece: **deny** para push forzado, saltarse hooks (`--no-verify`), `gh pr merge`, aprobar PRs, `npm audit fix --force` y leer o editar ficheros `.env` reales; **ask** para cualquier `git push`, borrados de ramas/worktrees, `git reset --hard`, `git clean`, cerrar issues/PRs y `npm install` (las dependencias van con `npx expo install`). Una sesión `claude -p` no puede responder a un `ask`, así que las sesiones de `github-flow` no pueden hacer push. Las reglas **allow** para no tener que aprobar las órdenes de verificación son una decisión de cada persona: van en `.claude/settings.local.json` (no se versiona).
+
 ## Reglas de producto que no se negocian
 
 - El **Motor Heurístico** es determinista, TypeScript puro y testeado; el LLM solo extrae y redacta, nunca clasifica.

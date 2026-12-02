@@ -16,3 +16,6 @@ coverage/
 /ios
 /android
 .kotlin/
+
+# Claude Code: ajustes personales (allow, etc.)
+.claude/settings.local.json
