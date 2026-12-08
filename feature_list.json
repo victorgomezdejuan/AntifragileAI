@@ -257,12 +257,15 @@
       "engine-lindy-signal",
       "engine-skin-in-the-game-warning"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Test de integración: Hechos de una Ventana producen pantalla con clase Ventana y Aviso cóncavo",
       "Captura en ES y EN"
     ],
-    "evidence": [],
+    "evidence": [
+      "2026-12-08 validator (independiente): ACCEPT. ./init.sh exit 0 (35 suites / 725 tests); negativas N1 (6), N2 (1), N4 (2), N7 (1) re-ejecutadas y revertidas con árbol idéntico; capturas ES/EN revisadas; Motor puro, sin %, i18n ES/EN, contenido solo en el dispositivo."
+    ],
+    "evidence_file": "docs/evidence/evaluation-screen/evidence.md",
     "notes": "Sin porcentajes de confianza del sistema. El usuario no cambia la clase directamente: corrige los Hechos."
   },
   {

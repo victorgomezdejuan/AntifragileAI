@@ -218,7 +218,8 @@ describe('repositorios (escenario 3)', () => {
 
   // `dilemma-draft-capture` añade la única edición permitida: contenido de Borradores (`draft`);
   // `facts-manual-form` añade la confirmación de Hechos y la edición en sitio de Opciones propias
-  // (ambas protegidas por `status = 'draft'` / triggers de sellado).
+  // (ambas protegidas por `status = 'draft'` / triggers de sellado); `evaluation-screen` convierte la
+  // confirmación en `markEvaluated` (`draft`/`evaluated` -> `evaluated`).
   it('los repositorios no exponen funciones de edición salvo la del contenido y los Hechos de Borradores', () => {
     expect(Object.keys(repos.dilemmas).sort()).toEqual([
       'create',
@@ -226,7 +227,7 @@ describe('repositorios (escenario 3)', () => {
       'getById',
       'list',
       'listByStatus',
-      'markFactsConfirmed',
+      'markEvaluated',
       'updateDraftContent',
     ]);
     expect(Object.keys(repos.options).sort()).toEqual([
@@ -430,22 +431,40 @@ describe('Hechos por Opción (facts-manual-form)', () => {
     expect(await repo.getByOption(999)).toBeNull();
   });
 
-  it('markFactsConfirmed fija facts_confirmed_at y updated_at (Clock) solo en draft; updateDraftContent la anula', async () => {
+  it('markEvaluated pasa draft/evaluated a evaluated con facts_confirmed_at y updated_at (Clock); updateDraftContent la anula', async () => {
     const { dilemma } = await draft();
     clock.advanceBy(1000);
-    await expect(repos.dilemmas.markFactsConfirmed(dilemma.id)).resolves.toBe(true);
-    expect(await repos.dilemmas.getById(dilemma.id)).toMatchObject({ factsConfirmedAt: NOW + 1000, updatedAt: NOW + 1000 });
+    await expect(repos.dilemmas.markEvaluated(dilemma.id)).resolves.toBe(true);
+    expect(await repos.dilemmas.getById(dilemma.id)).toMatchObject({
+      status: 'evaluated',
+      factsConfirmedAt: NOW + 1000,
+      updatedAt: NOW + 1000,
+    });
 
+    // evaluated -> evaluated (reconfirmar) renueva las fechas.
     clock.advanceBy(1000);
-    await repos.dilemmas.updateDraftContent(dilemma.id, { text: 'Otro', archetype: null });
-    expect(await repos.dilemmas.getById(dilemma.id)).toMatchObject({ factsConfirmedAt: null, updatedAt: NOW + 2000 });
+    await expect(repos.dilemmas.markEvaluated(dilemma.id)).resolves.toBe(true);
+    expect(await repos.dilemmas.getById(dilemma.id)).toMatchObject({
+      status: 'evaluated',
+      factsConfirmedAt: NOW + 2000,
+      updatedAt: NOW + 2000,
+    });
 
-    for (const status of ['evaluated', 'committed', 'discarded'] as const) {
-      const other = await repos.dilemmas.create({ text: 'x', language: 'es', status });
-      await expect(repos.dilemmas.markFactsConfirmed(other.id)).resolves.toBe(false);
-      expect(await repos.dilemmas.getById(other.id)).toEqual(other);
+    // updateDraftContent solo edita Borradores (y anula la confirmación).
+    const other = (await draft()).dilemma;
+    clock.advanceBy(1000);
+    await repos.dilemmas.markEvaluated(other.id);
+    await db.run("UPDATE dilemma SET status = 'draft' WHERE id = ?", [other.id]);
+    clock.advanceBy(1000);
+    await repos.dilemmas.updateDraftContent(other.id, { text: 'Otro', archetype: null });
+    expect(await repos.dilemmas.getById(other.id)).toMatchObject({ factsConfirmedAt: null, updatedAt: NOW + 4000 });
+
+    for (const status of ['committed', 'discarded'] as const) {
+      const closed = await repos.dilemmas.create({ text: 'x', language: 'es', status });
+      await expect(repos.dilemmas.markEvaluated(closed.id)).resolves.toBe(false);
+      expect(await repos.dilemmas.getById(closed.id)).toEqual(closed);
     }
-    await expect(repos.dilemmas.markFactsConfirmed(999)).resolves.toBe(false);
+    await expect(repos.dilemmas.markEvaluated(999)).resolves.toBe(false);
   });
 
   it('updateUserOption cambia descripción y posición conservando id y Hechos; nunca toca el statu quo', async () => {

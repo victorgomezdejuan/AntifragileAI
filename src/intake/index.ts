@@ -37,6 +37,21 @@ export {
   type OptionFactsAnswers,
 } from './facts';
 export {
+  ASYMMETRY_REASON_KEYS,
+  buildEvaluationView,
+  listEvaluated,
+  loadEvaluation,
+  REVERSIBILITY_REASON_KEYS,
+  SIGNAL_CODES,
+  type EvaluatedSummary,
+  type EvaluationOptionView,
+  type EvaluationSignalView,
+  type EvaluationView,
+  type EvaluationWarningView,
+  type LoadedEvaluation,
+  type SignalCode,
+} from './evaluation';
+export {
   DraftNotEditableError,
   DraftValidationError,
   FactsValidationError,

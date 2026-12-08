@@ -1,4 +1,5 @@
 // facts-manual-form: servicio de Hechos Extraídos (node:sqlite + migraciones reales + reloj fijo).
+// evaluation-screen: confirmar ejecuta el Motor y pasa el Dilema a `evaluated` (D1).
 import { createDilemmaRepository, createOptionRepository, runMigrations, type SqlDatabase } from '@/db';
 import { createNodeSqliteDatabase } from '@/db/testing/nodeSqliteDatabase';
 import {
@@ -8,6 +9,8 @@ import {
   classifyReversibility,
   classifySkinInTheGame,
   classifyViaNegativa,
+  EngineInputError,
+  evaluate,
 } from '@/engine';
 import { createFixedClock, type FixedClock } from '@/lib/clock';
 
@@ -29,6 +32,13 @@ import {
   type FactField,
   type OptionFactsAnswers,
 } from '..';
+
+// `evaluate` real (jest.mock se eleva) por defecto; un test lo hace fallar para comprobar que no se escribe nada.
+jest.mock('@/engine', () => {
+  const actual = jest.requireActual<typeof import('@/engine')>('@/engine');
+  return { ...actual, evaluate: jest.fn(actual.evaluate) };
+});
+const evaluateMock = evaluate as jest.MockedFunction<typeof evaluate>;
 
 const NOW = new Date('2026-12-02T09:00:00.000Z').getTime();
 const SQ_ES = 'No actuar / mantener la situación actual';
@@ -188,7 +198,7 @@ describe('validateFactsInput', () => {
 });
 
 describe('confirmFacts', () => {
-  it('escenario 1: guarda una fila por Opción con fechas del Clock, marca la confirmación y el Dilema sigue en draft', async () => {
+  it('escenario 1: guarda una fila por Opción con fechas del Clock, marca la confirmación y pasa el Dilema a evaluated', async () => {
     const { id, own, statusQuo } = await seedDraft();
     clock.advanceBy(5000);
 
@@ -211,7 +221,7 @@ describe('confirmFacts', () => {
     });
 
     expect(await db.getFirst('SELECT status, facts_confirmed_at, updated_at FROM dilemma WHERE id = ?', [id])).toEqual({
-      status: 'draft',
+      status: 'evaluated',
       facts_confirmed_at: NOW + 5000,
       updated_at: NOW + 5000,
     });
@@ -318,7 +328,7 @@ describe('confirmFacts', () => {
     expect(await loadFactsForm(db, id)).toMatchObject({ options: [{ option: { id: statusQuo.id } }] });
   });
 
-  it.each(['evaluated', 'committed', 'discarded'] as const)(
+  it.each(['committed', 'discarded'] as const)(
     'escenario 8: un Dilema %s lanza DraftNotEditableError sin cambios y no tiene formulario',
     async (status) => {
       const dilemma = await createDilemmaRepository(db, clock).create({ text: 'x', language: 'es', status });
@@ -331,9 +341,45 @@ describe('confirmFacts', () => {
         DraftNotEditableError,
       );
       expect(await snapshot()).toEqual(before);
+      expect(await count('option_facts')).toBe(0);
       expect(await loadFactsForm(db, dilemma.id)).toBeNull();
     },
   );
+
+  it('D1: un Dilema evaluated se puede reconfirmar ("Corregir Hechos"): sigue evaluated con fecha nueva', async () => {
+    const { id, own, statusQuo } = await seedDraft();
+    await confirmFacts(db, clock, id, { [own[0].id]: full(), [statusQuo.id]: full() });
+    expect((await loadFactsForm(db, id))?.dilemma.status).toBe('evaluated');
+    clock.advanceBy(1000);
+    await confirmFacts(db, clock, id, { [own[0].id]: full({ reversibility: 'yes', reversalCost: 'low' }), [statusQuo.id]: full() });
+    expect(await db.getFirst('SELECT status, facts_confirmed_at, updated_at FROM dilemma WHERE id = ?', [id])).toEqual({
+      status: 'evaluated',
+      facts_confirmed_at: NOW + 1000,
+      updated_at: NOW + 1000,
+    });
+    expect(await db.getFirst('SELECT reversibility FROM option_facts WHERE option_id = ?', [own[0].id])).toEqual({
+      reversibility: 'yes',
+    });
+  });
+
+  it('D1: el Motor se ejecuta antes de escribir con los Hechos a guardar; si lanza, no se escribe nada', async () => {
+    const { id, own, statusQuo } = await seedDraft();
+    const before = await snapshot();
+    evaluateMock.mockClear();
+    evaluateMock.mockImplementationOnce(() => {
+      throw new EngineInputError('invalid_fact_value', 'reversibility');
+    });
+    await expect(
+      confirmFacts(db, clock, id, { [own[0].id]: full({ affectsOthers: 'unknown' }), [statusQuo.id]: full() }),
+    ).rejects.toBeInstanceOf(EngineInputError);
+    expect(await snapshot()).toEqual(before);
+    const [hechos] = evaluateMock.mock.calls[0];
+    expect(hechos.confirmedByUser).toBe(true);
+    expect(hechos.options.map((o) => [o.optionId, o.isStatusQuo, o.affectsOthers])).toEqual([
+      [own[0].id, false, null],
+      [statusQuo.id, true, false],
+    ]);
+  });
 
   it('un id inexistente lanza DraftNotEditableError; el mensaje solo lleva el id', async () => {
     const error = await confirmFacts(db, clock, 999, {}).catch((e: unknown) => e);
@@ -402,6 +448,9 @@ describe('loadFactsForm (escenario 4: reabrir)', () => {
 });
 
 describe('Q8: identidad estable de las Opciones', () => {
+  // Borrador con Hechos confirmados y `status = 'draft'`: desde `evaluation-screen` confirmar pasa a
+  // `evaluated`, así que este estado solo existe en datos heredados (D9); se simula devolviendo el
+  // Dilema a `draft` tras confirmar.
   async function confirmed() {
     const seeded = await seedDraft(['A', 'B']);
     await confirmFacts(db, clock, seeded.id, {
@@ -409,6 +458,7 @@ describe('Q8: identidad estable de las Opciones', () => {
       [seeded.own[1].id]: full(),
       [seeded.statusQuo.id]: full(),
     });
+    await db.run("UPDATE dilemma SET status = 'draft' WHERE id = ?", [seeded.id]);
     return seeded;
   }
 

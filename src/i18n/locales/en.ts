@@ -200,6 +200,97 @@ export const en: Catalog = {
       confirm_failed: 'The Facts could not be confirmed. Please try again.',
     },
   },
+  evaluation: {
+    title: 'Evaluation',
+    intro: 'The Heuristic Engine applied fixed rules to the Facts you confirmed. It is not a prediction or a recommendation: the decision is yours.',
+    classLabel: 'Type of decision',
+    classNote: 'The Engine computes the class from your Facts. To change it, correct the Facts.',
+    class: {
+      ventana: {
+        chip: 'WINDOW',
+        firm: 'This is a Window: at least one Option cannot be undone, could lead to Ruin or would be very costly to undo. It deserves deliberation and, before you commit, a Pre-mortem and a Containment Plan.',
+        doubt: 'It is treated as a Window because facts are missing: you have not stated whether some Option can be undone, how costly undoing it would be or whether there is a risk of Ruin. If you state them, the class may change.',
+      },
+      canica: {
+        chip: 'MARBLE',
+        firm: 'This is a Marble: every Option can be undone at a bearable cost and none carries a risk of Ruin. Decide without overthinking it and learn from the outcome.',
+      },
+    },
+    profileLabel: 'Asymmetry Profile',
+    profile: {
+      convex: 'CONVEX',
+      linear: 'LINEAR',
+      concave: 'CONCAVE',
+    },
+    byDoubtChip: 'BY DOUBT',
+    warningsLabel: 'Warnings',
+    warnings: {
+      concave: {
+        firm: '"{{option}}" has a concave profile: the maximum loss is not capped or there is a risk of Ruin. What you can lose outweighs what you can gain.',
+        doubt: 'You have not stated whether the maximum loss of "{{option}}" is capped or whether there is a risk of Ruin; until you do, it is treated as concave.',
+      },
+    },
+    signalsLabel: 'Heuristic Signals',
+    signals: {
+      barbell: {
+        title: 'BARBELL',
+        firm: 'This is a middle ground: the loss is capped but not small and the gain is limited. Consider splitting it into a very safe core and a small bet with open-ended gain (~90/10).',
+        doubt: 'This may be a middle ground. State whether the maximum loss is capped, how much it weighs and whether the gain is open-ended to know whether a very safe core and a small bet (~90/10) make sense.',
+      },
+      via_negativa: {
+        title: 'VIA NEGATIVA',
+        firm: 'This Option adds complexity and there is a way by subtraction. What can you remove first?',
+        doubt: 'You have not stated whether this Option adds complexity or whether there is something to remove instead. What can you remove first?',
+      },
+      lindy: {
+        title: 'LINDY',
+        firm: 'It depends on something new without a track record and there is an equivalent long-standing practice. What has survived a long time tends to keep surviving: compare them before betting on the new.',
+        doubt: 'You have not stated whether it depends on something new without a track record or whether there is an equivalent long-standing practice. Check before betting on the new.',
+      },
+      skin_in_the_game: {
+        title: 'SKIN IN THE GAME',
+        firm: 'The consequences fall on others who do not bear them as you do, or you are relying on advice from someone who loses nothing if it goes wrong. Weigh that imbalance before deciding.',
+        doubt: 'You have not stated whether the consequences fall on others or whether you are relying on advice from someone who risks nothing. Review it before deciding.',
+      },
+    },
+    reasons: {
+      reversibility: {
+        irreversible: 'It cannot be undone.',
+        ruin_risk: 'There is a risk of Ruin.',
+        reversal_cost_high: 'Undoing it would be very costly.',
+        reversibility_unknown: 'You have not stated whether it can be undone.',
+        ruin_risk_unknown: 'You have not stated whether there is a risk of Ruin.',
+        reversal_cost_unknown: 'You have not stated how costly undoing it would be.',
+        reversible: 'It can be undone.',
+        partially_reversible: 'It can be partly undone.',
+        reversal_cost_low: 'Undoing it would cost little.',
+        reversal_cost_medium: 'Undoing it would have a bearable cost.',
+        no_ruin_risk: 'No risk of Ruin.',
+      },
+      asymmetry: {
+        ruin_risk: 'There is a risk of Ruin.',
+        l_max_unbounded: 'The maximum loss is not capped.',
+        ruin_risk_unknown: 'You have not stated whether there is a risk of Ruin.',
+        l_max_unknown: 'You have not stated whether the maximum loss is capped.',
+        no_ruin_risk: 'No risk of Ruin.',
+        l_max_bounded: 'The maximum loss is capped.',
+        upside_open: 'The possible gain is open-ended.',
+        upside_bounded: 'The possible gain is limited.',
+        upside_unknown: 'You have not stated whether the possible gain is open-ended or limited.',
+      },
+    },
+    correctFacts: 'Correct Facts',
+    correctFactsHint: 'Opens the Facts of this Dilemma; confirming them evaluates it again',
+    unavailable: {
+      title: 'This Evaluation is not available',
+      back: 'Back',
+    },
+    list: {
+      label: 'Evaluated',
+      chip: 'EVALUATED',
+      open: 'Open Evaluation: {{preview}}',
+    },
+  },
   settings: {
     open: 'Settings',
     title: 'Settings',

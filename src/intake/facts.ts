@@ -25,6 +25,7 @@ import {
   REVERSIBILITY_VALUES,
   RUIN_DOMAIN_VALUES,
   UPSIDE_SHAPE_VALUES,
+  evaluate,
   type Boundedness,
   type HechosExtraidos,
   type Level,
@@ -278,13 +279,16 @@ const formOrder = (options: readonly OptionRecord[]): OptionRecord[] => [
   ...options.filter((option) => option.isStatusQuo),
 ];
 
+/** Estados en los que se pueden (re)confirmar los Hechos: Borrador o Evaluado ("Corregir Hechos"). */
+const FACTS_EDITABLE_STATUSES: readonly DilemmaRecord['status'][] = ['draft', 'evaluated'];
+
 /**
- * Carga el formulario de Hechos de un Borrador: sus Opciones con las respuestas guardadas (vacías
- * si nunca se confirmaron). `null` si el Dilema no existe o no está en `draft`.
+ * Carga el formulario de Hechos de un Dilema `draft` o `evaluated`: sus Opciones con las respuestas
+ * guardadas (vacías si nunca se confirmaron). `null` si no existe o está `committed`/`discarded`.
  */
 export async function loadFactsForm(db: SqlDatabase, dilemmaId: number): Promise<FactsForm | null> {
   const dilemma = await createDilemmaRepository(db, READ_ONLY_CLOCK).getById(dilemmaId);
-  if (!dilemma || dilemma.status !== 'draft') return null;
+  if (!dilemma || !FACTS_EDITABLE_STATUSES.includes(dilemma.status)) return null;
   const options = formOrder(await createOptionRepository(db, READ_ONLY_CLOCK).listByDilemma(dilemmaId));
   const records = await createOptionFactsRepository(db, READ_ONLY_CLOCK).listByDilemma(dilemmaId);
   return {
@@ -297,41 +301,8 @@ export async function loadFactsForm(db: SqlDatabase, dilemmaId: number): Promise
   };
 }
 
-/**
- * Confirma los Hechos de un Borrador: valida antes de escribir y, en una transacción, marca el
- * Dilema como confirmado (solo si sigue en `draft`) y guarda una fila completa por Opción.
- * El Dilema sigue en `draft` (la transición a `evaluated` es de `evaluation-screen`).
- * Lanza `DraftNotEditableError` si no existe o no está en `draft` y `FactsValidationError` si las
- * respuestas no son válidas o no corresponden a las Opciones actuales; en ambos casos no escribe.
- */
-export async function confirmFacts(
-  db: SqlDatabase,
-  clock: Clock,
-  dilemmaId: number,
-  answersByOptionId: AnswersByOptionId,
-): Promise<void> {
-  const form = await loadFactsForm(db, dilemmaId);
-  if (!form) throw new DraftNotEditableError(dilemmaId);
-  const refs = form.options.map(({ option }) => option);
-  const invalid = validateFactsInput(refs, answersByOptionId);
-  if (invalid) throw new FactsValidationError(invalid.code, invalid.optionId);
-
-  const dilemmas = createDilemmaRepository(db, clock);
-  const optionsRepo = createOptionRepository(db, clock);
-  const factsRepo = createOptionFactsRepository(db, clock);
-  await withTransaction(db, async () => {
-    const marked = await dilemmas.markFactsConfirmed(dilemmaId);
-    if (!marked) throw new DraftNotEditableError(dilemmaId);
-    // Las Opciones pueden haber cambiado entre la carga y la transacción.
-    const current = await optionsRepo.listByDilemma(dilemmaId);
-    if (!sameIds(current, answersByOptionId)) throw new FactsValidationError('option_mismatch');
-    for (const option of current) {
-      await factsRepo.upsert(toNewOptionFacts(option.id, answersByOptionId[option.id]));
-    }
-  });
-}
-
-const toOptionFacts = (option: OptionRecord, record: OptionFactsRecord): OptionFacts => ({
+/** Fila (guardada o por guardar) de `option_facts` -> Hechos de una Opción para el Motor. */
+const toOptionFacts = (option: OptionRecord, record: NewOptionFacts): OptionFacts => ({
   optionId: option.id,
   isStatusQuo: option.isStatusQuo,
   reversibility: record.reversibility,
@@ -349,9 +320,53 @@ const toOptionFacts = (option: OptionRecord, record: OptionFactsRecord): OptionF
 });
 
 /**
- * Hechos Extraídos confirmados de un Dilema, listos para el Motor (contrato para
- * `evaluation-screen`): "No lo sé" y lo que no aplica llegan como `null`, `confirmedByUser: true`,
- * sin Supuestos candidatos. `null` si no existe, si los Hechos no están confirmados o si alguna
+ * Confirma los Hechos y evalúa el Dilema (D1 de `evaluation-screen`): valida las respuestas y
+ * ejecuta el Motor Heurístico (`evaluate`, puro) **antes** de escribir; después, en una única
+ * transacción, pasa el Dilema a `evaluated` (`markEvaluated`, solo desde `draft`/`evaluated`) y
+ * guarda una fila completa por Opción. La Evaluación no se persiste: se recalcula al mostrarla.
+ * Lanza `DraftNotEditableError` si no existe o está `committed`/`discarded`, `FactsValidationError`
+ * si las respuestas no son válidas o no corresponden a las Opciones actuales y `EngineInputError`
+ * si el Motor rechaza los Hechos; en todos los casos no escribe nada.
+ */
+export async function confirmFacts(
+  db: SqlDatabase,
+  clock: Clock,
+  dilemmaId: number,
+  answersByOptionId: AnswersByOptionId,
+): Promise<void> {
+  const form = await loadFactsForm(db, dilemmaId);
+  if (!form) throw new DraftNotEditableError(dilemmaId);
+  const refs = form.options.map(({ option }) => option);
+  const invalid = validateFactsInput(refs, answersByOptionId);
+  if (invalid) throw new FactsValidationError(invalid.code, invalid.optionId);
+  // El Motor se ejecuta sobre exactamente lo que se va a guardar; si lanza, no se escribe nada.
+  evaluate({
+    options: form.options.map(({ option }) =>
+      toOptionFacts(option, toNewOptionFacts(option.id, answersByOptionId[option.id])),
+    ),
+    candidateAssumptions: [],
+    confirmedByUser: true,
+  });
+
+  const dilemmas = createDilemmaRepository(db, clock);
+  const optionsRepo = createOptionRepository(db, clock);
+  const factsRepo = createOptionFactsRepository(db, clock);
+  await withTransaction(db, async () => {
+    // El estado se comprueba en el propio UPDATE antes de tocar `option_facts` (D10).
+    const marked = await dilemmas.markEvaluated(dilemmaId);
+    if (!marked) throw new DraftNotEditableError(dilemmaId);
+    // Las Opciones pueden haber cambiado entre la carga y la transacción.
+    const current = await optionsRepo.listByDilemma(dilemmaId);
+    if (!sameIds(current, answersByOptionId)) throw new FactsValidationError('option_mismatch');
+    for (const option of current) {
+      await factsRepo.upsert(toNewOptionFacts(option.id, answersByOptionId[option.id]));
+    }
+  });
+}
+
+/**
+ * Hechos Extraídos confirmados de un Dilema, listos para el Motor (los lee `evaluation.ts`): "No lo
+ * sé" y lo que no aplica llegan como `null`, `confirmedByUser: true`, sin Supuestos candidatos. `null` si no existe, si los Hechos no están confirmados o si alguna
  * Opción no tiene fila (estado incoherente: se pide confirmar de nuevo).
  */
 export async function loadConfirmedFacts(db: SqlDatabase, dilemmaId: number): Promise<HechosExtraidos | null> {

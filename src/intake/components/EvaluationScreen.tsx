@@ -1,0 +1,304 @@
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { Card, Chip, GhostButton, PrimaryButton, type ChipTone } from '@/components/ui';
+import { getDatabase } from '@/db';
+import type { AsymmetryProfile, ReversibilityClass } from '@/engine';
+import { colors, radii, semantic, spacing, typography } from '@/theme';
+
+import {
+  ASYMMETRY_REASON_KEYS,
+  loadEvaluation,
+  REVERSIBILITY_REASON_KEYS,
+  type EvaluationOptionView,
+  type LoadedEvaluation,
+} from '../evaluation';
+
+type Props = {
+  /** `null` = id inválido (no disponible). */
+  dilemmaId: number | null;
+};
+
+// Coral solo para Ventana y perfil cóncavo; esmeralda para Canica y convexo (CONSTRAINTS).
+const CLASS_TONE: Record<ReversibilityClass, ChipTone> = { ventana: 'ruin', canica: 'convex' };
+const PROFILE_TONE: Record<AsymmetryProfile, ChipTone> = { convex: 'convex', linear: 'neutral', concave: 'ruin' };
+
+/**
+ * Pantalla de Evaluación de un Dilema `evaluated`: clase Ventana/Canica, Avisos cóncavos y una
+ * tarjeta por Opción con su clase, su Perfil de Asimetría y sus Señales Heurísticas (D4). Todo el
+ * texto es plantilla i18n a partir de los códigos del Motor; sin cifras. La clase no se edita: se
+ * corrigen los Hechos. Se recalcula al recibir el foco (p. ej. al volver de "Corregir Hechos").
+ */
+export function EvaluationScreen({ dilemmaId }: Props) {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const [status, setStatus] = useState<'loading' | 'ready' | 'unavailable'>(
+    dilemmaId === null ? 'unavailable' : 'loading',
+  );
+  const [loaded, setLoaded] = useState<LoadedEvaluation | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (dilemmaId === null) return undefined;
+      let active = true;
+      loadEvaluation(getDatabase(), dilemmaId).then(
+        (result) => {
+          if (!active) return;
+          setLoaded(result);
+          setStatus(result ? 'ready' : 'unavailable');
+        },
+        () => {
+          // Sin registrar el error: no debe acabar contenido del usuario en los logs.
+          if (active) setStatus('unavailable');
+        },
+      );
+      return () => {
+        active = false;
+      };
+    }, [dilemmaId]),
+  );
+
+  const goBack = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
+  };
+
+  if (status === 'loading') {
+    return <View style={styles.screen} testID="evaluation-loading" />;
+  }
+
+  if (status === 'unavailable' || !loaded) {
+    return (
+      <View style={[styles.screen, styles.padded]} testID="evaluation-unavailable">
+        <Card style={styles.card}>
+          <Text style={styles.title} accessibilityRole="header">
+            {t('evaluation.unavailable.title')}
+          </Text>
+          <PrimaryButton label={t('evaluation.unavailable.back')} onPress={goBack} testID="evaluation-unavailable-back" />
+        </Card>
+      </View>
+    );
+  }
+
+  const { dilemma, options, view } = loaded;
+  const description = (optionId: number) => options.find((o) => o.id === optionId)?.description ?? '';
+  const isStatusQuo = (optionId: number) => options.find((o) => o.id === optionId)?.isStatusQuo ?? false;
+  const doubtChip = (testID?: string) => <Chip label={t('evaluation.byDoubtChip')} tone="neutral" testID={testID} />;
+
+  const classText =
+    view.dilemmaClass === 'canica'
+      ? t('evaluation.class.canica.firm')
+      : view.dilemmaByDoubt
+        ? t('evaluation.class.ventana.doubt')
+        : t('evaluation.class.ventana.firm');
+
+  const renderOption = (option: EvaluationOptionView) => (
+    <Card key={option.optionId} style={styles.card} testID={`evaluation-option-${option.optionId}`}>
+      <View style={styles.optionHeader}>
+        {/* Descripción de la Opción: contenido del usuario, no pasa por i18n. */}
+        <Text style={styles.optionTitle} accessibilityRole="header">
+          {description(option.optionId)}
+        </Text>
+        {isStatusQuo(option.optionId) ? <Chip label={t('intake.statusQuoChip')} tone="neutral" /> : null}
+      </View>
+
+      <View style={styles.block} testID={`evaluation-option-${option.optionId}-class`}>
+        <Text style={styles.label}>{t('evaluation.classLabel')}</Text>
+        <View style={styles.chips}>
+          <Chip label={t(`evaluation.class.${option.class}.chip`)} tone={CLASS_TONE[option.class]} />
+          {option.classByDoubt ? doubtChip() : null}
+        </View>
+        {option.reversibilityReasons.map((reason) => (
+          <Text key={reason} style={styles.reason}>
+            {`• ${t(REVERSIBILITY_REASON_KEYS[reason])}`}
+          </Text>
+        ))}
+      </View>
+
+      <View style={styles.block} testID={`evaluation-option-${option.optionId}-profile`}>
+        <Text style={styles.label}>{t('evaluation.profileLabel')}</Text>
+        <View style={styles.chips}>
+          <Chip label={t(`evaluation.profile.${option.profile}`)} tone={PROFILE_TONE[option.profile]} />
+          {option.profileByDoubt ? doubtChip() : null}
+        </View>
+        {option.asymmetryReasons.map((reason) => (
+          <Text key={reason} style={styles.reason}>
+            {`• ${t(ASYMMETRY_REASON_KEYS[reason])}`}
+          </Text>
+        ))}
+      </View>
+
+      {option.signals.length > 0 ? (
+        <View style={styles.block} testID={`evaluation-option-${option.optionId}-signals`}>
+          <Text style={styles.label}>{t('evaluation.signalsLabel')}</Text>
+          {option.signals.map((signal) => (
+            <View
+              key={signal.code}
+              style={styles.signal}
+              testID={`evaluation-signal-${option.optionId}-${signal.code}${signal.byDoubt ? '-doubt' : ''}`}
+            >
+              <View style={styles.chips}>
+                <Chip label={t(`evaluation.signals.${signal.code}.title`)} tone="heuristic" />
+                {signal.byDoubt ? doubtChip() : null}
+              </View>
+              <Text style={styles.body}>
+                {signal.byDoubt
+                  ? t(`evaluation.signals.${signal.code}.doubt`)
+                  : t(`evaluation.signals.${signal.code}.firm`)}
+              </Text>
+            </View>
+          ))}
+        </View>
+      ) : null}
+    </Card>
+  );
+
+  return (
+    <View style={styles.screen} testID="evaluation-screen">
+      <ScrollView contentContainerStyle={styles.content}>
+        {/* Texto del Dilema: contenido del usuario, no pasa por i18n. */}
+        <Text style={styles.dilemma} testID="evaluation-dilemma">
+          {dilemma.text}
+        </Text>
+        <Text style={styles.note}>{t('evaluation.intro')}</Text>
+
+        <Card style={styles.card} testID="evaluation-class">
+          <Text style={styles.label}>{t('evaluation.classLabel')}</Text>
+          <View style={styles.chips}>
+            <Chip
+              label={t(`evaluation.class.${view.dilemmaClass}.chip`)}
+              tone={CLASS_TONE[view.dilemmaClass]}
+              testID="evaluation-class-chip"
+            />
+            {view.dilemmaByDoubt ? doubtChip('evaluation-class-doubt') : null}
+          </View>
+          <Text style={styles.body}>{classText}</Text>
+          <Text style={styles.note}>{t('evaluation.classNote')}</Text>
+        </Card>
+
+        {view.warnings.length > 0 ? (
+          <View style={styles.section} testID="evaluation-warnings">
+            <Text style={styles.sectionLabel} accessibilityRole="header">
+              {t('evaluation.warningsLabel')}
+            </Text>
+            {view.warnings.map((warning) => (
+              <View
+                key={warning.optionId}
+                style={styles.warning}
+                testID={`evaluation-warning-${warning.optionId}${warning.byDoubt ? '-doubt' : ''}`}
+              >
+                <View style={styles.chips}>
+                  <Chip label={t('evaluation.profile.concave')} tone="ruin" />
+                  {warning.byDoubt ? doubtChip() : null}
+                </View>
+                <Text style={styles.body}>
+                  {warning.byDoubt
+                    ? t('evaluation.warnings.concave.doubt', { option: description(warning.optionId) })
+                    : t('evaluation.warnings.concave.firm', { option: description(warning.optionId) })}
+                </Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+
+        {view.options.map(renderOption)}
+      </ScrollView>
+      {/* Acción fija abajo, por encima de la barra de gestos. */}
+      <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.footer}>
+        <GhostButton
+          label={t('evaluation.correctFacts')}
+          accessibilityHint={t('evaluation.correctFactsHint')}
+          onPress={() => router.push({ pathname: '/hechos/[id]', params: { id: String(dilemma.id) } })}
+          testID="evaluation-correct-facts"
+        />
+      </SafeAreaView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  padded: {
+    padding: spacing.screenMargin,
+  },
+  content: {
+    padding: spacing.screenMargin,
+    gap: spacing.md,
+  },
+  card: {
+    gap: spacing.sm,
+  },
+  title: {
+    ...typography.headlineMd,
+    color: colors.onSurface,
+  },
+  dilemma: {
+    ...typography.headlineSm,
+    color: colors.onSurface,
+  },
+  body: {
+    ...typography.bodyMd,
+    color: colors.onSurface,
+  },
+  note: {
+    ...typography.bodyMd,
+    color: colors.onSurfaceVariant,
+  },
+  label: {
+    ...typography.labelLg,
+    color: colors.onSurfaceVariant,
+  },
+  section: {
+    gap: spacing.sm,
+  },
+  sectionLabel: {
+    ...typography.labelLg,
+    color: colors.onSurfaceVariant,
+  },
+  chips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  warning: {
+    gap: spacing.sm,
+    padding: spacing.md,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: semantic.ruin,
+    backgroundColor: colors.surfaceContainer,
+  },
+  optionHeader: {
+    gap: spacing.xs,
+  },
+  optionTitle: {
+    ...typography.headlineSm,
+    color: colors.onSurface,
+  },
+  block: {
+    gap: spacing.xs,
+    paddingTop: spacing.sm,
+    borderTopColor: colors.hairline,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  reason: {
+    ...typography.bodySm,
+    color: colors.onSurfaceVariant,
+  },
+  signal: {
+    gap: spacing.xs,
+    paddingVertical: spacing.xs,
+  },
+  footer: {
+    padding: spacing.screenMargin,
+    borderTopColor: colors.hairline,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    backgroundColor: colors.background,
+  },
+});

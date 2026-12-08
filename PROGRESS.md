@@ -7,12 +7,13 @@ Estado verificado, pendientes abiertos y registro breve de las últimas sesiones
 - Raíz del repositorio: `C:\Training\DevExpert\AntifragileAI`
 - Ruta estándar de arranque: `./init.sh`
 - Ruta estándar de verificación: `./init.sh` (= `npm ci` si falta `node_modules/` o está desfasado + `node scripts/check-feature-list.mjs` + `npm run typecheck && npm run lint && npm test`). Arranque manual de la app: `npx expo start`.
-- Feature en curso: ninguna. `bootstrap-expo-app`, `design-theme-tokens`, `i18n-es-en`, `local-db-schema`, `onboarding-disclaimer` y las seis reglas del Motor (`engine-reversibility-rule`, `engine-asymmetry-profile`, `engine-barbell-signal`, `engine-via-negativa-signal`, `engine-lindy-signal`, `engine-skin-in-the-game-warning`) `dilemma-draft-capture` y `facts-manual-form` están `accepted`.
-- Siguiente feature lista: `evaluation-screen` (también listas: `dilemma-discard`, `llm-proxy-extraction`, `delete-all-data`).
+- Feature en curso: ninguna. `bootstrap-expo-app`, `design-theme-tokens`, `i18n-es-en`, `local-db-schema`, `onboarding-disclaimer` y las seis reglas del Motor (`engine-reversibility-rule`, `engine-asymmetry-profile`, `engine-barbell-signal`, `engine-via-negativa-signal`, `engine-lindy-signal`, `engine-skin-in-the-game-warning`) `dilemma-draft-capture`, `facts-manual-form` y `evaluation-screen` están `accepted`.
+- Siguiente feature lista: `dilemma-discard` (también listas: `llm-proxy-extraction`, `commit-canica-decision`, `delete-all-data`).
 - `ENGINE_VERSION = '0.6.0'` (reglas 1–6). `OptionFacts` sin campos provisionales (`ruinDomains` informativo).
 - Bloqueo actual: ninguno. Remoto `origin` en GitHub y `gh` autenticado; `github-flow` disponible en `main`.
 - Esquema de `antifragile.db`: v2 (`option_facts`, `dilemma.facts_confirmed_at`).
-- Última verificación de producto: 2026-12-02 — `./init.sh` exit 0: typecheck, lint y 32 suites / 692 tests en verde (`facts-manual-form`), más recorrido en emulador Android en modo avión.
+- Confirmar los Hechos evalúa el Dilema (`draft`/`evaluated` -> `evaluated`); la Evaluación se recalcula al mostrarla (no se persiste).
+- Última verificación de producto: 2026-12-08 — `./init.sh` exit 0: typecheck, lint y 35 suites / 725 tests en verde (`evaluation-screen`), más recorrido en emulador Android en ES/EN y modo avión.
 
 ## Pendientes y riesgos abiertos
 
@@ -22,8 +23,8 @@ Consolidado el 2026-12-02 a partir de los "Riesgos sin resolver" de las sesiones
 
 - `delete-all-data`: borrar `antifragile.db` (incluidos los Borradores) y las claves de AsyncStorage `antifragile.languagePreference` y `antifragile.disclaimerAcceptance`; después, la app vuelve al onboarding (inventario en `ARCHITECTURE.md`).
 - `llm-proxy-extraction` / `llm-facts-prefill`: el prompt debe pedir explícitamente los hechos que evitan las Señales y Avisos por duda (Barbell, Via Negativa, Lindy, Skin in the Game casi universal, cóncavo); el prefill escribe en `OptionFactsAnswers` (`src/intake/facts.ts`) y nunca confirma por el usuario.
-- `evaluation-screen`: leer los Hechos con `loadConfirmedFacts` (`src/intake/facts.ts`); pasar el Dilema a `evaluated` y extender la edición de Hechos a Dilemas `evaluated` (devolviéndolos a `draft`; hoy `loadFactsForm`/`markFactsConfirmed` solo aceptan `draft`); claves i18n para los códigos de motivo/aviso del Motor; prioridad de presentación entre Señales, Ventana y Aviso cóncavo; composición de R1–R6 en la Evaluación sellada; texto específico cuando `byDoubt`.
-- `commit-canica-decision` / `evaluation-screen`: `option_facts` no tiene trigger de sellado en INSERT (igual que `option_sealed`); hoy solo escribe `confirmFacts`, que exige `draft`. Todo escritor nuevo debe comprobar el estado o añadir el trigger.
+- Editar el **texto u Opciones** de un Dilema `evaluated` (D9 de `evaluation-screen`): el editor sigue siendo solo `draft`; hoy solo se pueden corregir los Hechos. La feature que lo añada debe devolverlo a `draft` (o reevaluar en la misma transacción) y anular `facts_confirmed_at`.
+- `commit-canica-decision`: `option_facts` no tiene trigger de sellado en INSERT (igual que `option_sealed`); hoy solo escribe `confirmFacts`, que comprueba `status IN ('draft','evaluated')` en `markEvaluated` antes del `upsert`. Todo escritor nuevo debe comprobar el estado o añadir el trigger. Sellar la Evaluación con `evaluate()` (`src/engine/evaluate.ts`) y `ENGINE_VERSION` en `decision.sealed_evaluation_json`.
 - `commit-canica-decision`: añadir un mutex a `withTransaction` (`src/db/transaction.ts`) antes de usar transacciones concurrentes; hoy dos a la vez fallarían en `BEGIN` (mitigado en el editor deshabilitando el guardado en curso).
 - `crisis-signal-interruption`: hasta entonces el texto sensible se persiste antes de cualquier detección de crisis (solo en el dispositivo).
 - `llm-proxy-extraction`: el aviso ya afirma que el proxy cifra en tránsito y no guarda ni registra; la implementación debe cumplirlo.
@@ -50,7 +51,7 @@ Consolidado el 2026-12-02 a partir de los "Riesgos sin resolver" de las sesiones
 
 ## Registro de sesiones
 
-Sesiones archivadas (texto literal en `docs/progress/sessions-001-013.md` y `docs/progress/sessions-014-015.md`):
+Sesiones archivadas (texto literal en `docs/progress/sessions-001-013.md`, `docs/progress/sessions-014-015.md` y `docs/progress/sessions-016.md`):
 
 | Sesión | Fecha | Feature / objetivo | Resultado |
 | --- | --- | --- | --- |
@@ -69,15 +70,7 @@ Sesiones archivadas (texto literal en `docs/progress/sessions-001-013.md` y `doc
 | 013 | 2026-11-26 | `dilemma-draft-capture` | accepted (tras un revise de docs) |
 | 014 | 2026-12-02 | Skill `github-flow` adaptada (tooling) | sin cambio de estado |
 | 015 | 2026-12-02 | Revisión de skills y harness (`check-feature-list.mjs`) | sin cambio de estado |
-
-### Sesión 016
-
-- Fecha: 2026-12-02
-- Objetivo: reducir el contexto que cargan los agentes en cada sesión (`PROGRESS.md` ~54 KB, `ARCHITECTURE.md` ~19 KB). Solo docs; ninguna feature cambia de estado.
-- Completado: sesiones 001–013 movidas literalmente a `docs/progress/sessions-001-013.md`, con un índice de una línea por sesión aquí; nueva sección "Pendientes y riesgos abiertos" que consolida los riesgos aún abiertos de todas las sesiones. `ARCHITECTURE.md` condensado a capas, fronteras y reglas; el detalle por módulo pasa literal a `docs/architecture/modules.md` (se lee solo al tocar ese módulo). Regla de rotación del registro en `AGENTS.md` y en las skills.
-- Verificación ejecutada: script que compara cada línea no vacía de `PROGRESS.md` y `ARCHITECTURE.md` de `main` con los ficheros nuevos: solo faltan las 5 reescritas a propósito (estado actual, encabezado y línea de estado de la arquitectura). `./init.sh` exit 0 (33 features, 599 tests). Tamaños: `PROGRESS.md` 54 -> 11 KB, `ARCHITECTURE.md` 19 -> 5 KB.
-- Riesgos sin resolver: `feature_list.json` (~73 KB) sigue siendo el fichero más grande que leen los agentes.
-- Siguiente paso: `facts-manual-form`.
+| 016 | 2026-12-02 | Reducir contexto de `PROGRESS.md` y `ARCHITECTURE.md` (solo docs) | sin cambio de estado |
 
 ### Sesión 017
 
@@ -115,3 +108,13 @@ Sesiones archivadas (texto literal en `docs/progress/sessions-001-013.md` y `doc
 - Riesgos sin resolver: formulario largo (hasta 6 Opciones x 12 preguntas) pendiente de validar con usuarios; renombrar una Opción hasta cambiar su sentido conserva sus Hechos (mitigado: hay que reconfirmar); arranque en frío offline sin verificar (Expo Go).
 - Validación: validator independiente ACCEPT (2026-12-02): `./init.sh` 32 suites / 692 tests, negativos N1, N2, N4, N5 re-ejecutados; evidencia en `docs/evidence/facts-manual-form/evidence.md`.
 - Siguiente paso: `evaluation-screen`.
+
+### Sesión 021
+
+- Fecha: 2026-12-08
+- Objetivo: `evaluation-screen` (implementer; spec `docs/specs/evaluation-screen.md`, D1–D11; issue #10, worktree `../AntifragileAI-worktrees/evaluation-screen`).
+- Completado: `src/engine/evaluate.ts` (composición R1–R6, sin subir `ENGINE_VERSION`); `markFactsConfirmed` -> `markEvaluated` (`draft`/`evaluated` -> `evaluated` en el `UPDATE`); `confirmFacts` ejecuta el Motor antes de escribir y evalúa en la misma transacción; `loadFactsForm` acepta `evaluated`; `src/intake/evaluation.ts` (`loadEvaluation`, `buildEvaluationView` con prioridad D4, `listEvaluated`, mapas exhaustivos de códigos); UI `EvaluationScreen`, `EvaluatedList`, ruta protegida `/evaluacion/[id]`; `FactsForm` deja la pila Intake -> Evaluación; bloque i18n `evaluation` ES/EN. Docs: `ARCHITECTURE.md`, `docs/architecture/modules.md`, `CONSTRAINTS.md` (1 regla actualizada, 2 nuevas), `docs/domain-model.md`. Sesión 016 archivada en `docs/progress/sessions-016.md`.
+- Verificación ejecutada: `./init.sh` exit 0 (35 suites / 725 tests); negativas N1–N8 ejecutadas y revertidas (árbol idéntico); recorrido en emulador Android ES/EN con modo avión (capturas en `docs/evidence/evaluation-screen/`). Detalle en `docs/evidence/evaluation-screen/evidence.md`.
+- Riesgos sin resolver: ruido de Señales por duda (Skin in the Game casi universal) pendiente de validar con usuarios; recalcular con el `ENGINE_VERSION` actual puede cambiar la Evaluación de un `evaluated` tras actualizar la app (aún no sellada); el chip `HECHOS CONFIRMADOS` del editor/lista de Borradores solo aparece ya en datos heredados (D9).
+- Validación: validator independiente ACCEPT (2026-12-08): `./init.sh` exit 0 (35 suites / 725 tests), negativas N1/N2/N4/N7 re-ejecutadas, capturas ES/EN revisadas. Evidencia en `docs/evidence/evaluation-screen/evidence.md`.
+- Siguiente paso: `dilemma-discard`.
