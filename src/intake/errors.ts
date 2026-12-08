@@ -52,3 +52,27 @@ export class FactsValidationError extends Error {
     this.optionId = optionId ?? null;
   }
 }
+
+/** Descartar un Dilema que no está en `draft` ni `evaluated` (o no existe). Solo lleva el id. */
+export class DilemmaNotDiscardableError extends Error {
+  readonly code = 'dilemma_not_discardable';
+  readonly dilemmaId: number;
+
+  constructor(dilemmaId: number) {
+    super(`dilemma_not_discardable: ${dilemmaId}`);
+    this.name = 'DilemmaNotDiscardableError';
+    this.dilemmaId = dilemmaId;
+  }
+}
+
+/** Borrar un Dilema que no está `discarded` (o no existe). Solo lleva el id. */
+export class DilemmaNotDeletableError extends Error {
+  readonly code = 'dilemma_not_deletable';
+  readonly dilemmaId: number;
+
+  constructor(dilemmaId: number) {
+    super(`dilemma_not_deletable: ${dilemmaId}`);
+    this.name = 'DilemmaNotDeletableError';
+    this.dilemmaId = dilemmaId;
+  }
+}

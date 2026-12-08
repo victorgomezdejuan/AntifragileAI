@@ -1,6 +1,6 @@
 # Arquitectura
 
-Estado: bootstrap + tema oscuro + i18n ES/EN + persistencia SQLite local (esquema v2) + onboarding con aviso + Motor Heurístico (reglas 1–6) + captura de Borradores en Intake + formulario de Hechos Extraídos (offline). Expo SDK 58, React Native 0.88, Expo Router, TypeScript estricto.
+Estado: bootstrap + tema oscuro + i18n ES/EN + persistencia SQLite local (esquema v2) + onboarding con aviso + Motor Heurístico (reglas 1–6) + captura de Borradores en Intake + formulario de Hechos Extraídos + descarte y borrado de Dilemas (offline). Expo SDK 58, React Native 0.88, Expo Router, TypeScript estricto.
 
 Este documento recoge capas, fronteras y reglas que aplican a toda feature. El detalle de cada ruta y módulo (funciones, ficheros, decisiones locales) está en `docs/architecture/modules.md`: léelo solo para el módulo que vayas a tocar. Las reglas MUST/MUST NOT están en `CONSTRAINTS.md`.
 
@@ -23,7 +23,7 @@ src/theme, src/i18n, src/components, src/lib/clock  (transversales)
 - `src/` — código importable con el alias `@/`.
   - `src/engine/` — **Motor Heurístico**: determinista, versionado (`ENGINE_VERSION`), una regla por fichero, salida en códigos (sin prosa ni números). Desconocido = `null` y la duda resuelve hacia lo conservador. Pureza vigilada por `src/engine/__tests__/purity.test.ts`.
   - `src/db/` — **persistencia local**: `antifragile.db` es el único almacén de entidades de dominio. Todo el SQL pasa por la interfaz `SqlDatabase`; `expo-sqlite` solo se importa en el adaptador de dispositivo y los tests usan `node:sqlite`. Migraciones versionadas por `PRAGMA user_version`; triggers y CHECK hacen inmutables el Razonamiento Sellado y el Resultado Real.
-  - `src/intake/` — captura de Dilemas como Borradores y formulario de Hechos Extraídos por Opción (`drafts.ts`, `facts.ts`: servicios sin React; componentes del editor, la lista y el formulario). `loadConfirmedFacts` es la entrada del Motor para `evaluation-screen`.
+  - `src/intake/` — captura de Dilemas como Borradores y formulario de Hechos Extraídos por Opción y descarte y borrado de Dilemas (`drafts.ts`, `facts.ts`, `discard.ts`: servicios sin React; componentes del editor, la lista y el formulario). `loadConfirmedFacts` es la entrada del Motor para `evaluation-screen`.
   - `src/onboarding/` — aceptación del aviso versionada (`DISCLAIMER_VERSION`).
   - `src/i18n/` — catálogos ES/EN tipados, idioma del sistema o preferencia guardada.
   - `src/theme/` — **única fuente de estilo**, réplica de los tokens de `DESIGN.md`.

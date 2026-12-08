@@ -11,8 +11,14 @@ import { systemClock } from '@/lib/clock';
 import { colors, spacing, typography } from '@/theme';
 
 import { isArchetype, type Archetype } from '../archetypes';
+import { discardDilemma } from '../discard';
 import { createDraft, DRAFT_LIMITS, loadDraft, saveDraft, validateDraftInput } from '../drafts';
-import { DraftNotEditableError, DraftValidationError, type DraftValidationCode } from '../errors';
+import {
+  DilemmaNotDiscardableError,
+  DraftNotEditableError,
+  DraftValidationError,
+  type DraftValidationCode,
+} from '../errors';
 import { ArchetypeChips } from './ArchetypeChips';
 import { OptionRow, StatusQuoRow } from './OptionRow';
 
@@ -64,6 +70,8 @@ export function DilemmaDraftEditor({ dilemmaId }: Props) {
   const [error, setError] = useState<ErrorCode | null>(null);
   const [saving, setSaving] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [discarding, setDiscarding] = useState(false);
+  const [discardFailed, setDiscardFailed] = useState(false);
   // Estado de los Hechos del Borrador guardado (se refresca al volver del formulario de Hechos).
   const [factsConfirmed, setFactsConfirmed] = useState(false);
 
@@ -191,6 +199,34 @@ export function DilemmaDraftEditor({ dilemmaId }: Props) {
     }
   };
 
+  const discard = async () => {
+    if (saving || discarding || dilemmaId === undefined || dilemmaId === null) return;
+    setDiscarding(true);
+    setDiscardFailed(false);
+    try {
+      await discardDilemma(getDatabase(), systemClock, dilemmaId);
+      // Descartado: se sale sin el diálogo "¿Salir sin guardar?" (lo sin guardar se pierde a propósito).
+      setLeaving(true);
+      disablePrevention();
+      goBack();
+    } catch (caught) {
+      setDiscarding(false);
+      if (caught instanceof DilemmaNotDiscardableError) {
+        setStatus('unavailable');
+      } else {
+        setDiscardFailed(true);
+      }
+    }
+  };
+
+  const confirmDiscard = () => {
+    if (saving || discarding) return;
+    Alert.alert(t('intake.discard.confirmTitle'), t('intake.discard.confirmBody'), [
+      { text: t('intake.discard.cancel'), style: 'cancel' },
+      { text: t('intake.discard.confirm'), style: 'destructive', onPress: () => void discard() },
+    ]);
+  };
+
   if (status === 'loading') {
     return <View style={styles.screen} testID="draft-editor-loading" />;
   }
@@ -288,6 +324,17 @@ export function DilemmaDraftEditor({ dilemmaId }: Props) {
             />
           </Card>
         )}
+
+        {isNew ? null : (
+          <Card style={styles.card} testID="draft-discard">
+            <GhostButton
+              label={t('intake.discard.action')}
+              onPress={confirmDiscard}
+              disabled={saving || discarding}
+              testID="discard-dilemma"
+            />
+          </Card>
+        )}
       </ScrollView>
       {/* Botón fijo abajo, por encima de la barra de gestos. */}
       <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.footer}>
@@ -297,10 +344,15 @@ export function DilemmaDraftEditor({ dilemmaId }: Props) {
             {t(`intake.errors.${error}`, { max: errorMax })}
           </Text>
         ) : null}
+        {discardFailed ? (
+          <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite" testID="discard-error">
+            {t('intake.discard.failed')}
+          </Text>
+        ) : null}
         <PrimaryButton
           label={saving ? t('intake.saving') : t('intake.save')}
           onPress={save}
-          disabled={saving}
+          disabled={saving || discarding}
           testID="save-draft"
         />
       </SafeAreaView>

@@ -7,8 +7,8 @@ Estado verificado, pendientes abiertos y registro breve de las últimas sesiones
 - Raíz del repositorio: `C:\Training\DevExpert\AntifragileAI`
 - Ruta estándar de arranque: `./init.sh`
 - Ruta estándar de verificación: `./init.sh` (= `npm ci` si falta `node_modules/` o está desfasado + `node scripts/check-feature-list.mjs` + `npm run typecheck && npm run lint && npm test`). Arranque manual de la app: `npx expo start`.
-- Feature en curso: ninguna. `bootstrap-expo-app`, `design-theme-tokens`, `i18n-es-en`, `local-db-schema`, `onboarding-disclaimer` y las seis reglas del Motor (`engine-reversibility-rule`, `engine-asymmetry-profile`, `engine-barbell-signal`, `engine-via-negativa-signal`, `engine-lindy-signal`, `engine-skin-in-the-game-warning`) `dilemma-draft-capture` y `facts-manual-form` están `accepted`.
-- Siguiente feature lista: `evaluation-screen` (también listas: `dilemma-discard`, `llm-proxy-extraction`, `delete-all-data`).
+- Feature en curso: ninguna. `bootstrap-expo-app`, `design-theme-tokens`, `i18n-es-en`, `local-db-schema`, `onboarding-disclaimer` y las seis reglas del Motor (`engine-reversibility-rule`, `engine-asymmetry-profile`, `engine-barbell-signal`, `engine-via-negativa-signal`, `engine-lindy-signal`, `engine-skin-in-the-game-warning`) `dilemma-draft-capture`, `facts-manual-form` y `dilemma-discard` están `accepted`.
+- Siguiente feature lista: `evaluation-screen` (también listas: `llm-proxy-extraction`, `delete-all-data`).
 - `ENGINE_VERSION = '0.6.0'` (reglas 1–6). `OptionFacts` sin campos provisionales (`ruinDomains` informativo).
 - Bloqueo actual: ninguno. Remoto `origin` en GitHub y `gh` autenticado; `github-flow` disponible en `main`.
 - Esquema de `antifragile.db`: v2 (`option_facts`, `dilemma.facts_confirmed_at`).
@@ -22,6 +22,7 @@ Consolidado el 2026-12-02 a partir de los "Riesgos sin resolver" de las sesiones
 
 - `delete-all-data`: borrar `antifragile.db` (incluidos los Borradores) y las claves de AsyncStorage `antifragile.languagePreference` y `antifragile.disclaimerAcceptance`; después, la app vuelve al onboarding (inventario en `ARCHITECTURE.md`).
 - `llm-proxy-extraction` / `llm-facts-prefill`: el prompt debe pedir explícitamente los hechos que evitan las Señales y Avisos por duda (Barbell, Via Negativa, Lindy, Skin in the Game casi universal, cóncavo); el prefill escribe en `OptionFactsAnswers` (`src/intake/facts.ts`) y nunca confirma por el usuario.
+- `evaluation-screen`: ofrecer "Descartar Dilema" para Dilemas `evaluated` usando `discardDilemma` (`src/intake/discard.ts`; el servicio ya los acepta).
 - `evaluation-screen`: leer los Hechos con `loadConfirmedFacts` (`src/intake/facts.ts`); pasar el Dilema a `evaluated` y extender la edición de Hechos a Dilemas `evaluated` (devolviéndolos a `draft`; hoy `loadFactsForm`/`markFactsConfirmed` solo aceptan `draft`); claves i18n para los códigos de motivo/aviso del Motor; prioridad de presentación entre Señales, Ventana y Aviso cóncavo; composición de R1–R6 en la Evaluación sellada; texto específico cuando `byDoubt`.
 - `commit-canica-decision` / `evaluation-screen`: `option_facts` no tiene trigger de sellado en INSERT (igual que `option_sealed`); hoy solo escribe `confirmFacts`, que exige `draft`. Todo escritor nuevo debe comprobar el estado o añadir el trigger.
 - `commit-canica-decision`: añadir un mutex a `withTransaction` (`src/db/transaction.ts`) antes de usar transacciones concurrentes; hoy dos a la vez fallarían en `BEGIN` (mitigado en el editor deshabilitando el guardado en curso).
@@ -114,4 +115,15 @@ Sesiones archivadas (texto literal en `docs/progress/sessions-001-013.md` y `doc
 - Verificación ejecutada: `./init.sh` exit 0 (32 suites / 692 tests); 8 negativas de la spec ejecutadas y revertidas (todas fallan donde deben; árbol idéntico); recorrido en emulador Android con modo avión (capturas en `docs/evidence/facts-manual-form/`). Detalle en `feature_list.json`.
 - Riesgos sin resolver: formulario largo (hasta 6 Opciones x 12 preguntas) pendiente de validar con usuarios; renombrar una Opción hasta cambiar su sentido conserva sus Hechos (mitigado: hay que reconfirmar); arranque en frío offline sin verificar (Expo Go).
 - Validación: validator independiente ACCEPT (2026-12-02): `./init.sh` 32 suites / 692 tests, negativos N1, N2, N4, N5 re-ejecutados; evidencia en `docs/evidence/facts-manual-form/evidence.md`.
+- Siguiente paso: `evaluation-screen`.
+
+### Sesión 021
+
+- Fecha: 2026-12-08
+- Objetivo: `dilemma-discard` (implementer; spec `docs/specs/dilemma-discard.md`, D1–D8; worktree propio, issue #11).
+- Completado: `dilemmaRepository.discard`/`deleteDiscarded` con el estado en el `WHERE`; servicio `src/intake/discard.ts` (`discardDilemma`, `deleteDiscardedDilemma`, `listDiscarded`) y errores `DilemmaNotDiscardableError`/`DilemmaNotDeletableError`; tarjeta "Descartar Dilema" en el editor de Borradores; sección "Descartados" (`DiscardedList`) en Intake con "Borrar"; prop opcional `accessibilityLabel` en `GhostButton`; i18n ES/EN. Sin migración. Docs: `CONSTRAINTS.md` (1 regla), `ARCHITECTURE.md`, `modules.md`, `domain-model.md`, `docs/risks-and-open-questions.md` (D1–D8, Q6).
+- Verificación ejecutada: `./init.sh` exit 0 (34 suites / 723 tests); 9 negativas ejecutadas y revertidas (árbol idéntico); smoke en emulador Android ES y EN (capturas en `docs/evidence/dilemma-discard/`). Detalle en `docs/evidence/dilemma-discard/evidence.md`.
+- Riesgos sin resolver: los Dilemas `evaluated` no tienen entrada de UI para descartar hasta `evaluation-screen` (obligación registrada); `repos.dilemmas.delete` sigue borrando cualquier estado (reservado a `delete-all-data`). Conflictos probables con ramas paralelas en `es.ts`/`en.ts`, `PROGRESS.md` y `modules.md`.
+- Validación: validator (independiente) ACCEPT 2026-12-08 — `./init.sh` 34 suites / 723 tests; negativas N1, N3, N4, N5 re-ejecutadas y revertidas. Evidencia en `docs/evidence/dilemma-discard/evidence.md`.
+- Registro con 6 sesiones (016–021): archivado de la 016 en `docs/progress/` aplazado al merge para no generar conflictos con ramas paralelas.
 - Siguiente paso: `evaluation-screen`.
