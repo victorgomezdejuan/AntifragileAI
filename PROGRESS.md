@@ -7,12 +7,12 @@ Estado verificado, pendientes abiertos y registro breve de las últimas sesiones
 - Raíz del repositorio: `C:\Training\DevExpert\AntifragileAI`
 - Ruta estándar de arranque: `./init.sh`
 - Ruta estándar de verificación: `./init.sh` (= `npm ci` si falta `node_modules/` o está desfasado + `node scripts/check-feature-list.mjs` + `npm run typecheck && npm run lint && npm test`). Arranque manual de la app: `npx expo start`.
-- Feature en curso: ninguna. `bootstrap-expo-app`, `design-theme-tokens`, `i18n-es-en`, `local-db-schema`, `onboarding-disclaimer` y las seis reglas del Motor (`engine-reversibility-rule`, `engine-asymmetry-profile`, `engine-barbell-signal`, `engine-via-negativa-signal`, `engine-lindy-signal`, `engine-skin-in-the-game-warning`) `dilemma-draft-capture` y `facts-manual-form` están `accepted`.
-- Siguiente feature lista: `evaluation-screen` (también listas: `dilemma-discard`, `llm-proxy-extraction`, `delete-all-data`).
+- Feature en curso: ninguna. `bootstrap-expo-app`, `design-theme-tokens`, `i18n-es-en`, `local-db-schema`, `onboarding-disclaimer` y las seis reglas del Motor (`engine-reversibility-rule`, `engine-asymmetry-profile`, `engine-barbell-signal`, `engine-via-negativa-signal`, `engine-lindy-signal`, `engine-skin-in-the-game-warning`) `dilemma-draft-capture`, `facts-manual-form` y `delete-all-data` están `accepted`.
+- Siguiente feature lista: `evaluation-screen` (también listas: `dilemma-discard`, `llm-proxy-extraction`).
 - `ENGINE_VERSION = '0.6.0'` (reglas 1–6). `OptionFacts` sin campos provisionales (`ruinDomains` informativo).
 - Bloqueo actual: ninguno. Remoto `origin` en GitHub y `gh` autenticado; `github-flow` disponible en `main`.
 - Esquema de `antifragile.db`: v2 (`option_facts`, `dilemma.facts_confirmed_at`).
-- Última verificación de producto: 2026-12-02 — `./init.sh` exit 0: typecheck, lint y 32 suites / 692 tests en verde (`facts-manual-form`), más recorrido en emulador Android en modo avión.
+- Última verificación de producto: 2026-12-08 — `./init.sh` exit 0: typecheck, lint y 36 suites / 709 tests en verde (`delete-all-data`), más pantallas de confirmación en emulador Android (sin ejecutar el borrado en el dispositivo).
 
 ## Pendientes y riesgos abiertos
 
@@ -20,7 +20,8 @@ Consolidado el 2026-12-02 a partir de los "Riesgos sin resolver" de las sesiones
 
 ### Obligaciones de features futuras
 
-- `delete-all-data`: borrar `antifragile.db` (incluidos los Borradores) y las claves de AsyncStorage `antifragile.languagePreference` y `antifragile.disclaimerAcceptance`; después, la app vuelve al onboarding (inventario en `ARCHITECTURE.md`).
+- `checkin-reminders` / `review-reminder`: instalar `expo-notifications` (`npx expo install`) y aportar su adaptador de `NotificationScheduler` (`src/notifications`, `cancelAll` = `cancelAllScheduledNotificationsAsync`) con `setNotificationScheduler` al arrancar; programar solo por ese módulo y cubrir con test que `deleteAllData` las cancela.
+- Toda feature que añada un almacén local (p. ej. el token anónimo de `llm-proxy-extraction` en SecureStore) lo añade a `deleteAllData` y a su test (`CONSTRAINTS.md`).
 - `llm-proxy-extraction` / `llm-facts-prefill`: el prompt debe pedir explícitamente los hechos que evitan las Señales y Avisos por duda (Barbell, Via Negativa, Lindy, Skin in the Game casi universal, cóncavo); el prefill escribe en `OptionFactsAnswers` (`src/intake/facts.ts`) y nunca confirma por el usuario.
 - `evaluation-screen`: leer los Hechos con `loadConfirmedFacts` (`src/intake/facts.ts`); pasar el Dilema a `evaluated` y extender la edición de Hechos a Dilemas `evaluated` (devolviéndolos a `draft`; hoy `loadFactsForm`/`markFactsConfirmed` solo aceptan `draft`); claves i18n para los códigos de motivo/aviso del Motor; prioridad de presentación entre Señales, Ventana y Aviso cóncavo; composición de R1–R6 en la Evaluación sellada; texto específico cuando `byDoubt`.
 - `commit-canica-decision` / `evaluation-screen`: `option_facts` no tiene trigger de sellado en INSERT (igual que `option_sealed`); hoy solo escribe `confirmFacts`, que exige `draft`. Todo escritor nuevo debe comprobar el estado o añadir el trigger.
@@ -40,7 +41,7 @@ Consolidado el 2026-12-02 a partir de los "Riesgos sin resolver" de las sesiones
 - Rutas tipadas: viven en `.expo/types` (ignorado) y solo se regeneran con `npx expo start`; sin ese fichero `tsc` acepta cualquier ruta.
 - Accesibilidad: con `font_scale` 1.3 la pestaña "Calibración"/"Calibration" se trunca ("Calibra…"); las etiquetas accesibles de pestaña ("…, tab, 1 of 4") las genera React Navigation en inglés.
 - Dependencias: `npx expo-doctor` 19/20 por deriva de parches preexistente (arreglar con `npx expo install --check` en una tarea de mantenimiento); `npm audit` con vulnerabilidades moderadas transitivas del toolchain de Expo (no usar `npm audit fix --force`).
-- Sin verificar: iOS (no hay macOS); ausencia de destello blanco al arrancar en build nativa; `StartupErrorScreen` solo por tests. `node:sqlite` es experimental (solo tests).
+- Sin verificar: iOS (no hay macOS; tampoco `deleteDatabaseAsync` y sus ficheros WAL en iOS); el borrado de `delete-all-data` en dispositivo (solo tests: el Expo Go del emulador tenía datos de otra sesión); ausencia de destello blanco al arrancar en build nativa; `StartupErrorScreen` solo por tests. `node:sqlite` es experimental (solo tests).
 - Nombre: el sufijo `-warning` de `engine-skin-in-the-game-warning` ya no describe la salida (es una Señal); solo afecta al id.
 
 ### Notas de entorno
@@ -50,7 +51,7 @@ Consolidado el 2026-12-02 a partir de los "Riesgos sin resolver" de las sesiones
 
 ## Registro de sesiones
 
-Sesiones archivadas (texto literal en `docs/progress/sessions-001-013.md` y `docs/progress/sessions-014-015.md`):
+Sesiones archivadas (texto literal en `docs/progress/sessions-001-013.md`, `docs/progress/sessions-014-015.md` y `docs/progress/sessions-016.md`):
 
 | Sesión | Fecha | Feature / objetivo | Resultado |
 | --- | --- | --- | --- |
@@ -69,15 +70,7 @@ Sesiones archivadas (texto literal en `docs/progress/sessions-001-013.md` y `doc
 | 013 | 2026-11-26 | `dilemma-draft-capture` | accepted (tras un revise de docs) |
 | 014 | 2026-12-02 | Skill `github-flow` adaptada (tooling) | sin cambio de estado |
 | 015 | 2026-12-02 | Revisión de skills y harness (`check-feature-list.mjs`) | sin cambio de estado |
-
-### Sesión 016
-
-- Fecha: 2026-12-02
-- Objetivo: reducir el contexto que cargan los agentes en cada sesión (`PROGRESS.md` ~54 KB, `ARCHITECTURE.md` ~19 KB). Solo docs; ninguna feature cambia de estado.
-- Completado: sesiones 001–013 movidas literalmente a `docs/progress/sessions-001-013.md`, con un índice de una línea por sesión aquí; nueva sección "Pendientes y riesgos abiertos" que consolida los riesgos aún abiertos de todas las sesiones. `ARCHITECTURE.md` condensado a capas, fronteras y reglas; el detalle por módulo pasa literal a `docs/architecture/modules.md` (se lee solo al tocar ese módulo). Regla de rotación del registro en `AGENTS.md` y en las skills.
-- Verificación ejecutada: script que compara cada línea no vacía de `PROGRESS.md` y `ARCHITECTURE.md` de `main` con los ficheros nuevos: solo faltan las 5 reescritas a propósito (estado actual, encabezado y línea de estado de la arquitectura). `./init.sh` exit 0 (33 features, 599 tests). Tamaños: `PROGRESS.md` 54 -> 11 KB, `ARCHITECTURE.md` 19 -> 5 KB.
-- Riesgos sin resolver: `feature_list.json` (~73 KB) sigue siendo el fichero más grande que leen los agentes.
-- Siguiente paso: `facts-manual-form`.
+| 016 | 2026-12-02 | Reducir el contexto de `PROGRESS.md`/`ARCHITECTURE.md` (docs) | sin cambio de estado |
 
 ### Sesión 017
 
@@ -114,4 +107,14 @@ Sesiones archivadas (texto literal en `docs/progress/sessions-001-013.md` y `doc
 - Verificación ejecutada: `./init.sh` exit 0 (32 suites / 692 tests); 8 negativas de la spec ejecutadas y revertidas (todas fallan donde deben; árbol idéntico); recorrido en emulador Android con modo avión (capturas en `docs/evidence/facts-manual-form/`). Detalle en `feature_list.json`.
 - Riesgos sin resolver: formulario largo (hasta 6 Opciones x 12 preguntas) pendiente de validar con usuarios; renombrar una Opción hasta cambiar su sentido conserva sus Hechos (mitigado: hay que reconfirmar); arranque en frío offline sin verificar (Expo Go).
 - Validación: validator independiente ACCEPT (2026-12-02): `./init.sh` 32 suites / 692 tests, negativos N1, N2, N4, N5 re-ejecutados; evidencia en `docs/evidence/facts-manual-form/evidence.md`.
+- Siguiente paso: `evaluation-screen`.
+
+### Sesión 021
+
+- Fecha: 2026-12-08
+- Objetivo: `delete-all-data` (implementer; spec `docs/specs/delete-all-data.md`, D1–D6; worktree propio, issue #13).
+- Completado: `deleteExpoSqliteDatabase` y `wipeDatabase()` (borra el fichero `antifragile.db` y lo recrea vacío y migrado; recuperación si falla); `src/notifications/` (`NotificationScheduler`, adaptador sin efecto, registro y planificador falso de tests); `src/privacy/` (`deleteAllData`: base -> notificaciones -> claves `antifragile.*` -> estado en memoria; `DeleteAllDataError` solo con el paso; `DeleteAllDataScreen`); ruta protegida `/borrar-datos` y fila en Ajustes; i18n ES/EN; mock de borrado en `jest.setup.ts`. Docs: `ARCHITECTURE.md`, `CONSTRAINTS.md` (3 reglas), `docs/architecture/modules.md`. Sesión 016 archivada en `docs/progress/sessions-016.md`.
+- Verificación ejecutada: `./init.sh` exit 0 (36 suites / 709 tests); 8 negativas de la spec ejecutadas y revertidas (todas fallan donde deben; ficheros idénticos); emulador Android: confirmación ES/EN y "Cancelar" (capturas en `docs/evidence/delete-all-data/`). Detalle en `feature_list.json`.
+- Riesgos sin resolver: el borrado no se ejecutó en el dispositivo (el Expo Go del emulador tenía datos de otra sesión; cubierto por tests con fichero real); iOS sin verificar; notificaciones reales sin verificar hasta `checkin-reminders`.
+- Validación: validator (independiente) 2026-12-08: ACCEPT — `./init.sh` exit 0 (36/709), tests focalizados 17/17, negativas N1/N3/N6 re-ejecutadas y revertidas. Evidencia en `docs/evidence/delete-all-data/evidence.md`.
 - Siguiente paso: `evaluation-screen`.

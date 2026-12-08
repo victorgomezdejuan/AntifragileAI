@@ -208,6 +208,22 @@ export const en: Catalog = {
     languageEs: 'Español',
     languageEn: 'English',
     disclaimerLink: 'Notice and privacy',
+    deleteDataLink: 'Delete all my data',
+  },
+  deleteData: {
+    title: 'Delete all my data',
+    intro: 'Everything AntifragileAI keeps on this device will be deleted:',
+    items: {
+      content: 'Your Dilemmas, Drafts, Facts, Decisions, Assumptions and Reviews.',
+      preferences: 'Your language preference and the acceptance of the notice.',
+      reminders: 'Scheduled reminders.',
+    },
+    irreversible: "This can't be undone: there is no copy on any server. The app will go back to the welcome screen.",
+    confirm: 'Delete everything',
+    confirmHint: 'Permanently deletes all your data from this device',
+    deleting: 'Deleting…',
+    cancel: 'Cancel',
+    error: 'Not all data could be deleted. Try again.',
   },
   onboarding: {
     title: 'Before you start',

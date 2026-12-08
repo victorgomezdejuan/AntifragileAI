@@ -528,12 +528,15 @@
       "local-db-schema",
       "onboarding-disclaimer"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Test: tras borrar, la base está vacía y no quedan notificaciones programadas"
     ],
-    "evidence": [],
-    "notes": ""
+    "evidence": [
+      "Validación independiente (validator, 2026-12-08): ACCEPT. ./init.sh exit 0 (36 suites/709 tests); tests focalizados 17/17; negativos N1, N3, N6 re-ejecutados (6/3/4 fallos) y revertidos con md5 idéntico; sin cambios en package*.json ni migraciones; ruta /borrar-datos dentro de Stack.Protected; error sin contenido de usuario; capturas ES/EN revisadas. Paso destructivo en dispositivo, iOS y notificaciones reales sin verificar (registrado como pendiente)."
+    ],
+    "evidence_file": "docs/evidence/delete-all-data/evidence.md",
+    "notes": "Implementado según la spec (D1-D6): wipeDatabase borra el fichero antifragile.db y lo recrea; NotificationScheduler en src/notifications (adaptador sin efecto, sin expo-notifications); claves AsyncStorage borradas por prefijo antifragile.; pantalla /borrar-datos protegida. El guard redirige a /onboarding sin contingencia router.replace."
   },
   {
     "id": "beta-anonymous-events",
