@@ -273,12 +273,15 @@
     "depends_on": [
       "dilemma-draft-capture"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Test de máquina de estados: Borrador/Evaluado → Descartado; Comprometido no puede descartarse"
     ],
-    "evidence": [],
-    "notes": ""
+    "evidence": [
+      "Validación independiente (validator, 2026-12-08): ACCEPT. ./init.sh exit 0, 34 suites/723 tests; negativas N1 (6), N3 (7), N4 (6), N5 (3) re-ejecutadas y revertidas con árbol idéntico; SQL parametrizado con estado en WHERE (D5); committed no descartable ni borrable (trigger dilemma_status_final + tests); sin console/fetch/AsyncStorage ni contenido en errores; cascada de Opciones y Hechos comprobada; capturas ES/EN revisadas; iOS no verificado."
+    ],
+    "evidence_file": "docs/evidence/dilemma-discard/evidence.md",
+    "notes": "Spec docs/specs/dilemma-discard.md (D1–D8 en docs/risks-and-open-questions.md). Sin migración. La entrada de UI para descartar Dilemas `evaluated` es obligación de evaluation-screen."
   },
   {
     "id": "llm-proxy-extraction",
