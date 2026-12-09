@@ -1,8 +1,9 @@
 // Datos de usuario de ejemplo para los tests de `delete-all-data`. Solo tests: nunca se importa
 // desde código de la app (usa `src/db/testing/`).
-import type { SqlDatabase } from '@/db';
+import { createExplanationRepository, type SqlDatabase } from '@/db';
 import { committedDecision, FIXED_NOW, repositories } from '@/db/testing/fixtures';
-import { confirmFacts, createDraft, emptyAnswers, loadDraft, type OptionFactsAnswers } from '@/intake';
+import { ENGINE_VERSION } from '@/engine';
+import { confirmFacts, createDraft, emptyAnswers, loadDraft, loadEvaluation, type OptionFactsAnswers } from '@/intake';
 import { createFixedClock } from '@/lib/clock';
 
 /** Texto sembrado: ningún error ni log del borrado debe contenerlo. */
@@ -21,8 +22,9 @@ const fullAnswers = (): OptionFactsAnswers => ({
 });
 
 /**
- * Un Dilema con Hechos confirmados (queda `evaluated` desde `evaluation-screen`) y un Dilema `committed` con Decisión, Supuesto y Revisión a
- * Ciegas (filas en las tablas selladas: el borrado no puede hacerse fila a fila).
+ * Un Dilema con Hechos confirmados (queda `evaluated` desde `evaluation-screen`) con su explicación LLM
+ * en caché (`evaluation_explanation`, `llm-explanations`) y un Dilema `committed` con Decisión, Supuesto y
+ * Revisión a Ciegas (filas en las tablas selladas: el borrado no puede hacerse fila a fila).
  */
 export async function seedUserData(db: SqlDatabase): Promise<void> {
   const clock = createFixedClock(FIXED_NOW);
@@ -38,6 +40,15 @@ export async function seedUserData(db: SqlDatabase): Promise<void> {
     [draft.options[0].id]: fullAnswers(),
     [draft.statusQuo!.id]: fullAnswers(),
   });
+
+  const evaluated = await loadEvaluation(db, draftId);
+  const explanations = createExplanationRepository(db, clock);
+  await explanations.markRequested(draftId, evaluated!.dilemma.factsConfirmedAt!, 'es', ENGINE_VERSION);
+  await explanations.markReady(
+    draftId,
+    evaluated!.dilemma.factsConfirmedAt!,
+    JSON.stringify({ items: [], explanations: [{ id: 'warning:o1', text: SEEDED_SECRET }] }),
+  );
 
   const repos = repositories(db, clock);
   const { decision } = await committedDecision(repos);

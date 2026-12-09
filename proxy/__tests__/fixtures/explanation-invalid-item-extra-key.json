@@ -1,0 +1,28 @@
+{
+  "id": "msg_expl_item_extra_key",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-sonnet-5-5",
+  "content": [
+    {
+      "type": "tool_use",
+      "id": "toolu_expl_item_extra_key",
+      "name": "record_explanations",
+      "input": {
+        "explanations": [
+          {
+            "id": "warning:o1",
+            "text": "Abrir la cafetería con Marta puede costarte más de lo que te devuelve: si el local no funciona, la deuda del traspaso y dejar la consultora no tienen un techo claro, y eso pesa más que lo que puedes ganar.",
+            "confidence": "alta"
+          }
+        ]
+      }
+    }
+  ],
+  "stop_reason": "tool_use",
+  "stop_sequence": null,
+  "usage": {
+    "input_tokens": 1480,
+    "output_tokens": 212
+  }
+}

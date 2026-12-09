@@ -351,12 +351,15 @@
       "evaluation-screen",
       "llm-proxy-extraction"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Test con respuestas grabadas y test de fallback a plantilla",
       "Test: el LLM no puede alterar clase, perfil ni Avisos"
     ],
-    "evidence": [],
+    "evidence": [
+      "2026-12-09 validator (independiente): ACCEPT. ./init.sh exit 0 (57 suites / 1136 tests, sin el timeout en frío); jest focalizado 29 suites / 589 tests; negativas N2 (11), N3 (11), N6 (18), N9 (1) y N4+N4b (13) re-ejecutadas y revertidas con árbol idéntico; greps sin console/keys/.env ni imports de llm-facts-prefill; diff vacío en src/engine, client.ts, handler.ts y app/; archivo de la sesión 020 literal; captura ES revisada. El LLM no clasifica ni muestra cifras; tabla evaluation_explanation cubierta por deleteAllData."
+    ],
+    "evidence_file": "docs/evidence/llm-explanations/evidence.md",
     "notes": "Máximo dos llamadas LLM por Dilema evaluado."
   },
   {

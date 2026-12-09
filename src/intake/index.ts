@@ -53,6 +53,17 @@ export {
   type SignalCode,
 } from './evaluation';
 export {
+  buildExplanationRequest,
+  explanationItemsFromView,
+  loadExplanations,
+  mergeExplanations,
+  NO_CALL_ERROR_CODES,
+  signalItemId,
+  warningItemId,
+  type BuiltExplanationRequest,
+  type ExplanationTexts,
+} from './explanations';
+export {
   DilemmaNotDeletableError,
   DilemmaNotDiscardableError,
   DraftNotEditableError,

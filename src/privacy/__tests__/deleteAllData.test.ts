@@ -51,7 +51,15 @@ const appKeys = async () => (await AsyncStorage.getAllKeys()).filter((key) => ke
 describe('deleteAllData', () => {
   it('escenario 1: base vacía y migrada, sin notificaciones ni claves antifragile.*, idioma del sistema y aviso sin aceptar', async () => {
     expect(await nonEmptyTables(getDatabase())).toEqual(
-      expect.arrayContaining(['assumption', 'blind_review', 'decision', 'dilemma', 'option', 'option_facts']),
+      expect.arrayContaining([
+        'assumption',
+        'blind_review',
+        'decision',
+        'dilemma',
+        'evaluation_explanation',
+        'option',
+        'option_facts',
+      ]),
     );
     expect(await appKeys()).toEqual(expect.arrayContaining([LANGUAGE_PREFERENCE_KEY, DISCLAIMER_ACCEPTANCE_KEY]));
     expect(i18n.language).toBe('en');
@@ -60,6 +68,8 @@ describe('deleteAllData', () => {
 
     const db = getDatabase();
     expect(await nonEmptyTables(db)).toEqual([]);
+    // Escenario 7 de `llm-explanations`: la caché de explicaciones existe y está vacía.
+    expect(await db.getFirst('SELECT COUNT(*) AS n FROM evaluation_explanation')).toEqual({ n: 0 });
     expect(await db.getFirst('PRAGMA user_version')).toEqual({ user_version: LATEST_VERSION });
     expect(jest.mocked(deleteExpoSqliteDatabase)).toHaveBeenCalledWith('antifragile.db');
     expect(scheduler.scheduled()).toEqual([]);

@@ -37,6 +37,8 @@ const V1_TRIGGERS = [
 // v2 (`facts-manual-form`): Hechos por Opción y su sellado.
 const V2_TABLES = [...V1_TABLES, 'option_facts'].sort();
 const V2_TRIGGERS = [...V1_TRIGGERS, 'option_facts_sealed_delete', 'option_facts_sealed_update'].sort();
+// v3 (`llm-explanations`): caché de explicaciones LLM por Dilema.
+const V3_TABLES = [...V2_TABLES, 'evaluation_explanation'].sort();
 const LATEST = MIGRATIONS.length;
 
 let db: SqlDatabase;
@@ -61,9 +63,8 @@ describe('runMigrations', () => {
     expect(await schemaObjects(db, 'trigger')).toEqual(V1_TRIGGERS);
   });
 
-  it('migra una base vacía a la última versión (v2) con option_facts, facts_confirmed_at y los triggers de sellado', async () => {
-    expect(LATEST).toBe(2);
-    await expect(runMigrations(db)).resolves.toEqual({ from: 0, to: 2 });
+  it('migra una base vacía a v2 con option_facts, facts_confirmed_at y los triggers de sellado', async () => {
+    await expect(runMigrations(db, MIGRATIONS.slice(0, 2))).resolves.toEqual({ from: 0, to: 2 });
 
     expect(await userVersion(db)).toBe(2);
     expect(await schemaObjects(db, 'table')).toEqual(V2_TABLES);
@@ -80,7 +81,7 @@ describe('runMigrations', () => {
       "INSERT INTO option (dilemma_id, position, description, is_status_quo, hidden, created_at) VALUES (1, 0, 'sq', 1, 0, 1)",
     );
 
-    await expect(runMigrations(db)).resolves.toEqual({ from: 1, to: 2 });
+    await expect(runMigrations(db, MIGRATIONS.slice(0, 2))).resolves.toEqual({ from: 1, to: 2 });
 
     expect(await db.getAll('SELECT id, text, facts_confirmed_at FROM dilemma')).toEqual([
       { id: 1, text: 'd', facts_confirmed_at: null },
@@ -116,10 +117,10 @@ describe('runMigrations', () => {
     await runMigrations(db);
     await db.run("INSERT INTO dilemma (text, language, status, created_at, updated_at) VALUES ('d', 'es', 'draft', 1, 1)");
 
-    await expect(runMigrations(db)).resolves.toEqual({ from: 2, to: 2 });
+    await expect(runMigrations(db)).resolves.toEqual({ from: LATEST, to: LATEST });
 
     expect(await db.getAll('SELECT text FROM dilemma')).toEqual([{ text: 'd' }]);
-    expect(await schemaObjects(db, 'table')).toEqual(V2_TABLES);
+    expect(await schemaObjects(db, 'table')).toEqual(V3_TABLES);
   });
 
   it('lanza DatabaseVersionError con una base de una versión futura sin tocarla', async () => {
@@ -140,17 +141,77 @@ describe('runMigrations', () => {
     await expect(runMigrations(db, broken)).rejects.toThrow();
 
     expect(await userVersion(db)).toBe(LATEST);
-    expect(await schemaObjects(db, 'table')).toEqual(V2_TABLES);
+    expect(await schemaObjects(db, 'table')).toEqual(V3_TABLES);
   });
 
-  it('aplica una v3 válida sobre v2 en su propia transacción', async () => {
+  it('aplica una versión siguiente válida sobre la última en su propia transacción', async () => {
     await runMigrations(db);
-    const next: Migration[] = [...MIGRATIONS, { version: 3, sql: 'CREATE TABLE v3_table (id INTEGER PRIMARY KEY);' }];
+    const next: Migration[] = [
+      ...MIGRATIONS,
+      { version: LATEST + 1, sql: 'CREATE TABLE next_table (id INTEGER PRIMARY KEY);' },
+    ];
 
-    await expect(runMigrations(db, next)).resolves.toEqual({ from: 2, to: 3 });
+    await expect(runMigrations(db, next)).resolves.toEqual({ from: LATEST, to: LATEST + 1 });
+
+    expect(await userVersion(db)).toBe(LATEST + 1);
+    expect(await schemaObjects(db, 'table')).toContain('next_table');
+  });
+
+  it('migra una base vacía a la última versión (v3) con evaluation_explanation', async () => {
+    expect(LATEST).toBe(3);
+    await expect(runMigrations(db)).resolves.toEqual({ from: 0, to: 3 });
 
     expect(await userVersion(db)).toBe(3);
-    expect(await schemaObjects(db, 'table')).toContain('v3_table');
+    expect(await schemaObjects(db, 'table')).toEqual(V3_TABLES);
+    expect(await schemaObjects(db, 'index')).toEqual(V1_INDEXES);
+    expect(await schemaObjects(db, 'trigger')).toEqual(V2_TRIGGERS);
+    const columns = await db.getAll<{ name: string }>('SELECT name FROM pragma_table_info(?)', ['evaluation_explanation']);
+    expect(columns.map((c) => c.name)).toEqual([
+      'dilemma_id',
+      'facts_confirmed_at',
+      'language',
+      'engine_version',
+      'state',
+      'explanations_json',
+      'updated_at',
+    ]);
+  });
+
+  it('migra v2 -> v3 sobre una base v2 con datos sin tocarlos', async () => {
+    await runMigrations(db, MIGRATIONS.slice(0, 2));
+    await db.run("INSERT INTO dilemma (text, language, status, created_at, updated_at) VALUES ('d', 'es', 'draft', 1, 1)");
+
+    await expect(runMigrations(db)).resolves.toEqual({ from: 2, to: 3 });
+
+    expect(await db.getAll('SELECT id, text FROM dilemma')).toEqual([{ id: 1, text: 'd' }]);
+    expect(await db.getFirst('SELECT COUNT(*) AS n FROM evaluation_explanation')).toEqual({ n: 0 });
+  });
+
+  it('v3: evaluation_explanation valida state, language y explanations_json, y borra en cascada con su Dilema', async () => {
+    await runMigrations(db);
+    await db.run("INSERT INTO dilemma (text, language, status, created_at, updated_at) VALUES ('d', 'es', 'evaluated', 1, 1)");
+    const insert = (language: string, state: string, json: string | null) =>
+      db.run(
+        `INSERT INTO evaluation_explanation (dilemma_id, facts_confirmed_at, language, engine_version, state, explanations_json, updated_at)
+         VALUES (1, 5, ?, '0.6.0', ?, ?, 1)`,
+        [language, state, json],
+      );
+    await expect(insert('fr', 'requested', null)).rejects.toThrow();
+    await expect(insert('es', 'done', null)).rejects.toThrow();
+    // explanations_json solo (y siempre) en 'ready'.
+    await expect(insert('es', 'ready', null)).rejects.toThrow();
+    await expect(insert('es', 'requested', '{}')).rejects.toThrow();
+    await expect(insert('es', 'failed', '{}')).rejects.toThrow();
+    // Sin Dilema no hay fila (clave foránea).
+    await expect(
+      db.run(
+        `INSERT INTO evaluation_explanation (dilemma_id, facts_confirmed_at, language, engine_version, state, explanations_json, updated_at)
+         VALUES (99, 5, 'es', '0.6.0', 'requested', NULL, 1)`,
+      ),
+    ).rejects.toThrow();
+    await insert('es', 'ready', '{}');
+    await db.run('DELETE FROM dilemma WHERE id = 1');
+    expect(await db.getFirst('SELECT COUNT(*) AS n FROM evaluation_explanation')).toEqual({ n: 0 });
   });
 
   it.each([

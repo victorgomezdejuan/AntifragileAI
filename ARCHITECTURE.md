@@ -1,6 +1,6 @@
 # Arquitectura
 
-Estado: bootstrap + tema oscuro + i18n ES/EN + persistencia SQLite local (esquema v2) + onboarding con aviso + Motor Heurístico (reglas 1–6) + captura de Borradores en Intake + formulario de Hechos Extraídos + Evaluación del Dilema + descarte y borrado de Dilemas + borrado de todos los datos desde Ajustes (offline) + contrato y cliente de extracción LLM con su proxy (handler sin desplegar). Expo SDK 58, React Native 0.88, Expo Router, TypeScript estricto.
+Estado: bootstrap + tema oscuro + i18n ES/EN + persistencia SQLite local (esquema v3) + onboarding con aviso + Motor Heurístico (reglas 1–6) + captura de Borradores en Intake + formulario de Hechos Extraídos + Evaluación del Dilema + descarte y borrado de Dilemas + borrado de todos los datos desde Ajustes (offline) + contrato y cliente de extracción LLM con su proxy (handler sin desplegar) + explicaciones de Avisos y Señales redactadas por el LLM con fallback a plantilla (puerta sin cablear hasta `llm-facts-prefill`). Expo SDK 58, React Native 0.88, Expo Router, TypeScript estricto.
 
 Este documento recoge capas, fronteras y reglas que aplican a toda feature. El detalle de cada ruta y módulo (funciones, ficheros, decisiones locales) está en `docs/architecture/modules.md`: léelo solo para el módulo que vayas a tocar. Las reglas MUST/MUST NOT están en `CONSTRAINTS.md`.
 
@@ -13,9 +13,10 @@ app/ (rutas Expo Router, finas)
               └─> src/db  (SqlDatabase, repositorios, migraciones)
 src/engine  (Motor Heurístico: TypeScript puro, no importa nada de fuera de src/engine)
 src/theme, src/i18n, src/components, src/lib/clock  (transversales)
-src/llm  (cliente HTTPS del proxy + mapeo al formulario de Hechos)
-  └─> src/llm/extraction  (contrato y validador: TS puro, solo importa constantes de src/engine/facts)
-proxy/  (servidor del proxy LLM: importa solo src/llm/extraction; la app no lo importa)
+src/llm  (clientes HTTPS del proxy, puerta de explicaciones + mapeo al formulario de Hechos)
+  ├─> src/llm/extraction  (contrato y validador: TS puro, solo importa constantes de src/engine/facts)
+  └─> src/llm/explanation  (contrato y validador de explicaciones: TS puro, solo importa de sí mismo)
+proxy/  (servidor del proxy LLM: importa solo src/llm/extraction y src/llm/explanation; la app no lo importa)
 ```
 
 - `app/` — **solo rutas**: cada archivo es una pantalla o layout. Pantallas finas que componen piezas de `src/`, sin lógica de dominio, sin tests ni utilidades (Expo Router las convertiría en rutas).
@@ -26,8 +27,8 @@ proxy/  (servidor del proxy LLM: importa solo src/llm/extraction; la app no lo i
 - `src/` — código importable con el alias `@/`.
   - `src/engine/` — **Motor Heurístico**: determinista, versionado (`ENGINE_VERSION`), una regla por fichero, salida en códigos (sin prosa ni números). Desconocido = `null` y la duda resuelve hacia lo conservador. Pureza vigilada por `src/engine/__tests__/purity.test.ts`.
   - `src/db/` — **persistencia local**: `antifragile.db` es el único almacén de entidades de dominio. Todo el SQL pasa por la interfaz `SqlDatabase`; `expo-sqlite` solo se importa en el adaptador de dispositivo y los tests usan `node:sqlite`. Migraciones versionadas por `PRAGMA user_version`; triggers y CHECK hacen inmutables el Razonamiento Sellado y el Resultado Real.
-  - `src/intake/` — captura de Dilemas como Borradores, formulario de Hechos Extraídos por Opción, Evaluación y descarte y borrado de Dilemas (`drafts.ts`, `facts.ts`, `evaluation.ts`, `discard.ts`: servicios sin React; componentes del editor, las listas —Borradores, Evaluados y Descartados—, el formulario y la pantalla de Evaluación). Confirmar los Hechos ejecuta el Motor (`evaluate`, R1–R6) y pasa el Dilema a `evaluated` en una transacción; la Evaluación **no se persiste**: `loadEvaluation` la recalcula con el `ENGINE_VERSION` actual cada vez (la copia sellada la hará el compromiso de la Decisión). Ruta `evaluacion/[id]`.
-  - `src/llm/` — **extracción LLM en la app**: contrato y validador compartidos con el proxy (`extraction/`), cliente `requestExtraction` (única salida de contenido del dispositivo, solo `https://`) y `toOptionFactsAnswers` (`null` del LLM = sin responder, nunca "No lo sé"). Fronteras vigiladas por `src/llm/__tests__/llm-boundaries.test.ts`.
+  - `src/intake/` — captura de Dilemas como Borradores, formulario de Hechos Extraídos por Opción, Evaluación y descarte y borrado de Dilemas (`drafts.ts`, `facts.ts`, `evaluation.ts`, `discard.ts`: servicios sin React; componentes del editor, las listas —Borradores, Evaluados y Descartados—, el formulario y la pantalla de Evaluación). Confirmar los Hechos ejecuta el Motor (`evaluate`, R1–R6) y pasa el Dilema a `evaluated` en una transacción; la Evaluación **no se persiste**: `loadEvaluation` la recalcula con el `ENGINE_VERSION` actual cada vez (la copia sellada la hará el compromiso de la Decisión). Ruta `evaluacion/[id]`. `explanations.ts` (`llm-explanations`) pide al LLM, como mucho una vez por confirmación de Hechos, el texto del cuerpo de cada Aviso cóncavo y Señal (huecos cerrados derivados de la vista); la pantalla lo usa en lugar de la plantilla solo si es válido y del idioma activo, y si no, plantilla.
+  - `src/llm/` — **LLM en la app**: contratos y validadores compartidos con el proxy (`extraction/`, `explanation/`), clientes `requestExtraction` y `requestExplanations` (únicas salidas de contenido del dispositivo, solo `https://`), puerta de explicaciones `getExplainEvaluation`/`setExplainEvaluation` (por defecto `not_configured` sin red hasta cablear URL, token y `platformFetch` de `llm-facts-prefill`) y `toOptionFactsAnswers` (`null` del LLM = sin responder, nunca "No lo sé"). Fronteras vigiladas por `src/llm/__tests__/llm-boundaries.test.ts`.
   - `src/onboarding/` — aceptación del aviso versionada (`DISCLAIMER_VERSION`).
   - `src/privacy/` — borrado de todos los datos locales (`deleteAllData`: base, notificaciones, claves `antifragile.*` y estado en memoria; error `DeleteAllDataError` solo con el paso) y su pantalla de confirmación.
   - `src/notifications/` — puerta única a las notificaciones locales (`NotificationScheduler`, registro `getNotificationScheduler`/`setNotificationScheduler`; hoy adaptador sin efecto, sin `expo-notifications`).
@@ -37,7 +38,7 @@ proxy/  (servidor del proxy LLM: importa solo src/llm/extraction; la app no lo i
   - `src/navigation/` — orden y títulos de pestañas, opciones de header.
   - `src/lib/clock.ts` — reloj inyectable.
   - Tests en `src/__tests__/` (flujos con `renderRouter`) y `src/**/__tests__/` (unidad).
-- `proxy/` — **servidor del proxy LLM** (no lo importa la app): handler independiente de plataforma (`ProxyRequest` -> `ProxyResponse`) con `fetch`, reloj y entorno inyectados; tool use forzado, validación estricta, rate limiting en memoria y logs sin contenido (`ProxyLogEvent`). La API key solo vive en su entorno. Adaptador y despliegue pendientes (`proxy/README.md`).
+- `proxy/` — **servidor del proxy LLM** (no lo importa la app): handlers independientes de plataforma (`ProxyRequest` -> `ProxyResponse`: extracción en `handler.ts`, explicaciones en `explanationHandler.ts`) con `fetch`, reloj y entorno inyectados; tool use forzado, validación estricta, rate limiting en memoria y logs sin contenido (`ProxyLogEvent`). La API key solo vive en su entorno. Adaptador y despliegue pendientes (`proxy/README.md`).
 - `scripts/` — utilidades de Node para el harness (no forman parte de la app ni las importa `src/`). Hoy: `check-feature-list.mjs` (integridad, lo ejecuta `init.sh`) y `features.mjs` (consultas de solo lectura: resumen, `ready`, `next`, `show <id>`, `list`).
 
 Patrón para una feature nueva con datos: servicio sin React en `src/<feature>/` (recibe `db` y `Clock`, valida, usa `withTransaction`, lanza errores con código y sin contenido) + componentes en `src/<feature>/components/` + ruta fina en `app/`. Referencia: `src/intake/`.
@@ -55,7 +56,7 @@ Patrón para una feature nueva con datos: servicio sin React en `src/<feature>/`
 
 ## Datos locales (inventario)
 
-- SQLite: `antifragile.db` (entidades de dominio; desde v2 también los Hechos Extraídos por Opción, `option_facts`, y `dilemma.facts_confirmed_at`).
+- SQLite: `antifragile.db` (entidades de dominio; desde v2 también los Hechos Extraídos por Opción, `option_facts`, y `dilemma.facts_confirmed_at`; desde v3 la caché de explicaciones LLM `evaluation_explanation`, una fila por Dilema y confirmación de Hechos con el texto validado: es texto derivado, no la Evaluación, y la borra `wipeDatabase` con el fichero).
 - AsyncStorage: `antifragile.languagePreference` (idioma) y `antifragile.disclaimerAcceptance` (aceptación del aviso).
 - Notificaciones locales: ninguna programada todavía; toda feature que las programe lo hace por `src/notifications` (`NotificationScheduler`).
 - Borrado (`delete-all-data`, `src/privacy/deleteAllData.ts`): borra el **fichero** `antifragile.db` (y su WAL) con `wipeDatabase()` y lo recrea vacío y migrado, cancela todas las notificaciones con `NotificationScheduler.cancelAll()` y borra **todas** las claves de AsyncStorage con prefijo `antifragile.`; después la app vuelve al onboarding en el idioma del sistema. Todo almacén local nuevo debe quedar cubierto por `deleteAllData` (ver `CONSTRAINTS.md`).

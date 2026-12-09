@@ -8,9 +8,11 @@ import {
   EXTRACTED_FACT_VALUES,
   EXTRACTED_RUIN_DOMAINS,
 } from '../../src/llm/extraction/contract';
+import { parseExplanationRequest, parseExplanationResult } from '../../src/llm/explanation/validate';
 import { parseExtractionResult } from '../../src/llm/extraction/validate';
 import { readToolUse } from '../anthropic';
-import { fixtureJson, fixtureText, fixtureToolInput } from '../testing/fakes';
+import { EXPLANATION_TOOL_NAME } from '../explanationToolSchema';
+import { explanationRequestJson, fixtureJson, fixtureText, fixtureToolInput } from '../testing/fakes';
 import { EXTRACTION_INPUT_SCHEMA, EXTRACTION_TOOL, EXTRACTION_TOOL_NAME } from '../toolSchema';
 
 const VALID_FIXTURES = ['valid-es.json', 'valid-en.json', 'valid-crisis-es.json'];
@@ -23,11 +25,31 @@ const INVALID_FIXTURES = [
   'invalid-text-201.json',
   'invalid-max-tokens.json',
 ];
+// llm-explanations: respuestas grabadas de record_explanations.
+const EXPLANATION_VALID_FIXTURES = ['explanation-valid-es.json', 'explanation-valid-en.json'];
+const EXPLANATION_INVALID_FIXTURES = [
+  'explanation-invalid-unknown-id.json',
+  'explanation-invalid-digit.json',
+  'explanation-invalid-extra-key.json',
+  'explanation-invalid-item-extra-key.json',
+  'explanation-invalid-duplicate.json',
+  'explanation-invalid-max-tokens.json',
+  'explanation-invalid-no-tool-use.json',
+  'explanation-invalid-wrong-tool.json',
+];
 
 describe('fixtures grabadas', () => {
   it('cada fixture del directorio está cubierta por un test', () => {
     const files = fs.readdirSync(path.join(__dirname, 'fixtures')).sort();
-    expect(files).toEqual([...VALID_FIXTURES, ...INVALID_FIXTURES, 'invalid-json.txt'].sort());
+    expect(files).toEqual(
+      [
+        ...VALID_FIXTURES,
+        ...INVALID_FIXTURES,
+        'invalid-json.txt',
+        ...EXPLANATION_VALID_FIXTURES,
+        ...EXPLANATION_INVALID_FIXTURES,
+      ].sort(),
+    );
   });
 
   it.each(VALID_FIXTURES)('%s tiene la forma de la Messages API y su input valida', (name) => {
@@ -56,6 +78,26 @@ describe('fixtures grabadas', () => {
 
   it('invalid-json.txt no es JSON', () => {
     expect(() => JSON.parse(fixtureText('invalid-json.txt'))).toThrow();
+  });
+
+  const explanationRequest = (() => {
+    const parsed = parseExplanationRequest(explanationRequestJson());
+    if (!parsed.ok) throw new Error(parsed.code);
+    return parsed.value;
+  })();
+
+  it.each(EXPLANATION_VALID_FIXTURES)('%s tiene la forma de la Messages API y su input valida', (name) => {
+    const response = fixtureJson(name);
+    expect(response.type).toBe('message');
+    expect(response.stop_reason).toBe('tool_use');
+    const toolUse = readToolUse(response, EXPLANATION_TOOL_NAME);
+    expect(toolUse).not.toBeNull();
+    expect(parseExplanationResult(toolUse?.input, explanationRequest).ok).toBe(true);
+  });
+
+  it.each(EXPLANATION_INVALID_FIXTURES)('%s no produce un resultado válido', (name) => {
+    const toolUse = readToolUse(fixtureJson(name), EXPLANATION_TOOL_NAME);
+    expect(toolUse === null || !parseExplanationResult(toolUse.input, explanationRequest).ok).toBe(true);
   });
 });
 

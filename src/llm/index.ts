@@ -6,3 +6,8 @@ export * from './extraction/contract';
 export * from './extraction/validate';
 export * from './client';
 export * from './mapping';
+// Explicaciones redactadas por el LLM (`llm-explanations`). El proxy importa solo `./explanation/*`.
+export * from './explanation/contract';
+export * from './explanation/validate';
+export * from './explanationClient';
+export * from './explanationGateway';
