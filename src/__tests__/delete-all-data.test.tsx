@@ -143,7 +143,7 @@ describe('borrar todos los datos', () => {
     await expectNothingDeleted();
   });
 
-  it('escenario 4: si falla el borrado de la base, muestra el error, no toca nada más y el Borrador sigue en Intake', async () => {
+  it('escenario 4: si falla el borrado de la base, muestra el error, no toca nada más y el Dilema sigue en Intake', async () => {
     await seedEverything();
     jest.mocked(deleteExpoSqliteDatabase).mockRejectedValueOnce(new Error(`disk error ${SEEDED_SECRET}`));
     await openConfirmation();
@@ -159,9 +159,10 @@ describe('borrar todos los datos', () => {
     expect(screen.getByRole('button', { name: 'Delete everything' })).toBeTruthy();
     await expectNothingDeleted();
 
-    // La base reabierta sigue usable: el Borrador aparece en Intake.
+    // La base reabierta sigue usable: el Dilema sembrado aparece en Intake. `seedUserData` confirma sus
+    // Hechos y, desde `evaluation-screen`, confirmar evalúa: aparece en Evaluados, no en Borradores.
     await act(async () => router.navigate('/'));
-    expect(await screen.findByRole('button', { name: `Open draft: ${SEEDED_SECRET}` })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: `Open Evaluation: ${SEEDED_SECRET}` })).toBeTruthy();
   });
 
   it.each([

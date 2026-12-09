@@ -22,6 +22,7 @@ import {
   FACT_FIELDS,
   listDiscarded,
   listDrafts,
+  listEvaluated,
   loadFactsForm,
   type AnswersByOptionId,
   type OptionFactsAnswers,
@@ -92,9 +93,11 @@ async function confirmAllUnknown(id: number) {
 }
 
 describe('máquina de estados del Dilema: descarte', () => {
-  it('Borrador -> Descartado: updated_at del Clock; texto, Opciones, Hechos y facts_confirmed_at intactos', async () => {
+  it('Evaluado (tras confirmar Hechos) -> Descartado: updated_at del Clock; texto, Opciones, Hechos y facts_confirmed_at intactos', async () => {
     const id = await seedDraft();
+    // Confirmar Hechos evalúa el Dilema (`evaluation-screen`): ya no es Borrador sino Evaluado.
     await confirmAllUnknown(id);
+    expect((await listEvaluated(db)).map((item) => item.id)).toEqual([id]);
     const before = await snapshot();
     clock.advanceBy(60_000);
 
@@ -107,9 +110,17 @@ describe('máquina de estados del Dilema: descarte', () => {
     expect(after.options).toEqual(before.options);
     expect(after.facts).toEqual(before.facts);
     expect(after.facts.length).toBeGreaterThan(0);
-    // Sale de la lista de Borradores y aparece en Descartados.
-    expect(await listDrafts(db)).toEqual([]);
+    // Sale de la lista de Evaluados y aparece en Descartados.
+    expect(await listEvaluated(db)).toEqual([]);
     expect(await listDiscarded(db)).toEqual([{ id, text: '¿Acepto la oferta de Lisboa?', updatedAt: NOW + 60_000 }]);
+  });
+
+  it('Borrador (sin Hechos) -> Descartado: sale de Borradores', async () => {
+    const id = await seedDraft();
+    expect((await listDrafts(db)).map((item) => item.id)).toEqual([id]);
+    await discardDilemma(db, clock, id);
+    expect((await createDilemmaRepository(db, clock).getById(id))?.status).toBe('discarded');
+    expect(await listDrafts(db)).toEqual([]);
   });
 
   it('Evaluado -> Descartado', async () => {
@@ -166,7 +177,8 @@ describe('máquina de estados del Dilema: borrado', () => {
     expect(await rowsOf(id)).toEqual({ dilemma: 0, option: 0, facts: 0 });
     expect({ other: await rowsOf(other), committed: await rowsOf(committed.id) }).toEqual(othersBefore);
     expect(await listDiscarded(db)).toEqual([]);
-    expect((await listDrafts(db)).map((d) => d.id)).toEqual([other]);
+    // Confirmar los Hechos evalúa el Dilema (`evaluation-screen`): el otro sigue en Evaluados.
+    expect((await listEvaluated(db)).map((d) => d.id)).toEqual([other]);
   });
 
   it.each(['draft', 'evaluated', 'committed'] as const)(

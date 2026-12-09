@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet, Text } from 'react-native';
 import { Card, PrimaryButton } from '@/components/ui';
 import { DiscardedList } from '@/intake/components/DiscardedList';
 import { DraftList } from '@/intake/components/DraftList';
+import { EvaluatedList } from '@/intake/components/EvaluatedList';
 import { TAB_TITLE_KEYS } from '@/navigation/tabs';
 import { colors, spacing, typography } from '@/theme';
 
@@ -25,6 +26,7 @@ export default function IntakeScreen() {
         />
       </Card>
       <DraftList />
+      <EvaluatedList />
       <DiscardedList />
     </ScrollView>
   );

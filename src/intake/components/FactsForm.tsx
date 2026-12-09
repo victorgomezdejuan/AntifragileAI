@@ -52,8 +52,9 @@ const toAnswers = (form: LoadedFactsForm): Answers =>
   Object.fromEntries(form.options.map(({ option, answers }) => [option.id, answers]));
 
 /**
- * Formulario de Hechos Extraídos de un Borrador: una tarjeta por Opción (statu quo al final) con las
- * preguntas que lee el Motor y un único botón "Confirmar Hechos". Funciona sin conexión.
+ * Formulario de Hechos Extraídos de un Dilema `draft` o `evaluated`: una tarjeta por Opción (statu
+ * quo al final) con las preguntas que lee el Motor y un único botón "Confirmar Hechos", que evalúa
+ * el Dilema y abre su Evaluación. Funciona sin conexión.
  */
 export function FactsForm({ dilemmaId }: Props) {
   const { t } = useTranslation();
@@ -150,7 +151,10 @@ export function FactsForm({ dilemmaId }: Props) {
       await confirmFacts(getDatabase(), systemClock, dilemmaId, answers);
       setLeaving(true);
       disablePrevention();
-      goBack();
+      // Confirmar evalúa el Dilema (D1): el editor de Borrador ya no aplica, así que la pila queda
+      // Intake -> Evaluación (D8), también al entrar desde "Corregir Hechos".
+      router.dismissTo('/');
+      router.push({ pathname: '/evaluacion/[id]', params: { id: String(dilemmaId) } });
     } catch (caught) {
       setSaving(false);
       if (caught instanceof DraftNotEditableError) {

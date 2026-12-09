@@ -217,6 +217,102 @@ export const es = {
       confirm_failed: 'No se pudieron confirmar los Hechos. Inténtalo de nuevo.',
     },
   },
+  // Pantalla de Evaluación (`evaluation-screen`). Textos de plantilla para los códigos del Motor
+  // Heurístico; sin porcentajes ni probabilidades. `{{option}}` es la descripción de la Opción.
+  evaluation: {
+    title: 'Evaluación',
+    intro: 'El Motor Heurístico ha aplicado reglas fijas a los Hechos que confirmaste. No es una predicción ni una recomendación: la decisión es tuya.',
+    classLabel: 'Tipo de decisión',
+    classNote: 'La clase la calcula el Motor con tus Hechos. Para cambiarla, corrige los Hechos.',
+    class: {
+      ventana: {
+        chip: 'VENTANA',
+        firm: 'Es una Ventana: al menos una Opción no se puede deshacer, puede llevarte a la Ruina o deshacerla costaría mucho. Merece deliberación y, antes de comprometerte, un Pre-mortem y un Plan de Contención.',
+        doubt: 'Se trata como Ventana porque faltan hechos: no has declarado si alguna Opción se puede deshacer, cuánto costaría deshacerla o si hay riesgo de Ruina. Si los declaras, la clase puede cambiar.',
+      },
+      canica: {
+        chip: 'CANICA',
+        firm: 'Es una Canica: todas las Opciones se pueden deshacer a un coste asumible y ninguna tiene riesgo de Ruina. Decide sin darle demasiadas vueltas y aprende del resultado.',
+      },
+    },
+    profileLabel: 'Perfil de Asimetría',
+    profile: {
+      convex: 'CONVEXO',
+      linear: 'LINEAL',
+      concave: 'CÓNCAVO',
+    },
+    byDoubtChip: 'POR DUDA',
+    warningsLabel: 'Avisos',
+    warnings: {
+      concave: {
+        firm: '«{{option}}» tiene un perfil cóncavo: la pérdida máxima no está acotada o hay riesgo de Ruina. Lo que puedes perder pesa más que lo que puedes ganar.',
+        doubt: 'No has declarado si la pérdida máxima de «{{option}}» está acotada o si hay riesgo de Ruina; mientras no lo hagas, se trata como cóncava.',
+      },
+    },
+    signalsLabel: 'Señales Heurísticas',
+    signals: {
+      barbell: {
+        title: 'BARBELL',
+        firm: 'Es un término medio: la pérdida está acotada pero no es pequeña y la ganancia es limitada. Valora partirla en un núcleo muy seguro y una apuesta pequeña con ganancia abierta (~90/10).',
+        doubt: 'Podría ser un término medio. Declara si la pérdida máxima está acotada, cuánto pesa y si la ganancia está abierta para saber si conviene un núcleo muy seguro y una apuesta pequeña (~90/10).',
+      },
+      via_negativa: {
+        title: 'VIA NEGATIVA',
+        firm: 'Esta Opción añade complejidad y hay una vía por sustracción. ¿Qué puedes quitar primero?',
+        doubt: 'No has declarado si esta Opción añade complejidad o si hay algo que quitar en su lugar. ¿Qué puedes quitar primero?',
+      },
+      lindy: {
+        title: 'LINDY',
+        firm: 'Depende de algo nuevo sin historial y existe una práctica longeva equivalente. Lo que ha sobrevivido mucho tiempo suele seguir sobreviviendo: compáralo antes de apostar por lo nuevo.',
+        doubt: 'No has declarado si depende de algo nuevo sin historial o si hay una práctica longeva equivalente. Compruébalo antes de apostar por lo nuevo.',
+      },
+      skin_in_the_game: {
+        title: 'SKIN IN THE GAME',
+        firm: 'Las consecuencias recaen sobre otros que no las asumen como tú, o te basas en el consejo de alguien que no pierde nada si sale mal. Pesa ese desequilibrio antes de decidir.',
+        doubt: 'No has declarado si las consecuencias recaen sobre otros ni si te basas en el consejo de alguien que no arriesga nada. Revísalo antes de decidir.',
+      },
+    },
+    reasons: {
+      reversibility: {
+        irreversible: 'No se puede deshacer.',
+        ruin_risk: 'Hay riesgo de Ruina.',
+        reversal_cost_high: 'Deshacerla costaría mucho.',
+        reversibility_unknown: 'No has declarado si se puede deshacer.',
+        ruin_risk_unknown: 'No has declarado si hay riesgo de Ruina.',
+        reversal_cost_unknown: 'No has declarado cuánto costaría deshacerla.',
+        reversible: 'Se puede deshacer.',
+        partially_reversible: 'Se puede deshacer en parte.',
+        reversal_cost_low: 'Deshacerla costaría poco.',
+        reversal_cost_medium: 'Deshacerla tendría un coste asumible.',
+        no_ruin_risk: 'Sin riesgo de Ruina.',
+      },
+      asymmetry: {
+        ruin_risk: 'Hay riesgo de Ruina.',
+        l_max_unbounded: 'La pérdida máxima no está acotada.',
+        ruin_risk_unknown: 'No has declarado si hay riesgo de Ruina.',
+        l_max_unknown: 'No has declarado si la pérdida máxima está acotada.',
+        no_ruin_risk: 'Sin riesgo de Ruina.',
+        l_max_bounded: 'La pérdida máxima está acotada.',
+        upside_open: 'La ganancia posible está abierta.',
+        upside_bounded: 'La ganancia posible está limitada.',
+        upside_unknown: 'No has declarado si la ganancia posible está abierta o limitada.',
+      },
+    },
+    correctFacts: 'Corregir Hechos',
+    correctFactsHint: 'Abre los Hechos de este Dilema; al confirmarlos se vuelve a evaluar',
+    // Acción, título, botones y error se reutilizan de `intake.discard`; solo el cuerpo cambia.
+    discardBody:
+      'Dejará de estar entre tus Evaluados y no podrás volver a corregir sus Hechos. Después podrás borrarlo desde Intake.',
+    unavailable: {
+      title: 'Esta Evaluación no está disponible',
+      back: 'Volver',
+    },
+    list: {
+      label: 'Evaluados',
+      chip: 'EVALUADO',
+      open: 'Abrir Evaluación: {{preview}}',
+    },
+  },
   settings: {
     open: 'Ajustes',
     title: 'Ajustes',

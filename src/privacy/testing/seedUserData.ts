@@ -21,7 +21,7 @@ const fullAnswers = (): OptionFactsAnswers => ({
 });
 
 /**
- * Un Borrador con Hechos confirmados y un Dilema `committed` con Decisión, Supuesto y Revisión a
+ * Un Dilema con Hechos confirmados (queda `evaluated` desde `evaluation-screen`) y un Dilema `committed` con Decisión, Supuesto y Revisión a
  * Ciegas (filas en las tablas selladas: el borrado no puede hacerse fila a fila).
  */
 export async function seedUserData(db: SqlDatabase): Promise<void> {

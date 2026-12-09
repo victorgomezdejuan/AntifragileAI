@@ -38,6 +38,21 @@ export {
 } from './facts';
 export { deleteDiscardedDilemma, discardDilemma, listDiscarded, type DiscardedSummary } from './discard';
 export {
+  ASYMMETRY_REASON_KEYS,
+  buildEvaluationView,
+  listEvaluated,
+  loadEvaluation,
+  REVERSIBILITY_REASON_KEYS,
+  SIGNAL_CODES,
+  type EvaluatedSummary,
+  type EvaluationOptionView,
+  type EvaluationSignalView,
+  type EvaluationView,
+  type EvaluationWarningView,
+  type LoadedEvaluation,
+  type SignalCode,
+} from './evaluation';
+export {
   DilemmaNotDeletableError,
   DilemmaNotDiscardableError,
   DraftNotEditableError,

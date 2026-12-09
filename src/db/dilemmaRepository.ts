@@ -78,13 +78,15 @@ export function createDilemmaRepository(db: SqlDatabase, clock: Clock) {
       return changes > 0;
     },
     /**
-     * Marca los Hechos de un Borrador como confirmados (`facts_confirmed_at` y `updated_at` del
-     * Clock). Solo en `draft` (cláusula `WHERE`): devuelve `false` si no existe o no es `draft`.
+     * Confirma los Hechos y pasa el Dilema a `evaluated` (`facts_confirmed_at` y `updated_at` del
+     * Clock) en un único `UPDATE`. Solo desde `draft` o `evaluated` (cláusula `WHERE`): devuelve
+     * `false` si no existe o está `committed`/`discarded`. Se usa dentro de la transacción de
+     * `confirmFacts`, antes de escribir `option_facts`.
      */
-    async markFactsConfirmed(id: number): Promise<boolean> {
+    async markEvaluated(id: number): Promise<boolean> {
       const now = clock.now().getTime();
       const { changes } = await db.run(
-        "UPDATE dilemma SET facts_confirmed_at = ?, updated_at = ? WHERE id = ? AND status = 'draft'",
+        "UPDATE dilemma SET status = 'evaluated', facts_confirmed_at = ?, updated_at = ? WHERE id = ? AND status IN ('draft', 'evaluated')",
         [now, now, id],
       );
       return changes > 0;
