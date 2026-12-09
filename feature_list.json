@@ -265,7 +265,8 @@
     "evidence": [
       "2026-12-08 validator (independiente): ACCEPT. ./init.sh exit 0 (35 suites / 725 tests); negativas N1 (6), N2 (1), N4 (2), N7 (1) re-ejecutadas y revertidas con árbol idéntico; capturas ES/EN revisadas; Motor puro, sin %, i18n ES/EN, contenido solo en el dispositivo.",
       "2026-12-09 implementer (reparación tras merge de dilemma-discard, validator REVISE F1/F4): EvaluationScreen ofrece \"Descartar Dilema\" (GhostButton + Alert, discardDilemma + dismissTo('/')); 3 tests renderRouter en dilemma-discard.test.tsx; ./init.sh exit 0 (37 suites / 760 tests); negativa sin discardDilemma -> 3 fallan, revertida. Detalle en evidence_file.",
-      "Revalidación independiente tras integrar dilemma-discard (validator, 2026-12-09): ACCEPT. ./init.sh exit 0, 37 suites/760 tests; F1–F4 resueltos (Descartar desde /evaluacion/[id]); negativas (sin confirmación, error no descartable) re-ejecutadas y revertidas."
+      "Revalidación independiente tras integrar dilemma-discard (validator, 2026-12-09): ACCEPT. ./init.sh exit 0, 37 suites/760 tests; F1–F4 resueltos (Descartar desde /evaluacion/[id]); negativas (sin confirmación, error no descartable) re-ejecutadas y revertidas.",
+      "Revalidación independiente tras integrar delete-all-data (validator, 2026-12-09): ACCEPT. ./init.sh exit 0, 50 suites/955 tests; negativa del gate de rutas (evaluacion/[id], borrar-datos fuera de Stack.Protected) re-ejecutada y revertida."
     ],
     "evidence_file": "docs/evidence/evaluation-screen/evidence.md",
     "notes": "Sin porcentajes de confianza del sistema. El usuario no cambia la clase directamente: corrige los Hechos."

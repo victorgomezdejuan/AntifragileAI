@@ -13,7 +13,7 @@ Estado verificado, pendientes abiertos y registro breve de las últimas sesiones
 - Bloqueo actual: ninguno. Remoto `origin` en GitHub y `gh` autenticado; `github-flow` disponible en `main`.
 - Esquema de `antifragile.db`: v2 (`option_facts`, `dilemma.facts_confirmed_at`).
 - Confirmar los Hechos evalúa el Dilema (`draft`/`evaluated` -> `evaluated`); la Evaluación se recalcula al mostrarla (no se persiste).
-- Última verificación de producto: 2026-12-09 — `./init.sh` exit 0: typecheck, lint y 37 suites / 760 tests en verde (`evaluation-screen` tras integrar `dilemma-discard`: "Descartar Dilema" en la Evaluación). Último recorrido en emulador Android ES/EN y modo avión: 2026-12-08 (antes de esta reparación).
+- Última verificación de producto: 2026-12-09 — `./init.sh` exit 0: typecheck, lint y 50 suites / 955 tests en verde (`evaluation-screen` tras integrar `dilemma-discard`, `llm-proxy-extraction` y `delete-all-data`). Último recorrido en emulador Android ES/EN y modo avión: 2026-12-08 (antes de las integraciones).
 
 ## Pendientes y riesgos abiertos
 
@@ -149,4 +149,5 @@ Sesiones archivadas (texto literal en `docs/progress/sessions-001-013.md`, `docs
 - Riesgos sin resolver: ruido de Señales por duda (Skin in the Game casi universal) pendiente de validar con usuarios; recalcular con el `ENGINE_VERSION` actual puede cambiar la Evaluación de un `evaluated` tras actualizar la app (aún no sellada); el chip `HECHOS CONFIRMADOS` del editor/lista de Borradores solo aparece ya en datos heredados (D9).
 - Validación: validator independiente ACCEPT (2026-12-08): `./init.sh` exit 0 (35 suites / 725 tests), negativas N1/N2/N4/N7 re-ejecutadas, capturas ES/EN revisadas. Evidencia en `docs/evidence/evaluation-screen/evidence.md`.
 - Reparación tras el merge de `main` (2026-12-09, validator REVISE F1/F4): confirmar Hechos deja el Dilema `evaluated` y el único "Descartar Dilema" estaba en el editor de Borradores; `EvaluationScreen` ofrece ahora "Descartar Dilema" (`GhostButton`, `Alert` Cancelar/Descartar con cuerpo propio `evaluation.discardBody` ES/EN, `discardDilemma` + `router.dismissTo('/')`, "no disponible" si ya no es descartable). 3 tests `renderRouter` nuevos en `dilemma-discard.test.tsx`; `discard.test.ts` renombra el caso Evaluado -> Descartado y añade Borrador -> Descartado. `./init.sh` exit 0 (37 suites / 760 tests); negativa (quitar `discardDilemma`) -> 3 fallan, revertida con fichero idéntico. Sin recorrido en emulador.
+- Integración de `delete-all-data` (2026-12-09, merge de `main`): `app/_layout.tsx` declara `evaluacion/[id]` y `borrar-datos` dentro de `Stack.Protected`; el escenario 4 de `delete-all-data.test.tsx` busca la fila de Evaluados (el Dilema sembrado tiene Hechos confirmados y queda `evaluated`). `./init.sh` exit 0 (50 suites / 955 tests); validator independiente ACCEPT con negativa del gate de rutas re-ejecutada y revertida.
 - Siguiente paso: `dilemma-discard`.
