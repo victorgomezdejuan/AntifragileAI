@@ -1,6 +1,6 @@
 // Único archivo que importa `expo-sqlite` (ver CONSTRAINTS.md). En Jest se sustituye por el
 // adaptador `node:sqlite` desde `jest.setup.ts`.
-import { openDatabaseAsync } from 'expo-sqlite';
+import { deleteDatabaseAsync, openDatabaseAsync } from 'expo-sqlite';
 
 import { configureConnection, DATABASE_NAME } from './connection';
 import type { SqlDatabase, SqlValue } from './types';
@@ -20,4 +20,12 @@ export async function openExpoSqliteDatabase(name: string = DATABASE_NAME): Prom
   };
   await configureConnection(db, { wal: true });
   return db;
+}
+
+/**
+ * Borra el fichero de la base y sus ficheros auxiliares (`-wal`, `-shm`, `-journal` en Android).
+ * Exige la conexión cerrada (`delete-all-data`, `wipeDatabase`).
+ */
+export function deleteExpoSqliteDatabase(name: string = DATABASE_NAME): Promise<void> {
+  return deleteDatabaseAsync(name);
 }

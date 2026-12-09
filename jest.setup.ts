@@ -17,4 +17,5 @@ jest.mock('@/db/expoSqliteDatabase', () => ({
   openExpoSqliteDatabase: jest.fn(() =>
     jest.requireActual('@/db/testing/nodeSqliteDatabase').createNodeSqliteDatabase(':memory:'),
   ),
+  deleteExpoSqliteDatabase: jest.fn(async () => undefined),
 }));

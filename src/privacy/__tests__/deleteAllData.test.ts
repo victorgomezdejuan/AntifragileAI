@@ -1,0 +1,123 @@
+// delete-all-data: servicio `deleteAllData` (base en memoria con migraciones reales, AsyncStorage
+// en memoria y planificador de notificaciones falso).
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+import { getDatabase, initDatabase, MIGRATIONS, resetDatabaseForTests } from '@/db';
+import { deleteExpoSqliteDatabase } from '@/db/expoSqliteDatabase';
+import { i18n, restoreLanguagePreference } from '@/i18n';
+import { LANGUAGE_PREFERENCE_KEY } from '@/i18n/preferenceStorage';
+import { noopNotificationScheduler, setNotificationScheduler } from '@/notifications';
+import { createFakeNotificationScheduler, type FakeNotificationScheduler } from '@/notifications/testing/fakeNotificationScheduler';
+import { DISCLAIMER_ACCEPTANCE_KEY, restoreDisclaimerAcceptance, saveDisclaimerAcceptance } from '@/onboarding';
+
+import { APP_STORAGE_PREFIX, deleteAllData, DeleteAllDataError } from '..';
+import { nonEmptyTables, SEEDED_SECRET, seedUserData } from '../testing/seedUserData';
+
+const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
+const THIRD_PARTY_KEY = 'third.party';
+
+let scheduler: FakeNotificationScheduler;
+const spies: jest.SpyInstance[] = [];
+
+beforeEach(async () => {
+  resetDatabaseForTests();
+  await AsyncStorage.clear();
+  spies.push(jest.spyOn(console, 'info').mockImplementation(() => undefined));
+  spies.push(jest.spyOn(console, 'warn').mockImplementation(() => undefined));
+
+  await seedUserData(await initDatabase());
+  await saveDisclaimerAcceptance(0);
+  await AsyncStorage.setItem(LANGUAGE_PREFERENCE_KEY, 'en');
+  await AsyncStorage.setItem(THIRD_PARTY_KEY, 'keep');
+  await restoreLanguagePreference();
+  await restoreDisclaimerAcceptance();
+
+  scheduler = createFakeNotificationScheduler();
+  scheduler.schedule('checkin-14');
+  scheduler.schedule('review-30');
+  setNotificationScheduler(scheduler);
+});
+
+afterEach(async () => {
+  spies.splice(0).forEach((instance) => instance.mockRestore());
+  setNotificationScheduler(noopNotificationScheduler);
+  await getDatabase().close();
+  resetDatabaseForTests();
+  await i18n.changeLanguage('es');
+});
+
+const appKeys = async () => (await AsyncStorage.getAllKeys()).filter((key) => key.startsWith(APP_STORAGE_PREFIX));
+
+describe('deleteAllData', () => {
+  it('escenario 1: base vacía y migrada, sin notificaciones ni claves antifragile.*, idioma del sistema y aviso sin aceptar', async () => {
+    expect(await nonEmptyTables(getDatabase())).toEqual(
+      expect.arrayContaining(['assumption', 'blind_review', 'decision', 'dilemma', 'option', 'option_facts']),
+    );
+    expect(await appKeys()).toEqual(expect.arrayContaining([LANGUAGE_PREFERENCE_KEY, DISCLAIMER_ACCEPTANCE_KEY]));
+    expect(i18n.language).toBe('en');
+
+    await deleteAllData();
+
+    const db = getDatabase();
+    expect(await nonEmptyTables(db)).toEqual([]);
+    expect(await db.getFirst('PRAGMA user_version')).toEqual({ user_version: LATEST_VERSION });
+    expect(jest.mocked(deleteExpoSqliteDatabase)).toHaveBeenCalledWith('antifragile.db');
+    expect(scheduler.scheduled()).toEqual([]);
+    expect(await appKeys()).toEqual([]);
+    expect(await AsyncStorage.getItem(THIRD_PARTY_KEY)).toBe('keep');
+    // Idioma del sistema (es-ES en Jest) y aviso sin aceptar en memoria y en el almacenamiento.
+    expect(i18n.language).toBe('es');
+    expect(await restoreLanguagePreference()).toBe('system');
+    expect(await restoreDisclaimerAcceptance()).toBe(false);
+  });
+
+  it('reintentar sobre datos ya borrados es idempotente', async () => {
+    await deleteAllData();
+    await expect(deleteAllData()).resolves.toBeUndefined();
+    expect(await nonEmptyTables(getDatabase())).toEqual([]);
+  });
+
+  it('escenario 4: si falla la base, no cambia nada más y la base sigue usable con sus datos', async () => {
+    jest.mocked(deleteExpoSqliteDatabase).mockRejectedValueOnce(new Error(`disk error ${SEEDED_SECRET}`));
+
+    const error = await deleteAllData().catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(DeleteAllDataError);
+    expect(error).toMatchObject({ code: 'delete_failed', step: 'database' });
+    expect(scheduler.scheduled()).toEqual(['checkin-14', 'review-30']);
+    expect(await appKeys()).toEqual(expect.arrayContaining([LANGUAGE_PREFERENCE_KEY, DISCLAIMER_ACCEPTANCE_KEY]));
+    expect(await restoreDisclaimerAcceptance()).toBe(true);
+    // En memoria (Jest) reabrir da otra base; lo que importa es que hay conexión usable.
+    await expect(getDatabase().getFirst('SELECT 1 AS ok')).resolves.toEqual({ ok: 1 });
+  });
+
+  it.each([
+    ['notifications', () => jest.spyOn(scheduler, 'cancelAll').mockRejectedValueOnce(new Error('boom'))],
+    ['storage', () => jest.spyOn(AsyncStorage, 'multiRemove').mockRejectedValueOnce(new Error('boom'))],
+  ] as const)('escenario 5: si falla %s, la aceptación sigue y reintentar completa el borrado', async (step, breakStep) => {
+    spies.push(breakStep());
+
+    await expect(deleteAllData()).rejects.toMatchObject({ code: 'delete_failed', step });
+    expect(await restoreDisclaimerAcceptance()).toBe(true);
+    expect(await AsyncStorage.getItem(DISCLAIMER_ACCEPTANCE_KEY)).not.toBeNull();
+
+    await deleteAllData();
+    expect(await nonEmptyTables(getDatabase())).toEqual([]);
+    expect(scheduler.scheduled()).toEqual([]);
+    expect(await appKeys()).toEqual([]);
+    expect(await restoreDisclaimerAcceptance()).toBe(false);
+  });
+
+  it('privacidad: el error y el log no contienen contenido del usuario ni el error original', async () => {
+    jest.mocked(deleteExpoSqliteDatabase).mockRejectedValueOnce(new Error(`disk error ${SEEDED_SECRET}`));
+    const warn = spies[1];
+
+    const error = (await deleteAllData().catch((e: unknown) => e)) as DeleteAllDataError;
+
+    const serialized = `${error.message} ${String(error)} ${JSON.stringify(error)} ${error.stack ?? ''}`;
+    expect(serialized).not.toContain('CONTENIDO-PRIVADO');
+    expect(serialized).not.toContain('disk error');
+    expect(error.message).toBe('delete_failed: database');
+    expect(JSON.stringify(warn.mock.calls)).not.toContain('CONTENIDO-PRIVADO');
+  });
+});

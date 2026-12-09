@@ -16,6 +16,11 @@ export default function AjustesScreen() {
         onPress={() => router.push('/aviso')}
         testID="settings-disclaimer-link"
       />
+      <SettingsLinkRow
+        label={t('settings.deleteDataLink')}
+        onPress={() => router.push('/borrar-datos')}
+        testID="settings-delete-data-link"
+      />
     </View>
   );
 }

@@ -1,5 +1,6 @@
 import { DatabaseNotReadyError } from './errors';
-import { openExpoSqliteDatabase } from './expoSqliteDatabase';
+import { DATABASE_NAME } from './connection';
+import { deleteExpoSqliteDatabase, openExpoSqliteDatabase } from './expoSqliteDatabase';
 import { runMigrations } from './migrations';
 import type { SqlDatabase } from './types';
 
@@ -52,6 +53,32 @@ export function getDatabase(): SqlDatabase {
     throw new DatabaseNotReadyError();
   }
   return database;
+}
+
+/**
+ * Borra `antifragile.db` entera (`delete-all-data`, D1) y devuelve una base nueva, vacía y migrada.
+ * Se borra el fichero, no las filas: `DELETE` chocaría con los triggers de sellado y dejaría restos
+ * en páginas libres y en el WAL. Orden: checkpoint (best effort), olvidar la conexión memoizada
+ * (nadie usa la cerrada), cerrar, borrar el fichero y volver a `initDatabase()`. Si cerrar o borrar
+ * falla, intenta reabrir para que la app siga funcionando y relanza el error original.
+ */
+export async function wipeDatabase(): Promise<SqlDatabase> {
+  const current = initPromise ? await initPromise.catch(() => null) : database;
+  try {
+    if (current) {
+      await current.exec('PRAGMA wal_checkpoint(TRUNCATE);').catch(() => undefined);
+      database = null;
+      initPromise = null;
+      await current.close();
+    }
+    await deleteExpoSqliteDatabase(DATABASE_NAME);
+  } catch (error) {
+    database = null;
+    initPromise = null;
+    await initDatabase().catch(() => undefined);
+    throw error;
+  }
+  return initDatabase();
 }
 
 /** Solo tests: olvida la conexión memoizada (no la cierra). */
