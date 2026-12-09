@@ -9,15 +9,22 @@ export interface ProxyConfig {
   /** `undefined` si falta: el handler responde `config_error` sin llamar al upstream. */
   readonly apiKey: string | undefined;
   readonly model: string;
+  /**
+   * Modelo de redacción de explicaciones (`llm-explanations`, D9): `ANTHROPIC_EXPLANATION_MODEL` si
+   * está, si no el mismo que la extracción.
+   */
+  readonly explanationModel: string;
 }
 
 export type ProxyEnv = Readonly<Record<string, string | undefined>>;
 
 export function readProxyConfig(env: ProxyEnv): ProxyConfig {
   const apiKey = env.ANTHROPIC_API_KEY?.trim();
-  const model = env.ANTHROPIC_MODEL?.trim();
+  const model = env.ANTHROPIC_MODEL?.trim() || DEFAULT_ANTHROPIC_MODEL;
+  const explanationModel = env.ANTHROPIC_EXPLANATION_MODEL?.trim() || model;
   return {
     apiKey: apiKey ? apiKey : undefined,
-    model: model ? model : DEFAULT_ANTHROPIC_MODEL,
+    model,
+    explanationModel,
   };
 }

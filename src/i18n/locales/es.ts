@@ -261,6 +261,9 @@ export const es = {
       concave: 'CÓNCAVO',
     },
     byDoubtChip: 'POR DUDA',
+    explanations: {
+      llmNote: 'Explicaciones redactadas por IA a partir de las conclusiones del Motor Heurístico; las conclusiones no cambian.',
+    },
     warningsLabel: 'Avisos',
     warnings: {
       concave: {

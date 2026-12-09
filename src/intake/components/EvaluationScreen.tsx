@@ -19,6 +19,7 @@ import {
   type EvaluationOptionView,
   type LoadedEvaluation,
 } from '../evaluation';
+import { loadExplanations, signalItemId, warningItemId, type ExplanationTexts } from '../explanations';
 
 type Props = {
   /** `null` = id inválido (no disponible). */
@@ -34,10 +35,15 @@ const PROFILE_TONE: Record<AsymmetryProfile, ChipTone> = { convex: 'convex', lin
  * tarjeta por Opción con su clase, su Perfil de Asimetría y sus Señales Heurísticas (D4). Todo el
  * texto es plantilla i18n a partir de los códigos del Motor; sin cifras. La clase no se edita: se
  * corrigen los Hechos. Se recalcula al recibir el foco (p. ej. al volver de "Corregir Hechos").
+ *
+ * `llm-explanations`: el cuerpo de cada Aviso cóncavo y de cada Señal puede sustituirse por el
+ * texto validado del LLM (`loadExplanations`, sin bloquear la render: mientras tanto, plantillas).
+ * Chips, clase, perfil y motivos siguen siendo plantilla. Con texto del LLM se muestra una nota.
  * Una Canica ofrece "Comprometer Decisión" (`/compromiso/[id]`); una Ventana, solo una nota.
  */
 export function EvaluationScreen({ dilemmaId }: Props) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const language = i18n.resolvedLanguage === 'es' ? 'es' : 'en';
   const router = useRouter();
   const [status, setStatus] = useState<'loading' | 'ready' | 'unavailable'>(
     dilemmaId === null ? 'unavailable' : 'loading',
@@ -45,6 +51,7 @@ export function EvaluationScreen({ dilemmaId }: Props) {
   const [loaded, setLoaded] = useState<LoadedEvaluation | null>(null);
   const [discarding, setDiscarding] = useState(false);
   const [discardFailed, setDiscardFailed] = useState(false);
+  const [explained, setExplained] = useState<{ language: string; texts: ExplanationTexts } | null>(null);
 
   useFocusEffect(
     useCallback(() => {
@@ -55,6 +62,11 @@ export function EvaluationScreen({ dilemmaId }: Props) {
           if (!active) return;
           setLoaded(result);
           setStatus(result ? 'ready' : 'unavailable');
+          if (!result) return;
+          // Nunca lanza: ante cualquier fallo, mapa vacío (plantillas).
+          void loadExplanations(getDatabase(), systemClock, result, language).then((texts) => {
+            if (active) setExplained({ language, texts });
+          });
         },
         () => {
           // Sin registrar el error: no debe acabar contenido del usuario en los logs.
@@ -64,7 +76,7 @@ export function EvaluationScreen({ dilemmaId }: Props) {
       return () => {
         active = false;
       };
-    }, [dilemmaId]),
+    }, [dilemmaId, language]),
   );
 
   const goBack = () => {
@@ -116,6 +128,9 @@ export function EvaluationScreen({ dilemmaId }: Props) {
   const description = (optionId: number) => options.find((o) => o.id === optionId)?.description ?? '';
   const isStatusQuo = (optionId: number) => options.find((o) => o.id === optionId)?.isStatusQuo ?? false;
   const doubtChip = (testID?: string) => <Chip label={t('evaluation.byDoubtChip')} tone="neutral" testID={testID} />;
+  // Texto del LLM (contenido, no pasa por i18n) solo si es del idioma activo; si no, plantilla.
+  const texts = explained && explained.language === language ? explained.texts : null;
+  const explanation = (id: string | null): string | undefined => (id === null ? undefined : texts?.get(id));
 
   const classText =
     view.dilemmaClass === 'canica'
@@ -174,9 +189,10 @@ export function EvaluationScreen({ dilemmaId }: Props) {
                 {signal.byDoubt ? doubtChip() : null}
               </View>
               <Text style={styles.body}>
-                {signal.byDoubt
-                  ? t(`evaluation.signals.${signal.code}.doubt`)
-                  : t(`evaluation.signals.${signal.code}.firm`)}
+                {explanation(signalItemId(view, option.optionId, signal.code)) ??
+                  (signal.byDoubt
+                    ? t(`evaluation.signals.${signal.code}.doubt`)
+                    : t(`evaluation.signals.${signal.code}.firm`))}
               </Text>
             </View>
           ))}
@@ -193,6 +209,11 @@ export function EvaluationScreen({ dilemmaId }: Props) {
           {dilemma.text}
         </Text>
         <Text style={styles.note}>{t('evaluation.intro')}</Text>
+        {texts && texts.size > 0 ? (
+          <Text style={styles.note} testID="evaluation-llm-note">
+            {t('evaluation.explanations.llmNote')}
+          </Text>
+        ) : null}
 
         <Card style={styles.card} testID="evaluation-class">
           <Text style={styles.label}>{t('evaluation.classLabel')}</Text>
@@ -224,9 +245,10 @@ export function EvaluationScreen({ dilemmaId }: Props) {
                   {warning.byDoubt ? doubtChip() : null}
                 </View>
                 <Text style={styles.body}>
-                  {warning.byDoubt
-                    ? t('evaluation.warnings.concave.doubt', { option: description(warning.optionId) })
-                    : t('evaluation.warnings.concave.firm', { option: description(warning.optionId) })}
+                  {explanation(warningItemId(view, warning.optionId)) ??
+                    (warning.byDoubt
+                      ? t('evaluation.warnings.concave.doubt', { option: description(warning.optionId) })
+                      : t('evaluation.warnings.concave.firm', { option: description(warning.optionId) }))}
                 </Text>
               </View>
             ))}

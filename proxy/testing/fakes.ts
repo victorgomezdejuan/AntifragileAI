@@ -63,3 +63,32 @@ export function proxyRequest(overrides: Partial<ProxyRequest> & { json?: unknown
     ...rest,
   };
 }
+
+/** Petición de explicación de ejemplo (`llm-explanations`): Aviso y Señal en o1, Señal por duda en o2. */
+export function explanationRequestJson(language: 'es' | 'en' = 'es') {
+  return {
+    language,
+    text: language === 'es' ? DILEMMA_TEXT_ES : DILEMMA_TEXT_EN,
+    options: [
+      {
+        key: 'o1',
+        description: language === 'es' ? 'Abrir la cafetería' : 'Move to Lisbon',
+        isStatusQuo: false,
+        class: 'ventana',
+        profile: 'concave',
+      },
+      {
+        key: 'o2',
+        description: language === 'es' ? 'Seguir como ahora' : 'Stay as we are',
+        isStatusQuo: true,
+        class: 'canica',
+        profile: 'linear',
+      },
+    ],
+    items: [
+      { id: 'warning:o1', kind: 'warning', option: 'o1', code: 'concave_profile', byDoubt: false },
+      { id: 'signal:o1:via_negativa', kind: 'signal', option: 'o1', code: 'via_negativa', byDoubt: false },
+      { id: 'signal:o2:lindy', kind: 'signal', option: 'o2', code: 'lindy', byDoubt: true },
+    ],
+  };
+}

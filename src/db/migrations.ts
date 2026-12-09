@@ -231,10 +231,30 @@ BEGIN
 END;
 `;
 
+/**
+ * Esquema v3 (`llm-explanations`): caché de las explicaciones redactadas por el LLM, una fila por
+ * Dilema y por confirmación de Hechos (`facts_confirmed_at`). Es texto derivado, no la Evaluación
+ * (que se recalcula siempre). La fila se escribe en `requested` **antes** de llamar al LLM: como
+ * mucho una llamada por confirmación. `explanations_json` solo existe en `ready`.
+ */
+const V3 = `
+CREATE TABLE evaluation_explanation (
+  dilemma_id INTEGER PRIMARY KEY REFERENCES dilemma (id) ON DELETE CASCADE,
+  facts_confirmed_at INTEGER NOT NULL,
+  language TEXT NOT NULL CHECK (language IN ('es', 'en')),
+  engine_version TEXT NOT NULL,
+  state TEXT NOT NULL CHECK (state IN ('requested', 'ready', 'failed')),
+  explanations_json TEXT,
+  updated_at INTEGER NOT NULL,
+  CHECK ((state = 'ready') = (explanations_json IS NOT NULL))
+);
+`;
+
 /** Migraciones publicadas: nunca se editan; un cambio de esquema es una versión nueva. */
 export const MIGRATIONS: readonly Migration[] = [
   { version: 1, sql: V1 },
   { version: 2, sql: V2 },
+  { version: 3, sql: V3 },
 ];
 
 function assertContiguous(migrations: readonly Migration[]): void {

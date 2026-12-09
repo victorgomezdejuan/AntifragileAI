@@ -14,14 +14,14 @@ App móvil iOS + Android. Sin web, sin backoffice. Bilingüe ES/EN desde el MVP.
 - **i18n**: textos externalizados (p. ej. i18next) con catálogos ES/EN; prompts del LLM por idioma.
 - **Motor Heurístico**: paquete TypeScript puro, sin dependencias de UI ni red, versionado (`version del motor` se guarda en cada Evaluación).
 - **Backend proxy**: función serverless stateless que guarda la API key del LLM y reenvía peticiones. No persiste ni registra contenido de Dilemas.
-- **LLM**: Claude vía Anthropic API con salida estructurada para Hechos Extraídos. Extracción decidida en `llm-proxy-extraction`: tool use forzado (herramienta única `record_extraction`, esquema estricto sin campos numéricos), `claude-sonnet-5-5` por defecto (configurable con `ANTHROPIC_MODEL`), sin SDK (`fetch` inyectado). Modelo de redacción pendiente (ver riesgos).
+- **LLM**: Claude vía Anthropic API con salida estructurada para Hechos Extraídos. Extracción decidida en `llm-proxy-extraction`: tool use forzado (herramienta única `record_extraction`, esquema estricto sin campos numéricos), `claude-sonnet-5-5` por defecto (configurable con `ANTHROPIC_MODEL`), sin SDK (`fetch` inyectado). Redacción decidida en `llm-explanations` (D9): mismo modelo que la extracción (`ANTHROPIC_MODEL`), con override opcional `ANTHROPIC_EXPLANATION_MODEL`; tool use forzado `record_explanations` con los `id` pedidos como `enum` y validación compartida que descarta cualquier cifra.
 
 ## Flujo LLM + reglas
 
 1. App → proxy → LLM: texto del Dilema + idioma → Hechos Extraídos + Opciones + Supuestos candidatos + flag de señal de crisis (JSON validado contra esquema).
 2. Usuario confirma/corrige en formulario estructurado.
 3. Motor Heurístico (local, determinista) → Evaluación.
-4. App → proxy → LLM: Evaluación + Hechos → explicaciones redactadas (opcional; si falla, se muestran textos de plantilla).
+4. App → proxy → LLM: texto, Opciones con su clase y perfil (conclusiones del Motor) y huecos cerrados (Avisos y Señales) → un texto por hueco (opcional; como mucho una llamada por confirmación de Hechos, cacheada en `evaluation_explanation`; si falla, no hay proxy o el idioma no coincide, se muestran las plantillas). Implementado en `llm-explanations`; la puerta de la app se cablea a la URL y el token de `llm-facts-prefill`.
 
 El LLM nunca decide clasificación ni avisos. Sin conexión, el paso 1 se sustituye por el formulario vacío y el 4 por plantillas.
 

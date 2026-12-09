@@ -15,7 +15,8 @@ export type ProxyErrorCode =
   | 'upstream_timeout';
 
 export interface ProxyLogEvent {
-  readonly event: 'extraction';
+  /** `extraction` (`handler.ts`) o `explanation` (`explanationHandler.ts`). */
+  readonly event: 'extraction' | 'explanation';
   readonly status: number;
   readonly errorCode?: ProxyErrorCode;
   readonly latencyMs: number;

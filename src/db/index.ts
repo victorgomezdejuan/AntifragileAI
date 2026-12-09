@@ -16,6 +16,13 @@ export { createOptionFactsRepository } from './optionFactsRepository';
 export { createDecisionRepository } from './decisionRepository';
 export { createAssumptionRepository } from './assumptionRepository';
 export { createBlindReviewRepository } from './blindReviewRepository';
+export {
+  createExplanationRepository,
+  type EvaluationExplanationRecord,
+  type ExplanationLanguageCode,
+  type ExplanationRepository,
+  type ExplanationState,
+} from './explanationRepository';
 
 let database: SqlDatabase | null = null;
 let initPromise: Promise<SqlDatabase> | null = null;

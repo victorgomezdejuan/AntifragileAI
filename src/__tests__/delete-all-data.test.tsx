@@ -23,7 +23,7 @@ import { nonEmptyTables, SEEDED_SECRET, seedUserData } from '@/privacy/testing/s
 
 type Locales = ReturnType<typeof getLocales>;
 const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
-const SEEDED_TABLES = ['assumption', 'blind_review', 'decision', 'dilemma', 'option', 'option_facts'];
+const SEEDED_TABLES = ['assumption', 'blind_review', 'decision', 'dilemma', 'evaluation_explanation', 'option', 'option_facts'];
 
 let tmpDir: string;
 let file: string;

@@ -260,6 +260,9 @@ export const en: Catalog = {
       concave: 'CONCAVE',
     },
     byDoubtChip: 'BY DOUBT',
+    explanations: {
+      llmNote: "Explanations written by AI from the Heuristic Engine's conclusions; the conclusions do not change.",
+    },
     warningsLabel: 'Warnings',
     warnings: {
       concave: {

@@ -3,13 +3,15 @@
 // - la app (`app/`, `src/`) no contiene la API key, el host de Anthropic ni `x-api-key`, ni importa
 //   `proxy/`; `fetch(` solo puede aparecer en `src/llm/client.ts` (única salida de contenido);
 // - el proxy (`proxy/`) solo usa `console` en `logger.ts`, no lee el reloj (`Date.now`/`new Date()`)
-//   y solo importa de `proxy/` o del contrato `src/llm/extraction/`.
+//   y solo importa de `proxy/` o de los contratos `src/llm/extraction/` y `src/llm/explanation/`;
+// - el contrato de explicaciones (`src/llm/explanation/`, `llm-explanations`) solo importa de sí mismo.
 import fs from 'fs';
 import path from 'path';
 
 const ROOT = path.resolve(__dirname, '../../..');
 const PROXY_DIR = path.join(ROOT, 'proxy');
 const CONTRACT_DIR = path.join(ROOT, 'src', 'llm', 'extraction');
+const EXPLANATION_CONTRACT_DIR = path.join(ROOT, 'src', 'llm', 'explanation');
 const CLIENT_FILE = path.join(ROOT, 'src', 'llm', 'client.ts');
 const PROXY_LOGGER = path.join(PROXY_DIR, 'logger.ts');
 // Dobles de prueba del proxy (solo Jest): pueden leer fixtures con `fs`.
@@ -95,6 +97,22 @@ describe('fronteras de la app con el LLM', () => {
     );
     expect(violations).toEqual([]);
   });
+
+  it('el contrato de explicaciones solo importa de sí mismo', () => {
+    const files = sourceFiles(EXPLANATION_CONTRACT_DIR);
+    expect(files.length).toBeGreaterThan(0);
+    const violations = files.flatMap((file) =>
+      [...fs.readFileSync(file, 'utf8').matchAll(IMPORT_SPECIFIER)]
+        .map((match) => match[1])
+        .filter((specifier) => {
+          if (!specifier.startsWith('.')) return true;
+          const resolved = path.resolve(path.dirname(file), specifier);
+          return !(resolved === EXPLANATION_CONTRACT_DIR || resolved.startsWith(EXPLANATION_CONTRACT_DIR + path.sep));
+        })
+        .map((specifier) => `${rel(file)}: ${specifier}`),
+    );
+    expect(violations).toEqual([]);
+  });
 });
 
 describe('fronteras del proxy', () => {
@@ -103,6 +121,7 @@ describe('fronteras del proxy', () => {
   it('hay ficheros que vigilar, incluido el logger', () => {
     expect(proxyFiles).toContain(PROXY_LOGGER);
     expect(proxyFiles).toContain(path.join(PROXY_DIR, 'handler.ts'));
+    expect(proxyFiles).toContain(path.join(PROXY_DIR, 'explanationHandler.ts'));
   });
 
   it('console solo en logger.ts; sin Date.now ni new Date()', () => {
@@ -118,14 +137,14 @@ describe('fronteras del proxy', () => {
     expect(violations).toEqual([]);
   });
 
-  it('solo importa de proxy/ y del contrato src/llm/extraction/ (sin persistencia ni red propia)', () => {
+  it('solo importa de proxy/ y de los contratos src/llm/extraction/ y src/llm/explanation/ (sin persistencia ni red propia)', () => {
     const violations = proxyFiles.flatMap((file) =>
       [...fs.readFileSync(file, 'utf8').matchAll(IMPORT_SPECIFIER)]
         .map((match) => match[1])
         .filter((specifier) => {
           if (!specifier.startsWith('.')) return true;
           const resolved = path.resolve(path.dirname(file), specifier);
-          return ![PROXY_DIR, CONTRACT_DIR].some((dir) => resolved === dir || resolved.startsWith(dir + path.sep));
+          return ![PROXY_DIR, CONTRACT_DIR, EXPLANATION_CONTRACT_DIR].some((dir) => resolved === dir || resolved.startsWith(dir + path.sep));
         })
         .map((specifier) => `${rel(file)}: ${specifier}`),
     );
