@@ -322,6 +322,22 @@ export const es = {
     languageEs: 'Español',
     languageEn: 'English',
     disclaimerLink: 'Aviso y privacidad',
+    deleteDataLink: 'Borrar todos mis datos',
+  },
+  deleteData: {
+    title: 'Borrar todos mis datos',
+    intro: 'Se borrará todo lo que AntifragileAI guarda en este dispositivo:',
+    items: {
+      content: 'Tus Dilemas, Borradores, Hechos, Decisiones, Supuestos y Revisiones.',
+      preferences: 'Tu preferencia de idioma y la aceptación del aviso.',
+      reminders: 'Los recordatorios programados.',
+    },
+    irreversible: 'No se puede deshacer: no hay ninguna copia en un servidor. La app volverá a la pantalla de bienvenida.',
+    confirm: 'Borrar todo',
+    confirmHint: 'Borra todos tus datos de este dispositivo para siempre',
+    deleting: 'Borrando…',
+    cancel: 'Cancelar',
+    error: 'No se pudieron borrar todos los datos. Inténtalo de nuevo.',
   },
   onboarding: {
     title: 'Antes de empezar',
