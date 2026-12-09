@@ -1,0 +1,47 @@
+/**
+ * Errores del compromiso de Decisiones. Llevan solo códigos e ids numéricos: el mensaje nunca
+ * contiene el Criterio de Éxito, los Supuestos ni el texto del Dilema (contenido del usuario).
+ */
+export type CommitValidationCode =
+  | 'option_missing'
+  | 'option_not_in_dilemma'
+  | 'criterion_empty'
+  | 'criterion_too_long'
+  | 'confidence_missing'
+  | 'confidence_invalid'
+  | 'assumptions_count'
+  | 'assumption_empty'
+  | 'assumption_too_long'
+  | 'assumption_key_missing';
+
+export class CommitValidationError extends Error {
+  readonly code: CommitValidationCode;
+  /** Posición (0..n-1) del Supuesto afectado, si aplica. */
+  readonly index: number | null;
+
+  constructor(code: CommitValidationCode, index?: number) {
+    super(index === undefined ? `commit_invalid: ${code}` : `commit_invalid: ${code} (assumption ${index})`);
+    this.name = 'CommitValidationError';
+    this.code = code;
+    this.index = index ?? null;
+  }
+}
+
+/**
+ * El Dilema no se puede comprometer por esta vía: no existe, no está `evaluated` o sus Hechos
+ * cambiaron (`not_evaluated`), o la Evaluación recalculada no es Canica (`not_canica`).
+ */
+export type DecisionNotCommittableReason = 'not_evaluated' | 'not_canica';
+
+export class DecisionNotCommittableError extends Error {
+  readonly code = 'decision_not_committable';
+  readonly dilemmaId: number;
+  readonly reason: DecisionNotCommittableReason;
+
+  constructor(dilemmaId: number, reason: DecisionNotCommittableReason) {
+    super(`decision_not_committable: ${reason} (${dilemmaId})`);
+    this.name = 'DecisionNotCommittableError';
+    this.dilemmaId = dilemmaId;
+    this.reason = reason;
+  }
+}
