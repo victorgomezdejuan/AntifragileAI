@@ -14,7 +14,7 @@ App móvil iOS + Android. Sin web, sin backoffice. Bilingüe ES/EN desde el MVP.
 - **i18n**: textos externalizados (p. ej. i18next) con catálogos ES/EN; prompts del LLM por idioma.
 - **Motor Heurístico**: paquete TypeScript puro, sin dependencias de UI ni red, versionado (`version del motor` se guarda en cada Evaluación).
 - **Backend proxy**: función serverless stateless que guarda la API key del LLM y reenvía peticiones. No persiste ni registra contenido de Dilemas.
-- **LLM**: Claude vía Anthropic API con salida estructurada (tool use / JSON schema) para Hechos Extraídos. Modelo concreto a decidir en implementación (ver riesgos).
+- **LLM**: Claude vía Anthropic API con salida estructurada para Hechos Extraídos. Extracción decidida en `llm-proxy-extraction`: tool use forzado (herramienta única `record_extraction`, esquema estricto sin campos numéricos), `claude-sonnet-5-5` por defecto (configurable con `ANTHROPIC_MODEL`), sin SDK (`fetch` inyectado). Modelo de redacción pendiente (ver riesgos).
 
 ## Flujo LLM + reglas
 

@@ -1,0 +1,116 @@
+import { requestExtraction, type ClientFetch } from '@/llm';
+
+const ENDPOINT = 'https://proxy.example.test/extract';
+const TOKEN = 'install_token_ABCDEFGHIJKLMNOP_0123';
+const INPUT = { language: 'es', text: 'Un dilema ficticio para el cliente', options: ['Opción ficticia'] };
+
+const facts = {
+  reversibility: 'yes',
+  reversalCost: 'low',
+  ruinRisk: false,
+  lMaxBoundedness: null,
+  lMaxMagnitude: null,
+  upsideShape: null,
+  addsComplexity: false,
+  subtractiveAlternativeExists: null,
+  reliesOnUntestedNovelty: null,
+  longStandingAlternativeExists: null,
+  affectsOthers: null,
+  reliesOnAdviceWithoutSkin: null,
+  ruinDomains: [],
+  lMaxText: '',
+  upsideText: '',
+};
+const VALID_RESULT = {
+  options: [
+    { description: 'Opción ficticia', isStatusQuo: false, facts },
+    { description: 'Seguir como ahora', isStatusQuo: true, facts },
+  ],
+  candidateAssumptions: [],
+  crisisSignal: false,
+};
+
+type FetchMock = jest.Mock<ReturnType<ClientFetch>, Parameters<ClientFetch>>;
+
+function fetchReturning(status: number, body: string): FetchMock {
+  return jest.fn<ReturnType<ClientFetch>, Parameters<ClientFetch>>(async () => ({ status, text: async () => body }));
+}
+
+const options = (fetchFn: ClientFetch, extra: { endpoint?: string; timeoutMs?: number } = {}) => ({
+  endpoint: ENDPOINT,
+  installationToken: TOKEN,
+  fetchFn,
+  ...extra,
+});
+
+describe('requestExtraction (cliente del proxy)', () => {
+  it('rechaza endpoints que no son https:// sin llamar a fetch', async () => {
+    const fetchFn = fetchReturning(200, JSON.stringify({ result: VALID_RESULT }));
+    for (const endpoint of ['http://proxy.example.test/extract', 'proxy.example.test', 'HTTP://x', '']) {
+      await expect(requestExtraction(INPUT, options(fetchFn, { endpoint }))).resolves.toEqual({
+        ok: false,
+        code: 'insecure_endpoint',
+      });
+    }
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it('valida la entrada antes de enviar', async () => {
+    const fetchFn = fetchReturning(200, '{}');
+    await expect(requestExtraction({ language: 'fr', text: 'x' }, options(fetchFn))).resolves.toEqual({
+      ok: false,
+      code: 'invalid_input',
+    });
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
+  it('200 válido -> ok con el resultado validado; envía POST con token y JSON', async () => {
+    const fetchFn = fetchReturning(200, JSON.stringify({ result: VALID_RESULT }));
+    const outcome = await requestExtraction(INPUT, options(fetchFn));
+    expect(outcome).toEqual({ ok: true, result: VALID_RESULT });
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchFn.mock.calls[0];
+    expect(url).toBe(ENDPOINT);
+    expect(init.method).toBe('POST');
+    expect(init.headers.authorization).toBe(`Bearer ${TOKEN}`);
+    expect(JSON.parse(init.body)).toEqual(INPUT);
+  });
+
+  it.each([
+    ['200 fuera de esquema (confidence)', 200, JSON.stringify({ result: { ...VALID_RESULT, confidence: 0.8 } }), 'invalid_response'],
+    ['200 con clave extra en el sobre', 200, JSON.stringify({ result: VALID_RESULT, debug: 'x' }), 'invalid_response'],
+    ['200 sin JSON', 200, '<html>', 'invalid_response'],
+    ['429', 429, '{"error":"rate_limited"}', 'rate_limited'],
+    ['401', 401, '{"error":"unauthorized"}', 'unauthorized'],
+    ['400', 400, '{"error":"invalid_request"}', 'invalid_input'],
+    ['500', 500, '{"error":"config_error"}', 'server_error'],
+    ['502', 502, '{"error":"upstream_error"}', 'server_error'],
+    ['504', 504, '{"error":"upstream_timeout"}', 'server_error'],
+  ])('%s -> %s', async (_name, status, body, code) => {
+    await expect(requestExtraction(INPUT, options(fetchReturning(status, body)))).resolves.toEqual({ ok: false, code });
+  });
+
+  it('fetch rechaza -> network (no lanza)', async () => {
+    const fetchFn: ClientFetch = async () => {
+      throw new TypeError('Network request failed');
+    };
+    await expect(requestExtraction(INPUT, options(fetchFn))).resolves.toEqual({ ok: false, code: 'network' });
+  });
+
+  it('timeout -> timeout y aborta la petición (timers falsos)', async () => {
+    jest.useFakeTimers();
+    try {
+      let signal: AbortSignal | undefined;
+      const fetchFn: ClientFetch = (_url, init) => {
+        signal = init.signal;
+        return new Promise(() => undefined);
+      };
+      const pending = requestExtraction(INPUT, options(fetchFn, { timeoutMs: 5000 }));
+      await jest.advanceTimersByTimeAsync(5000);
+      await expect(pending).resolves.toEqual({ ok: false, code: 'timeout' });
+      expect(signal?.aborted).toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});
