@@ -124,6 +124,12 @@ export interface ExtractionRequest {
   readonly options?: readonly string[];
 }
 
+/**
+ * Token anónimo de instalación (cabecera `Authorization: Bearer`): lo genera la app
+ * (`src/llm/installationToken.ts`) y lo valida el proxy (`proxy/handler.ts`). Una sola fuente.
+ */
+export const INSTALLATION_TOKEN_PATTERN = /^[A-Za-z0-9_-]{22,128}$/;
+
 export type ExtractionRequestErrorCode =
   | 'not_object'
   | 'unknown_key'

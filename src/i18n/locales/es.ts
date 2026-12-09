@@ -219,6 +219,25 @@ export const es = {
   },
   // Pantalla de Evaluación (`evaluation-screen`). Textos de plantilla para los códigos del Motor
   // Heurístico; sin porcentajes ni probabilidades. `{{option}}` es la descripción de la Opción.
+  prefill: {
+    title: 'Análisis de tu texto',
+    body: 'La IA puede proponer respuestas a partir de tu texto. Tu texto se envía al servidor de análisis solo al pulsar el botón, y nada se evalúa hasta que confirmes.',
+    request: 'Pedir análisis',
+    running: 'Analizando…',
+    applied: 'Respuestas propuestas por la IA a partir de tu texto: revísalas antes de confirmar.',
+    partial: 'Alguna Opción no aparece en el análisis: respóndela tú.',
+    proposals: {
+      title: 'Opciones propuestas por la IA',
+      hint: 'Marca las que quieras añadir al borrador. Podrás editarlas después.',
+      add: 'Añadir al Borrador',
+    },
+    errors: {
+      offline: 'Sin conexión: no se pudo pedir el análisis. Responde tú o inténtalo de nuevo.',
+      rateLimited: 'Has pedido muchos análisis seguidos. Espera un rato o responde tú.',
+      generic: 'El análisis no está disponible ahora. Responde tú o inténtalo de nuevo.',
+      noOptions: 'El análisis no propuso Opciones nuevas. Añádelas tú en el borrador.',
+    },
+  },
   evaluation: {
     title: 'Evaluación',
     intro: 'El Motor Heurístico ha aplicado reglas fijas a los Hechos que confirmaste. No es una predicción ni una recomendación: la decisión es tuya.',

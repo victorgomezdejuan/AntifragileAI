@@ -8,7 +8,7 @@
  * upstream nunca se reenvía ni se registra. Cada petición emite exactamente un `ProxyLogEvent`.
  * No persiste nada (sin disco ni caché de contenido).
  */
-import { EXTRACTION_LIMITS, type ExtractionResult } from '../src/llm/extraction/contract';
+import { EXTRACTION_LIMITS, INSTALLATION_TOKEN_PATTERN, type ExtractionResult } from '../src/llm/extraction/contract';
 import { parseExtractionRequest, parseExtractionResult } from '../src/llm/extraction/validate';
 
 import { ANTHROPIC_MESSAGES_URL, buildAnthropicBody, buildAnthropicHeaders, readToolUse, type ProxyFetch } from './anthropic';
@@ -49,8 +49,8 @@ export interface ExtractionHandlerDeps {
   readonly timeoutMs?: number;
 }
 
-/** Token anónimo de instalación. */
-export const INSTALLATION_TOKEN_PATTERN = /^[A-Za-z0-9_-]{22,128}$/;
+/** Token anónimo de instalación (definido en el contrato compartido). */
+export { INSTALLATION_TOKEN_PATTERN };
 
 const BASE_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } as const;
 
