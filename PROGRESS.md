@@ -7,8 +7,8 @@ Estado verificado, pendientes abiertos y registro breve de las últimas sesiones
 - Raíz del repositorio: `C:\Training\DevExpert\AntifragileAI`
 - Ruta estándar de arranque: `./init.sh`
 - Ruta estándar de verificación: `./init.sh` (= `npm ci` si falta `node_modules/` o está desfasado + `node scripts/check-feature-list.mjs` + `npm run typecheck && npm run lint && npm test`). Arranque manual de la app: `npx expo start`.
-- Feature en curso: ninguna. `bootstrap-expo-app`, `design-theme-tokens`, `i18n-es-en`, `local-db-schema`, `onboarding-disclaimer` y las seis reglas del Motor (`engine-reversibility-rule`, `engine-asymmetry-profile`, `engine-barbell-signal`, `engine-via-negativa-signal`, `engine-lindy-signal`, `engine-skin-in-the-game-warning`), `dilemma-draft-capture`, `facts-manual-form`, `dilemma-discard` y `evaluation-screen` están `accepted`.
-- Siguiente feature lista: `commit-canica-decision` (también listas: `llm-proxy-extraction`, `delete-all-data`).
+- Feature en curso: ninguna. `bootstrap-expo-app`, `design-theme-tokens`, `i18n-es-en`, `local-db-schema`, `onboarding-disclaimer` y las seis reglas del Motor (`engine-reversibility-rule`, `engine-asymmetry-profile`, `engine-barbell-signal`, `engine-via-negativa-signal`, `engine-lindy-signal`, `engine-skin-in-the-game-warning`), `dilemma-draft-capture`, `facts-manual-form`, `dilemma-discard`, `llm-proxy-extraction` y `evaluation-screen` están `accepted`.
+- Siguiente feature lista: `commit-canica-decision` (también lista: `delete-all-data`).
 - `ENGINE_VERSION = '0.6.0'` (reglas 1–6). `OptionFacts` sin campos provisionales (`ruinDomains` informativo).
 - Bloqueo actual: ninguno. Remoto `origin` en GitHub y `gh` autenticado; `github-flow` disponible en `main`.
 - Esquema de `antifragile.db`: v2 (`option_facts`, `dilemma.facts_confirmed_at`).
@@ -22,12 +22,12 @@ Consolidado el 2026-12-02 a partir de los "Riesgos sin resolver" de las sesiones
 ### Obligaciones de features futuras
 
 - `delete-all-data`: borrar `antifragile.db` (incluidos los Borradores) y las claves de AsyncStorage `antifragile.languagePreference` y `antifragile.disclaimerAcceptance`; después, la app vuelve al onboarding (inventario en `ARCHITECTURE.md`).
-- `llm-proxy-extraction` / `llm-facts-prefill`: el prompt debe pedir explícitamente los hechos que evitan las Señales y Avisos por duda (Barbell, Via Negativa, Lindy, Skin in the Game casi universal, cóncavo); el prefill escribe en `OptionFactsAnswers` (`src/intake/facts.ts`) y nunca confirma por el usuario.
+- `llm-facts-prefill`: el prefill escribe en `OptionFactsAnswers` con `toOptionFactsAnswers` (`src/llm/mapping.ts`: `null` del LLM = sin responder) y nunca confirma por el usuario; genera y guarda el token anónimo de instalación (nueva clave `antifragile.*` en el inventario de `ARCHITECTURE.md` y en `delete-all-data`), configura la URL del endpoint (`https://`), casa las Opciones devueltas con las del Borrador y muestra el aviso de error. El prompt de extracción ya pide los doce hechos (`proxy/prompt.ts`).
 - Editar el **texto u Opciones** de un Dilema `evaluated` (D9 de `evaluation-screen`): el editor sigue siendo solo `draft`; hoy solo se pueden corregir los Hechos. La feature que lo añada debe devolverlo a `draft` (o reevaluar en la misma transacción) y anular `facts_confirmed_at`.
 - `commit-canica-decision`: `option_facts` no tiene trigger de sellado en INSERT (igual que `option_sealed`); hoy solo escribe `confirmFacts`, que comprueba `status IN ('draft','evaluated')` en `markEvaluated` antes del `upsert`. Todo escritor nuevo debe comprobar el estado o añadir el trigger. Sellar la Evaluación con `evaluate()` (`src/engine/evaluate.ts`) y `ENGINE_VERSION` en `decision.sealed_evaluation_json`.
 - `commit-canica-decision`: añadir un mutex a `withTransaction` (`src/db/transaction.ts`) antes de usar transacciones concurrentes; hoy dos a la vez fallarían en `BEGIN` (mitigado en el editor deshabilitando el guardado en curso).
 - `crisis-signal-interruption`: hasta entonces el texto sensible se persiste antes de cualquier detección de crisis (solo en el dispositivo).
-- `llm-proxy-extraction`: el aviso ya afirma que el proxy cifra en tránsito y no guarda ni registra; la implementación debe cumplirlo.
+- Proxy LLM: adaptador de plataforma y despliegue pendientes (región UE, secretos gestionados; `proxy/README.md`); el rate limiting es en memoria por instancia y el token es autogenerado (falsificable).
 - Borrar una Decisión deja su Dilema en `committed` sin Decisión (el trigger impide volver atrás); decidir cuando exista una feature que borre Decisiones.
 
 ### Producto y legal (no bloqueante)
@@ -121,6 +121,16 @@ Sesiones archivadas (texto literal en `docs/progress/sessions-001-013.md`, `docs
 - Siguiente paso: `evaluation-screen`.
 
 ### Sesión 022
+
+- Fecha: 2026-12-08
+- Objetivo: `llm-proxy-extraction` (implementer; spec `docs/specs/llm-proxy-extraction.md`, D1–D14; worktree de `github-flow`, issue #12).
+- Completado: contrato y validador estrictos compartidos en `src/llm/extraction/` (sin campos numéricos ni claves extra), cliente HTTPS `requestExtraction` y mapeo `toOptionFactsAnswers` (`null` del LLM = sin responder) en `src/llm/`; proxy independiente de plataforma en `proxy/` (tool use forzado `record_extraction`, prompt ES/EN con los doce hechos, rate limiting en memoria, logs solo `ProxyLogEvent`, errores con código). Fixtures de la Messages API redactadas a mano. Docs: `ARCHITECTURE.md`, `modules.md`, `CONSTRAINTS.md` (excepción del cliente + 3 reglas), `technical-discovery.md`, `proxy/README.md`. Cierra las obligaciones del prompt y del aviso de cifrado/no registro.
+- Verificación ejecutada: `./init.sh` exit 0 (41 suites / 870 tests); `npx jest src/llm proxy/__tests__` 9 suites / 178 tests; 9 negativas de la spec ejecutadas y revertidas (todas fallan donde deben; árbol idéntico); greps de `console.` y de la key. Sin red ni key real. Detalle en `feature_list.json`.
+- Riesgos sin resolver: despliegue y adaptador pendientes; rate limiting por instancia; calidad real de la extracción sin medir (no hay key: las fixtures son a mano). Registro de sesiones con 6 entradas: no se archiva la 016 en esta rama para no chocar con los worktrees paralelos (pendiente para la siguiente sesión en `main`).
+- Validación: validator independiente ACCEPT (2026-12-08): `./init.sh` 41 suites / 870 tests, negativos N1, N2, N4, N5, N6, N7, N9 re-ejecutados; evidencia en `docs/evidence/llm-proxy-extraction/evidence.md`.
+- Siguiente paso: `evaluation-screen` (o `llm-facts-prefill` cuando sus dependencias estén `accepted`).
+
+### Sesión 023
 
 - Fecha: 2026-12-08
 - Objetivo: `evaluation-screen` (implementer; spec `docs/specs/evaluation-screen.md`, D1–D11; issue #10, worktree `../AntifragileAI-worktrees/evaluation-screen`).

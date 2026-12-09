@@ -6,8 +6,8 @@ Ninguna. El descubrimiento basta para derivar el harness y las primeras features
 
 ## Implementation-Time Questions
 
-- **Modelo LLM**: qué modelo Claude usar para extracción (prioridad: fiabilidad del JSON y coste) y para redacción. Recomendación: empezar con un único modelo y medir.
-- **Plataforma del proxy**: cualquier serverless con secretos gestionados; elegir por coste y región (UE preferible por RGPD).
+- **Modelo LLM**: qué modelo Claude usar para redacción (`llm-explanations`). Extracción decidida en `llm-proxy-extraction` (ver Decided).
+- **Plataforma del proxy**: cualquier serverless con secretos gestionados; elegir por coste y región (UE preferible por RGPD). Sigue abierta: `llm-proxy-extraction` deja un handler independiente de plataforma y difiere adaptador y despliegue.
 - **Frecuencia de Check-in**: posición inicial 14 días; validar en beta si es molesta.
 - **Recursos de crisis por país**: lista mínima ES (España/LatAm) y EN (EE. UU./Reino Unido) con fallback internacional.
 - **Exportación local** (JSON) como mitigación de pérdida de datos: decidir si entra en MVP.
@@ -64,6 +64,7 @@ Ninguna. El descubrimiento basta para derivar el harness y las primeras features
   - **Texto por duda** (D5–D6): plantilla distinta (`…doubt`) por código cuando `byDoubt`, que pide declarar los hechos de la regla; chip `POR DUDA`. Se muestran los motivos de R1 y R2; los de R3–R6 no se listan.
   - **Intake y edición** (D7–D9): sección "Evaluados" en Intake (componente propio); ruta `/evaluacion/<id>`; "Corregir Hechos" reabre el formulario. Editar el **texto u Opciones** de un evaluado queda fuera de esta feature (obligación abierta en `PROGRESS.md`); el statu quo sigue sin poder ocultarse.
   - **Términos EN** (D11): Window / Marble, Warning, Signal.
+- **Proxy de extracción LLM** (`llm-proxy-extraction`, 2026-12-08, decisiones del planner en sesión no interactiva siguiendo la opción recomendada; spec `docs/specs/llm-proxy-extraction.md`, D1–D14): modelo `claude-sonnet-5-5` por defecto (configurable con `ANTHROPIC_MODEL`), un único modelo para extracción; motivo: la recomendación era empezar con uno y medir, priorizando fiabilidad del JSON, y el flag de crisis y la semántica fina lo justifican frente a Haiku (coste acotado a ≤ 2 llamadas por Dilema). Salida estructurada con tool use forzado y esquema estricto sin campos numéricos ni claves extra. Handler TypeScript independiente de plataforma en `proxy/`, contrato compartido en `src/llm/`, sin dependencias nuevas (validador a mano, `fetch` inyectado). El prompt ES/EN pide explícitamente los 12 hechos que evitan Señales y Avisos por duda (cierra esa obligación para el prompt). El `null` del LLM ("el texto no lo dice") se mapea a pregunta **sin responder**, nunca a "No lo sé": la duda la elige el usuario. Generar y guardar el token anónimo de instalación se difiere a `llm-facts-prefill` (primer llamador real). Rate limiting en memoria por instancia (riesgo, ver tabla).
 
 ## Later / Not MVP
 
@@ -94,7 +95,7 @@ Ninguna. El descubrimiento basta para derivar el harness y las primeras features
 | La beta no llega a la revisión del día 30 (abandono) | Medio | Notificaciones locales; Check-ins como recordatorio de valor; beta ≥ 6 semanas. |
 | El LLM se sale del esquema o alucina Hechos | Medio | Validación de esquema; confirmación obligatoria del usuario; fallback a formulario. |
 | Falsa precisión heredada de los mockups | Medio | Regla explícita en `DESIGN.md` y `CONTEXT.md`. |
-| Coste/abuso del proxy sin login | Bajo–medio | Token anónimo por instalación + rate limiting + límite de llamadas por Dilema. |
+| Coste/abuso del proxy sin login | Bajo–medio | Token anónimo por instalación + rate limiting + límite de llamadas por Dilema. El token es autogenerado (falsificable) y el limitador de `llm-proxy-extraction` es en memoria por instancia: un despliegue con varias instancias necesitará un almacén compartido. |
 | Bilingüe desde MVP duplica copy, prompts y QA | Medio | i18n desde el primer commit; prompts y tests de seguridad parametrizados por idioma. |
 | Borrar una Decisión deja su Dilema en `committed` sin Decisión (`local-db-schema`) | Bajo | Fuera de alcance de v1: la base permite `DELETE` y el trigger impide sacar el Dilema de `committed`. Resolver en la feature que exponga el borrado de Decisiones (borrar el Dilema completo o permitir la transición). |
 | Transacciones concurrentes sobre la única conexión (`withTransaction` sin guarda) | Bajo–medio | Hoy no hay escrituras concurrentes. Si una feature lanza dos `withTransaction` a la vez, el segundo `BEGIN` falla: añadir una cola/mutex en esa feature (`commit-canica-decision` es la primera que la usa). |
