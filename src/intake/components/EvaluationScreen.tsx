@@ -1,14 +1,17 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Card, Chip, GhostButton, PrimaryButton, type ChipTone } from '@/components/ui';
 import { getDatabase } from '@/db';
 import type { AsymmetryProfile, ReversibilityClass } from '@/engine';
+import { systemClock } from '@/lib/clock';
 import { colors, radii, semantic, spacing, typography } from '@/theme';
 
+import { discardDilemma } from '../discard';
+import { DilemmaNotDiscardableError } from '../errors';
 import {
   ASYMMETRY_REASON_KEYS,
   loadEvaluation,
@@ -39,6 +42,8 @@ export function EvaluationScreen({ dilemmaId }: Props) {
     dilemmaId === null ? 'unavailable' : 'loading',
   );
   const [loaded, setLoaded] = useState<LoadedEvaluation | null>(null);
+  const [discarding, setDiscarding] = useState(false);
+  const [discardFailed, setDiscardFailed] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -64,6 +69,29 @@ export function EvaluationScreen({ dilemmaId }: Props) {
   const goBack = () => {
     if (router.canGoBack()) router.back();
     else router.replace('/');
+  };
+
+  const discard = async () => {
+    if (discarding || dilemmaId === null) return;
+    setDiscarding(true);
+    setDiscardFailed(false);
+    try {
+      await discardDilemma(getDatabase(), systemClock, dilemmaId);
+      router.dismissTo('/');
+    } catch (caught) {
+      // Sin registrar el error: no debe acabar contenido del usuario en los logs.
+      setDiscarding(false);
+      if (caught instanceof DilemmaNotDiscardableError) setStatus('unavailable');
+      else setDiscardFailed(true);
+    }
+  };
+
+  const confirmDiscard = () => {
+    if (discarding) return;
+    Alert.alert(t('intake.discard.confirmTitle'), t('evaluation.discardBody'), [
+      { text: t('intake.discard.cancel'), style: 'cancel' },
+      { text: t('intake.discard.confirm'), style: 'destructive', onPress: () => void discard() },
+    ]);
   };
 
   if (status === 'loading') {
@@ -205,13 +233,29 @@ export function EvaluationScreen({ dilemmaId }: Props) {
         ) : null}
 
         {view.options.map(renderOption)}
+
+        {/* Descartar no es Ruina: GhostButton, no coral (decisión de `dilemma-discard`). */}
+        <Card style={styles.card} testID="evaluation-discard">
+          <GhostButton
+            label={t('intake.discard.action')}
+            onPress={confirmDiscard}
+            disabled={discarding}
+            testID="evaluation-discard-dilemma"
+          />
+        </Card>
       </ScrollView>
       {/* Acción fija abajo, por encima de la barra de gestos. */}
       <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.footer}>
+        {discardFailed ? (
+          <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite" testID="evaluation-discard-error">
+            {t('intake.discard.failed')}
+          </Text>
+        ) : null}
         <GhostButton
           label={t('evaluation.correctFacts')}
           accessibilityHint={t('evaluation.correctFactsHint')}
           onPress={() => router.push({ pathname: '/hechos/[id]', params: { id: String(dilemma.id) } })}
+          disabled={discarding}
           testID="evaluation-correct-facts"
         />
       </SafeAreaView>
@@ -295,7 +339,12 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     paddingVertical: spacing.xs,
   },
+  error: {
+    ...typography.bodyMd,
+    color: colors.error,
+  },
   footer: {
+    gap: spacing.sm,
     padding: spacing.screenMargin,
     borderTopColor: colors.hairline,
     borderTopWidth: StyleSheet.hairlineWidth,

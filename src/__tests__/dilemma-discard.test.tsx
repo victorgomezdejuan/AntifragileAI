@@ -1,4 +1,4 @@
-// dilemma-discard: el usuario descarta un Borrador desde su editor y borra los descartados desde Intake.
+// dilemma-discard: el usuario descarta un Borrador desde su editor (o un Evaluado desde su Evaluación) y borra los descartados desde Intake.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { router } from 'expo-router';
@@ -348,5 +348,108 @@ describe('descartar y borrar un Dilema', () => {
     expect(values.filter(([, value]) => value?.includes(SECRET))).toEqual([]);
     expect(fetchMock).not.toHaveBeenCalled();
     expect(await rowsOf(id)).toEqual({ dilemma: 0, option: 0, facts: 0 });
+  });
+});
+
+// Integración con `evaluation-screen`: confirmar Hechos deja el Dilema en `evaluated`, así que el
+// descarte de un Evaluado se ofrece desde su Evaluación (`/evaluacion/<id>`).
+describe('descartar un Dilema Evaluado desde su Evaluación', () => {
+  async function openEvaluation(id: number, name: string) {
+    await fireEvent.press(await screen.findByRole('button', { name }));
+    await waitFor(() => expect(screen).toHavePathname(`/evaluacion/${id}`));
+    await screen.findByTestId('evaluation-screen');
+  }
+
+  it('descartar lo saca de Evaluados y lo muestra en Descartados; los Hechos quedan intactos; "Cancelar" no escribe', async () => {
+    const alert = spy(jest.spyOn(Alert, 'alert').mockImplementation(() => undefined));
+    let id = 0;
+    await start(async () => {
+      id = await seedDraft();
+      await confirmAllUnknown(id);
+    });
+    expect(await screen.findByTestId('evaluated-list')).toBeTruthy();
+    expect(screen.queryByTestId('discarded-list')).toBeNull();
+    const before = await snapshot();
+    expect((await rowsOf(id)).facts).toBe(2);
+
+    await openEvaluation(id, 'Abrir Evaluación: ¿Acepto la oferta de Lisboa?');
+    expect(screen.getByTestId('evaluation-discard')).toBeTruthy();
+
+    // "Cancelar": el diálogo se cierra sin escribir nada y la Evaluación sigue abierta.
+    await fireEvent.press(screen.getByRole('button', { name: 'Descartar Dilema' }));
+    expect(alert).toHaveBeenCalledTimes(1);
+    let [title, body, buttons] = alert.mock.calls[0] as [string, string, AlertButton[]];
+    expect(title).toBe('¿Descartar este Dilema?');
+    expect(body).toBe(
+      'Dejará de estar entre tus Evaluados y no podrás volver a corregir sus Hechos. Después podrás borrarlo desde Intake.',
+    );
+    expect(body).not.toMatch(/Borradores/);
+    expect(buttons.map((b) => [b.text, b.style])).toEqual([
+      ['Cancelar', 'cancel'],
+      ['Descartar', 'destructive'],
+    ]);
+    await act(async () => buttons[0].onPress?.());
+    expect(screen).toHavePathname(`/evaluacion/${id}`);
+    expect(await snapshot()).toEqual(before);
+
+    // "Descartar": vuelve a Intake; el Dilema pasa de Evaluados a Descartados.
+    await fireEvent.press(screen.getByRole('button', { name: 'Descartar Dilema' }));
+    [title, body, buttons] = alert.mock.calls[1] as [string, string, AlertButton[]];
+    await act(async () => buttons[1].onPress?.());
+    await waitFor(() => expect(screen).toHavePathname('/'));
+
+    expect(await screen.findByTestId('discarded-list')).toBeTruthy();
+    expect(screen.getByTestId(`discarded-row-${id}`)).toBeTruthy();
+    expect(screen.queryByTestId('evaluated-list')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Abrir Evaluación:/ })).toBeNull();
+
+    const after = await snapshot();
+    const [dilemma] = after.dilemmas as Record<string, number | string | null>[];
+    const [dilemmaBefore] = before.dilemmas as Record<string, number | string | null>[];
+    expect(dilemmaBefore.status).toBe('evaluated');
+    expect(dilemma).toEqual({ ...dilemmaBefore, status: 'discarded', updated_at: dilemma.updated_at });
+    expect(after.options).toEqual(before.options);
+    expect(after.facts).toEqual(before.facts);
+    expect(await rowsOf(id)).toEqual({ dilemma: 1, option: 2, facts: 2 });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('si el Dilema deja de ser descartable con la Evaluación abierta, muestra no disponible', async () => {
+    const alert = spy(jest.spyOn(Alert, 'alert').mockImplementation(() => undefined));
+    let id = 0;
+    await start(async () => {
+      id = await seedDraft();
+      await confirmAllUnknown(id);
+    });
+    await openEvaluation(id, 'Abrir Evaluación: ¿Acepto la oferta de Lisboa?');
+    await discardDilemma(db(), PAST, id);
+    await fireEvent.press(screen.getByRole('button', { name: 'Descartar Dilema' }));
+    await act(async () => (alert.mock.calls[0][2] as AlertButton[])[1].onPress?.());
+    expect(await screen.findByTestId('evaluation-unavailable')).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('en inglés el botón y el diálogo salen en inglés', async () => {
+    const alert = spy(jest.spyOn(Alert, 'alert').mockImplementation(() => undefined));
+    let id = 0;
+    await start(async () => {
+      id = await seedDraft('Texto en español');
+      await confirmAllUnknown(id);
+      await applyLanguagePreference('en');
+    });
+    await openEvaluation(id, 'Open Evaluation: Texto en español');
+    await fireEvent.press(screen.getByRole('button', { name: 'Discard Dilemma' }));
+    const [title, body, buttons] = alert.mock.calls[0] as [string, string, AlertButton[]];
+    expect([title, body, buttons.map((b) => b.text)]).toEqual([
+      'Discard this Dilemma?',
+      "It will leave your Evaluated list and you won't be able to correct its Facts again. You can delete it later from Intake.",
+      ['Cancel', 'Discard'],
+    ]);
+    await act(async () => buttons[1].onPress?.());
+    await waitFor(() => expect(screen).toHavePathname('/'));
+    expect(await screen.findByRole('header', { name: 'Discarded' })).toBeTruthy();
+    expect(screen.getByText('Texto en español')).toBeTruthy();
+    expect(screen.queryByTestId('evaluated-list')).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

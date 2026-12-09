@@ -300,6 +300,9 @@ export const es = {
     },
     correctFacts: 'Corregir Hechos',
     correctFactsHint: 'Abre los Hechos de este Dilema; al confirmarlos se vuelve a evaluar',
+    // Acción, título, botones y error se reutilizan de `intake.discard`; solo el cuerpo cambia.
+    discardBody:
+      'Dejará de estar entre tus Evaluados y no podrás volver a corregir sus Hechos. Después podrás borrarlo desde Intake.',
     unavailable: {
       title: 'Esta Evaluación no está disponible',
       back: 'Volver',

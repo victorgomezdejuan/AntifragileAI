@@ -19,3 +19,12 @@ Copia literal del array `evidence` de `feature_list.json`, movida aquí el 2026-
 - 2026-12-08 validator (independiente): ACCEPT. ./init.sh exit 0 (35 suites / 725 tests); negativas N1 (6), N2 (1), N4 (2), N7 (1) re-ejecutadas y revertidas con árbol idéntico; capturas ES/EN revisadas; Motor puro, sin %, i18n ES/EN, contenido solo en el dispositivo.
 
 Nota de la validación: la spec preveía que N2 también hiciera fallar el test de `confirmFacts`; en la práctica solo falla el de repositorio, porque `loadFactsForm` y el trigger `dilemma_status_final` ya rechazan committed/discarded antes.
+
+## Reparación tras integrar `dilemma-discard` (2026-12-09)
+
+Tras el merge de `origin/main` (con `dilemma-discard`), el validator devolvió REVISE: confirmar Hechos deja el Dilema `evaluated` y el único "Descartar Dilema" estaba en el editor de Borradores, así que un Dilema evaluado no podía descartarse ni borrarse desde la UI (F1); y el test "Borrador -> Descartado" de `src/intake/__tests__/discard.test.ts` probaba en realidad Evaluado -> Descartado (F4).
+
+- Cambio: `EvaluationScreen` añade la tarjeta "Descartar Dilema" (`GhostButton`, no coral) con `Alert` Cancelar (`cancel`) / Descartar (`destructive`); título, botones, acción y error reutilizan `intake.discard.*`; el cuerpo es nuevo (`evaluation.discardBody` ES/EN, sin mencionar Borradores). Al confirmar: `discardDilemma(getDatabase(), systemClock, id)` y `router.dismissTo('/')`; `DilemmaNotDiscardableError` -> estado "no disponible"; otro fallo -> error inline. Sin contenido en errores ni logs.
+- Tests: `src/__tests__/dilemma-discard.test.tsx` añade 3 `renderRouter` (Evaluado -> Descartar desde `/evaluacion/<id>`: sale de Evaluados, aparece en Descartados, Opciones y `option_facts` intactos, "Cancelar" no escribe; deja de ser descartable con la pantalla abierta -> no disponible; EN). `discard.test.ts`: el caso pasa a llamarse "Evaluado (tras confirmar Hechos) -> Descartado" y comprueba `listEvaluated` antes (`[id]`) y después (`[]`); nuevo caso "Borrador (sin Hechos) -> Descartado" con `listDrafts`. `fetch` nunca se llama.
+- Negativa: quitar la llamada a `discardDilemma` en `EvaluationScreen` -> los 3 tests nuevos fallan; revertida, fichero idéntico a la copia previa (`diff` sin salida).
+- `./init.sh` exit 0: feature_list OK, typecheck OK, lint OK, 37 suites / 760 tests. `node scripts/check-feature-list.mjs` OK. Sin recorrido en emulador para esta reparación (cubierta por `renderRouter`).

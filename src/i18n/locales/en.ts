@@ -299,6 +299,8 @@ export const en: Catalog = {
     },
     correctFacts: 'Correct Facts',
     correctFactsHint: 'Opens the Facts of this Dilemma; confirming them evaluates it again',
+    discardBody:
+      "It will leave your Evaluated list and you won't be able to correct its Facts again. You can delete it later from Intake.",
     unavailable: {
       title: 'This Evaluation is not available',
       back: 'Back',
