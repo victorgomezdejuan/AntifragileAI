@@ -370,12 +370,15 @@
     "depends_on": [
       "evaluation-screen"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Tests del gate: rechaza 1 o 5 Supuestos, ninguno Clave o sin Criterio",
       "Test: el Razonamiento Sellado no puede editarse tras el compromiso"
     ],
-    "evidence": [],
+    "evidence": [
+      "2026-12-09 validator (independiente): accept — ./init.sh exit 0 (58 suites / 1084 tests); negativas N1, N3, N4, N7 y N8 re-ejecutadas (2/2/3/3/1 fallos, coinciden con lo registrado) y revertidas con hash idéntico y git diff --stat igual; gate de reglas de producto y checklist de seguridad limpios; esquema v2, sin almacén nuevo; emulador revisado por capturas, no re-ejecutado."
+    ],
+    "evidence_file": "docs/evidence/commit-canica-decision/evidence.md",
     "notes": "Referencia visual: 2_convexity_debiasing_lab.png con horizonte fijo de 30 días."
   },
   {

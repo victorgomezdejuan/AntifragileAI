@@ -7,13 +7,14 @@ Estado verificado, pendientes abiertos y registro breve de las últimas sesiones
 - Raíz del repositorio: `C:\Training\DevExpert\AntifragileAI`
 - Ruta estándar de arranque: `./init.sh`
 - Ruta estándar de verificación: `./init.sh` (= `npm ci` si falta `node_modules/` o está desfasado + `node scripts/check-feature-list.mjs` + `npm run typecheck && npm run lint && npm test`). Arranque manual de la app: `npx expo start`.
-- Feature en curso: ninguna. `bootstrap-expo-app`, `design-theme-tokens`, `i18n-es-en`, `local-db-schema`, `onboarding-disclaimer` y las seis reglas del Motor (`engine-reversibility-rule`, `engine-asymmetry-profile`, `engine-barbell-signal`, `engine-via-negativa-signal`, `engine-lindy-signal`, `engine-skin-in-the-game-warning`), `dilemma-draft-capture`, `facts-manual-form`, `dilemma-discard`, `llm-proxy-extraction`, `delete-all-data`, `evaluation-screen` y `llm-facts-prefill` están `accepted`.
-- Siguientes features listas: `crisis-signal-interruption`, `llm-explanations`, `commit-canica-decision`.
+- Feature en curso: ninguna. `bootstrap-expo-app`, `design-theme-tokens`, `i18n-es-en`, `local-db-schema`, `onboarding-disclaimer` y las seis reglas del Motor (`engine-reversibility-rule`, `engine-asymmetry-profile`, `engine-barbell-signal`, `engine-via-negativa-signal`, `engine-lindy-signal`, `engine-skin-in-the-game-warning`), `dilemma-draft-capture`, `facts-manual-form`, `dilemma-discard`, `llm-proxy-extraction`, `delete-all-data`, `evaluation-screen`, `llm-facts-prefill` y `commit-canica-decision` (rama `feature/commit-canica-decision`, pendiente de merge) están `accepted`.
+- Siguientes features listas: `crisis-signal-interruption`, `llm-explanations`, `commit-ventana-gate`, `decision-barbell-structure`, `active-decisions-list`, `blind-review-record`.
 - `ENGINE_VERSION = '0.6.0'` (reglas 1–6). `OptionFacts` sin campos provisionales (`ruinDomains` informativo).
 - Bloqueo actual: ninguno. Remoto `origin` en GitHub y `gh` autenticado; `github-flow` disponible en `main`.
 - Esquema de `antifragile.db`: v2 (`option_facts`, `dilemma.facts_confirmed_at`).
-- Confirmar los Hechos evalúa el Dilema (`draft`/`evaluated` -> `evaluated`); la Evaluación se recalcula al mostrarla (no se persiste).
-- Última verificación de producto: 2026-12-09 — `./init.sh` exit 0: typecheck, lint y 55 suites / 1020 tests en verde (`llm-facts-prefill`, rama de feature). Último recorrido en emulador Android ES/EN: 2026-12-09 (`llm-facts-prefill`, formulario de Hechos y prefill sin endpoint).
+- Confirmar los Hechos evalúa el Dilema (`draft`/`evaluated` -> `evaluated`); la Evaluación se recalcula al mostrarla (no se persiste) y solo se sella al comprometer.
+- Compromiso (rama `commit-canica-decision`): solo Canica, `/compromiso/[id]`; en una transacción `evaluated -> committed`, Decisión `active` con Hechos y Evaluación sellados, Supuestos `intact` y Revisión a Ciegas a 30 días; sin migración (esquema v2). `withTransaction` serializa por conexión.
+- Última verificación de producto: 2026-12-09 — `./init.sh` exit 0: typecheck, lint y 58 suites / 1084 tests en verde (`commit-canica-decision`, rama de feature). Último recorrido en emulador Android ES/EN: 2026-12-09 (`commit-canica-decision`: compromiso de Canica y nota de Ventana).
 - Prefill del LLM: "Pedir análisis" en el formulario de Hechos de un Borrador, solo en memoria hasta "Confirmar Hechos"; la app llama al proxy solo por `getExtractDilemma()`; token anónimo en `antifragile.installationToken`; URL del proxy sin fijar (`app.json` `extra.extractionEndpoint`).
 
 ## Pendientes y riesgos abiertos
@@ -25,8 +26,8 @@ Consolidado el 2026-12-02 a partir de los "Riesgos sin resolver" de las sesiones
 - `checkin-reminders` / `review-reminder`: instalar `expo-notifications` (`npx expo install`) y aportar su adaptador de `NotificationScheduler` (`src/notifications`, `cancelAll` = `cancelAllScheduledNotificationsAsync`) con `setNotificationScheduler` al arrancar; programar solo por ese módulo y cubrir con test que `deleteAllData` las cancela.
 - Toda feature que añada un almacén local lo añade a `deleteAllData` y a su test (`CONSTRAINTS.md`).
 - Editar el **texto u Opciones** de un Dilema `evaluated` (D9 de `evaluation-screen`): el editor sigue siendo solo `draft`; hoy solo se pueden corregir los Hechos. La feature que lo añada debe devolverlo a `draft` (o reevaluar en la misma transacción) y anular `facts_confirmed_at`.
-- `commit-canica-decision`: `option_facts` no tiene trigger de sellado en INSERT (igual que `option_sealed`); hoy solo escribe `confirmFacts`, que comprueba `status IN ('draft','evaluated')` en `markEvaluated` antes del `upsert`. Todo escritor nuevo debe comprobar el estado o añadir el trigger. Sellar la Evaluación con `evaluate()` (`src/engine/evaluate.ts`) y `ENGINE_VERSION` en `decision.sealed_evaluation_json`.
-- `commit-canica-decision`: añadir un mutex a `withTransaction` (`src/db/transaction.ts`) antes de usar transacciones concurrentes; hoy dos a la vez fallarían en `BEGIN` (mitigado en el editor deshabilitando el guardado en curso).
+- Escritores futuros (`assumption-checkin`, `commit-ventana-gate`, …): `option_facts` y `assumption` no tienen trigger de sellado en INSERT (D4 de `commit-canica-decision`, sin migración para no chocar con la v3 de `llm-explanations`); hoy solo escriben `confirmFacts` (estado en `markEvaluated`) y `commitCanicaDecision` (estado en `markCommitted`). Todo escritor nuevo debe comprobar el estado en la misma transacción o añadir el trigger en una migración nueva.
+- `commit-ventana-gate`: hoy la Evaluación de una Ventana muestra la nota `evaluation.commit.ventanaPending` en el footer en lugar del botón; sustituirla por la entrada al gate y reutilizar `src/decision/` (`markCommitted`, sellado, Revisión a 30 días).
 - `crisis-signal-interruption`: hasta entonces el texto sensible se persiste antes de cualquier detección de crisis (solo en el dispositivo), y el prefill (`requestPrefill`) devuelve `crisisSignal` sin interrumpir: la interrupción debe engancharse ahí, antes de aplicar las respuestas.
 - Proxy LLM: adaptador de plataforma y despliegue pendientes (región UE, secretos gestionados; `proxy/README.md`); al desplegar, fijar la URL `https://` en `app.json` -> `expo.extra.extractionEndpoint` y verificar en dispositivo el éxito real del prefill (hoy solo con dobles). El rate limiting es en memoria por instancia y el token es autogenerado (falsificable).
 - Borrar una Decisión deja su Dilema en `committed` sin Decisión (el trigger impide volver atrás); decidir cuando exista una feature que borre Decisiones.
@@ -38,6 +39,7 @@ Consolidado el 2026-12-02 a partir de los "Riesgos sin resolver" de las sesiones
 
 ### Calidad, guardas y plataforma
 
+- Emulador: el Expo Go del emulador compartido tenía una base v3 (de la rama `llm-explanations`) y esta rama (v2) muestra `DatabaseVersionError`; para el recorrido de `commit-canica-decision` se borraron los datos de Expo Go (`adb shell pm clear host.exp.exponent`). Quien alterne ramas con distinto esquema en el mismo emulador tendrá que hacer lo mismo.
 - Jest: en 1 de 3 ejecuciones completas apareció "A worker process has failed to exit gracefully" (sin fallos; no se reproduce en las suites nuevas por separado). Sin diagnosticar (`--detectOpenHandles`).
 - "Confirmar Hechos" deshabilitado durante el análisis (`llm-facts-prefill`, I5) sin test automatizado: `fireEvent.press` de RNTL v14 espera al manejador asíncrono dentro de `act`.
 - Guardas heurísticas: la de literales de UI es por línea (no ve JSX multilínea ni props con otros nombres) y la de pureza del Motor es por texto (no detectaría un import dinámico).
@@ -139,4 +141,15 @@ Sesiones archivadas (texto literal en `docs/progress/sessions-001-013.md`, `docs
 - Riesgos sin resolver: éxito real sin verificar en dispositivo (no hay proxy desplegado); `crisisSignal` sin interrumpir hasta `crisis-signal-interruption`; I5 sin test automatizado (limitación de la librería de tests, confirmada por el validator); aviso intermitente de worker de Jest.
 - Registro con 9 sesiones (017–025): archivado aplazado al merge, como en la sesión 021, para no generar conflictos con ramas paralelas.
 - Validación independiente (validator, 2026-12-09): ACCEPT — `./init.sh` exit 0 (55/1020), negativas 1/2/3 re-ejecutadas, I5 por revisión de código. Evidencia en `docs/evidence/llm-facts-prefill/evidence.md`.
+- Siguiente paso: `crisis-signal-interruption`.
+
+### Sesión 026
+
+- Fecha: 2026-12-09
+- Objetivo: `commit-canica-decision` (implementer; spec `docs/specs/commit-canica-decision.md`, D1–D10 del planner e I1–I5; issue #21, worktree `../AntifragileAI-worktrees/commit-canica-decision`).
+- Completado: cola por conexión en `withTransaction` (D9); `dilemmaRepository.markCommitted` (estado y `facts_confirmed_at` en el `WHERE`); módulo `src/decision/` (`commitCanicaDecision`, `loadCommitForm`, `validateCommitInput`, `parseConfidence`, errores con código) y `CommitCanicaScreen`; ruta protegida `/compromiso/[id]`; "Comprometer Decisión" en la Evaluación solo con Canica y nota para Ventana; i18n ES/EN (`commit.*`, `evaluation.commit.*`). Sin migración (esquema v2) ni almacén nuevo. Docs: `ARCHITECTURE.md`, `CONSTRAINTS.md` (4 reglas), `docs/architecture/modules.md`, `docs/domain-model.md`, `docs/risks-and-open-questions.md` (fila de transacciones concurrentes cerrada), spec (I1–I5).
+- Verificación ejecutada: `./init.sh` exit 0 (58 suites / 1084 tests); focalizados 10 suites / 169; 10 negativas (N1–N9) ejecutadas y revertidas (árbol idéntico); rutas tipadas regeneradas con Metro (puerto 8082); recorrido en emulador Android ES/EN (capturas en `docs/evidence/commit-canica-decision/`). Detalle en `feature_list.json`.
+- Riesgos sin resolver: Supuestos u `option_facts` sin trigger de INSERT (residual de D4); la Decisión comprometida no se ve en ninguna lista hasta `active-decisions-list`; iOS sin verificar. Si `llm-explanations` (v3) se mergea antes, esta rama no necesita renumerar (no añade migración).
+- Registro con 7 sesiones (020–026): archivado aplazado al merge, como en las sesiones 021 y 025, para no generar conflictos con ramas paralelas.
+- Validación independiente (validator, 2026-12-09): ACCEPT — `./init.sh` exit 0 (58/1084), negativas N1/N3/N4/N7/N8 re-ejecutadas con los mismos fallos; emulador revisado por capturas. Evidencia en `docs/evidence/commit-canica-decision/evidence.md`.
 - Siguiente paso: `crisis-signal-interruption`.

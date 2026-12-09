@@ -34,6 +34,7 @@ const PROFILE_TONE: Record<AsymmetryProfile, ChipTone> = { convex: 'convex', lin
  * tarjeta por Opción con su clase, su Perfil de Asimetría y sus Señales Heurísticas (D4). Todo el
  * texto es plantilla i18n a partir de los códigos del Motor; sin cifras. La clase no se edita: se
  * corrigen los Hechos. Se recalcula al recibir el foco (p. ej. al volver de "Corregir Hechos").
+ * Una Canica ofrece "Comprometer Decisión" (`/compromiso/[id]`); una Ventana, solo una nota.
  */
 export function EvaluationScreen({ dilemmaId }: Props) {
   const { t } = useTranslation();
@@ -251,6 +252,20 @@ export function EvaluationScreen({ dilemmaId }: Props) {
             {t('intake.discard.failed')}
           </Text>
         ) : null}
+        {/* Solo una Canica se compromete por esta vía; una Ventana necesita su gate (commit-ventana-gate). */}
+        {view.dilemmaClass === 'canica' ? (
+          <PrimaryButton
+            label={t('evaluation.commit.action')}
+            accessibilityHint={t('evaluation.commit.hint')}
+            onPress={() => router.push({ pathname: '/compromiso/[id]', params: { id: String(dilemma.id) } })}
+            disabled={discarding}
+            testID="evaluation-commit"
+          />
+        ) : (
+          <Text style={styles.note} testID="evaluation-commit-ventana-pending">
+            {t('evaluation.commit.ventanaPending')}
+          </Text>
+        )}
         <GhostButton
           label={t('evaluation.correctFacts')}
           accessibilityHint={t('evaluation.correctFactsHint')}

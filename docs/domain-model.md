@@ -88,6 +88,8 @@ Al comprometer, el Razonamiento Sellado queda inmutable. Solo cambian los estado
 - Canica: requiere Criterio de Éxito, Confianza Inicial y 2–4 Supuestos (≥1 Clave).
 - Ventana: lo anterior + Pre-mortem + Plan de Contención + L_max acotada declarada + confirmación por pulsación larga. Si el usuario no puede acotar L_max, el compromiso se bloquea con explicación (no se compromete una Ruina sin acotar).
 
+Compromiso de una Canica (`commit-canica-decision`): solo desde un Dilema `Evaluado` cuya Evaluación, **recalculada** con el Motor al comprometer, es Canica (todas sus Opciones Canica); una Ventana no se compromete por esta vía hasta `commit-ventana-gate` (su Evaluación muestra una nota y ningún botón). El usuario elige una Opción (también el statu quo), escribe el Criterio de Éxito (1–300 caracteres), su Confianza Inicial (entero 0–100 que teclea él, sin valor por defecto) y 2–4 Supuestos (1–200 caracteres, peso Clave/Secundario, ≥ 1 Clave). En una sola transacción: el Dilema pasa a `Comprometido` (solo si sigue `Evaluado` con la misma confirmación de Hechos leída), se crea la Decisión `Activa` y se sellan los Hechos confirmados y la Evaluación íntegra con su `ENGINE_VERSION` (JSON), L_max = texto de pérdida máxima de la Opción elegida (puede estar vacío; en Canica no se exige acotarla), los Supuestos `Intacto` en su orden y la Revisión a Ciegas `Programada` para `committed_at + 30 días` (ms fijos desde el Reloj). Desde ese momento nada del Razonamiento Sellado se edita ni se muestra hasta registrar el Resultado Real (lo revelará `blind-review-reveal`); la pantalla posterior solo confirma el sellado.
+
 ### Supuesto
 `Intacto` ⇄ `Debilitado` → `Roto`. Cambia solo vía Check-in (o edición manual desde la Decisión). Check-in periódico por notificación local (posición inicial: cada 14 días por Decisión `Activa`).
 
@@ -100,7 +102,7 @@ Al comprometer, el Razonamiento Sellado queda inmutable. Solo cambian los estado
 El usuario elige: **mantener** (registra justificación; la Decisión sigue Stale con aviso atenuado), **revertir** (→ `Revertida`) o **reabrir** (crea un Dilema nuevo vinculado; la Decisión original sigue su ciclo hasta revisión).
 
 ### Revisión a Ciegas
-`Programada` → `Disponible` (día 30) → `Registrada` (Resultado Real guardado, irreversible) → `Revelada` (se muestra el Razonamiento Sellado lado a lado y se recalcula I_s).
+`Programada` (desde el compromiso, con `scheduled_for` fijo) → `Disponible` (día 30) → `Registrada` (Resultado Real guardado, irreversible) → `Revelada` (se muestra el Razonamiento Sellado lado a lado y se recalcula I_s).
 No se puede revelar sin registrar. No se puede editar el Resultado Real tras revelar.
 
 ### Índice de Sobreconfianza

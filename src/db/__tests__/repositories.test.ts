@@ -220,7 +220,8 @@ describe('repositorios (escenario 3)', () => {
   // `facts-manual-form` añade la confirmación de Hechos y la edición en sitio de Opciones propias
   // (ambas protegidas por `status = 'draft'` / triggers de sellado); `evaluation-screen` convierte la
   // confirmación en `markEvaluated` (`draft`/`evaluated` -> `evaluated`); `dilemma-discard` añade descartar
-  // (solo `draft`/`evaluated`) y borrar descartados (solo `discarded`), con el estado en el `WHERE`.
+  // (solo `draft`/`evaluated`) y borrar descartados (solo `discarded`), con el estado en el `WHERE`;
+  // `commit-canica-decision` añade `markCommitted` (solo `evaluated` con la misma confirmación).
   it('los repositorios no exponen funciones de edición salvo la del contenido y los Hechos de Borradores', () => {
     expect(Object.keys(repos.dilemmas).sort()).toEqual([
       'create',
@@ -230,6 +231,7 @@ describe('repositorios (escenario 3)', () => {
       'getById',
       'list',
       'listByStatus',
+      'markCommitted',
       'markEvaluated',
       'updateDraftContent',
     ]);
@@ -512,6 +514,42 @@ describe('Hechos por Opción (facts-manual-form)', () => {
       expect(await repos.dilemmas.getById(closed.id)).toEqual(closed);
     }
     await expect(repos.dilemmas.markEvaluated(999)).resolves.toBe(false);
+  });
+
+  it('markCommitted pasa evaluated a committed solo con la misma confirmación (commit-canica-decision, D2)', async () => {
+    const { dilemma } = await draft();
+    clock.advanceBy(1000);
+    await repos.dilemmas.markEvaluated(dilemma.id);
+    const confirmedAt = NOW + 1000;
+
+    // Confirmación distinta (Hechos reconfirmados después de leerlos): no cambia nada.
+    const before = await repos.dilemmas.getById(dilemma.id);
+    await expect(repos.dilemmas.markCommitted(dilemma.id, confirmedAt - 1)).resolves.toBe(false);
+    expect(await repos.dilemmas.getById(dilemma.id)).toEqual(before);
+
+    clock.advanceBy(1000);
+    await expect(repos.dilemmas.markCommitted(dilemma.id, confirmedAt)).resolves.toBe(true);
+    expect(await repos.dilemmas.getById(dilemma.id)).toMatchObject({
+      status: 'committed',
+      factsConfirmedAt: confirmedAt,
+      updatedAt: NOW + 2000,
+    });
+    // Segundo compromiso: ya no está `evaluated`.
+    const committed = await repos.dilemmas.getById(dilemma.id);
+    await expect(repos.dilemmas.markCommitted(dilemma.id, confirmedAt)).resolves.toBe(false);
+    expect(await repos.dilemmas.getById(dilemma.id)).toEqual(committed);
+
+    // draft (con confirmación heredada) y discarded no se comprometen.
+    for (const status of ['draft', 'discarded'] as const) {
+      const other = (await draft()).dilemma;
+      await repos.dilemmas.markEvaluated(other.id);
+      const otherConfirmedAt = (await repos.dilemmas.getById(other.id))!.factsConfirmedAt!;
+      await db.run('UPDATE dilemma SET status = ? WHERE id = ?', [status, other.id]);
+      const stored = await repos.dilemmas.getById(other.id);
+      await expect(repos.dilemmas.markCommitted(other.id, otherConfirmedAt)).resolves.toBe(false);
+      expect(await repos.dilemmas.getById(other.id)).toEqual(stored);
+    }
+    await expect(repos.dilemmas.markCommitted(999, confirmedAt)).resolves.toBe(false);
   });
 
   it('updateUserOption cambia descripción y posición conservando id y Hechos; nunca toca el statu quo', async () => {
