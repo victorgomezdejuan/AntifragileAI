@@ -85,6 +85,24 @@ export const es = {
       saveFirst: 'Guarda el borrador antes de completar los Hechos.',
     },
     factsConfirmedChip: 'HECHOS CONFIRMADOS',
+    discard: {
+      action: 'Descartar Dilema',
+      confirmTitle: '¿Descartar este Dilema?',
+      confirmBody:
+        'Dejará de estar entre tus Borradores y no podrás volver a editarlo. Los cambios sin guardar se perderán. Después podrás borrarlo desde Intake.',
+      cancel: 'Cancelar',
+      confirm: 'Descartar',
+      failed: 'No se pudo descartar el Dilema. Inténtalo de nuevo.',
+    },
+    discarded: {
+      label: 'Descartados',
+      chip: 'DESCARTADO',
+      delete: 'Borrar',
+      deleteLabel: 'Borrar Dilema descartado: {{preview}}',
+      confirmTitle: '¿Borrar este Dilema?',
+      confirmBody: 'Se borrará de este dispositivo con sus Opciones y Hechos. No se puede deshacer.',
+      failed: 'No se pudo borrar el Dilema. Inténtalo de nuevo.',
+    },
   },
   facts: {
     title: 'Hechos',

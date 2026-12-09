@@ -89,6 +89,26 @@ export function createDilemmaRepository(db: SqlDatabase, clock: Clock) {
       );
       return changes > 0;
     },
+    /**
+     * Descarta un Dilema (`status = 'discarded'`, `updated_at` del Clock). Solo desde `draft` o
+     * `evaluated` (cláusula `WHERE`): devuelve `false` si no existe o está `committed`/`discarded`.
+     * No toca el texto, las Opciones, los Hechos ni `facts_confirmed_at`.
+     */
+    async discard(id: number): Promise<boolean> {
+      const { changes } = await db.run(
+        "UPDATE dilemma SET status = 'discarded', updated_at = ? WHERE id = ? AND status IN ('draft', 'evaluated')",
+        [clock.now().getTime(), id],
+      );
+      return changes > 0;
+    },
+    /**
+     * Borra un Dilema descartado y, en cascada, sus Opciones y Hechos. Solo `discarded` (cláusula
+     * `WHERE`): devuelve `false` si no existe o está en otro estado.
+     */
+    async deleteDiscarded(id: number): Promise<boolean> {
+      const { changes } = await db.run("DELETE FROM dilemma WHERE id = ? AND status = 'discarded'", [id]);
+      return changes > 0;
+    },
     /** Borra el Dilema y, en cascada, sus Opciones, Decisión, Supuestos y Revisión. */
     async delete(id: number): Promise<boolean> {
       const { changes } = await db.run('DELETE FROM dilemma WHERE id = ?', [id]);
