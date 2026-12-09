@@ -291,14 +291,17 @@
     "depends_on": [
       "engine-reversibility-rule"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Tests de contrato con respuestas LLM grabadas (sin llamar a la API en CI)",
       "Test: respuesta fuera de esquema → error controlado",
       "Revisión: los logs del proxy no contienen cuerpos de petición"
     ],
-    "evidence": [],
-    "notes": "Claude con salida estructurada; modelo pendiente (docs/risks-and-open-questions.md). Token anónimo por instalación + rate limiting. API key fuera del repo."
+    "evidence": [
+      "Validación independiente (validator, 2026-12-08): ACCEPT. ./init.sh exit 0, 41 suites/870 tests; npx jest src/llm proxy/__tests__ 9 suites/178 tests; negativos N1, N2, N4, N5, N6, N7, N9 re-ejecutados (19/4/2/2/1/1/1 fallos) con árbol idéntico tras revertir; sin dependencias nuevas ni cambios en Motor, i18n, SQLite o UI; sin .env ni keys reales; logs solo con claves permitidas, cliente solo https, errores con código. Notas: el validador acepta resultados sin statu quo (llm-facts-prefill debe manejarlo); rate limiting en memoria por instancia y token autogenerado (riesgo registrado)."
+    ],
+    "evidence_file": "docs/evidence/llm-proxy-extraction/evidence.md",
+    "notes": "Claude con salida estructurada; modelo de extracción claude-sonnet-5-5 por defecto (ANTHROPIC_MODEL), decisión en docs/risks-and-open-questions.md. Token anónimo por instalación + rate limiting. API key fuera del repo."
   },
   {
     "id": "llm-facts-prefill",
