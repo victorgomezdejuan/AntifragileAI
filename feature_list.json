@@ -360,7 +360,8 @@
       "Test: el LLM no puede alterar clase, perfil ni Avisos"
     ],
     "evidence": [
-      "2026-12-09 validator (independiente): ACCEPT. ./init.sh exit 0 (57 suites / 1136 tests, sin el timeout en frío); jest focalizado 29 suites / 589 tests; negativas N2 (11), N3 (11), N6 (18), N9 (1) y N4+N4b (13) re-ejecutadas y revertidas con árbol idéntico; greps sin console/keys/.env ni imports de llm-facts-prefill; diff vacío en src/engine, client.ts, handler.ts y app/; archivo de la sesión 020 literal; captura ES revisada. El LLM no clasifica ni muestra cifras; tabla evaluation_explanation cubierta por deleteAllData."
+      "2026-12-09 validator (independiente): ACCEPT. ./init.sh exit 0 (57 suites / 1136 tests, sin el timeout en frío); jest focalizado 29 suites / 589 tests; negativas N2 (11), N3 (11), N6 (18), N9 (1) y N4+N4b (13) re-ejecutadas y revertidas con árbol idéntico; greps sin console/keys/.env ni imports de llm-facts-prefill; diff vacío en src/engine, client.ts, handler.ts y app/; archivo de la sesión 020 literal; captura ES revisada. El LLM no clasifica ni muestra cifras; tabla evaluation_explanation cubierta por deleteAllData.",
+      "2026-12-09 implementer (integración con llm-facts-prefill tras merge de origin/main): puerta de explicaciones cableada por defecto (getExplanationEndpoint de app.json extra.explanationEndpoint + token de instalación compartido + platformFetch; sin URL not_configured sin token ni fetch; token_unavailable libera la reserva). ./init.sh exit 0 (63 suites / 1219 tests); negativas W1–W3 ejecutadas y revertidas; detalle en docs/evidence/llm-explanations/evidence.md, sección \"Integración con llm-facts-prefill\"."
     ],
     "evidence_file": "docs/evidence/llm-explanations/evidence.md",
     "notes": "Máximo dos llamadas LLM por Dilema evaluado."

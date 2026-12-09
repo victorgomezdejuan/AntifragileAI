@@ -1,18 +1,19 @@
 /**
- * Puerta inyectable de las explicaciones LLM (`llm-explanations`, D10–D11), con el patrón
- * get/set de `src/notifications`. La pantalla de Evaluación solo pide explicaciones a través de
- * `getExplainEvaluation()`; los tests registran un doble con `setExplainEvaluation()`.
- *
- * En esta base no hay URL del proxy, token anónimo ni `platformFetch` (llegan con
- * `llm-facts-prefill`, PR #22): la puerta por defecto responde `not_configured` sin red. Tras el
- * merge se registra `createExplainEvaluation({ getEndpoint, getInstallationToken, fetchFn })` al
- * arrancar.
+ * Puerta única de la app al endpoint de explicaciones del proxy (`llm-explanations`, D10–D11), con
+ * el mismo patrón que `getExtractDilemma` (`gateway.ts`): la pantalla de Evaluación solo pide
+ * explicaciones a través de `loadExplanations` -> `getExplainEvaluation()`; los tests registran un
+ * doble con `setExplainEvaluation()`. El valor por defecto (creado al cargar el módulo, como el de
+ * extracción) compone la URL de `app.json` (`expo.extra.explanationEndpoint`), el token anónimo de
+ * instalación compartido con la extracción, `platformFetch` y `requestExplanations`. Nunca lanza ni
+ * registra nada: errores con código.
  */
-import type { ClientFetch } from './client';
+import { platformFetch, type ClientFetch } from './client';
+import { getExplanationEndpoint } from './config';
 import type { ExplanationRequest, ExplanationResult } from './explanation/contract';
 import { requestExplanations, type ExplanationClientErrorCode } from './explanationClient';
+import { getOrCreateInstallationToken, randomInstallationToken } from './installationToken';
 
-export type ExplainEvaluationErrorCode = ExplanationClientErrorCode | 'not_configured';
+export type ExplainEvaluationErrorCode = ExplanationClientErrorCode | 'not_configured' | 'token_unavailable';
 
 export type ExplainEvaluationResult =
   | { ok: true; result: ExplanationResult }
@@ -21,49 +22,54 @@ export type ExplainEvaluationResult =
 /** Pide las explicaciones de una petición ya construida. Nunca debería lanzar. */
 export type ExplainEvaluation = (request: ExplanationRequest) => Promise<ExplainEvaluationResult>;
 
-/** Puerta sin proxy configurado: nunca usa la red. */
+/** Doble sin proxy configurado: nunca usa la red. */
 export const notConfiguredExplainEvaluation: ExplainEvaluation = async () => ({ ok: false, code: 'not_configured' });
-
-type Source = () => string | null | Promise<string | null>;
 
 export interface ExplainEvaluationDeps {
   /** URL `https://` del endpoint de explicación, o `null` si no está configurada. */
-  readonly getEndpoint: Source;
-  /** Token anónimo de instalación, o `null` si no hay. */
-  readonly getInstallationToken: Source;
-  readonly fetchFn: ClientFetch;
-  readonly timeoutMs?: number;
+  getEndpoint?: () => string | null;
+  generateToken?: () => string;
+  fetchFn?: ClientFetch;
+  timeoutMs?: number;
 }
 
-/** Puerta real: sin URL o sin token responde `not_configured` sin llamar a la red. */
+/**
+ * Compone config + token + `fetch` + cliente. Sin endpoint no genera token ni llama a `fetch`
+ * (`not_configured`); si el token no está disponible, `token_unavailable` sin red.
+ */
 export function createExplainEvaluation({
-  getEndpoint,
-  getInstallationToken,
-  fetchFn,
+  getEndpoint = () => getExplanationEndpoint(),
+  generateToken = randomInstallationToken,
+  fetchFn = platformFetch,
   timeoutMs,
-}: ExplainEvaluationDeps): ExplainEvaluation {
+}: ExplainEvaluationDeps = {}): ExplainEvaluation {
   return async (request) => {
     let endpoint: string | null;
-    let installationToken: string | null;
     try {
-      endpoint = await getEndpoint();
-      installationToken = await getInstallationToken();
+      endpoint = getEndpoint();
     } catch {
       return { ok: false, code: 'not_configured' };
     }
-    if (!endpoint || !installationToken) return { ok: false, code: 'not_configured' };
+    if (endpoint === null) return { ok: false, code: 'not_configured' };
+    let installationToken: string;
+    try {
+      installationToken = await getOrCreateInstallationToken(generateToken);
+    } catch {
+      return { ok: false, code: 'token_unavailable' };
+    }
     return requestExplanations(request, { endpoint, installationToken, fetchFn, timeoutMs });
   };
 }
 
-let current: ExplainEvaluation = notConfiguredExplainEvaluation;
+const defaultExplainEvaluation: ExplainEvaluation = createExplainEvaluation();
+let current: ExplainEvaluation = defaultExplainEvaluation;
 
-/** La puerta activa (por defecto, sin configurar). */
+/** La puerta activa (por defecto, la real a través del proxy). */
 export function getExplainEvaluation(): ExplainEvaluation {
   return current;
 }
 
-/** Sustituye la puerta activa (la real al arrancar, o un doble en tests). */
-export function setExplainEvaluation(explain: ExplainEvaluation): void {
+/** Sustituye la puerta activa (doble en tests); sin argumento, restaura la real. */
+export function setExplainEvaluation(explain: ExplainEvaluation = defaultExplainEvaluation): void {
   current = explain;
 }

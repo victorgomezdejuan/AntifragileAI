@@ -35,6 +35,7 @@ const EMPTY: ExplanationTexts = new Map();
  */
 export const NO_CALL_ERROR_CODES: readonly ExplainEvaluationErrorCode[] = [
   'not_configured',
+  'token_unavailable',
   'insecure_endpoint',
   'invalid_input',
   'network',

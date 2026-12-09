@@ -5,8 +5,8 @@
  * contra los huecos pedidos con el mismo validador que el proxy. Usa el `fetchFn` inyectado.
  * Nunca lanza, no registra nada y sus errores son códigos sin contenido.
  *
- * Mismo comportamiento que `requestExtraction`; `client.ts` no se toca para no chocar con
- * `llm-facts-prefill` (PR #22): consolidar ambos tras el merge.
+ * Mismo comportamiento que `requestExtraction`; consolidar ambos clientes es un pendiente de
+ * mantenimiento (`PROGRESS.md`). Solo lo llama la puerta `explanationGateway.ts`.
  */
 import type { ClientFetch } from './client';
 import type { ExplanationResult } from './explanation/contract';

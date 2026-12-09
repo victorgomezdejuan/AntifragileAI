@@ -2,8 +2,8 @@
  * Llamada genérica a la Messages API con timeout (`llm-explanations`). El cuerpo de un error del
  * upstream nunca se lee, reenvía ni registra: solo se distingue error, timeout o éxito.
  *
- * `handler.ts` (extracción) conserva su propia copia para no chocar con `llm-facts-prefill`
- * (PR #22); consolidar ambos en este módulo tras el merge.
+ * `handler.ts` (extracción) conserva su propia copia: consolidarla en este módulo es un pendiente
+ * de mantenimiento (`PROGRESS.md`), fuera de la integración con `llm-facts-prefill`.
  */
 import { ANTHROPIC_MESSAGES_URL, buildAnthropicHeaders, type ProxyFetch } from './anthropic';
 

@@ -180,3 +180,13 @@ Salida de `./init.sh` (suites/tests), jest focalizado, resultado de N1–N10, ca
 - Los `UPDATE`/`DELETE` del repositorio llevan además `state = 'requested'` en el `WHERE` (una fila `ready` no se pisa).
 - La caché se **revalida al leer** (`parseExplanationItem` + `parseExplanationResult`): una fila manipulada con cifras o JSON roto no llega a la UI.
 - Tests ya existentes con la versión de esquema fija (`persistence`, `startup-database`, `dilemma-draft`, `migrations`) pasan de v2 a v3; `proxy/__tests__/contract.test.ts` cubre también las fixtures nuevas `explanation-*.json` (su guarda "cada fixture está cubierta" sigue intacta).
+
+## Nota de integración con `llm-facts-prefill` (implementer, 2026-12-09)
+
+Tras mergear PR #22 en `main` y `main` en esta rama, se cierra la obligación de D11:
+
+- **Cableado**: la puerta por defecto `getExplainEvaluation()` es ahora la real, creada al cargar el módulo con el mismo patrón que `getExtractDilemma()` (#22 no registra nada en `app/_layout.tsx`; su puerta real es el valor por defecto del módulo). `createExplainEvaluation({ getEndpoint?, generateToken?, fetchFn?, timeoutMs? })` compone `getExplanationEndpoint`, `getOrCreateInstallationToken` (token compartido con la extracción) y `platformFetch`, y llama a `requestExplanations`. `notConfiguredExplainEvaluation` queda solo como doble.
+- **URL**: ni la spec ni `proxy/README.md` fijan una regla para derivar la URL de explicación de la de extracción ("cada endpoint se expone con su propia ruta en el adaptador"), así que se lee de una clave propia `app.json` → `expo.extra.explanationEndpoint` (`getExplanationEndpoint` en `src/llm/config.ts`, mismo lector que `getExtractionEndpoint`). Motivo: no inventar una convención de rutas antes de existir el adaptador; con el proxy desplegado se fijan las dos claves.
+- **Errores**: como `createExtractDilemma`, sin URL → `not_configured` sin generar token ni llamar a `fetch`; fallo del token → `token_unavailable` (código nuevo de `ExplainEvaluationErrorCode`). `token_unavailable` se añade a `NO_CALL_ERROR_CODES`: garantiza que el LLM no se ejecutó, así que libera la reserva (D4 intacto: sigue habiendo como mucho una llamada por confirmación).
+- **Sin consolidar**: `proxy/handler.ts`/`proxy/upstream.ts` y `src/llm/client.ts`/`src/llm/explanationClient.ts` siguen duplicados; unificarlos obliga a tocar el código aceptado de la extracción y queda como pendiente de mantenimiento en `PROGRESS.md`.
+- Migraciones: `main` seguía en v2, así que la v3 (`evaluation_explanation`) se mantiene sin renumerar.

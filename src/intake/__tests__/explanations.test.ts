@@ -198,7 +198,7 @@ describe('loadExplanations: respuesta válida y presupuesto (escenarios 1 y 2)',
 });
 
 describe('loadExplanations: fallback a plantilla (escenario 3)', () => {
-  const NO_CALL = ['not_configured', 'insecure_endpoint', 'invalid_input', 'network', 'rate_limited', 'unauthorized'] as const;
+  const NO_CALL = ['not_configured', 'token_unavailable', 'insecure_endpoint', 'invalid_input', 'network', 'rate_limited', 'unauthorized'] as const;
   const MAY_HAVE_CALLED = ['timeout', 'server_error', 'invalid_response'] as const;
 
   it('los códigos sin llamada al LLM son exactamente los de D4', () => {

@@ -11,7 +11,6 @@ import { applyLanguagePreference, i18n } from '@/i18n';
 import { confirmFacts, createDraft, emptyAnswers, loadDraft, type OptionFactsAnswers } from '@/intake';
 import { createFixedClock } from '@/lib/clock';
 import {
-  notConfiguredExplainEvaluation,
   setExplainEvaluation,
   type ExplainEvaluation,
   type ExplainEvaluationErrorCode,
@@ -103,7 +102,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
-  setExplainEvaluation(notConfiguredExplainEvaluation);
+  setExplainEvaluation();
   // Ni la puerta por defecto ni los dobles usan la red.
   expect(fetchMock).not.toHaveBeenCalled();
   global.fetch = realFetch;
@@ -247,6 +246,7 @@ describe('explicaciones redactadas por el LLM en la Evaluación', () => {
 
     const codes: ExplainEvaluationErrorCode[] = [
       'not_configured',
+      'token_unavailable',
       'insecure_endpoint',
       'invalid_input',
       'network',
