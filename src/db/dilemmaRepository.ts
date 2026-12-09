@@ -92,6 +92,20 @@ export function createDilemmaRepository(db: SqlDatabase, clock: Clock) {
       return changes > 0;
     },
     /**
+     * Compromete un Dilema (`status = 'committed'`, `updated_at` del Clock). Solo si está
+     * `evaluated` **y** sus Hechos siguen confirmados en `factsConfirmedAt` (cláusula `WHERE`):
+     * devuelve `false` si no existe, está en otro estado o los Hechos se reconfirmaron después de
+     * leerlos (no se sella una Evaluación obsoleta). Es el primer paso de la transacción de
+     * `commitCanicaDecision`; desde aquí los triggers de sellado protegen texto, Opciones y Hechos.
+     */
+    async markCommitted(id: number, factsConfirmedAt: number): Promise<boolean> {
+      const { changes } = await db.run(
+        "UPDATE dilemma SET status = 'committed', updated_at = ? WHERE id = ? AND status = 'evaluated' AND facts_confirmed_at = ?",
+        [clock.now().getTime(), id, factsConfirmedAt],
+      );
+      return changes > 0;
+    },
+    /**
      * Descarta un Dilema (`status = 'discarded'`, `updated_at` del Clock). Solo desde `draft` o
      * `evaluated` (cláusula `WHERE`): devuelve `false` si no existe o está `committed`/`discarded`.
      * No toca el texto, las Opciones, los Hechos ni `facts_confirmed_at`.

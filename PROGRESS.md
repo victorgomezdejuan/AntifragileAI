@@ -7,14 +7,15 @@ Estado verificado, pendientes abiertos y registro breve de las últimas sesiones
 - Raíz del repositorio: `C:\Training\DevExpert\AntifragileAI`
 - Ruta estándar de arranque: `./init.sh`
 - Ruta estándar de verificación: `./init.sh` (= `npm ci` si falta `node_modules/` o está desfasado + `node scripts/check-feature-list.mjs` + `npm run typecheck && npm run lint && npm test`). Arranque manual de la app: `npx expo start`.
-- Feature en curso: ninguna (rama `feature/llm-explanations`, issue #20, integrada con `main` tras PR #22). `bootstrap-expo-app`, `design-theme-tokens`, `i18n-es-en`, `local-db-schema`, `onboarding-disclaimer` y las seis reglas del Motor (`engine-reversibility-rule`, `engine-asymmetry-profile`, `engine-barbell-signal`, `engine-via-negativa-signal`, `engine-lindy-signal`, `engine-skin-in-the-game-warning`), `dilemma-draft-capture`, `facts-manual-form`, `dilemma-discard`, `llm-proxy-extraction`, `delete-all-data`, `evaluation-screen`, `llm-facts-prefill` y `llm-explanations` están `accepted`.
-- Siguientes features listas: `crisis-signal-interruption` (siguiente por orden), `commit-canica-decision`.
+- Feature en curso: ninguna (rama `feature/llm-explanations`, issue #20, integrada con `main` tras PR #24). `bootstrap-expo-app`, `design-theme-tokens`, `i18n-es-en`, `local-db-schema`, `onboarding-disclaimer` y las seis reglas del Motor (`engine-reversibility-rule`, `engine-asymmetry-profile`, `engine-barbell-signal`, `engine-via-negativa-signal`, `engine-lindy-signal`, `engine-skin-in-the-game-warning`), `dilemma-draft-capture`, `facts-manual-form`, `dilemma-discard`, `llm-proxy-extraction`, `delete-all-data`, `evaluation-screen`, `llm-facts-prefill`, `commit-canica-decision` y `llm-explanations` están `accepted`.
+- Siguientes features listas: `crisis-signal-interruption` (siguiente por orden), `commit-ventana-gate`, `decision-barbell-structure`, `active-decisions-list`, `blind-review-record`.
 - `ENGINE_VERSION = '0.6.0'` (reglas 1–6). `OptionFacts` sin campos provisionales (`ruinDomains` informativo).
 - Bloqueo actual: ninguno. Remoto `origin` en GitHub y `gh` autenticado; `github-flow` disponible en `main`.
 - Esquema de `antifragile.db`: v3 (v2: `option_facts`, `dilemma.facts_confirmed_at`; v3: caché `evaluation_explanation`).
-- Confirmar los Hechos evalúa el Dilema (`draft`/`evaluated` -> `evaluated`); la Evaluación se recalcula al mostrarla (no se persiste). El cuerpo de Avisos y Señales puede venir del LLM (una llamada por confirmación, caché en `evaluation_explanation`) por la puerta real `getExplainEvaluation()`; sin `extra.explanationEndpoint` en `app.json` (hoy) responde `not_configured` sin red y se ven plantillas.
+- Confirmar los Hechos evalúa el Dilema (`draft`/`evaluated` -> `evaluated`); la Evaluación se recalcula al mostrarla (no se persiste) y solo se sella al comprometer. El cuerpo de Avisos y Señales puede venir del LLM (una llamada por confirmación, caché en `evaluation_explanation`) por la puerta real `getExplainEvaluation()`; sin `extra.explanationEndpoint` en `app.json` (hoy) responde `not_configured` sin red y se ven plantillas.
+- Compromiso (`commit-canica-decision`, PR #24): solo Canica, `/compromiso/[id]`; en una transacción `evaluated -> committed`, Decisión `active` con Hechos y Evaluación sellados, Supuestos `intact` y Revisión a Ciegas a 30 días; sin migración propia. `withTransaction` serializa por conexión.
 - Prefill del LLM: "Pedir análisis" en el formulario de Hechos de un Borrador, solo en memoria hasta "Confirmar Hechos"; la app llama al proxy solo por `getExtractDilemma()` y `getExplainEvaluation()`; token anónimo compartido en `antifragile.installationToken`; URLs del proxy sin fijar (`app.json` `extra.extractionEndpoint` / `extra.explanationEndpoint`).
-- Última verificación de producto: 2026-12-09 — `./init.sh` exit 0: typecheck, lint y 63 suites / 1219 tests en verde (`feature/llm-explanations` tras integrar `main` con PR #22 y cablear la puerta, sesión 026). Último recorrido en emulador Android ES/EN: 2026-12-09 (`llm-facts-prefill`: prefill sin endpoint; `llm-explanations`: migración v2 -> v3 y Evaluación con plantillas).
+- Última verificación de producto: 2026-12-09 — `./init.sh` exit 0: typecheck, lint y 66 suites / 1283 tests en verde (`feature/llm-explanations` tras integrar `main` con PR #24, sesión 027). Último recorrido en emulador Android ES/EN: 2026-12-09 (`commit-canica-decision`: compromiso de Canica y nota de Ventana; `llm-explanations`: migración v2 -> v3 y Evaluación con plantillas).
 
 ## Pendientes y riesgos abiertos
 
@@ -25,8 +26,8 @@ Consolidado el 2026-12-02 a partir de los "Riesgos sin resolver" de las sesiones
 - `checkin-reminders` / `review-reminder`: instalar `expo-notifications` (`npx expo install`) y aportar su adaptador de `NotificationScheduler` (`src/notifications`, `cancelAll` = `cancelAllScheduledNotificationsAsync`) con `setNotificationScheduler` al arrancar; programar solo por ese módulo y cubrir con test que `deleteAllData` las cancela.
 - Toda feature que añada un almacén local lo añade a `deleteAllData` y a su test (`CONSTRAINTS.md`).
 - Editar el **texto u Opciones** de un Dilema `evaluated` (D9 de `evaluation-screen`): el editor sigue siendo solo `draft`; hoy solo se pueden corregir los Hechos. La feature que lo añada debe devolverlo a `draft` (o reevaluar en la misma transacción) y anular `facts_confirmed_at`.
-- `commit-canica-decision`: `option_facts` no tiene trigger de sellado en INSERT (igual que `option_sealed`); hoy solo escribe `confirmFacts`, que comprueba `status IN ('draft','evaluated')` en `markEvaluated` antes del `upsert`. Todo escritor nuevo debe comprobar el estado o añadir el trigger. Sellar la Evaluación con `evaluate()` (`src/engine/evaluate.ts`) y `ENGINE_VERSION` en `decision.sealed_evaluation_json`.
-- `commit-canica-decision`: añadir un mutex a `withTransaction` (`src/db/transaction.ts`) antes de usar transacciones concurrentes; hoy dos a la vez fallarían en `BEGIN` (mitigado en el editor deshabilitando el guardado en curso).
+- Escritores futuros (`assumption-checkin`, `commit-ventana-gate`, …): `option_facts` y `assumption` no tienen trigger de sellado en INSERT (D4 de `commit-canica-decision`, sin migración para no chocar con la v3 de `llm-explanations`); hoy solo escriben `confirmFacts` (estado en `markEvaluated`) y `commitCanicaDecision` (estado en `markCommitted`). Todo escritor nuevo debe comprobar el estado en la misma transacción o añadir el trigger en una migración nueva.
+- `commit-ventana-gate`: hoy la Evaluación de una Ventana muestra la nota `evaluation.commit.ventanaPending` en el footer en lugar del botón; sustituirla por la entrada al gate y reutilizar `src/decision/` (`markCommitted`, sellado, Revisión a 30 días).
 - `crisis-signal-interruption`: hasta entonces el texto sensible se persiste antes de cualquier detección de crisis (solo en el dispositivo), y el prefill (`requestPrefill`) devuelve `crisisSignal` sin interrumpir: la interrupción debe engancharse ahí, antes de aplicar las respuestas.
 - Proxy LLM: adaptador de plataforma y despliegue pendientes (región UE, secretos gestionados; `proxy/README.md`); al desplegar, fijar las URL `https://` en `app.json` -> `expo.extra.extractionEndpoint` y `expo.extra.explanationEndpoint` y verificar en dispositivo el éxito real del prefill y de las explicaciones (hoy solo con dobles). El rate limiting es en memoria por instancia y el token es autogenerado (falsificable).
 - Mantenimiento LLM (follow-up de `llm-explanations`): consolidar la llamada al upstream de `proxy/handler.ts` con `proxy/upstream.ts` y el cliente `src/llm/client.ts` con `src/llm/explanationClient.ts` (hoy duplicados y cubiertos por sus tests; no se hizo en la integración para no tocar el código aceptado de la extracción).
@@ -40,6 +41,7 @@ Consolidado el 2026-12-02 a partir de los "Riesgos sin resolver" de las sesiones
 
 ### Calidad, guardas y plataforma
 
+- Emulador: el Expo Go del emulador compartido tenía una base v3 (de la rama `llm-explanations`) y esta rama (v2) muestra `DatabaseVersionError`; para el recorrido de `commit-canica-decision` se borraron los datos de Expo Go (`adb shell pm clear host.exp.exponent`). Quien alterne ramas con distinto esquema en el mismo emulador tendrá que hacer lo mismo.
 - Jest: en 1 de 3 ejecuciones completas apareció "A worker process has failed to exit gracefully" (sin fallos; no se reproduce en las suites nuevas por separado). Sin diagnosticar (`--detectOpenHandles`).
 - "Confirmar Hechos" deshabilitado durante el análisis (`llm-facts-prefill`, I5) sin test automatizado: `fireEvent.press` de RNTL v14 espera al manejador asíncrono dentro de `act`.
 - Guardas heurísticas: la de literales de UI es por línea (no ve JSX multilínea ni props con otros nombres) y la de pureza del Motor es por texto (no detectaría un import dinámico).
@@ -57,7 +59,7 @@ Consolidado el 2026-12-02 a partir de los "Riesgos sin resolver" de las sesiones
 
 ## Registro de sesiones
 
-Sesiones archivadas (texto literal en `docs/progress/sessions-001-013.md`, `docs/progress/sessions-014-015.md`, `docs/progress/sessions-016.md`, `docs/progress/sessions-017-019.md`, `docs/progress/sessions-020.md` y `docs/progress/sessions-021.md`):
+Sesiones archivadas (texto literal en `docs/progress/sessions-001-013.md`, `docs/progress/sessions-014-015.md`, `docs/progress/sessions-016.md`, `docs/progress/sessions-017-019.md`, `docs/progress/sessions-020.md`, `docs/progress/sessions-021.md` y `docs/progress/sessions-022.md`):
 
 | Sesión | Fecha | Feature / objetivo | Resultado |
 | --- | --- | --- | --- |
@@ -82,16 +84,7 @@ Sesiones archivadas (texto literal en `docs/progress/sessions-001-013.md`, `docs
 | 019 | 2026-12-02 | Permisos de Claude Code y publicación automática (push + PR) | sin cambio de estado |
 | 020 | 2026-12-02 | `facts-manual-form` | accepted |
 | 021 | 2026-12-08 | `dilemma-discard` | accepted |
-
-### Sesión 022
-
-- Fecha: 2026-12-08
-- Objetivo: `llm-proxy-extraction` (implementer; spec `docs/specs/llm-proxy-extraction.md`, D1–D14; worktree de `github-flow`, issue #12).
-- Completado: contrato y validador estrictos compartidos en `src/llm/extraction/` (sin campos numéricos ni claves extra), cliente HTTPS `requestExtraction` y mapeo `toOptionFactsAnswers` (`null` del LLM = sin responder) en `src/llm/`; proxy independiente de plataforma en `proxy/` (tool use forzado `record_extraction`, prompt ES/EN con los doce hechos, rate limiting en memoria, logs solo `ProxyLogEvent`, errores con código). Fixtures de la Messages API redactadas a mano. Docs: `ARCHITECTURE.md`, `modules.md`, `CONSTRAINTS.md` (excepción del cliente + 3 reglas), `technical-discovery.md`, `proxy/README.md`. Cierra las obligaciones del prompt y del aviso de cifrado/no registro.
-- Verificación ejecutada: `./init.sh` exit 0 (41 suites / 870 tests); `npx jest src/llm proxy/__tests__` 9 suites / 178 tests; 9 negativas de la spec ejecutadas y revertidas (todas fallan donde deben; árbol idéntico); greps de `console.` y de la key. Sin red ni key real. Detalle en `feature_list.json`.
-- Riesgos sin resolver: despliegue y adaptador pendientes; rate limiting por instancia; calidad real de la extracción sin medir (no hay key: las fixtures son a mano). Registro de sesiones con 6 entradas: no se archiva la 016 en esta rama para no chocar con los worktrees paralelos (pendiente para la siguiente sesión en `main`).
-- Validación: validator independiente ACCEPT (2026-12-08): `./init.sh` 41 suites / 870 tests, negativos N1, N2, N4, N5, N6, N7, N9 re-ejecutados; evidencia en `docs/evidence/llm-proxy-extraction/evidence.md`.
-- Siguiente paso: `evaluation-screen` (o `llm-facts-prefill` cuando sus dependencias estén `accepted`).
+| 022 | 2026-12-08 | `llm-proxy-extraction` | accepted |
 
 ### Sesión 023
 
@@ -129,10 +122,22 @@ Sesiones archivadas (texto literal en `docs/progress/sessions-001-013.md`, `docs
 ### Sesión 026
 
 - Fecha: 2026-12-09
+- Objetivo: `commit-canica-decision` (implementer; spec `docs/specs/commit-canica-decision.md`, D1–D10 del planner e I1–I5; issue #21, worktree `../AntifragileAI-worktrees/commit-canica-decision`).
+- Completado: cola por conexión en `withTransaction` (D9); `dilemmaRepository.markCommitted` (estado y `facts_confirmed_at` en el `WHERE`); módulo `src/decision/` (`commitCanicaDecision`, `loadCommitForm`, `validateCommitInput`, `parseConfidence`, errores con código) y `CommitCanicaScreen`; ruta protegida `/compromiso/[id]`; "Comprometer Decisión" en la Evaluación solo con Canica y nota para Ventana; i18n ES/EN (`commit.*`, `evaluation.commit.*`). Sin migración (esquema v2) ni almacén nuevo. Docs: `ARCHITECTURE.md`, `CONSTRAINTS.md` (4 reglas), `docs/architecture/modules.md`, `docs/domain-model.md`, `docs/risks-and-open-questions.md` (fila de transacciones concurrentes cerrada), spec (I1–I5).
+- Verificación ejecutada: `./init.sh` exit 0 (58 suites / 1084 tests); focalizados 10 suites / 169; 10 negativas (N1–N9) ejecutadas y revertidas (árbol idéntico); rutas tipadas regeneradas con Metro (puerto 8082); recorrido en emulador Android ES/EN (capturas en `docs/evidence/commit-canica-decision/`). Detalle en `feature_list.json`.
+- Riesgos sin resolver: Supuestos u `option_facts` sin trigger de INSERT (residual de D4); la Decisión comprometida no se ve en ninguna lista hasta `active-decisions-list`; iOS sin verificar. Si `llm-explanations` (v3) se mergea antes, esta rama no necesita renumerar (no añade migración).
+- Registro con 7 sesiones (020–026): archivado aplazado al merge, como en las sesiones 021 y 025, para no generar conflictos con ramas paralelas.
+- Validación independiente (validator, 2026-12-09): ACCEPT — `./init.sh` exit 0 (58/1084), negativas N1/N3/N4/N7/N8 re-ejecutadas con los mismos fallos; emulador revisado por capturas. Evidencia en `docs/evidence/commit-canica-decision/evidence.md`.
+- Siguiente paso: `crisis-signal-interruption`.
+
+### Sesión 027
+
+- Fecha: 2026-12-09
 - Objetivo: `llm-explanations` (implementer; spec `docs/specs/llm-explanations.md`, D1–D12; issue #20, worktree `../AntifragileAI-worktrees/llm-explanations`).
 - Completado: contrato cerrado `src/llm/explanation/` (huecos `warning:o<n>`/`signal:o<n>:<código>`, sin claves extra ni cifras); proxy `explanationHandler.ts` + `explanationPrompt.ts` + `explanationToolSchema.ts` + `upstream.ts` (`handler.ts` intacto), `ANTHROPIC_EXPLANATION_MODEL` opcional, evento de log `explanation`; cliente `requestExplanations` y puerta `getExplainEvaluation`/`setExplainEvaluation` (por defecto `not_configured`; `client.ts` intacto); migración v3 `evaluation_explanation` y `explanationRepository`; servicio `src/intake/explanations.ts` (una llamada por confirmación reservada antes de llamar, reintento solo sin consumo, idioma y `byDoubt`); `EvaluationScreen` usa el texto del LLM solo en el cuerpo de Avisos/Señales con nota `llmNote` ES/EN. Docs: `ARCHITECTURE.md`, `modules.md`, `CONSTRAINTS.md`, `domain-model.md`, `technical-discovery.md`, `proxy/README.md`, spec (notas) y riesgos. Sesión 020 archivada en `docs/progress/sessions-020.md`.
 - Verificación ejecutada: `./init.sh` exit 0 (57 suites / 1136 tests); jest focalizado; negativas N1–N10 ejecutadas y revertidas (N4 solo falla combinada con la guarda de la reserva, ver spec; árbol idéntico); greps; emulador Android ES/EN en modo avión con capturas `docs/evidence/llm-explanations/{es,en}-01-fallback.png`. Detalle en `feature_list.json`.
 - Riesgos sin resolver: puerta sin cablear hasta PR #22 (en dispositivo solo plantillas); calidad real de la redacción sin medir (fixtures a mano, sin key); el LLM podría contradecir en prosa la conclusión (mitigado por prompt, chips y nota); posible choque de numeración v3 con otras ramas; timeout de Jest con caché fría (ver Calidad).
 - Validación: 2026-12-09 validator independiente ACCEPT (`./init.sh` 57 suites / 1136 tests; negativas N2, N3, N6, N9, N4+N4b re-ejecutadas y revertidas). Evidencia en `docs/evidence/llm-explanations/evidence.md`.
 - Integración con `llm-facts-prefill` (2026-12-09, merge de `origin/main` tras PR #22): conflictos de docs y `src/llm/index.ts` resueltos conservando ambas features; `main` seguía en v2 (la v3 no se renumera). Puerta de explicaciones cableada por defecto como la de extracción: `getExplanationEndpoint` (`app.json` `extra.explanationEndpoint`, clave propia), token de instalación compartido y `platformFetch`; sin URL `not_configured` sin token ni red; `token_unavailable` nuevo, en `NO_CALL_ERROR_CODES`. `CONSTRAINTS.md`: la regla de la puerta única cubre las dos puertas. Sesión 021 archivada en `docs/progress/sessions-021.md`. `./init.sh` exit 0 (63 suites / 1219 tests); negativas W1–W3 ejecutadas y revertidas; sin emulador (sin cambio de UI). Consolidar `handler.ts`/`upstream.ts` y `client.ts`/`explanationClient.ts` queda pendiente. Detalle en `docs/evidence/llm-explanations/evidence.md`.
+- Integración con `commit-canica-decision` (2026-12-09, merge de `origin/main` tras PR #24): la sesión se renumera de 026 a 027; conflictos de docs (`ARCHITECTURE.md`, `CONSTRAINTS.md`, `docs/architecture/modules.md`, `PROGRESS.md`) y del comentario de cabecera de `EvaluationScreen.tsx` resueltos conservando ambas features; `main` seguía en v2 (la v3 no se renumera); se archiva la sesión 022.
 - Siguiente paso: revisar y mergear la PR de `llm-explanations`; después `crisis-signal-interruption`.

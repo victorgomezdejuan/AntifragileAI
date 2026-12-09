@@ -183,6 +183,10 @@ describe('pantalla de Evaluación', () => {
     expect(within(`evaluation-option-${sq}`)).toContain('STATU QUO');
     expect(screen.queryByText('Señales Heurísticas')).toBeNull();
 
+    // commit-canica-decision (D1): una Ventana no ofrece "Comprometer Decisión", solo la nota.
+    expect(screen.queryByRole('button', { name: 'Comprometer Decisión' })).toBeNull();
+    expect(screen.getByTestId('evaluation-commit-ventana-pending')).toBeTruthy();
+
     expect((await dilemmaRow(id))?.status).toBe('evaluated');
 
     // Atrás vuelve a Intake, que lista el Dilema en "Evaluados" con VENTANA.
@@ -215,6 +219,10 @@ describe('pantalla de Evaluación', () => {
     expect(screen.getAllByText('CONVEXO')).toHaveLength(2);
     expect(screen.queryByText('POR DUDA')).toBeNull();
     expect(screen.queryByText('VENTANA')).toBeNull();
+
+    // commit-canica-decision: una Canica ofrece "Comprometer Decisión" y no la nota de Ventana.
+    expect(screen.getByRole('button', { name: 'Comprometer Decisión' })).toBeTruthy();
+    expect(screen.queryByTestId('evaluation-commit-ventana-pending')).toBeNull();
   });
 
   it('escenario 3: por duda usa las plantillas de duda y el chip POR DUDA; Señales firmes antes que por duda', async () => {
@@ -358,6 +366,8 @@ describe('pantalla de Evaluación', () => {
     expect(screen.getByText('SKIN IN THE GAME')).toBeTruthy();
     expect(screen.getByText('STATUS QUO')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Correct Facts' })).toBeTruthy();
+    expect(screen.getByText(/^Committing a Window will require a Pre-mortem/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Commit decision' })).toBeNull();
     expect(screen.getByTestId('evaluation-dilemma').props.children).toBe('¿Dejo mi empleo?');
     expect(screen.getByRole('header', { name: 'Emprender' })).toBeTruthy();
     expect(screen.getByRole('header', { name: SQ_ES })).toBeTruthy();

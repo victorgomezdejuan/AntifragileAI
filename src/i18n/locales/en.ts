@@ -323,6 +323,12 @@ export const en: Catalog = {
     correctFactsHint: 'Opens the Facts of this Dilemma; confirming them evaluates it again',
     discardBody:
       "It will leave your Evaluated list and you won't be able to correct its Facts again. You can delete it later from Intake.",
+    commit: {
+      action: 'Commit decision',
+      hint: 'Choose an Option, your success criterion, your initial confidence and your assumptions, and seal them',
+      ventanaPending:
+        'Committing a Window will require a Pre-mortem, a Containment Plan and a bounded maximum loss. That path is not available yet; meanwhile you can correct the Facts.',
+    },
     unavailable: {
       title: 'This Evaluation is not available',
       back: 'Back',
@@ -331,6 +337,66 @@ export const en: Catalog = {
       label: 'Evaluated',
       chip: 'EVALUATED',
       open: 'Open Evaluation: {{preview}}',
+    },
+  },
+  commit: {
+    title: 'Commit decision',
+    intro:
+      "Write down what you will do and what you expect. When you seal it, your reasoning is stored as is: you won't be able to edit it and you won't see it until you record the Actual Outcome in the Blind Review.",
+    option: {
+      label: 'Chosen Option',
+    },
+    criterion: {
+      label: 'Success criterion',
+      placeholder: 'What would have to happen for you to call it a success?',
+      hint: 'Concrete and checkable when the Review comes.',
+    },
+    confidence: {
+      label: 'INITIAL CONFIDENCE',
+      hint: 'Your estimate, from 0 to 100, that the criterion will be met. You type it: the app does not calculate it.',
+      a11y: 'Initial confidence, from 0 to 100',
+      suffix: '%',
+    },
+    assumptions: {
+      label: 'Assumptions',
+      hint: 'Between 2 and 4 things that must stay true for this to work. Mark at least one as Key.',
+      placeholder: 'Assumption {{n}}',
+      a11yText: 'Text of assumption {{n}}',
+      add: 'Add assumption',
+      remove: 'Remove',
+      a11yRemove: 'Remove assumption {{n}}',
+      weightKey: 'Key',
+      weightSecondary: 'Secondary',
+      a11yWeight: 'Weight of assumption {{n}}',
+    },
+    horizon: {
+      label: 'HORIZON',
+      value: '{{days}} DAYS',
+      note: "The Blind Review will be in {{days}} days. Until then you won't see this reasoning.",
+    },
+    submit: 'Seal and commit',
+    submitHint: 'Saves the Decision with its reasoning sealed; it cannot be edited afterwards',
+    errors: {
+      option_missing: 'Choose the Option you will carry out.',
+      option_not_in_dilemma: 'That Option is no longer part of the Dilemma. Choose another one.',
+      criterion_empty: 'Write your success criterion.',
+      criterion_too_long: 'The success criterion is too long.',
+      confidence_missing: 'Write your initial confidence, from 0 to 100.',
+      confidence_invalid: 'The initial confidence must be a whole number from 0 to 100.',
+      assumptions_count: 'Write between 2 and 4 assumptions.',
+      assumption_empty: 'Fill in every assumption or remove the extra ones.',
+      assumption_too_long: 'One of the assumptions is too long.',
+      assumption_key_missing: 'Mark at least one assumption as Key.',
+      generic: 'The Decision could not be committed. Try again.',
+    },
+    done: {
+      title: 'Decision committed',
+      body: "Your reasoning is sealed: it cannot be edited and you won't see it until you record the Actual Outcome in the Blind Review, in {{days}} days. That way you can compare what you thought with what happened without rewriting it.",
+      back: 'Back to Intake',
+    },
+    unavailable: {
+      title: 'This Dilemma cannot be committed here',
+      back: 'Back',
     },
   },
   settings: {

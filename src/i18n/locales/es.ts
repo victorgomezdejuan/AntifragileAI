@@ -325,6 +325,12 @@ export const es = {
     // Acción, título, botones y error se reutilizan de `intake.discard`; solo el cuerpo cambia.
     discardBody:
       'Dejará de estar entre tus Evaluados y no podrás volver a corregir sus Hechos. Después podrás borrarlo desde Intake.',
+    commit: {
+      action: 'Comprometer Decisión',
+      hint: 'Elige una Opción, tu Criterio de Éxito, tu Confianza Inicial y tus Supuestos, y séllalos',
+      ventanaPending:
+        'Comprometer una Ventana exigirá un Pre-mortem, un Plan de Contención y una pérdida máxima acotada. Esa vía aún no está disponible; mientras tanto puedes corregir los Hechos.',
+    },
     unavailable: {
       title: 'Esta Evaluación no está disponible',
       back: 'Volver',
@@ -333,6 +339,66 @@ export const es = {
       label: 'Evaluados',
       chip: 'EVALUADO',
       open: 'Abrir Evaluación: {{preview}}',
+    },
+  },
+  commit: {
+    title: 'Comprometer Decisión',
+    intro:
+      'Deja escrito qué vas a hacer y qué esperas. Al sellar, tu razonamiento se guarda tal cual: no podrás editarlo y no lo verás hasta registrar el Resultado Real en la Revisión a Ciegas.',
+    option: {
+      label: 'Opción elegida',
+    },
+    criterion: {
+      label: 'Criterio de Éxito',
+      placeholder: '¿Qué tendría que pasar para que consideres que salió bien?',
+      hint: 'Concreto y comprobable cuando llegue la Revisión.',
+    },
+    confidence: {
+      label: 'CONFIANZA INICIAL',
+      hint: 'Tu estimación, de 0 a 100, de que se cumplirá el Criterio. La escribes tú: la app no la calcula.',
+      a11y: 'Confianza Inicial, de 0 a 100',
+      suffix: '%',
+    },
+    assumptions: {
+      label: 'Supuestos',
+      hint: 'Entre 2 y 4 cosas que tienen que seguir siendo ciertas para que funcione. Marca al menos una como Clave.',
+      placeholder: 'Supuesto {{n}}',
+      a11yText: 'Texto del Supuesto {{n}}',
+      add: 'Añadir Supuesto',
+      remove: 'Quitar',
+      a11yRemove: 'Quitar el Supuesto {{n}}',
+      weightKey: 'Clave',
+      weightSecondary: 'Secundario',
+      a11yWeight: 'Peso del Supuesto {{n}}',
+    },
+    horizon: {
+      label: 'HORIZONTE',
+      value: '{{days}} DÍAS',
+      note: 'La Revisión a Ciegas será dentro de {{days}} días. Hasta entonces no verás este razonamiento.',
+    },
+    submit: 'Sellar y comprometer',
+    submitHint: 'Guarda la Decisión con su razonamiento sellado; después no se puede editar',
+    errors: {
+      option_missing: 'Elige la Opción que vas a llevar a cabo.',
+      option_not_in_dilemma: 'Esa Opción ya no forma parte del Dilema. Elige otra.',
+      criterion_empty: 'Escribe tu Criterio de Éxito.',
+      criterion_too_long: 'El Criterio de Éxito es demasiado largo.',
+      confidence_missing: 'Escribe tu Confianza Inicial, de 0 a 100.',
+      confidence_invalid: 'La Confianza Inicial debe ser un número entero de 0 a 100.',
+      assumptions_count: 'Escribe entre 2 y 4 Supuestos.',
+      assumption_empty: 'Completa todos los Supuestos o quita los que sobren.',
+      assumption_too_long: 'Uno de los Supuestos es demasiado largo.',
+      assumption_key_missing: 'Marca al menos un Supuesto como Clave.',
+      generic: 'No se ha podido comprometer la Decisión. Inténtalo de nuevo.',
+    },
+    done: {
+      title: 'Decisión comprometida',
+      body: 'Tu razonamiento ha quedado sellado: no se puede editar y no lo verás hasta que registres el Resultado Real en la Revisión a Ciegas, dentro de {{days}} días. Así podrás comparar lo que pensabas con lo que pasó sin reescribirlo.',
+      back: 'Volver a Intake',
+    },
+    unavailable: {
+      title: 'Este Dilema no se puede comprometer aquí',
+      back: 'Volver',
     },
   },
   settings: {
