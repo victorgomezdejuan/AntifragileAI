@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, Text } from 'react-native';
 
 import { Card, PrimaryButton } from '@/components/ui';
+import { DiscardedList } from '@/intake/components/DiscardedList';
 import { DraftList } from '@/intake/components/DraftList';
 import { TAB_TITLE_KEYS } from '@/navigation/tabs';
 import { colors, spacing, typography } from '@/theme';
@@ -24,6 +25,7 @@ export default function IntakeScreen() {
         />
       </Card>
       <DraftList />
+      <DiscardedList />
     </ScrollView>
   );
 }
