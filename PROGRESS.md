@@ -7,8 +7,8 @@ Estado verificado, pendientes abiertos y registro breve de las últimas sesiones
 - Raíz del repositorio: `C:\Training\DevExpert\AntifragileAI`
 - Ruta estándar de arranque: `./init.sh`
 - Ruta estándar de verificación: `./init.sh` (= `npm ci` si falta `node_modules/` o está desfasado + `node scripts/check-feature-list.mjs` + `npm run typecheck && npm run lint && npm test`). Arranque manual de la app: `npx expo start`.
-- Feature en curso: ninguna. `bootstrap-expo-app`, `design-theme-tokens`, `i18n-es-en`, `local-db-schema`, `onboarding-disclaimer` y las seis reglas del Motor (`engine-reversibility-rule`, `engine-asymmetry-profile`, `engine-barbell-signal`, `engine-via-negativa-signal`, `engine-lindy-signal`, `engine-skin-in-the-game-warning`) `dilemma-draft-capture`, `facts-manual-form` y `evaluation-screen` están `accepted`.
-- Siguiente feature lista: `dilemma-discard` (también listas: `llm-proxy-extraction`, `commit-canica-decision`, `delete-all-data`).
+- Feature en curso: ninguna. `bootstrap-expo-app`, `design-theme-tokens`, `i18n-es-en`, `local-db-schema`, `onboarding-disclaimer` y las seis reglas del Motor (`engine-reversibility-rule`, `engine-asymmetry-profile`, `engine-barbell-signal`, `engine-via-negativa-signal`, `engine-lindy-signal`, `engine-skin-in-the-game-warning`) `dilemma-draft-capture`, `facts-manual-form`, `dilemma-discard` y `evaluation-screen` están `accepted`.
+- Siguiente feature lista: `commit-canica-decision` (también listas: `llm-proxy-extraction`, `delete-all-data`).
 - `ENGINE_VERSION = '0.6.0'` (reglas 1–6). `OptionFacts` sin campos provisionales (`ruinDomains` informativo).
 - Bloqueo actual: ninguno. Remoto `origin` en GitHub y `gh` autenticado; `github-flow` disponible en `main`.
 - Esquema de `antifragile.db`: v2 (`option_facts`, `dilemma.facts_confirmed_at`).
@@ -25,6 +25,7 @@ Consolidado el 2026-12-02 a partir de los "Riesgos sin resolver" de las sesiones
 - `llm-proxy-extraction` / `llm-facts-prefill`: el prompt debe pedir explícitamente los hechos que evitan las Señales y Avisos por duda (Barbell, Via Negativa, Lindy, Skin in the Game casi universal, cóncavo); el prefill escribe en `OptionFactsAnswers` (`src/intake/facts.ts`) y nunca confirma por el usuario.
 - Editar el **texto u Opciones** de un Dilema `evaluated` (D9 de `evaluation-screen`): el editor sigue siendo solo `draft`; hoy solo se pueden corregir los Hechos. La feature que lo añada debe devolverlo a `draft` (o reevaluar en la misma transacción) y anular `facts_confirmed_at`.
 - `commit-canica-decision`: `option_facts` no tiene trigger de sellado en INSERT (igual que `option_sealed`); hoy solo escribe `confirmFacts`, que comprueba `status IN ('draft','evaluated')` en `markEvaluated` antes del `upsert`. Todo escritor nuevo debe comprobar el estado o añadir el trigger. Sellar la Evaluación con `evaluate()` (`src/engine/evaluate.ts`) y `ENGINE_VERSION` en `decision.sealed_evaluation_json`.
+- `evaluation-screen`: ofrecer "Descartar Dilema" para Dilemas `evaluated` usando `discardDilemma` (`src/intake/discard.ts`; el servicio ya los acepta).
 - `commit-canica-decision`: añadir un mutex a `withTransaction` (`src/db/transaction.ts`) antes de usar transacciones concurrentes; hoy dos a la vez fallarían en `BEGIN` (mitigado en el editor deshabilitando el guardado en curso).
 - `crisis-signal-interruption`: hasta entonces el texto sensible se persiste antes de cualquier detección de crisis (solo en el dispositivo).
 - `llm-proxy-extraction`: el aviso ya afirma que el proxy cifra en tránsito y no guarda ni registra; la implementación debe cumplirlo.
@@ -110,6 +111,17 @@ Sesiones archivadas (texto literal en `docs/progress/sessions-001-013.md`, `docs
 - Siguiente paso: `evaluation-screen`.
 
 ### Sesión 021
+
+- Fecha: 2026-12-08
+- Objetivo: `dilemma-discard` (implementer; spec `docs/specs/dilemma-discard.md`, D1–D8; worktree propio, issue #11).
+- Completado: `dilemmaRepository.discard`/`deleteDiscarded` con el estado en el `WHERE`; servicio `src/intake/discard.ts` (`discardDilemma`, `deleteDiscardedDilemma`, `listDiscarded`) y errores `DilemmaNotDiscardableError`/`DilemmaNotDeletableError`; tarjeta "Descartar Dilema" en el editor de Borradores; sección "Descartados" (`DiscardedList`) en Intake con "Borrar"; prop opcional `accessibilityLabel` en `GhostButton`; i18n ES/EN. Sin migración. Docs: `CONSTRAINTS.md` (1 regla), `ARCHITECTURE.md`, `modules.md`, `domain-model.md`, `docs/risks-and-open-questions.md` (D1–D8, Q6).
+- Verificación ejecutada: `./init.sh` exit 0 (34 suites / 723 tests); 9 negativas ejecutadas y revertidas (árbol idéntico); smoke en emulador Android ES y EN (capturas en `docs/evidence/dilemma-discard/`). Detalle en `docs/evidence/dilemma-discard/evidence.md`.
+- Riesgos sin resolver: los Dilemas `evaluated` no tienen entrada de UI para descartar hasta `evaluation-screen` (obligación registrada); `repos.dilemmas.delete` sigue borrando cualquier estado (reservado a `delete-all-data`). Conflictos probables con ramas paralelas en `es.ts`/`en.ts`, `PROGRESS.md` y `modules.md`.
+- Validación: validator (independiente) ACCEPT 2026-12-08 — `./init.sh` 34 suites / 723 tests; negativas N1, N3, N4, N5 re-ejecutadas y revertidas. Evidencia en `docs/evidence/dilemma-discard/evidence.md`.
+- Registro con 6 sesiones (016–021): archivado de la 016 en `docs/progress/` aplazado al merge para no generar conflictos con ramas paralelas.
+- Siguiente paso: `evaluation-screen`.
+
+### Sesión 022
 
 - Fecha: 2026-12-08
 - Objetivo: `evaluation-screen` (implementer; spec `docs/specs/evaluation-screen.md`, D1–D11; issue #10, worktree `../AntifragileAI-worktrees/evaluation-screen`).

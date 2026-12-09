@@ -219,11 +219,14 @@ describe('repositorios (escenario 3)', () => {
   // `dilemma-draft-capture` añade la única edición permitida: contenido de Borradores (`draft`);
   // `facts-manual-form` añade la confirmación de Hechos y la edición en sitio de Opciones propias
   // (ambas protegidas por `status = 'draft'` / triggers de sellado); `evaluation-screen` convierte la
-  // confirmación en `markEvaluated` (`draft`/`evaluated` -> `evaluated`).
+  // confirmación en `markEvaluated` (`draft`/`evaluated` -> `evaluated`); `dilemma-discard` añade descartar
+  // (solo `draft`/`evaluated`) y borrar descartados (solo `discarded`), con el estado en el `WHERE`.
   it('los repositorios no exponen funciones de edición salvo la del contenido y los Hechos de Borradores', () => {
     expect(Object.keys(repos.dilemmas).sort()).toEqual([
       'create',
       'delete',
+      'deleteDiscarded',
+      'discard',
       'getById',
       'list',
       'listByStatus',
@@ -382,6 +385,50 @@ describe('Borradores (dilemma-draft-capture)', () => {
     expect(await repos.options.listByDilemma(dilemma.id)).toEqual([statusQuo]);
     expect(await repos.options.listByDilemma(other.dilemma.id)).toHaveLength(3);
     await expect(repos.options.deleteUserOptionsByDilemma(dilemma.id)).resolves.toBe(0);
+  });
+});
+
+describe('Descarte y borrado (dilemma-discard)', () => {
+  it.each(['draft', 'evaluated'] as const)(
+    'discard pasa un Dilema %s a discarded con updated_at del Clock y nada más',
+    async (status) => {
+      const dilemma = await repos.dilemmas.create({ text: 'Original', language: 'es', status });
+      clock.advanceBy(5000);
+      await expect(repos.dilemmas.discard(dilemma.id)).resolves.toBe(true);
+      expect(await repos.dilemmas.getById(dilemma.id)).toEqual({
+        ...dilemma,
+        status: 'discarded',
+        updatedAt: NOW + 5000,
+      });
+    },
+  );
+
+  it.each(['committed', 'discarded'] as const)('discard devuelve false y no cambia nada en un Dilema %s', async (status) => {
+    const dilemma = await repos.dilemmas.create({ text: 'Original', language: 'es', status });
+    clock.advanceBy(5000);
+    await expect(repos.dilemmas.discard(dilemma.id)).resolves.toBe(false);
+    expect(await repos.dilemmas.getById(dilemma.id)).toEqual(dilemma);
+  });
+
+  it('discard y deleteDiscarded devuelven false si el id no existe', async () => {
+    await expect(repos.dilemmas.discard(999)).resolves.toBe(false);
+    await expect(repos.dilemmas.deleteDiscarded(999)).resolves.toBe(false);
+  });
+
+  it('deleteDiscarded borra un descartado con sus Opciones en cascada', async () => {
+    const dilemma = await repos.dilemmas.create({ text: 'D', language: 'es', status: 'discarded' });
+    await repos.options.create({ dilemmaId: dilemma.id, position: 0, description: 'SQ', isStatusQuo: true });
+    const keep = await repos.dilemmas.create({ text: 'K', language: 'es' });
+    await expect(repos.dilemmas.deleteDiscarded(dilemma.id)).resolves.toBe(true);
+    expect(await repos.dilemmas.getById(dilemma.id)).toBeNull();
+    expect(await repos.options.listByDilemma(dilemma.id)).toEqual([]);
+    expect(await repos.dilemmas.getById(keep.id)).toEqual(keep);
+  });
+
+  it.each(['draft', 'evaluated', 'committed'] as const)('deleteDiscarded devuelve false y no borra un Dilema %s', async (status) => {
+    const dilemma = await repos.dilemmas.create({ text: 'Original', language: 'es', status });
+    await expect(repos.dilemmas.deleteDiscarded(dilemma.id)).resolves.toBe(false);
+    expect(await repos.dilemmas.getById(dilemma.id)).toEqual(dilemma);
   });
 });
 

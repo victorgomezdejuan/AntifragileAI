@@ -36,6 +36,7 @@ export {
   type FactsFormOption,
   type OptionFactsAnswers,
 } from './facts';
+export { deleteDiscardedDilemma, discardDilemma, listDiscarded, type DiscardedSummary } from './discard';
 export {
   ASYMMETRY_REASON_KEYS,
   buildEvaluationView,
@@ -52,6 +53,8 @@ export {
   type SignalCode,
 } from './evaluation';
 export {
+  DilemmaNotDeletableError,
+  DilemmaNotDiscardableError,
   DraftNotEditableError,
   DraftValidationError,
   FactsValidationError,

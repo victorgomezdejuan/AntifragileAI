@@ -86,6 +86,24 @@ export const en: Catalog = {
       saveFirst: 'Save the draft before completing the Facts.',
     },
     factsConfirmedChip: 'FACTS CONFIRMED',
+    discard: {
+      action: 'Discard Dilemma',
+      confirmTitle: 'Discard this Dilemma?',
+      confirmBody:
+        "It will leave your Drafts and you won't be able to edit it again. Unsaved changes will be lost. You can delete it later from Intake.",
+      cancel: 'Cancel',
+      confirm: 'Discard',
+      failed: 'The Dilemma could not be discarded. Try again.',
+    },
+    discarded: {
+      label: 'Discarded',
+      chip: 'DISCARDED',
+      delete: 'Delete',
+      deleteLabel: 'Delete discarded Dilemma: {{preview}}',
+      confirmTitle: 'Delete this Dilemma?',
+      confirmBody: 'It will be deleted from this device with its Options and Facts. This cannot be undone.',
+      failed: 'The Dilemma could not be deleted. Try again.',
+    },
   },
   facts: {
     title: 'Facts',
