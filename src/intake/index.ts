@@ -36,6 +36,18 @@ export {
   type FactsFormOption,
   type OptionFactsAnswers,
 } from './facts';
+export {
+  addProposedOptions,
+  applyExtraction,
+  buildExtractionRequest,
+  isBlankAnswers,
+  normalizeDescription,
+  proposedOptions,
+  requestPrefill,
+  type AppliedExtraction,
+  type PrefillErrorCode,
+  type PrefillResult,
+} from './prefill';
 export { deleteDiscardedDilemma, discardDilemma, listDiscarded, type DiscardedSummary } from './discard';
 export {
   ASYMMETRY_REASON_KEYS,

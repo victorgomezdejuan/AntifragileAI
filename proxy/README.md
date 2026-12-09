@@ -30,7 +30,7 @@ Ventana fija en memoria por instancia: 10 peticiones/hora por token y 30/hora po
 
 ## Pendiente (fuera de esta feature)
 
-Adaptador de plataforma y despliegue (región UE recomendada, secretos gestionados), generación y guardado del token en la app y URL del endpoint (`llm-facts-prefill`).
+Adaptador de plataforma y despliegue (región UE recomendada, secretos gestionados). Al desplegar, fijar la URL pública (`https://`) en `app.json` → `expo.extra.extractionEndpoint` (la lee `src/llm/config.ts`; sin ella la app responde `not_configured` sin red). El token de instalación ya lo genera y guarda la app (`src/llm/installationToken.ts`, UUID de `expo-crypto` en `antifragile.installationToken`) con el mismo `INSTALLATION_TOKEN_PATTERN` del contrato (`llm-facts-prefill`).
 
 ## Tests
 

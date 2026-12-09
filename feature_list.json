@@ -318,13 +318,16 @@
       "facts-manual-form",
       "llm-proxy-extraction"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Test con proxy simulado: éxito prerrellena, error abre formulario vacío",
       "Test: nunca se evalúa sin confirmación del usuario"
     ],
-    "evidence": [],
-    "notes": ""
+    "evidence": [
+      "2026-12-09 validator (independiente): ACCEPT. ./init.sh exit 0 (55 suites/1020 tests); negativas 1/2/3 re-ejecutadas (12/2/3 fallos) y revertidas con árbol idéntico; I5 comprobado por revisión de código (disabled={saving || running} y guarda en confirm()); Product Rules Gate y checklist de seguridad limpios. Sin verificar: éxito con proxy real, iOS."
+    ],
+    "evidence_file": "docs/evidence/llm-facts-prefill/evidence.md",
+    "notes": "Decisiones D1–D12 (planner) e I1–I5 (implementer) en docs/specs/llm-facts-prefill.md y docs/risks-and-open-questions.md. URL del proxy sin fijar (app.json extra.extractionEndpoint) hasta desplegar. crisisSignal expuesto sin interrumpir (crisis-signal-interruption)."
   },
   {
     "id": "crisis-signal-interruption",

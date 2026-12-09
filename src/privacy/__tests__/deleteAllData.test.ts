@@ -6,6 +6,7 @@ import { getDatabase, initDatabase, MIGRATIONS, resetDatabaseForTests } from '@/
 import { deleteExpoSqliteDatabase } from '@/db/expoSqliteDatabase';
 import { i18n, restoreLanguagePreference } from '@/i18n';
 import { LANGUAGE_PREFERENCE_KEY } from '@/i18n/preferenceStorage';
+import { getOrCreateInstallationToken, INSTALLATION_TOKEN_KEY } from '@/llm';
 import { noopNotificationScheduler, setNotificationScheduler } from '@/notifications';
 import { createFakeNotificationScheduler, type FakeNotificationScheduler } from '@/notifications/testing/fakeNotificationScheduler';
 import { DISCLAIMER_ACCEPTANCE_KEY, restoreDisclaimerAcceptance, saveDisclaimerAcceptance } from '@/onboarding';
@@ -15,6 +16,7 @@ import { nonEmptyTables, SEEDED_SECRET, seedUserData } from '../testing/seedUser
 
 const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
 const THIRD_PARTY_KEY = 'third.party';
+const SEEDED_TOKEN = 'install_token_SEEDED_0000000000_0001';
 
 let scheduler: FakeNotificationScheduler;
 const spies: jest.SpyInstance[] = [];
@@ -29,6 +31,8 @@ beforeEach(async () => {
   await saveDisclaimerAcceptance(0);
   await AsyncStorage.setItem(LANGUAGE_PREFERENCE_KEY, 'en');
   await AsyncStorage.setItem(THIRD_PARTY_KEY, 'keep');
+  // Token anónimo de instalación del proxy LLM (`llm-facts-prefill`).
+  await getOrCreateInstallationToken(() => SEEDED_TOKEN);
   await restoreLanguagePreference();
   await restoreDisclaimerAcceptance();
 
@@ -53,7 +57,10 @@ describe('deleteAllData', () => {
     expect(await nonEmptyTables(getDatabase())).toEqual(
       expect.arrayContaining(['assumption', 'blind_review', 'decision', 'dilemma', 'option', 'option_facts']),
     );
-    expect(await appKeys()).toEqual(expect.arrayContaining([LANGUAGE_PREFERENCE_KEY, DISCLAIMER_ACCEPTANCE_KEY]));
+    expect(await appKeys()).toEqual(
+      expect.arrayContaining([LANGUAGE_PREFERENCE_KEY, DISCLAIMER_ACCEPTANCE_KEY, INSTALLATION_TOKEN_KEY]),
+    );
+    expect(await AsyncStorage.getItem(INSTALLATION_TOKEN_KEY)).toBe(SEEDED_TOKEN);
     expect(i18n.language).toBe('en');
 
     await deleteAllData();
@@ -64,6 +71,10 @@ describe('deleteAllData', () => {
     expect(jest.mocked(deleteExpoSqliteDatabase)).toHaveBeenCalledWith('antifragile.db');
     expect(scheduler.scheduled()).toEqual([]);
     expect(await appKeys()).toEqual([]);
+    expect(await AsyncStorage.getItem(INSTALLATION_TOKEN_KEY)).toBeNull();
+    // La siguiente petición genera un token nuevo (sin caché en memoria).
+    expect(await getOrCreateInstallationToken(() => 'install_token_AFTER_DELETE_000_0002')).not.toBe(SEEDED_TOKEN);
+    await AsyncStorage.removeItem(INSTALLATION_TOKEN_KEY);
     expect(await AsyncStorage.getItem(THIRD_PARTY_KEY)).toBe('keep');
     // Idioma del sistema (es-ES en Jest) y aviso sin aceptar en memoria y en el almacenamiento.
     expect(i18n.language).toBe('es');

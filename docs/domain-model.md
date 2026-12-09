@@ -118,6 +118,7 @@ I_s = media(Confianza Inicial / 100) − media(Cumplimiento), sobre Revisiones r
 ## Casos límite
 
 - **Señal de crisis** (autolesión, violencia, emergencia médica) en cualquier texto: se interrumpe el flujo, no se evalúa y se muestran recursos de ayuda del idioma/país; no se guarda la conversación con el LLM.
+- **Prefill por el LLM** (`llm-facts-prefill`): a petición del usuario ("Pedir análisis"), las respuestas extraídas solo prerrellenan **en memoria** las Opciones en blanco del formulario de Hechos; nada se guarda ni se evalúa hasta "Confirmar Hechos". Las Opciones que proponga el LLM se añaden al Borrador solo si el usuario las selecciona.
 - **Dilema sin Opciones claras**: el LLM propone Opciones; mínimo una Opción + statu quo para confirmar Hechos y evaluar (lo exige `facts-manual-form`). Un Borrador sí puede guardarse con 0 Opciones propias (solo el statu quo), para que el LLM las proponga después (`dilemma-draft-capture`, máximo 5 propias).
 - **Sin conexión**: el usuario rellena los Hechos manualmente en el formulario estructurado (`facts-manual-form`, `/hechos/<id>`): sin red, sin LLM ni proxy; el Motor funciona offline; solo faltan las explicaciones redactadas.
 - **LLM devuelve datos inválidos**: se descartan y se pide al usuario completar el formulario; nunca se evalúa con Hechos no confirmados.
