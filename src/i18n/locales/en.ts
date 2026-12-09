@@ -218,6 +218,25 @@ export const en: Catalog = {
       confirm_failed: 'The Facts could not be confirmed. Please try again.',
     },
   },
+  prefill: {
+    title: 'Analysis of your text',
+    body: 'The AI can suggest answers based on your text. Your text is sent to the analysis server only when you tap the button, and nothing is evaluated until you confirm.',
+    request: 'Request analysis',
+    running: 'Analyzing…',
+    applied: 'Answers suggested by the AI from your text: review them before confirming.',
+    partial: 'Some Option is missing from the analysis: answer it yourself.',
+    proposals: {
+      title: 'Options suggested by the AI',
+      hint: 'Tick the ones you want to add to the draft. You can edit them later.',
+      add: 'Add to Draft',
+    },
+    errors: {
+      offline: 'No connection: the analysis could not be requested. Answer yourself or try again.',
+      rateLimited: 'You have requested many analyses in a row. Wait a while or answer yourself.',
+      generic: 'The analysis is not available right now. Answer yourself or try again.',
+      noOptions: 'The analysis did not suggest new Options. Add them yourself in the draft.',
+    },
+  },
   evaluation: {
     title: 'Evaluation',
     intro: 'The Heuristic Engine applied fixed rules to the Facts you confirmed. It is not a prediction or a recommendation: the decision is yours.',

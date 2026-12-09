@@ -19,3 +19,10 @@ jest.mock('@/db/expoSqliteDatabase', () => ({
   ),
   deleteExpoSqliteDatabase: jest.fn(async () => undefined),
 }));
+
+// `expo-crypto`: jest-expo deja el módulo nativo sin implementación (`randomUUID()` -> undefined);
+// se usa el UUID criptográfico de Node con la misma forma (token anónimo de instalación).
+jest.mock('expo-crypto', () => ({
+  ...jest.requireActual('expo-crypto'),
+  randomUUID: jest.fn(() => jest.requireActual<typeof import('crypto')>('crypto').randomUUID()),
+}));

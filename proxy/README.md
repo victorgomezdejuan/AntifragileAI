@@ -54,7 +54,7 @@ Ventana fija en memoria por instancia: 10 peticiones/hora por token y 30/hora po
 
 ## Pendiente (fuera de esta feature)
 
-Adaptador de plataforma y despliegue (región UE recomendada, secretos gestionados), generación y guardado del token en la app y URL del endpoint (`llm-facts-prefill`); cablear la puerta de explicaciones de la app (`createExplainEvaluation`) a esa URL y token, y consolidar `handler.ts` con `upstream.ts`.
+Adaptador de plataforma y despliegue (región UE recomendada, secretos gestionados). Cada handler se expone con su propia ruta; al desplegar, fijar las URL públicas (`https://`) en `app.json` → `expo.extra.extractionEndpoint` (extracción) y `expo.extra.explanationEndpoint` (explicaciones). Las lee `src/llm/config.ts` (`getExtractionEndpoint`, `getExplanationEndpoint`); sin ellas la app responde `not_configured` sin red y la Evaluación muestra plantillas. El token de instalación ya lo genera y guarda la app (`src/llm/installationToken.ts`, UUID de `expo-crypto` en `antifragile.installationToken`) con el mismo `INSTALLATION_TOKEN_PATTERN` del contrato y lo envían las dos puertas (`llm-facts-prefill`, `llm-explanations`). Pendiente de mantenimiento: consolidar la llamada al upstream de `handler.ts` con `upstream.ts`.
 
 ## Tests
 

@@ -1,13 +1,14 @@
 import { usePreventRemove, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Card, Chip, PrimaryButton, TextField } from '@/components/ui';
+import { Card, Chip, GhostButton, PrimaryButton, TextField } from '@/components/ui';
 import { getDatabase } from '@/db';
 import { RUIN_DOMAIN_VALUES, type RuinDomain } from '@/engine';
 import { systemClock } from '@/lib/clock';
+import type { ExtractionResult } from '@/llm';
 import { colors, spacing, typography } from '@/theme';
 
 import { DraftNotEditableError, FactsValidationError, type FactsValidationCode } from '../errors';
@@ -27,6 +28,14 @@ import {
   type FactsForm as LoadedFactsForm,
   type OptionFactsAnswers,
 } from '../facts';
+import {
+  addProposedOptions,
+  applyExtraction,
+  isBlankAnswers,
+  proposedOptions,
+  requestPrefill,
+  type PrefillErrorCode,
+} from '../prefill';
 import { FactMultiQuestion, FactQuestion, type FactChoice } from './FactQuestion';
 
 type Props = {
@@ -51,6 +60,31 @@ const sameAllAnswers = (a: Answers, b: Answers) =>
 const toAnswers = (form: LoadedFactsForm): Answers =>
   Object.fromEntries(form.options.map(({ option, answers }) => [option.id, answers]));
 
+type PrefillNotice = PrefillErrorCode | 'noOptions' | 'addFailed';
+type PrefillNoticeKey = 'offline' | 'rateLimited' | 'generic' | 'noOptions';
+
+/** Aviso de error del prefill (D6): sin red, límite de peticiones, sin propuestas o genérico. */
+const prefillNoticeKey = (code: PrefillNotice): PrefillNoticeKey => {
+  switch (code) {
+    case 'network':
+    case 'timeout':
+      return 'offline';
+    case 'rate_limited':
+      return 'rateLimited';
+    case 'noOptions':
+      return 'noOptions';
+    default:
+      return 'generic';
+  }
+};
+
+type Proposals = {
+  result: ExtractionResult;
+  descriptions: string[];
+  /** Índices seleccionados en `descriptions`. */
+  selected: number[];
+};
+
 /**
  * Formulario de Hechos Extraídos de un Dilema `draft` o `evaluated`: una tarjeta por Opción (statu
  * quo al final) con las preguntas que lee el Motor y un único botón "Confirmar Hechos", que evalúa
@@ -69,6 +103,26 @@ export function FactsForm({ dilemmaId }: Props) {
   const [error, setError] = useState<ErrorCode | null>(null);
   const [saving, setSaving] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  // Prefill con la extracción del LLM: solo en memoria hasta "Confirmar Hechos" (D2).
+  const [analysis, setAnalysis] = useState<'idle' | 'running' | 'done' | 'error'>('idle');
+  const [prefillError, setPrefillError] = useState<PrefillNotice | null>(null);
+  const [partial, setPartial] = useState(false);
+  const [proposals, setProposals] = useState<Proposals | null>(null);
+  const [adding, setAdding] = useState(false);
+  const mounted = useRef(true);
+  // Respuestas más recientes para aplicar el resultado al volver (el usuario pudo responder mientras).
+  const answersRef = useRef(answers);
+
+  useEffect(() => {
+    answersRef.current = answers;
+  }, [answers]);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (dilemmaId === null) return;
@@ -135,8 +189,93 @@ export function FactsForm({ dilemmaId }: Props) {
     0,
   );
 
+  const requestAnalysis = async () => {
+    if (!form || dilemmaId === null || analysis === 'running' || adding) return;
+    setAnalysis('running');
+    setPrefillError(null);
+    setPartial(false);
+    setProposals(null);
+    const outcome = await requestPrefill(getDatabase(), dilemmaId);
+    // Sin registrar nada: el resultado es contenido del usuario.
+    if (!mounted.current) return;
+    if (!outcome.ok) {
+      setAnalysis('error');
+      setPrefillError(outcome.code);
+      return;
+    }
+    const hasOwnOptions = outcome.form.options.some(({ option }) => !option.isStatusQuo);
+    if (!hasOwnOptions) {
+      const statusQuo = outcome.form.options.find(({ option }) => option.isStatusQuo)?.option.description ?? '';
+      const descriptions = proposedOptions(outcome.result, statusQuo);
+      if (descriptions.length === 0) {
+        setAnalysis('error');
+        setPrefillError('noOptions');
+        return;
+      }
+      setProposals({ result: outcome.result, descriptions, selected: descriptions.map((_, index) => index) });
+      setAnalysis('idle');
+      return;
+    }
+    // Solo cambia el estado del formulario (cuenta como cambio sin confirmar); nunca se evalúa aquí.
+    const applied = applyExtraction(form, answersRef.current, outcome.result);
+    setError(null);
+    setAnswers(applied.answers);
+    setPartial(applied.unmatchedOptionIds.length > 0);
+    setAnalysis('done');
+  };
+
+  const toggleProposal = (index: number) => {
+    setProposals((current) =>
+      current
+        ? {
+            ...current,
+            selected: current.selected.includes(index)
+              ? current.selected.filter((i) => i !== index)
+              : [...current.selected, index].sort((a, b) => a - b),
+          }
+        : current,
+    );
+  };
+
+  const addProposals = async () => {
+    if (!proposals || proposals.selected.length === 0 || adding || dilemmaId === null) return;
+    setAdding(true);
+    setPrefillError(null);
+    try {
+      await addProposedOptions(
+        getDatabase(),
+        systemClock,
+        dilemmaId,
+        proposals.selected.map((index) => proposals.descriptions[index]),
+      );
+      const loaded = await loadFactsForm(getDatabase(), dilemmaId);
+      if (!mounted.current) return;
+      if (!loaded) {
+        setStatus('unavailable');
+        return;
+      }
+      const loadedAnswers = toAnswers(loaded);
+      // Mismo resultado, sin segunda llamada al proxy (D5).
+      const applied = applyExtraction(loaded, loadedAnswers, proposals.result);
+      setForm(loaded);
+      setInitial(loadedAnswers);
+      setAnswers(applied.answers);
+      setPartial(applied.unmatchedOptionIds.length > 0);
+      setProposals(null);
+      setAnalysis('done');
+      setStatus('ready');
+    } catch {
+      if (mounted.current) {
+        setAnalysis('error');
+        setPrefillError('addFailed');
+      }
+    } finally {
+      if (mounted.current) setAdding(false);
+    }
+  };
+
   const confirm = async () => {
-    if (saving || !form || dilemmaId === null) return;
+    if (saving || analysis === 'running' || !form || dilemmaId === null) return;
     const invalid = validateFactsInput(
       form.options.map(({ option }) => option),
       answers,
@@ -171,10 +310,76 @@ export function FactsForm({ dilemmaId }: Props) {
     return <View style={styles.screen} testID="facts-loading" />;
   }
 
+  const running = analysis === 'running';
+  const canPrefill = form?.dilemma.status === 'draft';
+  const anyBlank = (form?.options ?? []).some(({ option }) => isBlankAnswers(answers[option.id]));
+  const showRequest = canPrefill && proposals === null && (status === 'needsOptions' || anyBlank);
+  const showPrefillCard = canPrefill && (showRequest || analysis !== 'idle' || proposals !== null);
+
+  const prefillCard = showPrefillCard ? (
+    <Card style={styles.card} testID="prefill-card">
+      <Text style={styles.sectionTitle} accessibilityRole="header">
+        {t('prefill.title')}
+      </Text>
+      <Text style={styles.note}>{t('prefill.body')}</Text>
+      {showRequest ? (
+        <GhostButton
+          label={running ? t('prefill.running') : t('prefill.request')}
+          onPress={requestAnalysis}
+          disabled={running || adding}
+          testID="prefill-request"
+        />
+      ) : null}
+      {analysis === 'done' ? (
+        <Text style={styles.note} accessibilityLiveRegion="polite" testID="prefill-applied">
+          {t('prefill.applied')}
+        </Text>
+      ) : null}
+      {analysis === 'done' && partial ? (
+        <Text style={styles.note} accessibilityLiveRegion="polite" testID="prefill-partial">
+          {t('prefill.partial')}
+        </Text>
+      ) : null}
+      {prefillError ? (
+        <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite" testID="prefill-error">
+          {t(`prefill.errors.${prefillNoticeKey(prefillError)}`)}
+        </Text>
+      ) : null}
+      {proposals ? (
+        <>
+          {/* Descripciones propuestas: texto del LLM sobre contenido del usuario, no pasa por i18n. */}
+          <FactMultiQuestion<number>
+            testID="prefill-proposals"
+            label={t('prefill.proposals.title')}
+            hint={t('prefill.proposals.hint')}
+            choices={proposals.descriptions.map((description, index) => ({
+              value: index,
+              label: description,
+              testKey: String(index),
+            }))}
+            values={proposals.selected}
+            onToggle={toggleProposal}
+          />
+          <PrimaryButton
+            label={t('prefill.proposals.add')}
+            onPress={addProposals}
+            disabled={adding || proposals.selected.length === 0}
+            testID="prefill-add"
+          />
+        </>
+      ) : null}
+    </Card>
+  ) : null;
+
   if (status === 'unavailable' || status === 'needsOptions') {
     const unavailable = status === 'unavailable';
     return (
-      <View style={[styles.screen, styles.padded]} testID={unavailable ? 'facts-unavailable' : 'facts-needs-options'}>
+      <ScrollView
+        style={styles.screen}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        testID={unavailable ? 'facts-unavailable' : 'facts-needs-options'}
+      >
         <Card style={styles.card}>
           {unavailable ? (
             <Text style={styles.title} accessibilityRole="header">
@@ -189,7 +394,8 @@ export function FactsForm({ dilemmaId }: Props) {
             testID={unavailable ? 'facts-unavailable-back' : 'facts-needs-options-back'}
           />
         </Card>
-      </View>
+        {unavailable ? null : prefillCard}
+      </ScrollView>
     );
   }
 
@@ -247,6 +453,7 @@ export function FactsForm({ dilemmaId }: Props) {
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.body}>{t('facts.intro')}</Text>
         <Text style={styles.note}>{t('facts.doubtNote')}</Text>
+        {prefillCard}
         {options.map(({ option }, index) => {
           const optionAnswers = answers[option.id];
           if (!optionAnswers) return null;
@@ -333,7 +540,7 @@ export function FactsForm({ dilemmaId }: Props) {
         <PrimaryButton
           label={saving ? t('facts.confirming') : t('facts.confirm')}
           onPress={confirm}
-          disabled={saving}
+          disabled={saving || running}
           testID="confirm-facts"
         />
       </SafeAreaView>
@@ -346,9 +553,6 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
-  padded: {
-    padding: spacing.screenMargin,
-  },
   content: {
     padding: spacing.screenMargin,
     gap: spacing.md,
@@ -358,6 +562,10 @@ const styles = StyleSheet.create({
   },
   title: {
     ...typography.headlineMd,
+    color: colors.onSurface,
+  },
+  sectionTitle: {
+    ...typography.bodyLg,
     color: colors.onSurface,
   },
   body: {

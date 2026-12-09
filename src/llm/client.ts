@@ -27,6 +27,9 @@ export type ClientFetch = (
   init: { method: 'POST'; headers: Record<string, string>; body: string; signal: AbortSignal },
 ) => Promise<{ status: number; text(): Promise<string> }>;
 
+/** `fetch` de la plataforma (React Native) con la forma de `ClientFetch`: único `fetch(` de la app. */
+export const platformFetch: ClientFetch = (url, init) => fetch(url, init);
+
 export interface ExtractionClientOptions {
   endpoint: string;
   installationToken: string;
