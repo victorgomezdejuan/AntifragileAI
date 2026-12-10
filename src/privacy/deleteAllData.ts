@@ -5,6 +5,7 @@ import { wipeDatabase } from '@/db';
 import { restoreLanguagePreference } from '@/i18n';
 import { getNotificationScheduler } from '@/notifications';
 import { restoreDisclaimerAcceptance } from '@/onboarding';
+import { clearLlmCrisisFlags } from '@/safety';
 
 import { DeleteAllDataError, type DeleteAllDataStep } from './errors';
 
@@ -38,14 +39,16 @@ async function removeAppStorageKeys(): Promise<void> {
  * Borra todo lo que la app guarda en el dispositivo y la devuelve al estado de primer arranque.
  * Orden (D6): 1) `antifragile.db` (contenido sensible primero; si falla, nada más cambia),
  * 2) notificaciones programadas, 3) claves `antifragile.*` de AsyncStorage, 4) estado en memoria
- * (idioma del sistema y aviso no aceptado: el guard del layout lleva a `/onboarding`). Para en el
- * primer fallo con `DeleteAllDataError`; reintentar es idempotente.
+ * (flags de crisis del LLM de la sesión, idioma del sistema y aviso no aceptado: el guard del layout
+ * lleva a `/onboarding`). Para en el primer fallo con `DeleteAllDataError`; reintentar es idempotente.
  */
 export async function deleteAllData(): Promise<void> {
   await step('database', wipeDatabase);
   await step('notifications', () => getNotificationScheduler().cancelAll());
   await step('storage', removeAppStorageKeys);
-  // Nunca lanzan: releen el almacenamiento ya vacío. La aceptación se borra la última.
+  // Nunca lanzan. Flags de crisis del LLM solo en memoria (`crisis-signal-interruption`, D4); idioma
+  // y aviso releen el almacenamiento ya vacío. La aceptación se borra la última.
+  clearLlmCrisisFlags();
   await restoreLanguagePreference();
   await restoreDisclaimerAcceptance();
 }

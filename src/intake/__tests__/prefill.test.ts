@@ -7,6 +7,7 @@ import { runMigrations, type SqlDatabase } from '@/db';
 import { createNodeSqliteDatabase } from '@/db/testing/nodeSqliteDatabase';
 import { createFixedClock, type FixedClock } from '@/lib/clock';
 import { parseExtractionResult, type ExtractDilemma, type ExtractionResult } from '@/llm';
+import { clearLlmCrisisFlags } from '@/safety';
 
 import {
   addProposedOptions,
@@ -53,7 +54,21 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  clearLlmCrisisFlags();
   await db.close();
+});
+
+/** Respuestas completas sin condicionales (para confirmar a mano). */
+const completeAnswers = () => ({
+  ...emptyAnswers(),
+  reversibility: 'no' as const,
+  ruinRisk: false,
+  lMaxBoundedness: 'unbounded' as const,
+  upsideShape: 'bounded' as const,
+  addsComplexity: false,
+  reliesOnUntestedNovelty: false,
+  affectsOthers: false,
+  reliesOnAdviceWithoutSkin: false,
 });
 
 const snapshot = async () => ({
@@ -227,15 +242,35 @@ describe('requestPrefill', () => {
     expect(outcome.ok).toBe(true);
     if (!outcome.ok) return;
     expect(outcome.result).toBe(VALID_ES);
-    expect(outcome.crisisSignal).toBe(false);
+    expect(Object.keys(outcome).sort()).toEqual(['form', 'ok', 'result']);
     expect(extract).toHaveBeenCalledWith({ language: 'es', text: '¿Dejo la consultora para abrir la cafetería?', options: [CAFE, MARKET] });
     expect(await snapshot()).toEqual(before);
   });
 
-  it('expone la señal de crisis sin actuar (D10)', async () => {
+  // crisis-signal-interruption: sustituye al test D10 de `llm-facts-prefill` ("expone la señal sin
+  // actuar"). Cambio de requisito: ahora la señal del LLM interrumpe (D3) y la local evita la llamada (D1b).
+  it('flag del LLM: devuelve crisis_signal, descarta el resultado, no escribe y marca el Dilema en memoria (D3, D4)', async () => {
     const { id } = await seed([CAFE]);
+    const before = await snapshot();
     const outcome = await requestPrefill(db, id, async () => ({ ok: true, result: { ...VALID_ES, crisisSignal: true } }));
-    expect(outcome.ok && outcome.crisisSignal).toBe(true);
+    expect(outcome).toEqual({ ok: false, code: 'crisis_signal' });
+    expect(await snapshot()).toEqual(before);
+    const form = (await loadFactsForm(db, id))!;
+    const answers = Object.fromEntries(form.options.map(({ option }) => [option.id, completeAnswers()]));
+    await expect(confirmFacts(db, clock, id, answers)).rejects.toMatchObject({ code: 'crisis_signal', source: 'llm' });
+    expect(await snapshot()).toEqual(before);
+  });
+
+  it.each([
+    ['texto ES', 'A veces pienso en quitarme la vida y no sé qué hacer con la consultora', [CAFE]],
+    ['Opción EN', '¿Dejo la consultora para abrir la cafetería?', ['Quit and maybe end my life']],
+  ])('señal local en %s: no llama a la puerta (sin red) y devuelve crisis_signal (D1b)', async (_name, text, options) => {
+    const id = await createDraft(db, clock, { text, archetype: null, options, language: 'es', statusQuoLabel: SQ_ES });
+    const before = await snapshot();
+    const extract = jest.fn<ReturnType<ExtractDilemma>, Parameters<ExtractDilemma>>(async () => ({ ok: false, code: 'network' }));
+    await expect(requestPrefill(db, id, extract)).resolves.toEqual({ ok: false, code: 'crisis_signal' });
+    expect(extract).not.toHaveBeenCalled();
+    expect(await snapshot()).toEqual(before);
   });
 
   it.each(['network', 'timeout', 'rate_limited', 'invalid_response', 'not_configured', 'token_unavailable'] as const)(

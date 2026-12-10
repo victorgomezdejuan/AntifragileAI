@@ -454,6 +454,52 @@ export const es = {
       body: 'AntifragileAI no es un servicio de emergencias. Si piensas en hacerte daño o alguien corre peligro, llama ahora a tu número local de emergencias (por ejemplo, 112 en España y la UE).',
     },
   },
+  crisis: {
+    title: 'Recursos de ayuda',
+    heading: 'Paramos aquí un momento',
+    body: 'Lo que has escrito sugiere que tú o alguien cercano podéis estar pasando por algo muy difícil o en peligro. Eso merece ayuda de personas, no un análisis de opciones. Si hay un peligro inmediato, llama ahora a emergencias.',
+    notEvaluated: 'No hemos analizado ni evaluado este Dilema. Tu texto sigue guardado solo en este dispositivo: puedes editarlo o descartarlo cuando quieras.',
+    resourcesTitle: 'Puedes hablar con alguien ahora',
+    call: 'Llamar al {{number}}',
+    callLabel: 'Llamar a {{name}}, {{number}}',
+    open: 'Abrir',
+    openLabel: 'Abrir {{name}}',
+    backHome: 'Volver al inicio',
+    resources: {
+      es024: {
+        name: 'Línea 024',
+        description: 'Atención a la conducta suicida. Gratuita, confidencial y disponible las 24 horas.',
+      },
+      es112: {
+        name: 'Emergencias 112',
+        description: 'Si tú u otra persona estáis en peligro inmediato.',
+      },
+      us988: {
+        name: '988 Suicide & Crisis Lifeline',
+        description: 'Línea de crisis y prevención del suicidio de EE. UU. Llamada o SMS, 24 horas.',
+      },
+      us911: {
+        name: 'Emergencias 911',
+        description: 'Si tú u otra persona estáis en peligro inmediato.',
+      },
+      gbSamaritans: {
+        name: 'Samaritans',
+        description: 'Escucha confidencial en Reino Unido e Irlanda. Gratuita y disponible las 24 horas.',
+      },
+      gb999: {
+        name: 'Emergencias 999',
+        description: 'Si tú u otra persona estáis en peligro inmediato.',
+      },
+      localEmergency: {
+        name: 'Número local de emergencias',
+        description: 'Si hay un peligro inmediato, llama al número de emergencias de tu país (112 en la UE).',
+      },
+      findAHelpline: {
+        name: 'Find A Helpline',
+        description: 'Directorio internacional de líneas de ayuda gratuitas y confidenciales por país.',
+      },
+    },
+  },
   startup: {
     databaseError: {
       title: 'No se pudieron abrir tus datos',

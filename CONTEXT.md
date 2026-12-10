@@ -109,6 +109,12 @@ Ganancias netas en aciertos frente a pérdidas en experimentos fallidos. R_c > 1
 ### Velocidad de Aprendizaje (V_a)
 Reducción de errores repetidos tras fallos en Canicas. Fuera del MVP.
 
+### Señal de crisis
+Mención en el texto de un Dilema (texto, Opciones o textos libres de los Hechos) de autolesión o suicidio, violencia sufrida o contra otros, o emergencia médica, propia o de un tercero. No es una Señal Heurística: interrumpe el flujo, el Dilema no se analiza ni se evalúa y se muestran los Recursos de ayuda. La detectan patrones locales ES/EN y, como segunda capa, el LLM.
+
+### Recursos de ayuda
+Pantalla calmada que se muestra ante una Señal de crisis: líneas de ayuda y número de emergencias de la región del dispositivo, en el idioma de la interfaz. No conoce el contenido del Dilema.
+
 ## Términos rechazados o ambiguos
 
 ### "Decisión" para una situación aún abierta

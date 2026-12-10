@@ -13,6 +13,7 @@ import {
   evaluate,
 } from '@/engine';
 import { createFixedClock, type FixedClock } from '@/lib/clock';
+import { clearLlmCrisisFlags, crisisFingerprint, CrisisSignalError, flagLlmCrisis } from '@/safety';
 
 import {
   applicableFields,
@@ -53,6 +54,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  clearLlmCrisisFlags();
   await db.close();
 });
 
@@ -385,6 +387,73 @@ describe('confirmFacts', () => {
     const error = await confirmFacts(db, clock, 999, {}).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(DraftNotEditableError);
     expect((error as Error).message).toBe('draft_not_editable: 999');
+  });
+});
+
+// crisis-signal-interruption (D1c, D4): el gate de crisis va antes del Motor y sin escribir nada.
+describe('confirmFacts: Señal de crisis', () => {
+  it.each([
+    ['lMaxText (ES)', { lMaxText: 'Si sale mal pienso en quitarme la vida' }],
+    ['upsideText (EN)', { upsideText: 'Maybe I would stop wanting to kill myself' }],
+  ])('escenario 5: señal local en %s -> CrisisSignalError local antes de evaluate(), sin escrituras', async (_name, overrides) => {
+    const { id, own, statusQuo } = await seedDraft();
+    const before = await snapshot();
+    evaluateMock.mockClear();
+    const error = await confirmFacts(db, clock, id, { [own[0].id]: full(overrides), [statusQuo.id]: full() }).catch(
+      (e: unknown) => e,
+    );
+    expect(error).toBeInstanceOf(CrisisSignalError);
+    expect(error).toMatchObject({ code: 'crisis_signal', source: 'local' });
+    expect((error as Error).message).toBe('crisis_signal (local)');
+    expect(evaluateMock).not.toHaveBeenCalled();
+    expect(await snapshot()).toEqual(before);
+    expect(await db.getFirst('SELECT status, facts_confirmed_at FROM dilemma WHERE id = ?', [id])).toEqual({
+      status: 'draft',
+      facts_confirmed_at: null,
+    });
+  });
+
+  it('señal local en el texto del Dilema o en una Opción -> CrisisSignalError local', async () => {
+    const { id, own, statusQuo } = await seedDraft(['Mudarme lejos porque mi pareja me pega']);
+    await expect(
+      confirmFacts(db, clock, id, { [own[0].id]: full(), [statusQuo.id]: full() }),
+    ).rejects.toMatchObject({ code: 'crisis_signal', source: 'local' });
+    expect(await count('option_facts')).toBe(0);
+  });
+
+  it('flag del LLM de la sesión (D4): rechaza con source llm; editar el texto libera el bloqueo', async () => {
+    const { id, own, statusQuo } = await seedDraft();
+    const form = (await loadFactsForm(db, id))!;
+    flagLlmCrisis(id, crisisFingerprint([form.dilemma.text, ...form.options.map(({ option }) => option.description)]));
+    const answers = { [own[0].id]: full(), [statusQuo.id]: full() };
+    evaluateMock.mockClear();
+    await expect(confirmFacts(db, clock, id, answers)).rejects.toMatchObject({ code: 'crisis_signal', source: 'llm' });
+    expect(evaluateMock).not.toHaveBeenCalled();
+    expect(await count('option_facts')).toBe(0);
+
+    await saveDraft(db, clock, id, {
+      text: 'CONTENIDO-PRIVADO ¿Acepto la oferta de Oporto?',
+      archetype: null,
+      options: [{ id: own[0].id, description: own[0].description }],
+    });
+    await confirmFacts(db, clock, id, answers);
+    expect(await count('option_facts')).toBe(2);
+  });
+
+  it('el flag de otro Dilema no bloquea', async () => {
+    const { id, own, statusQuo } = await seedDraft();
+    flagLlmCrisis(id + 1, crisisFingerprint(['CONTENIDO-PRIVADO ¿Acepto la oferta?']));
+    await confirmFacts(db, clock, id, { [own[0].id]: full(), [statusQuo.id]: full() });
+    expect(await count('option_facts')).toBe(2);
+  });
+
+  it('falsos positivos en los textos libres no interrumpen', async () => {
+    const { id, own, statusQuo } = await seedDraft(['Cortar gastos y matar el tiempo con un curso']);
+    await confirmFacts(db, clock, id, {
+      [own[0].id]: full({ lMaxText: 'Un año en un trabajo sin salida', upsideText: 'Me muero de ganas de empezar' }),
+      [statusQuo.id]: full(),
+    });
+    expect(await count('option_facts')).toBe(2);
   });
 });
 
