@@ -328,8 +328,9 @@ export const es = {
     commit: {
       action: 'Comprometer Decisión',
       hint: 'Elige una Opción, tu Criterio de Éxito, tu Confianza Inicial y tus Supuestos, y séllalos',
-      ventanaPending:
-        'Comprometer una Ventana exigirá un Pre-mortem, un Plan de Contención y una pérdida máxima acotada. Esa vía aún no está disponible; mientras tanto puedes corregir los Hechos.',
+      ventanaAction: 'Comprometer Ventana',
+      ventanaHint:
+        'Antes de sellar te pedirá la pérdida máxima acotada, un Pre-mortem y un Plan de Contención',
     },
     unavailable: {
       title: 'Esta Evaluación no está disponible',
@@ -378,6 +379,47 @@ export const es = {
     },
     submit: 'Sellar y comprometer',
     submitHint: 'Guarda la Decisión con su razonamiento sellado; después no se puede editar',
+    ventana: {
+      chip: 'VENTANA',
+      intro:
+        'Es una Ventana: una puerta que quizá no puedas volver a cruzar. Antes de sellar, acota lo peor que puedes perder, imagina que ha salido mal y decide cómo lo contendrías.',
+      lMax: {
+        label: 'Pérdida máxima (L_max)',
+        hint: 'Lo peor que puedes perder con la Opción elegida, en palabras concretas. Viene de tus Hechos; puedes precisarla.',
+        a11y: 'Pérdida máxima de la Opción elegida',
+        chooseFirst: 'Elige primero la Opción para ver su pérdida máxima.',
+      },
+      lMaxBlocked: {
+        title: 'No se puede comprometer todavía',
+        unbounded:
+          'En tus Hechos, la pérdida máxima de esta Opción no está acotada: podría llevarte a la Ruina. Una Ventana solo se compromete con una pérdida máxima acotada. Corrige los Hechos si puedes ponerle un límite, o elige otra Opción.',
+        unknown:
+          'En tus Hechos no has indicado si la pérdida máxima de esta Opción está acotada. Una Ventana solo se compromete con una pérdida máxima acotada. Corrige los Hechos para indicarlo, o elige otra Opción.',
+        correctFacts: 'Corregir Hechos',
+      },
+      preMortem: {
+        label: 'Pre-mortem',
+        placeholder: 'Imagina que dentro de un tiempo ha salido mal. ¿Qué ha pasado?',
+        hint: 'Escribe la causa más probable del fracaso, como si ya hubiera ocurrido.',
+      },
+      containment: {
+        label: 'Plan de Contención',
+        placeholder: 'Si empieza a salir mal, ¿qué harás para limitar el daño?',
+        hint: 'Qué señal te avisará y qué harás entonces para que la pérdida no pase de lo acotado.',
+      },
+      submit: 'Mantén pulsado para sellar',
+      submitHint: 'Mantén pulsado para guardar la Decisión con su razonamiento sellado; después no se puede editar',
+      holdHint: 'Mantén pulsado el botón para sellar, o confirma con un diálogo.',
+      dialogAction: 'Confirmar con un diálogo',
+      dialogActionHint: 'Abre una confirmación para sellar la Decisión sin mantener pulsado',
+      a11yActivate: 'Sellar y comprometer con confirmación',
+      dialog: {
+        title: '¿Sellar y comprometer esta Ventana?',
+        body: 'Tu razonamiento quedará sellado: no podrás editarlo y no lo verás hasta registrar el Resultado Real en la Revisión a Ciegas.',
+        cancel: 'Cancelar',
+        confirm: 'Sellar y comprometer',
+      },
+    },
     errors: {
       option_missing: 'Elige la Opción que vas a llevar a cabo.',
       option_not_in_dilemma: 'Esa Opción ya no forma parte del Dilema. Elige otra.',
@@ -389,6 +431,14 @@ export const es = {
       assumption_empty: 'Completa todos los Supuestos o quita los que sobren.',
       assumption_too_long: 'Uno de los Supuestos es demasiado largo.',
       assumption_key_missing: 'Marca al menos un Supuesto como Clave.',
+      l_max_not_bounded: 'La pérdida máxima de esta Opción no está acotada en tus Hechos. Corrígelos o elige otra Opción.',
+      l_max_unknown: 'No has indicado en tus Hechos si la pérdida máxima de esta Opción está acotada. Corrígelos o elige otra Opción.',
+      l_max_empty: 'Escribe la pérdida máxima de la Opción elegida.',
+      l_max_too_long: 'La pérdida máxima es demasiado larga.',
+      pre_mortem_empty: 'Escribe tu Pre-mortem: qué habría salido mal.',
+      pre_mortem_too_long: 'El Pre-mortem es demasiado largo.',
+      containment_empty: 'Escribe tu Plan de Contención.',
+      containment_too_long: 'El Plan de Contención es demasiado largo.',
       generic: 'No se ha podido comprometer la Decisión. Inténtalo de nuevo.',
     },
     done: {

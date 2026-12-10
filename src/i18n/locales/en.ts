@@ -326,8 +326,8 @@ export const en: Catalog = {
     commit: {
       action: 'Commit decision',
       hint: 'Choose an Option, your success criterion, your initial confidence and your assumptions, and seal them',
-      ventanaPending:
-        'Committing a Window will require a Pre-mortem, a Containment Plan and a bounded maximum loss. That path is not available yet; meanwhile you can correct the Facts.',
+      ventanaAction: 'Commit Window',
+      ventanaHint: 'Before sealing it will ask for a bounded maximum loss, a Pre-mortem and a Containment Plan',
     },
     unavailable: {
       title: 'This Evaluation is not available',
@@ -376,6 +376,47 @@ export const en: Catalog = {
     },
     submit: 'Seal and commit',
     submitHint: 'Saves the Decision with its reasoning sealed; it cannot be edited afterwards',
+    ventana: {
+      chip: 'WINDOW',
+      intro:
+        'This is a Window: a door you may not be able to walk back through. Before sealing, cap the worst you can lose, imagine it went wrong and decide how you would contain it.',
+      lMax: {
+        label: 'Maximum loss (L_max)',
+        hint: 'The worst you can lose with the chosen Option, in concrete words. It comes from your Facts; you can make it more precise.',
+        a11y: 'Maximum loss of the chosen Option',
+        chooseFirst: 'Choose the Option first to see its maximum loss.',
+      },
+      lMaxBlocked: {
+        title: 'It cannot be committed yet',
+        unbounded:
+          'In your Facts, the maximum loss of this Option is not bounded: it could lead you to Ruin. A Window can only be committed with a bounded maximum loss. Correct the Facts if you can put a cap on it, or choose another Option.',
+        unknown:
+          'In your Facts you have not stated whether the maximum loss of this Option is bounded. A Window can only be committed with a bounded maximum loss. Correct the Facts to state it, or choose another Option.',
+        correctFacts: 'Correct Facts',
+      },
+      preMortem: {
+        label: 'Pre-mortem',
+        placeholder: 'Imagine that some time from now it went wrong. What happened?',
+        hint: 'Write the most likely cause of failure, as if it had already happened.',
+      },
+      containment: {
+        label: 'Containment plan',
+        placeholder: 'If it starts going wrong, what will you do to limit the damage?',
+        hint: 'Which signal will warn you and what you will do then so the loss does not go beyond the cap.',
+      },
+      submit: 'Hold to seal',
+      submitHint: 'Press and hold to save the Decision with its reasoning sealed; it cannot be edited afterwards',
+      holdHint: 'Press and hold the button to seal, or confirm with a dialog.',
+      dialogAction: 'Confirm with a dialog',
+      dialogActionHint: 'Opens a confirmation to seal the Decision without pressing and holding',
+      a11yActivate: 'Seal and commit with confirmation',
+      dialog: {
+        title: 'Seal and commit this Window?',
+        body: "Your reasoning will be sealed: you won't be able to edit it and you won't see it until you record the Actual Outcome in the Blind Review.",
+        cancel: 'Cancel',
+        confirm: 'Seal and commit',
+      },
+    },
     errors: {
       option_missing: 'Choose the Option you will carry out.',
       option_not_in_dilemma: 'That Option is no longer part of the Dilemma. Choose another one.',
@@ -387,6 +428,14 @@ export const en: Catalog = {
       assumption_empty: 'Fill in every assumption or remove the extra ones.',
       assumption_too_long: 'One of the assumptions is too long.',
       assumption_key_missing: 'Mark at least one assumption as Key.',
+      l_max_not_bounded: 'The maximum loss of this Option is not bounded in your Facts. Correct them or choose another Option.',
+      l_max_unknown: 'You have not stated in your Facts whether the maximum loss of this Option is bounded. Correct them or choose another Option.',
+      l_max_empty: 'Write the maximum loss of the chosen Option.',
+      l_max_too_long: 'The maximum loss is too long.',
+      pre_mortem_empty: 'Write your Pre-mortem: what would have gone wrong.',
+      pre_mortem_too_long: 'The Pre-mortem is too long.',
+      containment_empty: 'Write your containment plan.',
+      containment_too_long: 'The containment plan is too long.',
       generic: 'The Decision could not be committed. Try again.',
     },
     done: {

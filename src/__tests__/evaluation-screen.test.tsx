@@ -183,9 +183,10 @@ describe('pantalla de Evaluación', () => {
     expect(within(`evaluation-option-${sq}`)).toContain('STATU QUO');
     expect(screen.queryByText('Señales Heurísticas')).toBeNull();
 
-    // commit-canica-decision (D1): una Ventana no ofrece "Comprometer Decisión", solo la nota.
+    // commit-ventana-gate (D9): una Ventana no ofrece "Comprometer Decisión" sino la entrada al gate.
     expect(screen.queryByRole('button', { name: 'Comprometer Decisión' })).toBeNull();
-    expect(screen.getByTestId('evaluation-commit-ventana-pending')).toBeTruthy();
+    expect(screen.queryByTestId('evaluation-commit-ventana-pending')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Comprometer Ventana' })).toBeTruthy();
 
     expect((await dilemmaRow(id))?.status).toBe('evaluated');
 
@@ -223,6 +224,7 @@ describe('pantalla de Evaluación', () => {
     // commit-canica-decision: una Canica ofrece "Comprometer Decisión" y no la nota de Ventana.
     expect(screen.getByRole('button', { name: 'Comprometer Decisión' })).toBeTruthy();
     expect(screen.queryByTestId('evaluation-commit-ventana-pending')).toBeNull();
+    expect(screen.queryByTestId('evaluation-commit-ventana')).toBeNull();
   });
 
   it('escenario 3: por duda usa las plantillas de duda y el chip POR DUDA; Señales firmes antes que por duda', async () => {
@@ -366,7 +368,9 @@ describe('pantalla de Evaluación', () => {
     expect(screen.getByText('SKIN IN THE GAME')).toBeTruthy();
     expect(screen.getByText('STATUS QUO')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Correct Facts' })).toBeTruthy();
-    expect(screen.getByText(/^Committing a Window will require a Pre-mortem/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Commit Window' }).props.accessibilityHint).toBe(
+      'Before sealing it will ask for a bounded maximum loss, a Pre-mortem and a Containment Plan',
+    );
     expect(screen.queryByRole('button', { name: 'Commit decision' })).toBeNull();
     expect(screen.getByTestId('evaluation-dilemma').props.children).toBe('¿Dejo mi empleo?');
     expect(screen.getByRole('header', { name: 'Emprender' })).toBeTruthy();

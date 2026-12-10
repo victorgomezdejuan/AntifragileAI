@@ -1,10 +1,13 @@
 /**
- * Compromiso de una Canica como Decisión (sin React). Desde un Dilema `evaluated` cuya Evaluación
- * recalculada es Canica, crea en **una** transacción la Decisión `active` con su Razonamiento
- * Sellado (Hechos confirmados y Evaluación en JSON con su `engineVersion`), sus Supuestos `intact`
- * y su Revisión a Ciegas programada para el día 30, y pasa el Dilema a `committed`. Una Ventana
- * no se compromete por esta vía (D1: lo hará `commit-ventana-gate` con Pre-mortem, Plan de
- * Contención y L_max acotada). Funciona sin conexión y nunca registra contenido del usuario.
+ * Compromiso de un Dilema como Decisión (sin React). Desde un Dilema `evaluated`, crea en **una**
+ * transacción la Decisión `active` con su Razonamiento Sellado (Hechos confirmados y Evaluación en
+ * JSON con su `engineVersion`), sus Supuestos `intact` y su Revisión a Ciegas programada para el
+ * día 30, y pasa el Dilema a `committed`. Dos vías públicas comparten esa transacción
+ * (`sealDecision`): `commitCanicaDecision` (solo Canica) y `commitVentanaDecision` (solo Ventana,
+ * con el gate de `commit-ventana-gate`: L_max acotada en los Hechos confirmados de la Opción
+ * elegida, texto de L_max, Pre-mortem y Plan de Contención). Antes de validar, todo texto libre
+ * pasa por el gate de crisis de `src/safety`. Funciona sin conexión y nunca registra contenido del
+ * usuario.
  */
 import {
   createAssumptionRepository,
@@ -18,9 +21,10 @@ import {
   type OptionRecord,
   type SqlDatabase,
 } from '@/db';
-import { evaluate, type Evaluation, type HechosExtraidos } from '@/engine';
+import { evaluate, type Boundedness, type Evaluation, type HechosExtraidos, type ReversibilityClass } from '@/engine';
 import { loadConfirmedFacts } from '@/intake';
 import { DAY_MS, type Clock } from '@/lib/clock';
+import { CrisisSignalError, hasCrisisSignal } from '@/safety';
 
 import { CommitValidationError, DecisionNotCommittableError, type CommitValidationCode } from './errors';
 
@@ -35,6 +39,10 @@ export const COMMIT_LIMITS = {
   maxAssumptions: 4,
   minConfidence: 0,
   maxConfidence: 100,
+  /** Gate Ventana (D3, D4 de `commit-ventana-gate`); 200 = `FACTS_LIMITS.textMax`. */
+  lMax: 200,
+  preMortem: 600,
+  containmentPlan: 600,
 } as const;
 
 export interface CommitAssumptionInput {
@@ -49,6 +57,41 @@ export interface CommitInput {
   /** Confianza Inicial del usuario (entero 0–100); `null` = sin escribir (no hay valor por defecto). */
   initialConfidence: number | null;
   assumptions: readonly CommitAssumptionInput[];
+}
+
+/** Entrada del compromiso de una Ventana: lo de una Canica más el gate (D3, D4, D6). */
+export interface VentanaCommitInput extends CommitInput {
+  /** L_max declarada de la Opción elegida (la UI la prerrellena con el texto de sus Hechos). */
+  lMax: string;
+  preMortem: string;
+  containmentPlan: string;
+}
+
+/** Acotación de L_max de una Opción según los Hechos confirmados (lo que se sellará). */
+export interface CommitOptionLMax {
+  id: number;
+  lMaxBoundedness: Boundedness | null;
+}
+
+const trimmed = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
+
+/**
+ * `true` si algún texto libre no vacío del compromiso (Criterio, Supuestos y, en Ventana, L_max,
+ * Pre-mortem y Plan de Contención) tiene una Señal de crisis (D7). Pura; nunca devuelve el fragmento.
+ */
+export function commitTextsHaveCrisisSignal(input: CommitInput | VentanaCommitInput): boolean {
+  const ventana = input as Partial<VentanaCommitInput>;
+  const assumptions = Array.isArray(input.assumptions) ? input.assumptions : [];
+  const texts = [
+    input.successCriterion,
+    ...assumptions.map((assumption) => assumption.text),
+    ventana.lMax,
+    ventana.preMortem,
+    ventana.containmentPlan,
+  ]
+    .map(trimmed)
+    .filter((text) => text.length > 0);
+  return hasCrisisSignal(texts);
 }
 
 /**
@@ -100,10 +143,50 @@ export function validateCommitInput(
   return null;
 }
 
+/**
+ * Valida la entrada del compromiso de una Ventana (D5, orden en pantalla): Opción → L_max acotada
+ * en los Hechos de la Opción elegida → texto de L_max → Pre-mortem → Plan de Contención y, después,
+ * lo común con Canica (`validateCommitInput`, sin cambiar su contrato). Devuelve el primer error o
+ * `null`. Pura.
+ */
+export function validateVentanaCommitInput(
+  options: readonly CommitOptionLMax[],
+  input: VentanaCommitInput,
+): { code: CommitValidationCode; index?: number } | null {
+  if (input.chosenOptionId === null || input.chosenOptionId === undefined) return { code: 'option_missing' };
+  const chosen = options.find((option) => option.id === input.chosenOptionId);
+  if (!chosen) return { code: 'option_not_in_dilemma' };
+
+  // "No lo sé" no cuenta como acotada: ante la duda, se bloquea (D2).
+  if (chosen.lMaxBoundedness === 'unbounded') return { code: 'l_max_not_bounded' };
+  if (chosen.lMaxBoundedness !== 'bounded') return { code: 'l_max_unknown' };
+
+  const lMax = trimmed(input.lMax);
+  if (lMax.length === 0) return { code: 'l_max_empty' };
+  if (lMax.length > COMMIT_LIMITS.lMax) return { code: 'l_max_too_long' };
+
+  const preMortem = trimmed(input.preMortem);
+  if (preMortem.length === 0) return { code: 'pre_mortem_empty' };
+  if (preMortem.length > COMMIT_LIMITS.preMortem) return { code: 'pre_mortem_too_long' };
+
+  const containment = trimmed(input.containmentPlan);
+  if (containment.length === 0) return { code: 'containment_empty' };
+  if (containment.length > COMMIT_LIMITS.containmentPlan) return { code: 'containment_too_long' };
+
+  return validateCommitInput(
+    options.map((option) => option.id),
+    input,
+  );
+}
+
 export interface CommitForm {
   dilemma: DilemmaRecord;
   /** Propias por `position` y el statu quo al final. */
   options: OptionRecord[];
+  /** Clase del Dilema según la Evaluación recalculada (D1): decide si se aplica el gate Ventana. */
+  dilemmaClass: ReversibilityClass;
+  /** L_max de los Hechos confirmados por id de Opción (solo para la UI del gate; nada se muestra tras comprometer). */
+  lMaxByOption: Record<number, { boundedness: Boundedness | null; text: string }>;
 }
 
 // Las lecturas no usan el reloj; los repositorios lo piden en su constructor.
@@ -119,9 +202,13 @@ interface CommittableState {
   factsConfirmedAt: number;
   hechos: HechosExtraidos;
   evaluation: Evaluation;
+  dilemmaClass: ReversibilityClass;
 }
 
-/** Lee el Dilema, sus Hechos confirmados y recalcula la Evaluación (D1). Lanza si no es comprometible. */
+/**
+ * Lee el Dilema, sus Hechos confirmados y recalcula la Evaluación. Lanza si no es comprometible;
+ * devuelve la clase y cada vía pública comprueba la suya (D6).
+ */
 async function loadCommittable(db: SqlDatabase, dilemmaId: number): Promise<CommittableState> {
   const dilemma = await createDilemmaRepository(db, READ_ONLY_CLOCK).getById(dilemmaId);
   if (!dilemma || dilemma.status !== 'evaluated' || dilemma.factsConfirmedAt === null) {
@@ -130,70 +217,81 @@ async function loadCommittable(db: SqlDatabase, dilemmaId: number): Promise<Comm
   const hechos = await loadConfirmedFacts(db, dilemmaId);
   if (!hechos) throw new DecisionNotCommittableError(dilemmaId, 'not_evaluated');
   const evaluation = evaluate(hechos);
-  // Dilema Canica = todas sus Opciones Canica (R1). El servicio no se fía de la UI.
-  if (evaluation.reversibility.class !== 'canica') throw new DecisionNotCommittableError(dilemmaId, 'not_canica');
-  return { dilemma, factsConfirmedAt: dilemma.factsConfirmedAt, hechos, evaluation };
+  // Dilema Canica = todas sus Opciones Canica; con alguna Ventana el Dilema es Ventana (R1, D1).
+  return {
+    dilemma,
+    factsConfirmedAt: dilemma.factsConfirmedAt,
+    hechos,
+    evaluation,
+    dilemmaClass: evaluation.reversibility.class,
+  };
 }
 
 /**
- * Carga el formulario de compromiso: `null` si el Dilema no existe, no está `evaluated`, sus Hechos
- * no están confirmados o completos, o su Evaluación no es Canica.
+ * Carga el formulario de compromiso (Canica o Ventana): `null` si el Dilema no existe, no está
+ * `evaluated` o sus Hechos no están confirmados o completos.
  */
 export async function loadCommitForm(db: SqlDatabase, dilemmaId: number): Promise<CommitForm | null> {
   try {
-    const { dilemma } = await loadCommittable(db, dilemmaId);
+    const { dilemma, hechos, dilemmaClass } = await loadCommittable(db, dilemmaId);
     const options = formOrder(await createOptionRepository(db, READ_ONLY_CLOCK).listByDilemma(dilemmaId));
-    return { dilemma, options };
+    const lMaxByOption: CommitForm['lMaxByOption'] = {};
+    for (const option of hechos.options) {
+      lMaxByOption[option.optionId] = { boundedness: option.lMax.boundedness, text: option.lMax.text.trim() };
+    }
+    return { dilemma, options, dilemmaClass, lMaxByOption };
   } catch (error) {
     if (error instanceof DecisionNotCommittableError) return null;
     throw error;
   }
 }
 
-/**
- * Compromete una Canica. Orden: Dilema `evaluated` → Hechos confirmados → `evaluate()` → clase
- * Canica → validación; después, en una única transacción: `markCommitted` (estado y
- * `facts_confirmed_at` en el `WHERE`, primero), Decisión, Supuestos y Revisión a Ciegas
- * (`scheduled_for = committed_at + 30 días` en ms fijos). Lanza `DecisionNotCommittableError` o
- * `CommitValidationError`; en todos los casos no escribe nada.
- */
-export async function commitCanicaDecision(
-  db: SqlDatabase,
-  clock: Clock,
-  dilemmaId: number,
-  input: CommitInput,
-): Promise<{ decisionId: number }> {
-  const { factsConfirmedAt, hechos, evaluation } = await loadCommittable(db, dilemmaId);
-  const optionIds = hechos.options.map((option) => option.optionId);
-  const invalid = validateCommitInput(optionIds, input);
-  if (invalid) throw new CommitValidationError(invalid.code, invalid.index);
-  const chosenOptionId = input.chosenOptionId as number;
-  const chosen = hechos.options.find((option) => option.optionId === chosenOptionId)!;
+interface SealParams {
+  dilemmaId: number;
+  factsConfirmedAt: number;
+  hechos: HechosExtraidos;
+  evaluation: Evaluation;
+  reversibilityClass: ReversibilityClass;
+  chosenOptionId: number;
+  successCriterion: string;
+  initialConfidence: number;
+  assumptions: readonly CommitAssumptionInput[];
+  lMax: string;
+  preMortem: string | null;
+  containmentPlan: string | null;
+}
 
+/**
+ * Núcleo compartido (D6): en una única transacción, `markCommitted` (estado y `facts_confirmed_at`
+ * en el `WHERE`, primero), Decisión, Supuestos y Revisión a Ciegas (`scheduled_for = committed_at
+ * + 30 días` en ms fijos). Recibe la entrada ya validada.
+ */
+function sealDecision(db: SqlDatabase, clock: Clock, params: SealParams): Promise<{ decisionId: number }> {
+  const { dilemmaId } = params;
   const dilemmas = createDilemmaRepository(db, clock);
   const decisions = createDecisionRepository(db, clock);
   const assumptions = createAssumptionRepository(db, clock);
   const reviews = createBlindReviewRepository(db, clock);
   return withTransaction(db, async () => {
-    // El estado y la confirmación se comprueban en el propio UPDATE antes de crear nada (D2).
-    const marked = await dilemmas.markCommitted(dilemmaId, factsConfirmedAt);
+    // El estado y la confirmación se comprueban en el propio UPDATE antes de crear nada.
+    const marked = await dilemmas.markCommitted(dilemmaId, params.factsConfirmedAt);
     if (!marked) throw new DecisionNotCommittableError(dilemmaId, 'not_evaluated');
     const decision = await decisions.create({
       dilemmaId,
-      chosenOptionId,
-      reversibilityClass: 'canica',
-      successCriterion: input.successCriterion.trim(),
-      initialConfidence: input.initialConfidence as number,
-      lMax: chosen.lMax.text.trim(),
-      preMortem: null,
-      containmentPlan: null,
+      chosenOptionId: params.chosenOptionId,
+      reversibilityClass: params.reversibilityClass,
+      successCriterion: params.successCriterion,
+      initialConfidence: params.initialConfidence,
+      lMax: params.lMax,
+      preMortem: params.preMortem,
+      containmentPlan: params.containmentPlan,
       barbellSafe: null,
       barbellBet: null,
-      sealedFacts: hechos,
-      sealedEvaluation: evaluation,
-      engineVersion: evaluation.engineVersion,
+      sealedFacts: params.hechos,
+      sealedEvaluation: params.evaluation,
+      engineVersion: params.evaluation.engineVersion,
     });
-    for (const [position, assumption] of input.assumptions.entries()) {
+    for (const [position, assumption] of params.assumptions.entries()) {
       await assumptions.create({
         decisionId: decision.id,
         position,
@@ -207,5 +305,79 @@ export async function commitCanicaDecision(
       scheduledFor: decision.committedAt + REVIEW_HORIZON_DAYS * DAY_MS,
     });
     return { decisionId: decision.id };
+  });
+}
+
+/**
+ * Compromete una Canica. Orden: Dilema `evaluated` → Hechos confirmados → `evaluate()` → clase
+ * Canica → gate de crisis (D7 de `commit-ventana-gate`) → validación → `sealDecision`. Lanza
+ * `DecisionNotCommittableError`, `CrisisSignalError` o `CommitValidationError`; en todos los casos
+ * no escribe nada.
+ */
+export async function commitCanicaDecision(
+  db: SqlDatabase,
+  clock: Clock,
+  dilemmaId: number,
+  input: CommitInput,
+): Promise<{ decisionId: number }> {
+  const { factsConfirmedAt, hechos, evaluation, dilemmaClass } = await loadCommittable(db, dilemmaId);
+  // El servicio no se fía de la UI: una Ventana solo se compromete con su gate.
+  if (dilemmaClass !== 'canica') throw new DecisionNotCommittableError(dilemmaId, 'not_canica');
+  if (commitTextsHaveCrisisSignal(input)) throw new CrisisSignalError('local');
+  const optionIds = hechos.options.map((option) => option.optionId);
+  const invalid = validateCommitInput(optionIds, input);
+  if (invalid) throw new CommitValidationError(invalid.code, invalid.index);
+  const chosenOptionId = input.chosenOptionId as number;
+  const chosen = hechos.options.find((option) => option.optionId === chosenOptionId)!;
+  return sealDecision(db, clock, {
+    dilemmaId,
+    factsConfirmedAt,
+    hechos,
+    evaluation,
+    reversibilityClass: 'canica',
+    chosenOptionId,
+    successCriterion: input.successCriterion.trim(),
+    initialConfidence: input.initialConfidence as number,
+    assumptions: input.assumptions,
+    lMax: chosen.lMax.text.trim(),
+    preMortem: null,
+    containmentPlan: null,
+  });
+}
+
+/**
+ * Compromete una Ventana (`commit-ventana-gate`). Orden: Dilema `evaluated` → Hechos confirmados →
+ * `evaluate()` → clase Ventana (D1) → gate de crisis (D7) → gate Ventana y validación común (D5) →
+ * `sealDecision`. La acotación de L_max sale de los Hechos confirmados que se sellan (D2), nunca
+ * de la UI. Lanza `DecisionNotCommittableError`, `CrisisSignalError` o `CommitValidationError`; en
+ * todos los casos no escribe nada.
+ */
+export async function commitVentanaDecision(
+  db: SqlDatabase,
+  clock: Clock,
+  dilemmaId: number,
+  input: VentanaCommitInput,
+): Promise<{ decisionId: number }> {
+  const { factsConfirmedAt, hechos, evaluation, dilemmaClass } = await loadCommittable(db, dilemmaId);
+  if (dilemmaClass !== 'ventana') throw new DecisionNotCommittableError(dilemmaId, 'not_ventana');
+  if (commitTextsHaveCrisisSignal(input)) throw new CrisisSignalError('local');
+  const invalid = validateVentanaCommitInput(
+    hechos.options.map((option) => ({ id: option.optionId, lMaxBoundedness: option.lMax.boundedness })),
+    input,
+  );
+  if (invalid) throw new CommitValidationError(invalid.code, invalid.index);
+  return sealDecision(db, clock, {
+    dilemmaId,
+    factsConfirmedAt,
+    hechos,
+    evaluation,
+    reversibilityClass: 'ventana',
+    chosenOptionId: input.chosenOptionId as number,
+    successCriterion: input.successCriterion.trim(),
+    initialConfidence: input.initialConfidence as number,
+    assumptions: input.assumptions,
+    lMax: input.lMax.trim(),
+    preMortem: input.preMortem.trim(),
+    containmentPlan: input.containmentPlan.trim(),
   });
 }

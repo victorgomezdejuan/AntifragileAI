@@ -1,25 +1,31 @@
 import { usePreventRemove, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Card, Chip, GhostButton, PrimaryButton, TextField } from '@/components/ui';
 import { getDatabase, type AssumptionWeight } from '@/db';
 import { systemClock } from '@/lib/clock';
+import { CrisisSignalError } from '@/safety';
 import { colors, MIN_TOUCH_TARGET, radii, spacing, typography } from '@/theme';
 
 import {
   commitCanicaDecision,
   COMMIT_LIMITS,
+  commitTextsHaveCrisisSignal,
+  commitVentanaDecision,
   loadCommitForm,
   parseConfidence,
   REVIEW_HORIZON_DAYS,
   validateCommitInput,
+  validateVentanaCommitInput,
   type CommitForm,
   type CommitInput,
+  type VentanaCommitInput,
 } from '../commit';
 import { CommitValidationError, DecisionNotCommittableError, type CommitValidationCode } from '../errors';
+import { VentanaCommitActions, VentanaGateFields } from './VentanaGateFields';
 
 type Props = {
   /** `null` = id inválido (no disponible). */
@@ -31,10 +37,14 @@ type AssumptionRow = { key: number; text: string; weight: AssumptionWeight };
 const WEIGHTS: readonly AssumptionWeight[] = ['key', 'secondary'];
 
 /**
- * Comprometer una Canica (`commit-canica-decision`): Opción elegida (incluido el statu quo), Criterio
- * de Éxito, Confianza Inicial (la teclea el usuario, sin valor por defecto) y 2–4 Supuestos con su
- * peso (Secundario por defecto, D7). "Sellar y comprometer" crea la Decisión en una transacción; el
- * estado "Decisión comprometida" no muestra nada de lo sellado (D8) y vuelve a Intake.
+ * Comprometer una Decisión, Canica o Ventana (`commit-canica-decision`, `commit-ventana-gate`; el
+ * nombre se conserva para no chocar con ramas paralelas): Opción elegida (incluido el statu quo),
+ * Criterio de Éxito, Confianza Inicial (la teclea el usuario, sin valor por defecto) y 2–4
+ * Supuestos con su peso (Secundario por defecto). Canica: "Sellar y comprometer". Ventana: además
+ * el gate (`VentanaGateFields`: L_max acotada, Pre-mortem, Plan de Contención) y el Botón Ventana
+ * (pulsación larga) o la confirmación alternativa en diálogo. Con Señal de crisis en un texto se
+ * muestran los Recursos de ayuda sin escribir nada. El estado "Decisión comprometida" no muestra
+ * nada de lo sellado y vuelve a Intake.
  */
 export function CommitCanicaScreen({ dilemmaId }: Props) {
   const { t } = useTranslation();
@@ -51,6 +61,12 @@ export function CommitCanicaScreen({ dilemmaId }: Props) {
     { key: 0, text: '', weight: 'secondary' },
     { key: 1, text: '', weight: 'secondary' },
   ]);
+  // Gate Ventana: la L_max se prerrellena desde los Hechos de la Opción elegida hasta que el usuario la toca.
+  const [lMaxText, setLMaxText] = useState('');
+  const lMaxTouched = useRef(false);
+  const [preMortem, setPreMortem] = useState('');
+  const [containmentPlan, setContainmentPlan] = useState('');
+  const [showHoldHint, setShowHoldHint] = useState(false);
   const [error, setError] = useState<CommitValidationCode | 'generic' | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -96,34 +112,86 @@ export function CommitCanicaScreen({ dilemmaId }: Props) {
   const removeAssumption = (key: number) =>
     setAssumptions((rows) => (rows.length <= COMMIT_LIMITS.minAssumptions ? rows : rows.filter((row) => row.key !== key)));
 
-  const submit = async () => {
-    if (submitting || !form || dilemmaId === null) return;
-    const input: CommitInput = {
+  const isVentana = form?.dilemmaClass === 'ventana';
+
+  const chooseOption = (id: number) => {
+    setChosenOptionId(id);
+    if (!lMaxTouched.current) setLMaxText(form?.lMaxByOption[id]?.text ?? '');
+  };
+  const changeLMax = (text: string) => {
+    lMaxTouched.current = true;
+    setLMaxText(text);
+  };
+
+  // Señal de crisis (D7): pila Compromiso -> Recursos de ayuda; lo escrito queda solo en memoria.
+  const showCrisisResources = () => router.push('/recursos-ayuda');
+
+  /** Crisis y validación antes de sellar o de abrir el diálogo; devuelve la entrada válida o `null`. */
+  const prepare = (): CommitInput | VentanaCommitInput | null => {
+    if (submitting || !form || dilemmaId === null) return null;
+    const base: CommitInput = {
       chosenOptionId,
       successCriterion: criterion,
       initialConfidence: confidenceText.trim() === '' ? null : (parseConfidence(confidenceText) ?? Number.NaN),
       assumptions: assumptions.map(({ text, weight }) => ({ text, weight })),
     };
-    const invalid = validateCommitInput(
-      form.options.map((option) => option.id),
-      input,
-    );
+    const input: CommitInput | VentanaCommitInput = isVentana
+      ? { ...base, lMax: lMaxText, preMortem, containmentPlan }
+      : base;
+    if (commitTextsHaveCrisisSignal(input)) {
+      showCrisisResources();
+      return null;
+    }
+    const invalid = isVentana
+      ? validateVentanaCommitInput(
+          form.options.map((option) => ({
+            id: option.id,
+            lMaxBoundedness: form.lMaxByOption[option.id]?.boundedness ?? null,
+          })),
+          input as VentanaCommitInput,
+        )
+      : validateCommitInput(
+          form.options.map((option) => option.id),
+          input,
+        );
     if (invalid) {
       setError(invalid.code);
-      return;
+      return null;
     }
     setError(null);
+    return input;
+  };
+
+  const seal = async (input: CommitInput | VentanaCommitInput) => {
+    if (dilemmaId === null) return;
     setSubmitting(true);
     try {
-      await commitCanicaDecision(getDatabase(), systemClock, dilemmaId, input);
+      if (isVentana) await commitVentanaDecision(getDatabase(), systemClock, dilemmaId, input as VentanaCommitInput);
+      else await commitCanicaDecision(getDatabase(), systemClock, dilemmaId, input);
       setStatus('committed');
     } catch (caught) {
       // Sin registrar el error: no debe acabar contenido del usuario en los logs.
       if (caught instanceof DecisionNotCommittableError) setStatus('unavailable');
+      else if (caught instanceof CrisisSignalError) showCrisisResources();
       else setError(caught instanceof CommitValidationError ? caught.code : 'generic');
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const submit = async () => {
+    const input = prepare();
+    if (input) await seal(input);
+  };
+
+  // Confirmación alternativa accesible (D8): el mismo diálogo desde el botón visible y la acción `activate`.
+  const confirmWithDialog = () => {
+    const input = prepare();
+    if (!input) return;
+    Alert.alert(t('commit.ventana.dialog.title'), t('commit.ventana.dialog.body'), [
+      { text: t('commit.ventana.dialog.cancel'), style: 'cancel' },
+      { text: t('commit.ventana.dialog.confirm'), style: 'destructive', onPress: () => void seal(input) },
+    ]);
   };
 
   if (status === 'loading') {
@@ -159,18 +227,25 @@ export function CommitCanicaScreen({ dilemmaId }: Props) {
   }
 
   const canRemove = assumptions.length > COMMIT_LIMITS.minAssumptions;
+  const chosenLMax = chosenOptionId === null ? undefined : (form.lMaxByOption[chosenOptionId]?.boundedness ?? null);
+  const lMaxBlocked = chosenLMax === 'unbounded' || chosenLMax === null;
 
   return (
     <View style={styles.screen} testID="commit-screen">
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.chips}>
-          <Chip label={t('evaluation.class.canica.chip')} tone="convex" />
+          {isVentana ? (
+            <Chip label={t('evaluation.class.ventana.chip')} tone="ruin" />
+          ) : (
+            <Chip label={t('evaluation.class.canica.chip')} tone="convex" />
+          )}
         </View>
         {/* Texto del Dilema: contenido del usuario, no pasa por i18n. */}
         <Text style={styles.dilemma} testID="commit-dilemma">
           {form.dilemma.text}
         </Text>
         <Text style={styles.note}>{t('commit.intro')}</Text>
+        {isVentana ? <Text style={styles.note}>{t('commit.ventana.intro')}</Text> : null}
 
         <Card style={styles.card} testID="commit-option">
           <Text style={styles.cardTitle} accessibilityRole="header">
@@ -184,7 +259,7 @@ export function CommitCanicaScreen({ dilemmaId }: Props) {
                   key={option.id}
                   accessibilityRole="radio"
                   accessibilityState={{ checked }}
-                  onPress={() => setChosenOptionId(option.id)}
+                  onPress={() => chooseOption(option.id)}
                   style={({ pressed }) => [styles.optionRow, checked && styles.selected, pressed && styles.pressed]}
                   testID={`commit-option-${option.id}`}
                 >
@@ -201,6 +276,19 @@ export function CommitCanicaScreen({ dilemmaId }: Props) {
             })}
           </View>
         </Card>
+
+        {isVentana ? (
+          <VentanaGateFields
+            lMaxBoundedness={chosenLMax}
+            lMaxText={lMaxText}
+            onChangeLMax={changeLMax}
+            preMortem={preMortem}
+            onChangePreMortem={setPreMortem}
+            containmentPlan={containmentPlan}
+            onChangeContainmentPlan={setContainmentPlan}
+            onCorrectFacts={() => router.push({ pathname: '/hechos/[id]', params: { id: String(form.dilemma.id) } })}
+          />
+        ) : null}
 
         <Card style={styles.card} testID="commit-criterion">
           <Text style={styles.cardTitle}>{t('commit.criterion.label')}</Text>
@@ -302,13 +390,23 @@ export function CommitCanicaScreen({ dilemmaId }: Props) {
             {t(`commit.errors.${error}`)}
           </Text>
         ) : null}
-        <PrimaryButton
-          label={t('commit.submit')}
-          accessibilityHint={t('commit.submitHint')}
-          onPress={() => void submit()}
-          disabled={submitting}
-          testID="commit-submit"
-        />
+        {isVentana ? (
+          <VentanaCommitActions
+            disabled={submitting || lMaxBlocked}
+            showHoldHint={showHoldHint}
+            onConfirm={() => void submit()}
+            onShortPress={() => setShowHoldHint(true)}
+            onAlternative={confirmWithDialog}
+          />
+        ) : (
+          <PrimaryButton
+            label={t('commit.submit')}
+            accessibilityHint={t('commit.submitHint')}
+            onPress={() => void submit()}
+            disabled={submitting}
+            testID="commit-submit"
+          />
+        )}
       </SafeAreaView>
     </View>
   );
