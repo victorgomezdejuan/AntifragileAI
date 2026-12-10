@@ -420,6 +420,30 @@ export const es = {
         confirm: 'Sellar y comprometer',
       },
     },
+    barbell: {
+      title: 'Estructura Barbell',
+      chip: 'BARBELL ~90/10',
+      introFirm:
+        'El Motor ve esta Opción como un término medio. En lugar del centro moderado, puedes partir esta Decisión en una parte muy segura (la mayor) y una apuesta pequeña con ganancia abierta. Es opcional.',
+      introDoubt:
+        'Por lo que no sabes de esta Opción, podría ser un término medio. Si te encaja, parte esta Decisión en una parte muy segura (la mayor) y una apuesta pequeña con ganancia abierta. Es opcional.',
+      optional: 'OPCIONAL',
+      safe: {
+        label: 'Parte segura',
+        hint: 'Lo que mantienes a salvo pase lo que pase: el grueso de la Decisión.',
+        placeholder: '¿Qué conservas intacto?',
+      },
+      bet: {
+        label: 'Apuesta convexa',
+        hint: 'Una apuesta pequeña, con pérdida acotada y ganancia abierta.',
+        placeholder: '¿Qué pruebas en pequeño?',
+      },
+      bar: {
+        a11y: 'Barra Barbell: una parte segura grande y una apuesta convexa pequeña, en proporción de plantilla 90 a 10',
+        safeLegend: 'Parte segura ~90',
+        betLegend: 'Apuesta convexa ~10',
+      },
+    },
     errors: {
       option_missing: 'Elige la Opción que vas a llevar a cabo.',
       option_not_in_dilemma: 'Esa Opción ya no forma parte del Dilema. Elige otra.',
@@ -439,12 +463,17 @@ export const es = {
       pre_mortem_too_long: 'El Pre-mortem es demasiado largo.',
       containment_empty: 'Escribe tu Plan de Contención.',
       containment_too_long: 'El Plan de Contención es demasiado largo.',
+      barbell_incomplete: 'Para la estructura Barbell, escribe las dos partes o deja ambas vacías.',
+      barbell_safe_too_long: 'La parte segura del Barbell es demasiado larga.',
+      barbell_bet_too_long: 'La apuesta convexa del Barbell es demasiado larga.',
+      barbell_not_signaled: 'La Opción elegida no tiene Señal Barbell: deja vacía la estructura Barbell.',
       generic: 'No se ha podido comprometer la Decisión. Inténtalo de nuevo.',
     },
     done: {
       title: 'Decisión comprometida',
       body: 'Tu razonamiento ha quedado sellado: no se puede editar y no lo verás hasta que registres el Resultado Real en la Revisión a Ciegas, dentro de {{days}} días. Así podrás comparar lo que pensabas con lo que pasó sin reescribirlo.',
       back: 'Volver a Intake',
+      barbell: 'Con estructura Barbell: una parte segura y una apuesta convexa.',
     },
     unavailable: {
       title: 'Este Dilema no se puede comprometer aquí',

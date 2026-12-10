@@ -5,8 +5,10 @@
  * día 30, y pasa el Dilema a `committed`. Dos vías públicas comparten esa transacción
  * (`sealDecision`): `commitCanicaDecision` (solo Canica) y `commitVentanaDecision` (solo Ventana,
  * con el gate de `commit-ventana-gate`: L_max acotada en los Hechos confirmados de la Opción
- * elegida, texto de L_max, Pre-mortem y Plan de Contención). Antes de validar, todo texto libre
- * pasa por el gate de crisis de `src/safety`. Funciona sin conexión y nunca registra contenido del
+ * elegida, texto de L_max, Pre-mortem y Plan de Contención). Ambas vías sellan, si la Opción elegida
+ * tiene Señal Barbell en la Evaluación recalculada, la estructura Barbell opcional
+ * (`decision-barbell-structure`: parte segura y apuesta convexa, ambas o ninguna). Antes de validar,
+ * todo texto libre pasa por el gate de crisis de `src/safety`. Funciona sin conexión y nunca registra contenido del
  * usuario.
  */
 import {
@@ -43,11 +45,20 @@ export const COMMIT_LIMITS = {
   lMax: 200,
   preMortem: 600,
   containmentPlan: 600,
+  /** Estructura Barbell opcional (D2 de `decision-barbell-structure`). */
+  barbellSafe: 300,
+  barbellBet: 300,
 } as const;
 
 export interface CommitAssumptionInput {
   text: string;
   weight: AssumptionWeight;
+}
+
+/** Estructura Barbell de la Decisión (D3): parte segura (~90) y apuesta convexa (~10), texto libre. */
+export interface CommitBarbellInput {
+  safe: string;
+  bet: string;
 }
 
 export interface CommitInput {
@@ -57,6 +68,11 @@ export interface CommitInput {
   /** Confianza Inicial del usuario (entero 0–100); `null` = sin escribir (no hay valor por defecto). */
   initialConfidence: number | null;
   assumptions: readonly CommitAssumptionInput[];
+  /**
+   * Estructura Barbell opcional (D3): solo si la Opción elegida tiene Señal Barbell. Ausente, `null`
+   * o con ambas partes vacías = sin Barbell (`NULL`/`NULL`).
+   */
+  barbell?: CommitBarbellInput | null;
 }
 
 /** Entrada del compromiso de una Ventana: lo de una Canica más el gate (D3, D4, D6). */
@@ -76,8 +92,9 @@ export interface CommitOptionLMax {
 const trimmed = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
 
 /**
- * `true` si algún texto libre no vacío del compromiso (Criterio, Supuestos y, en Ventana, L_max,
- * Pre-mortem y Plan de Contención) tiene una Señal de crisis (D7). Pura; nunca devuelve el fragmento.
+ * `true` si algún texto libre no vacío del compromiso (Criterio, Supuestos, partes del Barbell y, en
+ * Ventana, L_max, Pre-mortem y Plan de Contención) tiene una Señal de crisis (D7; D4 de
+ * `decision-barbell-structure`). Pura; nunca devuelve el fragmento.
  */
 export function commitTextsHaveCrisisSignal(input: CommitInput | VentanaCommitInput): boolean {
   const ventana = input as Partial<VentanaCommitInput>;
@@ -88,6 +105,8 @@ export function commitTextsHaveCrisisSignal(input: CommitInput | VentanaCommitIn
     ventana.lMax,
     ventana.preMortem,
     ventana.containmentPlan,
+    input.barbell?.safe,
+    input.barbell?.bet,
   ]
     .map(trimmed)
     .filter((text) => text.length > 0);
@@ -179,6 +198,41 @@ export function validateVentanaCommitInput(
   );
 }
 
+/**
+ * Valida la estructura Barbell opcional (D2, D3 de `decision-barbell-structure`) tras la validación
+ * común o Ventana (la Opción elegida ya es válida). Sin `barbell` o con ambas partes vacías tras
+ * `trim`: `null` (sin Barbell). Con contenido: la Opción elegida debe estar en `signaledOptionIds`
+ * (`barbell_not_signaled`), ambas partes rellenas (`barbell_incomplete`) y dentro del límite. Pura.
+ */
+export function validateBarbellInput(
+  signaledOptionIds: readonly number[],
+  input: Pick<CommitInput, 'chosenOptionId' | 'barbell'>,
+): { code: CommitValidationCode } | null {
+  const safe = trimmed(input.barbell?.safe);
+  const bet = trimmed(input.barbell?.bet);
+  if (safe.length === 0 && bet.length === 0) return null;
+  if (input.chosenOptionId === null || !signaledOptionIds.includes(input.chosenOptionId)) {
+    return { code: 'barbell_not_signaled' };
+  }
+  if (safe.length === 0 || bet.length === 0) return { code: 'barbell_incomplete' };
+  if (safe.length > COMMIT_LIMITS.barbellSafe) return { code: 'barbell_safe_too_long' };
+  if (bet.length > COMMIT_LIMITS.barbellBet) return { code: 'barbell_bet_too_long' };
+  return null;
+}
+
+/** Partes del Barbell a sellar, ya validadas: recortadas, o `null`/`null` si no hay (nunca `''`). */
+function barbellToSeal(input: CommitInput): { barbellSafe: string | null; barbellBet: string | null } {
+  const safe = trimmed(input.barbell?.safe);
+  const bet = trimmed(input.barbell?.bet);
+  return safe.length > 0 && bet.length > 0
+    ? { barbellSafe: safe, barbellBet: bet }
+    : { barbellSafe: null, barbellBet: null };
+}
+
+/** Ids de las Opciones con Señal Barbell (firme o por duda) en una Evaluación (D1). */
+const barbellSignaledIds = (evaluation: Evaluation): number[] =>
+  evaluation.barbell.signals.map((signal) => signal.optionId);
+
 export interface CommitForm {
   dilemma: DilemmaRecord;
   /** Propias por `position` y el statu quo al final. */
@@ -187,6 +241,11 @@ export interface CommitForm {
   dilemmaClass: ReversibilityClass;
   /** L_max de los Hechos confirmados por id de Opción (solo para la UI del gate; nada se muestra tras comprometer). */
   lMaxByOption: Record<number, { boundedness: Boundedness | null; text: string }>;
+  /**
+   * Opciones con Señal Barbell en la Evaluación recalculada (D6 de `decision-barbell-structure`):
+   * la sección Barbell solo se ofrece si la Opción elegida está aquí; `byDoubt` cambia el copy.
+   */
+  barbellSignalByOption: Record<number, { byDoubt: boolean }>;
 }
 
 // Las lecturas no usan el reloj; los repositorios lo piden en su constructor.
@@ -233,13 +292,17 @@ async function loadCommittable(db: SqlDatabase, dilemmaId: number): Promise<Comm
  */
 export async function loadCommitForm(db: SqlDatabase, dilemmaId: number): Promise<CommitForm | null> {
   try {
-    const { dilemma, hechos, dilemmaClass } = await loadCommittable(db, dilemmaId);
+    const { dilemma, hechos, evaluation, dilemmaClass } = await loadCommittable(db, dilemmaId);
     const options = formOrder(await createOptionRepository(db, READ_ONLY_CLOCK).listByDilemma(dilemmaId));
     const lMaxByOption: CommitForm['lMaxByOption'] = {};
     for (const option of hechos.options) {
       lMaxByOption[option.optionId] = { boundedness: option.lMax.boundedness, text: option.lMax.text.trim() };
     }
-    return { dilemma, options, dilemmaClass, lMaxByOption };
+    const barbellSignalByOption: CommitForm['barbellSignalByOption'] = {};
+    for (const signal of evaluation.barbell.signals) {
+      barbellSignalByOption[signal.optionId] = { byDoubt: signal.byDoubt };
+    }
+    return { dilemma, options, dilemmaClass, lMaxByOption, barbellSignalByOption };
   } catch (error) {
     if (error instanceof DecisionNotCommittableError) return null;
     throw error;
@@ -259,6 +322,9 @@ interface SealParams {
   lMax: string;
   preMortem: string | null;
   containmentPlan: string | null;
+  /** Ambas o ninguna (CHECK de la tabla); nunca `''`. */
+  barbellSafe: string | null;
+  barbellBet: string | null;
 }
 
 /**
@@ -285,8 +351,8 @@ function sealDecision(db: SqlDatabase, clock: Clock, params: SealParams): Promis
       lMax: params.lMax,
       preMortem: params.preMortem,
       containmentPlan: params.containmentPlan,
-      barbellSafe: null,
-      barbellBet: null,
+      barbellSafe: params.barbellSafe,
+      barbellBet: params.barbellBet,
       sealedFacts: params.hechos,
       sealedEvaluation: params.evaluation,
       engineVersion: params.evaluation.engineVersion,
@@ -310,7 +376,8 @@ function sealDecision(db: SqlDatabase, clock: Clock, params: SealParams): Promis
 
 /**
  * Compromete una Canica. Orden: Dilema `evaluated` → Hechos confirmados → `evaluate()` → clase
- * Canica → gate de crisis (D7 de `commit-ventana-gate`) → validación → `sealDecision`. Lanza
+ * Canica → gate de crisis (D7 de `commit-ventana-gate`) → validación → Barbell (con la Señal de la
+ * Evaluación recalculada, nunca de la UI) → `sealDecision`. Lanza
  * `DecisionNotCommittableError`, `CrisisSignalError` o `CommitValidationError`; en todos los casos
  * no escribe nada.
  */
@@ -327,6 +394,8 @@ export async function commitCanicaDecision(
   const optionIds = hechos.options.map((option) => option.optionId);
   const invalid = validateCommitInput(optionIds, input);
   if (invalid) throw new CommitValidationError(invalid.code, invalid.index);
+  const invalidBarbell = validateBarbellInput(barbellSignaledIds(evaluation), input);
+  if (invalidBarbell) throw new CommitValidationError(invalidBarbell.code);
   const chosenOptionId = input.chosenOptionId as number;
   const chosen = hechos.options.find((option) => option.optionId === chosenOptionId)!;
   return sealDecision(db, clock, {
@@ -342,13 +411,14 @@ export async function commitCanicaDecision(
     lMax: chosen.lMax.text.trim(),
     preMortem: null,
     containmentPlan: null,
+    ...barbellToSeal(input),
   });
 }
 
 /**
  * Compromete una Ventana (`commit-ventana-gate`). Orden: Dilema `evaluated` → Hechos confirmados →
  * `evaluate()` → clase Ventana (D1) → gate de crisis (D7) → gate Ventana y validación común (D5) →
- * `sealDecision`. La acotación de L_max sale de los Hechos confirmados que se sellan (D2), nunca
+ * Barbell → `sealDecision`. La acotación de L_max sale de los Hechos confirmados que se sellan (D2), nunca
  * de la UI. Lanza `DecisionNotCommittableError`, `CrisisSignalError` o `CommitValidationError`; en
  * todos los casos no escribe nada.
  */
@@ -366,6 +436,8 @@ export async function commitVentanaDecision(
     input,
   );
   if (invalid) throw new CommitValidationError(invalid.code, invalid.index);
+  const invalidBarbell = validateBarbellInput(barbellSignaledIds(evaluation), input);
+  if (invalidBarbell) throw new CommitValidationError(invalidBarbell.code);
   return sealDecision(db, clock, {
     dilemmaId,
     factsConfirmedAt,
@@ -379,5 +451,6 @@ export async function commitVentanaDecision(
     lMax: input.lMax.trim(),
     preMortem: input.preMortem.trim(),
     containmentPlan: input.containmentPlan.trim(),
+    ...barbellToSeal(input),
   });
 }

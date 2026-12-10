@@ -21,7 +21,12 @@ export type CommitValidationCode =
   | 'pre_mortem_empty'
   | 'pre_mortem_too_long'
   | 'containment_empty'
-  | 'containment_too_long';
+  | 'containment_too_long'
+  // Estructura Barbell opcional (`decision-barbell-structure`).
+  | 'barbell_incomplete'
+  | 'barbell_safe_too_long'
+  | 'barbell_bet_too_long'
+  | 'barbell_not_signaled';
 
 export class CommitValidationError extends Error {
   readonly code: CommitValidationCode;

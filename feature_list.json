@@ -417,12 +417,15 @@
     "depends_on": [
       "commit-canica-decision"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Test de componente: la sección aparece solo con Señal Barbell y es opcional"
     ],
-    "evidence": [],
-    "notes": ""
+    "evidence": [
+      "2026-12-10 validator (independiente): accept — ./init.sh exit 0 (77 suites / 1504 tests); negativas N1, N3, N4 y N7 re-ejecutadas (3/5/9/3 fallos, coinciden con lo registrado) y revertidas con hash de árbol idéntico; reglas de producto limpias (sin %, escudo anti-retrospectiva, crisis en las partes Barbell, Clock, privacidad); sin migración (v3) ni almacén nuevo; 8 capturas distintas revisadas por muestreo, emulador no re-ejecutado; D1 y D5 para revisión humana en la PR."
+    ],
+    "evidence_file": "docs/evidence/decision-barbell-structure/evidence.md",
+    "notes": "Implementado en la sesión 030 (una sesión previa sin tokens dejó el código y los tests; esta los verificó, completó docs, negativas y emulador). D1 (disparador por la Opción elegida, firme o por duda) y D5 (barra de plantilla en el estado comprometido) para revisión humana en la PR. Aceptada por el validador independiente el 2026-12-10."
   },
   {
     "id": "active-decisions-list",

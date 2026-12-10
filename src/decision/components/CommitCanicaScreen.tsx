@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Card, Chip, GhostButton, PrimaryButton, TextField } from '@/components/ui';
+import { BarbellBar, Card, Chip, GhostButton, PrimaryButton, TextField } from '@/components/ui';
 import { getDatabase, type AssumptionWeight } from '@/db';
 import { systemClock } from '@/lib/clock';
 import { CrisisSignalError } from '@/safety';
@@ -18,6 +18,7 @@ import {
   loadCommitForm,
   parseConfidence,
   REVIEW_HORIZON_DAYS,
+  validateBarbellInput,
   validateCommitInput,
   validateVentanaCommitInput,
   type CommitForm,
@@ -25,6 +26,7 @@ import {
   type VentanaCommitInput,
 } from '../commit';
 import { CommitValidationError, DecisionNotCommittableError, type CommitValidationCode } from '../errors';
+import { BarbellFields } from './BarbellFields';
 import { VentanaCommitActions, VentanaGateFields } from './VentanaGateFields';
 
 type Props = {
@@ -43,8 +45,10 @@ const WEIGHTS: readonly AssumptionWeight[] = ['key', 'secondary'];
  * Supuestos con su peso (Secundario por defecto). Canica: "Sellar y comprometer". Ventana: además
  * el gate (`VentanaGateFields`: L_max acotada, Pre-mortem, Plan de Contención) y el Botón Ventana
  * (pulsación larga) o la confirmación alternativa en diálogo. Con Señal de crisis en un texto se
- * muestran los Recursos de ayuda sin escribir nada. El estado "Decisión comprometida" no muestra
- * nada de lo sellado y vuelve a Intake.
+ * muestran los Recursos de ayuda sin escribir nada. Si la Opción elegida tiene Señal Barbell, la
+ * sección opcional "Estructura Barbell" (`BarbellFields`, `decision-barbell-structure`). El estado
+ * "Decisión comprometida" no muestra nada de lo sellado (solo la Barra Barbell de plantilla si se
+ * selló Barbell) y vuelve a Intake.
  */
 export function CommitCanicaScreen({ dilemmaId }: Props) {
   const { t } = useTranslation();
@@ -66,6 +70,10 @@ export function CommitCanicaScreen({ dilemmaId }: Props) {
   const lMaxTouched = useRef(false);
   const [preMortem, setPreMortem] = useState('');
   const [containmentPlan, setContainmentPlan] = useState('');
+  // Barbell opcional: el texto queda en memoria al cambiar de Opción, pero solo se envía con Señal (D7).
+  const [barbellSafe, setBarbellSafe] = useState('');
+  const [barbellBet, setBarbellBet] = useState('');
+  const [sealedBarbell, setSealedBarbell] = useState(false);
   const [showHoldHint, setShowHoldHint] = useState(false);
   const [error, setError] = useState<CommitValidationCode | 'generic' | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -113,6 +121,7 @@ export function CommitCanicaScreen({ dilemmaId }: Props) {
     setAssumptions((rows) => (rows.length <= COMMIT_LIMITS.minAssumptions ? rows : rows.filter((row) => row.key !== key)));
 
   const isVentana = form?.dilemmaClass === 'ventana';
+  const chosenBarbellSignal = chosenOptionId === null ? undefined : form?.barbellSignalByOption[chosenOptionId];
 
   const chooseOption = (id: number) => {
     setChosenOptionId(id);
@@ -134,6 +143,8 @@ export function CommitCanicaScreen({ dilemmaId }: Props) {
       successCriterion: criterion,
       initialConfidence: confidenceText.trim() === '' ? null : (parseConfidence(confidenceText) ?? Number.NaN),
       assumptions: assumptions.map(({ text, weight }) => ({ text, weight })),
+      // Solo con Señal Barbell en la Opción elegida: lo oculto ni se escanea ni se valida ni se guarda.
+      ...(chosenBarbellSignal ? { barbell: { safe: barbellSafe, bet: barbellBet } } : {}),
     };
     const input: CommitInput | VentanaCommitInput = isVentana
       ? { ...base, lMax: lMaxText, preMortem, containmentPlan }
@@ -154,8 +165,10 @@ export function CommitCanicaScreen({ dilemmaId }: Props) {
           form.options.map((option) => option.id),
           input,
         );
-    if (invalid) {
-      setError(invalid.code);
+    const invalidAny =
+      invalid ?? validateBarbellInput(Object.keys(form.barbellSignalByOption).map(Number), input);
+    if (invalidAny) {
+      setError(invalidAny.code);
       return null;
     }
     setError(null);
@@ -168,6 +181,7 @@ export function CommitCanicaScreen({ dilemmaId }: Props) {
     try {
       if (isVentana) await commitVentanaDecision(getDatabase(), systemClock, dilemmaId, input as VentanaCommitInput);
       else await commitCanicaDecision(getDatabase(), systemClock, dilemmaId, input);
+      setSealedBarbell(Boolean(input.barbell?.safe.trim() && input.barbell.bet.trim()));
       setStatus('committed');
     } catch (caught) {
       // Sin registrar el error: no debe acabar contenido del usuario en los logs.
@@ -199,7 +213,8 @@ export function CommitCanicaScreen({ dilemmaId }: Props) {
   }
 
   if (status === 'committed') {
-    // Escudo anti-retrospectiva: nada de lo sellado (Criterio, Confianza, Supuestos, Evaluación).
+    // Escudo anti-retrospectiva: nada de lo sellado (Criterio, Confianza, Supuestos, Barbell,
+    // Evaluación); con Barbell sellado, solo la Barra Barbell de plantilla (sin texto del usuario).
     return (
       <View style={[styles.screen, styles.padded]} testID="commit-done">
         <Card style={styles.card}>
@@ -207,6 +222,16 @@ export function CommitCanicaScreen({ dilemmaId }: Props) {
             {t('commit.done.title')}
           </Text>
           <Text style={styles.body}>{t('commit.done.body', { days: REVIEW_HORIZON_DAYS })}</Text>
+          {sealedBarbell ? (
+            <View style={styles.doneBarbell} testID="commit-done-barbell">
+              <Text style={styles.note}>{t('commit.done.barbell')}</Text>
+              <BarbellBar
+                accessibilityLabel={t('commit.barbell.bar.a11y')}
+                safeLabel={t('commit.barbell.bar.safeLegend')}
+                betLabel={t('commit.barbell.bar.betLegend')}
+              />
+            </View>
+          ) : null}
           <PrimaryButton label={t('commit.done.back')} onPress={goToIntake} testID="commit-done-back" />
         </Card>
       </View>
@@ -287,6 +312,16 @@ export function CommitCanicaScreen({ dilemmaId }: Props) {
             containmentPlan={containmentPlan}
             onChangeContainmentPlan={setContainmentPlan}
             onCorrectFacts={() => router.push({ pathname: '/hechos/[id]', params: { id: String(form.dilemma.id) } })}
+          />
+        ) : null}
+
+        {chosenBarbellSignal ? (
+          <BarbellFields
+            byDoubt={chosenBarbellSignal.byDoubt}
+            safe={barbellSafe}
+            onChangeSafe={setBarbellSafe}
+            bet={barbellBet}
+            onChangeBet={setBarbellBet}
           />
         ) : null}
 
@@ -427,6 +462,9 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   card: {
+    gap: spacing.sm,
+  },
+  doneBarbell: {
     gap: spacing.sm,
   },
   chips: {

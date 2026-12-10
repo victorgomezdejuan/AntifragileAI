@@ -417,6 +417,30 @@ export const en: Catalog = {
         confirm: 'Seal and commit',
       },
     },
+    barbell: {
+      title: 'Barbell structure',
+      chip: 'BARBELL ~90/10',
+      introFirm:
+        'The Engine sees this Option as a middle ground. Instead of the moderate middle, you can split this Decision into a very safe part (the larger one) and a small bet with open-ended gain. It is optional.',
+      introDoubt:
+        'Given what you do not know about this Option, it may be a middle ground. If it fits, split this Decision into a very safe part (the larger one) and a small bet with open-ended gain. It is optional.',
+      optional: 'OPTIONAL',
+      safe: {
+        label: 'Safe part',
+        hint: 'What you keep safe whatever happens: the bulk of the Decision.',
+        placeholder: 'What do you keep intact?',
+      },
+      bet: {
+        label: 'Convex bet',
+        hint: 'A small bet, with capped loss and open-ended gain.',
+        placeholder: 'What do you try on a small scale?',
+      },
+      bar: {
+        a11y: 'Barbell bar: a large safe part and a small convex bet, in a template ratio of 90 to 10',
+        safeLegend: 'Safe part ~90',
+        betLegend: 'Convex bet ~10',
+      },
+    },
     errors: {
       option_missing: 'Choose the Option you will carry out.',
       option_not_in_dilemma: 'That Option is no longer part of the Dilemma. Choose another one.',
@@ -436,12 +460,17 @@ export const en: Catalog = {
       pre_mortem_too_long: 'The Pre-mortem is too long.',
       containment_empty: 'Write your containment plan.',
       containment_too_long: 'The containment plan is too long.',
+      barbell_incomplete: 'For the Barbell structure, write both parts or leave both empty.',
+      barbell_safe_too_long: 'The safe part of the Barbell is too long.',
+      barbell_bet_too_long: 'The convex bet of the Barbell is too long.',
+      barbell_not_signaled: 'The chosen Option has no Barbell Signal: leave the Barbell structure empty.',
       generic: 'The Decision could not be committed. Try again.',
     },
     done: {
       title: 'Decision committed',
       body: "Your reasoning is sealed: it cannot be edited and you won't see it until you record the Actual Outcome in the Blind Review, in {{days}} days. That way you can compare what you thought with what happened without rewriting it.",
       back: 'Back to Intake',
+      barbell: 'With a Barbell structure: a safe part and a convex bet.',
     },
     unavailable: {
       title: 'This Dilemma cannot be committed here',
