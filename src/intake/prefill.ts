@@ -19,10 +19,11 @@ import {
   type ExtractionRequest,
   type ExtractionResult,
 } from '@/llm';
+import { crisisFingerprint, flagLlmCrisis, hasCrisisSignal } from '@/safety';
 
 import { DRAFT_LIMITS, loadDraft, saveDraft } from './drafts';
 import { DraftNotEditableError } from './errors';
-import { FACT_FIELDS, loadFactsForm, type AnswersByOptionId, type FactsForm, type OptionFactsAnswers } from './facts';
+import { dilemmaContentTexts, FACT_FIELDS, loadFactsForm, type AnswersByOptionId, type FactsForm, type OptionFactsAnswers } from './facts';
 
 /** Descripción comparable (D4): sin espacios de más y en minúsculas. */
 export const normalizeDescription = (value: string): string => value.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
@@ -109,16 +110,20 @@ export function proposedOptions(result: ExtractionResult, statusQuoDescription: 
   return proposals;
 }
 
-export type PrefillErrorCode = ExtractDilemmaErrorCode | 'unavailable';
+export type PrefillErrorCode = ExtractDilemmaErrorCode | 'unavailable' | 'crisis_signal';
 
 export type PrefillResult =
-  | { ok: true; form: FactsForm; result: ExtractionResult; crisisSignal: boolean }
+  | { ok: true; form: FactsForm; result: ExtractionResult }
   | { ok: false; code: PrefillErrorCode };
 
 /**
  * Pide la extracción de un Borrador (solo `draft`) a través de la puerta inyectable. No escribe en
  * la base y nunca lanza: un Dilema que no es Borrador -> `unavailable`; un fallo inesperado de la
- * extracción -> `server_error`. `crisisSignal` se devuelve sin actuar (D10).
+ * extracción -> `server_error`.
+ *
+ * Señal de crisis (`crisis-signal-interruption`): la detección local se ejecuta **antes** de llamar
+ * a la puerta (D1b; con señal no se envía nada al proxy) y, si el LLM devuelve `crisisSignal: true`,
+ * el resultado se descarta, se marca el Dilema en memoria (D4) y se devuelve `crisis_signal` (D3).
  */
 export async function requestPrefill(
   db: SqlDatabase,
@@ -132,6 +137,8 @@ export async function requestPrefill(
     return { ok: false, code: 'unavailable' };
   }
   if (!form || form.dilemma.status !== 'draft') return { ok: false, code: 'unavailable' };
+  const content = dilemmaContentTexts(form);
+  if (hasCrisisSignal(content)) return { ok: false, code: 'crisis_signal' };
   let outcome: Awaited<ReturnType<ExtractDilemma>>;
   try {
     outcome = await extract(buildExtractionRequest(form));
@@ -139,7 +146,11 @@ export async function requestPrefill(
     return { ok: false, code: 'server_error' };
   }
   if (!outcome.ok) return { ok: false, code: outcome.code };
-  return { ok: true, form, result: outcome.result, crisisSignal: outcome.result.crisisSignal };
+  if (outcome.result.crisisSignal) {
+    flagLlmCrisis(dilemmaId, crisisFingerprint(content));
+    return { ok: false, code: 'crisis_signal' };
+  }
+  return { ok: true, form, result: outcome.result };
 }
 
 /**

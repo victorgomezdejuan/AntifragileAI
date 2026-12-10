@@ -337,12 +337,15 @@
     "depends_on": [
       "llm-facts-prefill"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Batería de tests de seguridad ES/EN con frases de crisis y falsos positivos comunes",
       "Test: la detección local funciona sin conexión"
     ],
-    "evidence": [],
+    "evidence": [
+      "2026-12-10 validator (independiente): accept — ./init.sh exit 0 (71 suites / 1384 tests, typecheck y lint limpios); negativas NC1, NC3 y NC5 re-ejecutadas (33/3/7 fallos, coinciden con lo registrado) y revertidas con hash idéntico y git diff --stat igual; detección local antes del proxy y antes de evaluate(), flag del LLM solo en memoria y vaciado por deleteAllData, sin contenido en logs, i18n ES/EN y guardas intactas; emulador revisado por capturas, no re-ejecutado."
+    ],
+    "evidence_file": "docs/evidence/crisis-signal-interruption/evidence.md",
     "notes": "Doble capa. Lista de recursos por país pendiente (docs/risks-and-open-questions.md)."
   },
   {

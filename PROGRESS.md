@@ -7,15 +7,16 @@ Estado verificado, pendientes abiertos y registro breve de las últimas sesiones
 - Raíz del repositorio: `C:\Training\DevExpert\AntifragileAI`
 - Ruta estándar de arranque: `./init.sh`
 - Ruta estándar de verificación: `./init.sh` (= `npm ci` si falta `node_modules/` o está desfasado + `node scripts/check-feature-list.mjs` + `npm run typecheck && npm run lint && npm test`). Arranque manual de la app: `npx expo start`.
-- Feature en curso: ninguna (rama `feature/llm-explanations`, issue #20, integrada con `main` tras PR #24). `bootstrap-expo-app`, `design-theme-tokens`, `i18n-es-en`, `local-db-schema`, `onboarding-disclaimer` y las seis reglas del Motor (`engine-reversibility-rule`, `engine-asymmetry-profile`, `engine-barbell-signal`, `engine-via-negativa-signal`, `engine-lindy-signal`, `engine-skin-in-the-game-warning`), `dilemma-draft-capture`, `facts-manual-form`, `dilemma-discard`, `llm-proxy-extraction`, `delete-all-data`, `evaluation-screen`, `llm-facts-prefill`, `commit-canica-decision` y `llm-explanations` están `accepted`.
-- Siguientes features listas: `crisis-signal-interruption` (siguiente por orden), `commit-ventana-gate`, `decision-barbell-structure`, `active-decisions-list`, `blind-review-record`.
+- Feature en curso: ninguna (rama `feature/crisis-signal-interruption`, issue #25, pendiente de PR). `bootstrap-expo-app`, `design-theme-tokens`, `i18n-es-en`, `local-db-schema`, `onboarding-disclaimer` y las seis reglas del Motor (`engine-reversibility-rule`, `engine-asymmetry-profile`, `engine-barbell-signal`, `engine-via-negativa-signal`, `engine-lindy-signal`, `engine-skin-in-the-game-warning`), `dilemma-draft-capture`, `facts-manual-form`, `dilemma-discard`, `llm-proxy-extraction`, `delete-all-data`, `evaluation-screen`, `llm-facts-prefill`, `commit-canica-decision`, `llm-explanations` y `crisis-signal-interruption` están `accepted`.
+- Siguientes features listas: `commit-ventana-gate`, `decision-barbell-structure`, `active-decisions-list`, `blind-review-record`.
 - `ENGINE_VERSION = '0.6.0'` (reglas 1–6). `OptionFacts` sin campos provisionales (`ruinDomains` informativo).
 - Bloqueo actual: ninguno. Remoto `origin` en GitHub y `gh` autenticado; `github-flow` disponible en `main`.
 - Esquema de `antifragile.db`: v3 (v2: `option_facts`, `dilemma.facts_confirmed_at`; v3: caché `evaluation_explanation`).
 - Confirmar los Hechos evalúa el Dilema (`draft`/`evaluated` -> `evaluated`); la Evaluación se recalcula al mostrarla (no se persiste) y solo se sella al comprometer. El cuerpo de Avisos y Señales puede venir del LLM (una llamada por confirmación, caché en `evaluation_explanation`) por la puerta real `getExplainEvaluation()`; sin `extra.explanationEndpoint` en `app.json` (hoy) responde `not_configured` sin red y se ven plantillas.
 - Compromiso (`commit-canica-decision`, PR #24): solo Canica, `/compromiso/[id]`; en una transacción `evaluated -> committed`, Decisión `active` con Hechos y Evaluación sellados, Supuestos `intact` y Revisión a Ciegas a 30 días; sin migración propia. `withTransaction` serializa por conexión.
+- Señales de crisis (`crisis-signal-interruption`, `src/safety`): patrones locales ES/EN (sin red) al guardar un Borrador (se guarda y se muestran los Recursos de ayuda), en `requestPrefill` antes de la puerta del LLM y en `confirmFacts` antes de `evaluate()`; `crisisSignal: true` del LLM descarta el resultado y marca el Dilema solo en memoria; ruta `/recursos-ayuda` con recursos por región (ES/US/GB + fallback, pendientes de revisión humana).
 - Prefill del LLM: "Pedir análisis" en el formulario de Hechos de un Borrador, solo en memoria hasta "Confirmar Hechos"; la app llama al proxy solo por `getExtractDilemma()` y `getExplainEvaluation()`; token anónimo compartido en `antifragile.installationToken`; URLs del proxy sin fijar (`app.json` `extra.extractionEndpoint` / `extra.explanationEndpoint`).
-- Última verificación de producto: 2026-12-09 — `./init.sh` exit 0: typecheck, lint y 66 suites / 1283 tests en verde (`feature/llm-explanations` tras integrar `main` con PR #24, sesión 027). Último recorrido en emulador Android ES/EN: 2026-12-09 (`commit-canica-decision`: compromiso de Canica y nota de Ventana; `llm-explanations`: migración v2 -> v3 y Evaluación con plantillas).
+- Última verificación de producto: 2026-12-10 — `./init.sh` exit 0: typecheck, lint y 71 suites / 1384 tests en verde (`feature/crisis-signal-interruption`, sesión 028). Último recorrido en emulador Android ES/EN: 2026-12-10 (`crisis-signal-interruption`: Recursos de ayuda al guardar y al pedir análisis, marcador con 988).
 
 ## Pendientes y riesgos abiertos
 
@@ -28,7 +29,7 @@ Consolidado el 2026-12-02 a partir de los "Riesgos sin resolver" de las sesiones
 - Editar el **texto u Opciones** de un Dilema `evaluated` (D9 de `evaluation-screen`): el editor sigue siendo solo `draft`; hoy solo se pueden corregir los Hechos. La feature que lo añada debe devolverlo a `draft` (o reevaluar en la misma transacción) y anular `facts_confirmed_at`.
 - Escritores futuros (`assumption-checkin`, `commit-ventana-gate`, …): `option_facts` y `assumption` no tienen trigger de sellado en INSERT (D4 de `commit-canica-decision`, sin migración para no chocar con la v3 de `llm-explanations`); hoy solo escriben `confirmFacts` (estado en `markEvaluated`) y `commitCanicaDecision` (estado en `markCommitted`). Todo escritor nuevo debe comprobar el estado en la misma transacción o añadir el trigger en una migración nueva.
 - `commit-ventana-gate`: hoy la Evaluación de una Ventana muestra la nota `evaluation.commit.ventanaPending` en el footer en lugar del botón; sustituirla por la entrada al gate y reutilizar `src/decision/` (`markCommitted`, sellado, Revisión a 30 días).
-- `crisis-signal-interruption`: hasta entonces el texto sensible se persiste antes de cualquier detección de crisis (solo en el dispositivo), y el prefill (`requestPrefill`) devuelve `crisisSignal` sin interrumpir: la interrupción debe engancharse ahí, antes de aplicar las respuestas.
+- Toda feature que analice o evalúe texto nuevo del usuario (Criterio de Éxito, Supuestos, notas de Check-in/Revisión) pasa por el gate de crisis de `src/safety` (`CONSTRAINTS.md`); hoy esos textos no se escanean.
 - Proxy LLM: adaptador de plataforma y despliegue pendientes (región UE, secretos gestionados; `proxy/README.md`); al desplegar, fijar las URL `https://` en `app.json` -> `expo.extra.extractionEndpoint` y `expo.extra.explanationEndpoint` y verificar en dispositivo el éxito real del prefill y de las explicaciones (hoy solo con dobles). El rate limiting es en memoria por instancia y el token es autogenerado (falsificable).
 - Mantenimiento LLM (follow-up de `llm-explanations`): consolidar la llamada al upstream de `proxy/handler.ts` con `proxy/upstream.ts` y el cliente `src/llm/client.ts` con `src/llm/explanationClient.ts` (hoy duplicados y cubiertos por sus tests; no se hizo en la integración para no tocar el código aceptado de la extracción).
 - Migraciones: `main` queda en v3 (`evaluation_explanation`) al mergear esta rama; la siguiente que añada esquema usa v4 (o renumera la suya si choca con otra rama paralela).
@@ -36,6 +37,8 @@ Consolidado el 2026-12-02 a partir de los "Riesgos sin resolver" de las sesiones
 
 ### Producto y legal (no bloqueante)
 
+- Recursos de ayuda (`crisis-signal-interruption`, D6): números y textos de `src/safety/resources.ts` (ES 024/112, US 988/911, GB Samaritans 116 123/999, fallback 112 UE + Find A Helpline) **pendientes de revisión humana** antes de publicar; LatAm sin recursos propios. La lista de patrones locales también merece revisión experta (falsos negativos/positivos).
+- Flag de crisis del LLM solo en memoria (`crisis-signal-interruption`, D4): tras reiniciar la app, un Dilema marcado solo por el LLM (sin patrón local) puede evaluarse rellenando el formulario a mano. Decisión humana: persistirlo en una migración v4.
 - Texto del aviso pendiente de revisión legal/usuario: mención de Anthropic sin verificar frente a su política de retención/entrenamiento; números de emergencia de ejemplo; RGPD y las tiendas pueden exigir una política de privacidad enlazada. Cualquier cambio de contenido sube `DISCLAIMER_VERSION`.
 - "U >> L" (Upside acotado muy superior a una L_max pequeña) clasifica hoy como `linear`; diferido a beta (necesita magnitud de Upside y nueva versión del Motor).
 
@@ -59,7 +62,7 @@ Consolidado el 2026-12-02 a partir de los "Riesgos sin resolver" de las sesiones
 
 ## Registro de sesiones
 
-Sesiones archivadas (texto literal en `docs/progress/sessions-001-013.md`, `docs/progress/sessions-014-015.md`, `docs/progress/sessions-016.md`, `docs/progress/sessions-017-019.md`, `docs/progress/sessions-020.md`, `docs/progress/sessions-021.md` y `docs/progress/sessions-022.md`):
+Sesiones archivadas (texto literal en `docs/progress/sessions-001-013.md`, `docs/progress/sessions-014-015.md`, `docs/progress/sessions-016.md`, `docs/progress/sessions-017-019.md`, `docs/progress/sessions-020.md`, `docs/progress/sessions-021.md`, `docs/progress/sessions-022.md` y `docs/progress/sessions-023.md`):
 
 | Sesión | Fecha | Feature / objetivo | Resultado |
 | --- | --- | --- | --- |
@@ -85,16 +88,7 @@ Sesiones archivadas (texto literal en `docs/progress/sessions-001-013.md`, `docs
 | 020 | 2026-12-02 | `facts-manual-form` | accepted |
 | 021 | 2026-12-08 | `dilemma-discard` | accepted |
 | 022 | 2026-12-08 | `llm-proxy-extraction` | accepted |
-
-### Sesión 023
-
-- Fecha: 2026-12-08
-- Objetivo: `delete-all-data` (implementer; spec `docs/specs/delete-all-data.md`, D1–D6; worktree propio, issue #13).
-- Completado: `deleteExpoSqliteDatabase` y `wipeDatabase()` (borra el fichero `antifragile.db` y lo recrea vacío y migrado; recuperación si falla); `src/notifications/` (`NotificationScheduler`, adaptador sin efecto, registro y planificador falso de tests); `src/privacy/` (`deleteAllData`: base -> notificaciones -> claves `antifragile.*` -> estado en memoria; `DeleteAllDataError` solo con el paso; `DeleteAllDataScreen`); ruta protegida `/borrar-datos` y fila en Ajustes; i18n ES/EN; mock de borrado en `jest.setup.ts`. Docs: `ARCHITECTURE.md`, `CONSTRAINTS.md` (3 reglas), `docs/architecture/modules.md`. Sesión 016 archivada en `docs/progress/sessions-016.md`.
-- Verificación ejecutada: `./init.sh` exit 0 (36 suites / 709 tests); 8 negativas de la spec ejecutadas y revertidas (todas fallan donde deben; ficheros idénticos); emulador Android: confirmación ES/EN y "Cancelar" (capturas en `docs/evidence/delete-all-data/`). Detalle en `feature_list.json`.
-- Riesgos sin resolver: el borrado no se ejecutó en el dispositivo (el Expo Go del emulador tenía datos de otra sesión; cubierto por tests con fichero real); iOS sin verificar; notificaciones reales sin verificar hasta `checkin-reminders`.
-- Validación: validator (independiente) 2026-12-08: ACCEPT — `./init.sh` exit 0 (36/709), tests focalizados 17/17, negativas N1/N3/N6 re-ejecutadas y revertidas. Evidencia en `docs/evidence/delete-all-data/evidence.md`.
-- Siguiente paso: `evaluation-screen`.
+| 023 | 2026-12-08 | `delete-all-data` | accepted |
 
 ### Sesión 024
 
@@ -141,3 +135,13 @@ Sesiones archivadas (texto literal en `docs/progress/sessions-001-013.md`, `docs
 - Integración con `llm-facts-prefill` (2026-12-09, merge de `origin/main` tras PR #22): conflictos de docs y `src/llm/index.ts` resueltos conservando ambas features; `main` seguía en v2 (la v3 no se renumera). Puerta de explicaciones cableada por defecto como la de extracción: `getExplanationEndpoint` (`app.json` `extra.explanationEndpoint`, clave propia), token de instalación compartido y `platformFetch`; sin URL `not_configured` sin token ni red; `token_unavailable` nuevo, en `NO_CALL_ERROR_CODES`. `CONSTRAINTS.md`: la regla de la puerta única cubre las dos puertas. Sesión 021 archivada en `docs/progress/sessions-021.md`. `./init.sh` exit 0 (63 suites / 1219 tests); negativas W1–W3 ejecutadas y revertidas; sin emulador (sin cambio de UI). Consolidar `handler.ts`/`upstream.ts` y `client.ts`/`explanationClient.ts` queda pendiente. Detalle en `docs/evidence/llm-explanations/evidence.md`.
 - Integración con `commit-canica-decision` (2026-12-09, merge de `origin/main` tras PR #24): la sesión se renumera de 026 a 027; conflictos de docs (`ARCHITECTURE.md`, `CONSTRAINTS.md`, `docs/architecture/modules.md`, `PROGRESS.md`) y del comentario de cabecera de `EvaluationScreen.tsx` resueltos conservando ambas features; `main` seguía en v2 (la v3 no se renumera); se archiva la sesión 022.
 - Siguiente paso: revisar y mergear la PR de `llm-explanations`; después `crisis-signal-interruption`.
+
+### Sesión 028
+
+- Fecha: 2026-12-10
+- Objetivo: `crisis-signal-interruption` (implementer; spec `docs/specs/crisis-signal-interruption.md`, D1–D8; issue #25, worktree `../AntifragileAI-worktrees/crisis-signal-interruption`).
+- Completado: módulo `src/safety/` (patrones ES/EN, `hasCrisisSignal`/`detectCrisisCategories`, flags del LLM en memoria con huella hash, `CrisisSignalError`, `resourcesForRegion`, `CrisisResourcesScreen`); ruta protegida `/recursos-ayuda`; gate en `requestPrefill` (local antes de la puerta; flag del LLM -> `crisis_signal`) y en `confirmFacts` (antes de `evaluate()`); `DilemmaDraftEditor` y `FactsForm` navegan a los Recursos; `deleteAllData` vacía los flags; `PrimaryButton` admite `accessibilityLabel`; i18n `crisis.*` ES/EN. El test D10 de `llm-facts-prefill` se sustituye (cambio de requisito). Docs: `ARCHITECTURE.md`, `CONSTRAINTS.md` (1 regla), `CONTEXT.md`, `docs/architecture/modules.md`, `docs/domain-model.md`, `docs/risks-and-open-questions.md`. Sesión 023 archivada en `docs/progress/sessions-023.md`.
+- Verificación ejecutada: `./init.sh` exit 0 (71 suites / 1384 tests); 7 negativas de la spec ejecutadas y revertidas (árbol idéntico); smoke en emulador Android ES/EN (capturas en `docs/evidence/crisis-signal-interruption/`). Detalle en `docs/evidence/crisis-signal-interruption/evidence.md`.
+- Validación: 2026-12-10 validator (independiente) **accept** — `./init.sh` exit 0 (71 / 1384), negativas NC1/NC3/NC5 re-ejecutadas y coincidentes; feature `accepted`.
+- Riesgos sin resolver: recursos pendientes de revisión humana (D6); flag del LLM perdido al reiniciar (D4); textos de otras pantallas sin escanear; falsos negativos de patrones; región ES/GB/fallback solo por tests; iOS sin verificar; en el Expo Go del emulador quedan dos Borradores de prueba con frases ficticias.
+- Siguiente paso: revisar y mergear la PR de `crisis-signal-interruption`; después `commit-ventana-gate`.

@@ -9,6 +9,7 @@ import { getDatabase } from '@/db';
 import { RUIN_DOMAIN_VALUES, type RuinDomain } from '@/engine';
 import { systemClock } from '@/lib/clock';
 import type { ExtractionResult } from '@/llm';
+import { CrisisSignalError } from '@/safety';
 import { colors, spacing, typography } from '@/theme';
 
 import { DraftNotEditableError, FactsValidationError, type FactsValidationCode } from '../errors';
@@ -166,6 +167,15 @@ export function FactsForm({ dilemmaId }: Props) {
     ]);
   });
 
+  // Señal de crisis (`crisis-signal-interruption`, D5): sin diálogo de salida (las respuestas sin
+  // confirmar se pierden a propósito) y pila Intake -> Recursos de ayuda.
+  const showCrisisResources = () => {
+    setLeaving(true);
+    disablePrevention();
+    router.dismissTo('/');
+    router.push('/recursos-ayuda');
+  };
+
   const goBack = () => {
     if (router.canGoBack()) {
       router.back();
@@ -198,6 +208,12 @@ export function FactsForm({ dilemmaId }: Props) {
     const outcome = await requestPrefill(getDatabase(), dilemmaId);
     // Sin registrar nada: el resultado es contenido del usuario.
     if (!mounted.current) return;
+    if (!outcome.ok && outcome.code === 'crisis_signal') {
+      // Ni se aplica ni se propone nada: se interrumpe el flujo.
+      setAnalysis('idle');
+      showCrisisResources();
+      return;
+    }
     if (!outcome.ok) {
       setAnalysis('error');
       setPrefillError(outcome.code);
@@ -296,7 +312,9 @@ export function FactsForm({ dilemmaId }: Props) {
       router.push({ pathname: '/evaluacion/[id]', params: { id: String(dilemmaId) } });
     } catch (caught) {
       setSaving(false);
-      if (caught instanceof DraftNotEditableError) {
+      if (caught instanceof CrisisSignalError) {
+        showCrisisResources();
+      } else if (caught instanceof DraftNotEditableError) {
         setStatus('unavailable');
       } else if (caught instanceof FactsValidationError) {
         setError(caught.code);

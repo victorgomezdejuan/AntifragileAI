@@ -35,6 +35,7 @@ import {
   type UpsideShape,
 } from '@/engine';
 import type { Clock } from '@/lib/clock';
+import { crisisFingerprint, CrisisSignalError, hasCrisisSignal, isLlmCrisisFlagged } from '@/safety';
 
 import { DraftNotEditableError, FactsValidationError, type FactsValidationCode } from './errors';
 
@@ -301,6 +302,15 @@ export async function loadFactsForm(db: SqlDatabase, dilemmaId: number): Promise
   };
 }
 
+/**
+ * Contenido de un Dilema para la detección de crisis y su huella (`crisis-signal-interruption`): su
+ * texto y las descripciones de todas sus Opciones, en el orden del formulario.
+ */
+export const dilemmaContentTexts = (form: FactsForm): string[] => [
+  form.dilemma.text,
+  ...form.options.map(({ option }) => option.description),
+];
+
 /** Fila (guardada o por guardar) de `option_facts` -> Hechos de una Opción para el Motor. */
 const toOptionFacts = (option: OptionRecord, record: NewOptionFacts): OptionFacts => ({
   optionId: option.id,
@@ -325,8 +335,10 @@ const toOptionFacts = (option: OptionRecord, record: NewOptionFacts): OptionFact
  * transacción, pasa el Dilema a `evaluated` (`markEvaluated`, solo desde `draft`/`evaluated`) y
  * guarda una fila completa por Opción. La Evaluación no se persiste: se recalcula al mostrarla.
  * Lanza `DraftNotEditableError` si no existe o está `committed`/`discarded`, `FactsValidationError`
- * si las respuestas no son válidas o no corresponden a las Opciones actuales y `EngineInputError`
- * si el Motor rechaza los Hechos; en todos los casos no escribe nada.
+ * si las respuestas no son válidas o no corresponden a las Opciones actuales, `CrisisSignalError` si
+ * el texto, las Opciones o los textos libres tienen una Señal de crisis (o el LLM señaló este mismo
+ * contenido en la sesión) y `EngineInputError` si el Motor rechaza los Hechos; en todos los casos no
+ * escribe nada.
  */
 export async function confirmFacts(
   db: SqlDatabase,
@@ -339,6 +351,14 @@ export async function confirmFacts(
   const refs = form.options.map(({ option }) => option);
   const invalid = validateFactsInput(refs, answersByOptionId);
   if (invalid) throw new FactsValidationError(invalid.code, invalid.optionId);
+  // Gate de crisis (`crisis-signal-interruption`, D1c/D4): antes del Motor y de abrir la transacción.
+  const content = dilemmaContentTexts(form);
+  const freeTexts = form.options.flatMap(({ option }) => [
+    answersByOptionId[option.id].lMaxText,
+    answersByOptionId[option.id].upsideText,
+  ]);
+  if (hasCrisisSignal([...content, ...freeTexts])) throw new CrisisSignalError('local');
+  if (isLlmCrisisFlagged(dilemmaId, crisisFingerprint(content))) throw new CrisisSignalError('llm');
   // El Motor se ejecuta sobre exactamente lo que se va a guardar; si lanza, no se escribe nada.
   evaluate({
     options: form.options.map(({ option }) =>

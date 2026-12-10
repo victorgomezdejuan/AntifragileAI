@@ -88,6 +88,7 @@ export default function RootLayout() {
           <Stack.Screen name="evaluacion/[id]" options={{ title: t('evaluation.title') }} />
           <Stack.Screen name="compromiso/[id]" options={{ title: t('commit.title') }} />
           <Stack.Screen name="borrar-datos" options={{ title: t('deleteData.title') }} />
+          <Stack.Screen name="recursos-ayuda" options={{ title: t('crisis.title') }} />
         </Stack.Protected>
         <Stack.Protected guard={!accepted} redirectTo="/">
           <Stack.Screen name="onboarding" options={{ headerShown: false }} />

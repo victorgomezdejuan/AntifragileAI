@@ -10,6 +10,7 @@ import { getOrCreateInstallationToken, INSTALLATION_TOKEN_KEY } from '@/llm';
 import { noopNotificationScheduler, setNotificationScheduler } from '@/notifications';
 import { createFakeNotificationScheduler, type FakeNotificationScheduler } from '@/notifications/testing/fakeNotificationScheduler';
 import { DISCLAIMER_ACCEPTANCE_KEY, restoreDisclaimerAcceptance, saveDisclaimerAcceptance } from '@/onboarding';
+import { clearLlmCrisisFlags, crisisFingerprint, flagLlmCrisis, isLlmCrisisFlagged } from '@/safety';
 
 import { APP_STORAGE_PREFIX, deleteAllData, DeleteAllDataError } from '..';
 import { nonEmptyTables, SEEDED_SECRET, seedUserData } from '../testing/seedUserData';
@@ -90,6 +91,19 @@ describe('deleteAllData', () => {
     expect(i18n.language).toBe('es');
     expect(await restoreLanguagePreference()).toBe('system');
     expect(await restoreDisclaimerAcceptance()).toBe(false);
+  });
+
+  it('crisis-signal-interruption (D4): vacía los flags de crisis del LLM de la sesión (estado en memoria)', async () => {
+    const fingerprint = crisisFingerprint(['texto ficticio', 'Opción ficticia']);
+    flagLlmCrisis(1, fingerprint);
+    flagLlmCrisis(2, fingerprint);
+    try {
+      await deleteAllData();
+      expect(isLlmCrisisFlagged(1, fingerprint)).toBe(false);
+      expect(isLlmCrisisFlagged(2, fingerprint)).toBe(false);
+    } finally {
+      clearLlmCrisisFlags();
+    }
   });
 
   it('reintentar sobre datos ya borrados es idempotente', async () => {

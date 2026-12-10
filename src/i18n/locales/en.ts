@@ -450,6 +450,52 @@ export const en: Catalog = {
       body: 'AntifragileAI is not an emergency service. If you are thinking of harming yourself or someone is in danger, call your local emergency number now (for example, 911 in the US or 999 in the UK).',
     },
   },
+  crisis: {
+    title: 'Help resources',
+    heading: "Let's pause here for a moment",
+    body: 'What you wrote suggests that you or someone close to you may be going through something very hard or be in danger. That deserves help from people, not an analysis of options. If there is immediate danger, call emergency services now.',
+    notEvaluated: 'We have not analysed or evaluated this Dilemma. Your text is still stored only on this device: you can edit or discard it whenever you want.',
+    resourcesTitle: 'You can talk to someone now',
+    call: 'Call {{number}}',
+    callLabel: 'Call {{name}}, {{number}}',
+    open: 'Open',
+    openLabel: 'Open {{name}}',
+    backHome: 'Back to home',
+    resources: {
+      es024: {
+        name: '024 Line',
+        description: 'Suicide prevention line in Spain. Free, confidential and available 24 hours a day.',
+      },
+      es112: {
+        name: 'Emergency 112',
+        description: 'If you or someone else is in immediate danger.',
+      },
+      us988: {
+        name: '988 Suicide & Crisis Lifeline',
+        description: 'US suicide and crisis line. Call or text, 24 hours a day.',
+      },
+      us911: {
+        name: 'Emergency 911',
+        description: 'If you or someone else is in immediate danger.',
+      },
+      gbSamaritans: {
+        name: 'Samaritans',
+        description: 'Confidential listening in the UK and Ireland. Free and available 24 hours a day.',
+      },
+      gb999: {
+        name: 'Emergency 999',
+        description: 'If you or someone else is in immediate danger.',
+      },
+      localEmergency: {
+        name: 'Local emergency number',
+        description: 'If there is immediate danger, call your local emergency number (112 in the EU).',
+      },
+      findAHelpline: {
+        name: 'Find A Helpline',
+        description: 'International directory of free, confidential helplines by country.',
+      },
+    },
+  },
   startup: {
     databaseError: {
       title: 'Your data could not be opened',

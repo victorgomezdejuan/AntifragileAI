@@ -8,6 +8,7 @@ import { Card, GhostButton, PrimaryButton, TextField } from '@/components/ui';
 import { getDatabase, type Language } from '@/db';
 import { i18n } from '@/i18n';
 import { systemClock } from '@/lib/clock';
+import { hasCrisisSignal } from '@/safety';
 import { colors, spacing, typography } from '@/theme';
 
 import { isArchetype, type Archetype } from '../archetypes';
@@ -176,6 +177,9 @@ export function DilemmaDraftEditor({ dilemmaId }: Props) {
       setError(code);
       return;
     }
+    // Señal de crisis (`crisis-signal-interruption`, D2): el Borrador se guarda igual (solo en el
+    // dispositivo) y después se muestran los Recursos de ayuda en lugar de volver.
+    const crisis = hasCrisisSignal([form.text, ...form.options.map((option) => option.value)]);
     setSaving(true);
     try {
       const db = getDatabase();
@@ -186,7 +190,12 @@ export function DilemmaDraftEditor({ dilemmaId }: Props) {
       }
       setLeaving(true);
       disablePrevention();
-      goBack();
+      if (crisis) {
+        router.dismissTo('/');
+        router.push('/recursos-ayuda');
+      } else {
+        goBack();
+      }
     } catch (caught) {
       setSaving(false);
       if (caught instanceof DraftNotEditableError) {
