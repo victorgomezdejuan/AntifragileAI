@@ -12,7 +12,16 @@ export type CommitValidationCode =
   | 'assumptions_count'
   | 'assumption_empty'
   | 'assumption_too_long'
-  | 'assumption_key_missing';
+  | 'assumption_key_missing'
+  // Gate Ventana (`commit-ventana-gate`).
+  | 'l_max_not_bounded'
+  | 'l_max_unknown'
+  | 'l_max_empty'
+  | 'l_max_too_long'
+  | 'pre_mortem_empty'
+  | 'pre_mortem_too_long'
+  | 'containment_empty'
+  | 'containment_too_long';
 
 export class CommitValidationError extends Error {
   readonly code: CommitValidationCode;
@@ -29,9 +38,10 @@ export class CommitValidationError extends Error {
 
 /**
  * El Dilema no se puede comprometer por esta vía: no existe, no está `evaluated` o sus Hechos
- * cambiaron (`not_evaluated`), o la Evaluación recalculada no es Canica (`not_canica`).
+ * cambiaron (`not_evaluated`), o la Evaluación recalculada no es de la clase de la vía
+ * (`not_canica` en `commitCanicaDecision`, `not_ventana` en `commitVentanaDecision`).
  */
-export type DecisionNotCommittableReason = 'not_evaluated' | 'not_canica';
+export type DecisionNotCommittableReason = 'not_evaluated' | 'not_canica' | 'not_ventana';
 
 export class DecisionNotCommittableError extends Error {
   readonly code = 'decision_not_committable';

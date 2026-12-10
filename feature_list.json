@@ -398,13 +398,16 @@
     "depends_on": [
       "commit-canica-decision"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Tests del gate: cada campo ausente bloquea el compromiso",
       "Test de accesibilidad: la confirmación alternativa funciona"
     ],
-    "evidence": [],
-    "notes": "Criterio de éxito 4 del brief."
+    "evidence": [
+      "2026-12-10 validator (independiente): accept — ./init.sh exit 0 (74 suites / 1448 tests); negativas N1, N6, N7 y N8 (Canica) re-ejecutadas (5/13/2/3 fallos, coinciden con lo registrado) y revertidas con hash de git diff idéntico; gate de reglas de producto y checklist de seguridad limpios; sin migración (v3) ni almacén nuevo; emulador revisado por capturas, no re-ejecutado; D1, D2, D3, D7 y D8 para revisión humana en la PR."
+    ],
+    "evidence_file": "docs/evidence/commit-ventana-gate/evidence.md",
+    "notes": "Criterio de éxito 4 del brief. Implementado en la sesión 029: gate Ventana por clase del Dilema (D1), L_max acotada leída de los Hechos (D2), crisis también en el compromiso de Canica (D7), Botón Ventana + diálogo alternativo (D8). Aceptada por el validador independiente el 2026-12-10; decisiones D1/D2/D3/D7/D8 marcadas para revisión humana en la PR."
   },
   {
     "id": "decision-barbell-structure",

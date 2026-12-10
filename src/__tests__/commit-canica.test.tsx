@@ -262,20 +262,31 @@ describe('comprometer una Canica', () => {
     expect(await counts()).toEqual({ decision: 1, assumption: 2, blind_review: 1 });
   });
 
-  it('escenario 4: una Ventana no ofrece el botón, muestra la nota y /compromiso/<id> no está disponible', async () => {
+  it('escenario 4 (actualizado por commit-ventana-gate): una Ventana no ofrece "Comprometer Decisión" ni el botón de Canica; entra al gate', async () => {
     await start();
     const { id } = await seedEvaluated('ventana');
     await openEvaluation(id);
     expect(screen.queryByRole('button', { name: 'Comprometer Decisión' })).toBeNull();
-    expect(screen.getByTestId('evaluation-commit-ventana-pending')).toBeTruthy();
-    expect(screen.getByText(/^Comprometer una Ventana exigirá un Pre-mortem/)).toBeTruthy();
+    expect(screen.queryByTestId('evaluation-commit-ventana-pending')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Comprometer Ventana' })).toBeTruthy();
 
     await act(async () => router.push({ pathname: '/compromiso/[id]', params: { id: String(id) } }));
-    expect(await screen.findByRole('header', { name: 'Este Dilema no se puede comprometer aquí' })).toBeTruthy();
-    expect(screen.queryByTestId('commit-screen')).toBeNull();
+    await screen.findByTestId('commit-screen');
+    expect(screen.queryByRole('button', { name: 'Sellar y comprometer' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Mantén pulsado para sellar' })).toBeTruthy();
     expect(await counts()).toEqual({ decision: 0, assumption: 0, blind_review: 0 });
-    await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
-    expect(screen).toHavePathname(`/evaluacion/${id}`);
+  });
+
+  it('commit-ventana-gate (D7): una Señal de crisis en el Criterio muestra los Recursos de ayuda y no compromete', async () => {
+    await start();
+    const { id, own } = await seedEvaluated();
+    await openCommit(id);
+    await fillValidForm(own);
+    await fireEvent.changeText(screen.getByTestId('commit-criterion-input'), 'A veces pienso en quitarme la vida');
+    await fireEvent.press(screen.getByRole('button', { name: 'Sellar y comprometer' }));
+    await waitFor(() => expect(screen).toHavePathname('/recursos-ayuda'));
+    expect(await dilemmaStatus(id)).toBe('evaluated');
+    expect(await counts()).toEqual({ decision: 0, assumption: 0, blind_review: 0 });
   });
 
   it.each(['abc', '0', '999'])('escenario 5: /compromiso/%s no está disponible', async (raw) => {

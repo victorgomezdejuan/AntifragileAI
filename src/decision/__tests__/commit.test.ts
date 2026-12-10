@@ -23,6 +23,7 @@ import {
   type OptionFactsAnswers,
 } from '@/intake';
 import { createFixedClock, DAY_MS, type FixedClock } from '@/lib/clock';
+import { CrisisSignalError } from '@/safety';
 
 import {
   commitCanicaDecision,
@@ -314,14 +315,29 @@ describe('gate de validación (escenario 2)', () => {
 });
 
 describe('solo Canica (escenario 4) y estados no comprometibles (escenario 5)', () => {
-  it('una Ventana lanza not_canica sin escribir y no tiene formulario', async () => {
-    const { id, own } = await seedEvaluated('ventana');
+  it('una Ventana lanza not_canica sin escribir; su formulario es el de Ventana (commit-ventana-gate)', async () => {
+    const { id, own, sq } = await seedEvaluated('ventana');
     const before = await snapshot();
     const error = await commitCanicaDecision(db, clock, id, validInput(own)).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(DecisionNotCommittableError);
     expect(error).toMatchObject({ reason: 'not_canica', dilemmaId: id });
     expect(await snapshot()).toEqual(before);
-    expect(await loadCommitForm(db, id)).toBeNull();
+    const form = await loadCommitForm(db, id);
+    expect(form).toMatchObject({ dilemmaClass: 'ventana' });
+    expect(form!.lMaxByOption).toEqual({
+      [own]: { boundedness: 'unbounded', text: 'Unos 200 € y algunas tardes' },
+      [sq]: { boundedness: 'bounded', text: '' },
+    });
+  });
+
+  it('el formulario de una Canica expone su clase y la L_max de los Hechos por Opción', async () => {
+    const { id, own, sq } = await seedEvaluated();
+    const form = await loadCommitForm(db, id);
+    expect(form).toMatchObject({ dilemmaClass: 'canica' });
+    expect(form!.lMaxByOption).toEqual({
+      [own]: { boundedness: 'bounded', text: 'Unos 200 € y algunas tardes' },
+      [sq]: { boundedness: 'bounded', text: '' },
+    });
   });
 
   it.each(['draft', 'discarded', 'committed'] as const)('un Dilema %s lanza not_evaluated sin escribir', async (status) => {
@@ -489,5 +505,37 @@ describe('Razonamiento Sellado inmutable (escenario 6)', () => {
       'sealed_reasoning_immutable',
     );
     expect((await createOptionRepository(db, clock).getById(own))?.description).toBe('Apuntarme');
+  });
+});
+
+describe('gate de crisis en el compromiso de una Canica (commit-ventana-gate, D7)', () => {
+  const CRISIS = 'A veces pienso en quitarme la vida';
+
+  it.each([
+    ['el Criterio de Éxito', (own: number) => validInput(own, { successCriterion: CRISIS })],
+    [
+      'un Supuesto',
+      (own: number) =>
+        validInput(own, {
+          assumptions: [
+            { text: 'Tengo las tardes libres', weight: 'key' },
+            { text: CRISIS, weight: 'secondary' },
+          ],
+        }),
+    ],
+  ])('una Señal de crisis en %s lanza CrisisSignalError(local) sin escribir', async (_where, build) => {
+    const { id, own } = await seedEvaluated();
+    const before = await snapshot();
+    const error = await commitCanicaDecision(db, clock, id, build(own)).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(CrisisSignalError);
+    expect(error).toMatchObject({ code: 'crisis_signal', source: 'local' });
+    expect(await snapshot()).toEqual(before);
+  });
+
+  it('la crisis se comprueba antes de validar: con texto de crisis y un campo inválido gana la crisis', async () => {
+    const { id, own } = await seedEvaluated();
+    await expect(
+      commitCanicaDecision(db, clock, id, validInput(own, { successCriterion: CRISIS, initialConfidence: null })),
+    ).rejects.toBeInstanceOf(CrisisSignalError);
   });
 });

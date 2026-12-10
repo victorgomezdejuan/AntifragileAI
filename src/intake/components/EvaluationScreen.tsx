@@ -274,7 +274,8 @@ export function EvaluationScreen({ dilemmaId }: Props) {
             {t('intake.discard.failed')}
           </Text>
         ) : null}
-        {/* Solo una Canica se compromete por esta vía; una Ventana necesita su gate (commit-ventana-gate). */}
+        {/* Canica: "Comprometer Decisión". Ventana: entrada al gate (commit-ventana-gate, D9); sin coral,
+            que queda para la acción irreversible (Botón Ventana). */}
         {view.dilemmaClass === 'canica' ? (
           <PrimaryButton
             label={t('evaluation.commit.action')}
@@ -284,9 +285,13 @@ export function EvaluationScreen({ dilemmaId }: Props) {
             testID="evaluation-commit"
           />
         ) : (
-          <Text style={styles.note} testID="evaluation-commit-ventana-pending">
-            {t('evaluation.commit.ventanaPending')}
-          </Text>
+          <GhostButton
+            label={t('evaluation.commit.ventanaAction')}
+            accessibilityHint={t('evaluation.commit.ventanaHint')}
+            onPress={() => router.push({ pathname: '/compromiso/[id]', params: { id: String(dilemma.id) } })}
+            disabled={discarding}
+            testID="evaluation-commit-ventana"
+          />
         )}
         <GhostButton
           label={t('evaluation.correctFacts')}
