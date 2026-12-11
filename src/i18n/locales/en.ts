@@ -477,6 +477,31 @@ export const en: Catalog = {
       back: 'Back',
     },
   },
+  activas: {
+    validity: {
+      fresh: 'FRESH',
+      aging: 'AGING',
+      stale: 'STALE',
+    },
+    filters: {
+      label: 'Filter by Validity',
+      all: 'All',
+      fresh: 'Fresh',
+      aging: 'Aging',
+      stale: 'Stale',
+      option: '{{filter}} ({{count}})',
+    },
+    card: {
+      chosenOption: 'CHOSEN OPTION',
+      barbell: 'Barbell structure sealed: you will see its parts once you record the Actual Outcome.',
+    },
+    empty: {
+      title: 'No active Decisions yet',
+      body: 'Raise a Dilemma and commit a Decision from its Evaluation. Its class and Validity will show here.',
+    },
+    filterEmpty: 'No active Decisions in {{filter}}.',
+    loadError: 'Your Decisions could not be loaded. Reopen the tab.',
+  },
   settings: {
     open: 'Settings',
     title: 'Settings',

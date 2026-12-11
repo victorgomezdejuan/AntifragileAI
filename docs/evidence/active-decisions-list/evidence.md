@@ -1,0 +1,20 @@
+# Evidencia: active-decisions-list
+
+La pestaña Activas lista las Decisiones con clase y Validez. Estado: `accepted`. Spec: `docs/specs/active-decisions-list.md`.
+
+Copia literal del array `evidence` de `feature_list.json`, movida aquí el 2026-12-11 al aceptar la feature para reducir el tamaño de la lista. En `feature_list.json` queda la línea de la validación independiente y `evidence_file` apunta a este fichero. Capturas del emulador en esta misma carpeta.
+
+## Verificación pedida
+
+- Test de componente con Decisiones en los tres estados de Validez
+- Captura
+
+## Evidencia registrada
+
+- 2026-12-11 implementer: ./init.sh exit 0 — feature_list OK, typecheck, lint (--max-warnings=0) y jest 80 suites / 1535 tests en verde (base 77 / 1504; +31 tests nuevos).
+- Jest focalizado: npx jest src/tracking src/db -> 9 suites / 121 tests en verde; npx jest src/__tests__/navigation.test.tsx src/__tests__/active-decisions.test.tsx -> 2 suites / 24 tests en verde.
+- Verificación de feature_list (test de componente con Decisiones en los tres estados de Validez): src/__tests__/active-decisions.test.tsx (renderRouter, base real node:sqlite, fetch vigilado sin llamadas, 10 tests: escenarios 1 FRESH/AGING/STALE con orden committed_at DESC, chips de clase y bandas semantic.convex/semantic.ruin de 3px y centinelas sellados y % ausentes; 2 Secundario roto -> AGING; 3 filtros con recuento, selected y alto >= 44; 4 filtro vacío; 5 estado vacío con reviewed/archived/reverted y Dilema sin comprometer -> /dilema/nuevo; pending_review incluida; 6 Barra Barbell de plantilla sin texto de las partes; 7 compromiso real por /compromiso/[id] y refresco al enfocar; 8 EN; error de carga con alerta y sin console). Unit: src/tracking/__tests__/validity.test.ts (11), src/tracking/__tests__/activeDecisions.test.ts (7: estados, orden, claves exactas del DTO, centinelas, statu quo, solo lectura, countByValidity), src/db/__tests__/repositories.test.ts (+3 listByStatus: filtro/orden, [] sin SQL, parámetros ?; inventario de funciones con listByStatus).
+- Negativas de la spec (cada una aplicada, ejecutada y revertida desde copia; hash sha1 de git diff + ficheros sin seguimiento ca8faa7e idéntico antes y después): N1 secondary broken -> stale: 3 fallan (tabla x2 + escenario 2); N2 successCriterion en el DTO y en la tarjeta: 3 fallan (claves exactas, centinelas del servicio, escenario 1); N3 sin pending_review: 3 fallan; N4 banda Canica con semantic.ruin: 1 falla (escenario 1); N5 literal 'Opción elegida' en ActiveDecisionCard: falla no-hardcoded-ui-strings; N6 filtro ignorado: 3 fallan (escenarios 3, 4 y 8).
+- Emulador Android (Medium_Phone_API_36.1 + Expo Go, arranque en frío, pm clear de Expo Go, Metro 8081 por adb reverse): aviso aceptado en ES -> Activas vacía -> 'Plantear un Dilema' desde el estado vacío -> Borrador + 20 Hechos (Canica) -> Evaluación -> compromiso -> Volver a Intake -> Activas con tarjeta CANICA/FRESH, banda esmeralda, Opción y Dilema -> filtro Stale (0) con mensaje -> EN desde Ajustes (filtro conservado al volver a enfocar) -> All (1) con MARBLE/FRESH. Capturas docs/evidence/active-decisions-list/{activas-empty-es,activas-list-es,activas-filter-empty-es,activas-list-en}.png. Ventana (banda coral), Aging/Stale y Barbell solo por tests (Aging/Stale no se pueden producir en dispositivo hasta assumption-checkin). Metro, emulador y servidor adb detenidos. iOS sin verificar.
+- Sin migración (v3), sin almacén nuevo (filtro en memoria), sin red ni LLM; Motor intacto. Tests existentes modificados: navigation.test.tsx (D11: marcador de posición /activas -> /calibracion) y el inventario de funciones de repositories.test.ts (+listByStatus, solo lectura).
+- 2026-12-11 validator (independiente): accept — ./init.sh exit 0 (80 suites / 1535 tests); negativas N1, N2, N3, N4 y N6 re-ejecutadas (3/5/3/1/3 fallos) y revertidas con árbol idéntico; escudo anti-retrospectiva (DTO cerrado, centinelas), sin %, i18n ES/EN, Validez derivada y no persistida, sin red ni migración; 4 capturas ES/EN revisadas, emulador no re-ejecutado; D3 y D4 para revisión humana en la PR.

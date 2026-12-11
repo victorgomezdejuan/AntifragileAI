@@ -101,7 +101,11 @@ Compromiso de una Canica (`commit-canica-decision`): solo desde un Dilema `Evalu
 ### Validez (derivada, nunca editable)
 - `Stale`: algún Supuesto Clave `Roto` → Alerta de Reevaluación.
 - `Aging`: algún Supuesto `Debilitado`, o algún Secundario `Roto`.
-- `Fresh`: todos `Intacto`.
+- `Fresh`: todos `Intacto` (también, vacuamente, sin Supuestos; una Decisión válida siempre tiene 2–4).
+- Se deriva con `deriveValidity` (`src/tracking/validity.ts`) cada vez que se muestra; nunca se guarda.
+
+### Pestaña Activas
+Lista las Decisiones "en curso": `Activa` y `Pendiente de revisión` (esta no desaparece antes de revisarse); no lista `Revisada`, `Archivada` ni `Revertida`. Orden: más reciente primero (`committed_at`, luego id). Cada tarjeta muestra solo la Opción elegida, el texto del Dilema, la clase sellada, la Validez derivada y, si se selló Barbell, la Barra Barbell de plantilla; nada del Razonamiento Sellado (`active-decisions-list`).
 
 ### Reevaluación (desde Stale)
 El usuario elige: **mantener** (registra justificación; la Decisión sigue Stale con aviso atenuado), **revertir** (→ `Revertida`) o **reabrir** (crea un Dilema nuevo vinculado; la Decisión original sigue su ciclo hasta revisión).

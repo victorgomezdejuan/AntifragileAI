@@ -480,6 +480,31 @@ export const es = {
       back: 'Volver',
     },
   },
+  activas: {
+    validity: {
+      fresh: 'FRESH',
+      aging: 'AGING',
+      stale: 'STALE',
+    },
+    filters: {
+      label: 'Filtrar por Validez',
+      all: 'Todas',
+      fresh: 'Fresh',
+      aging: 'Aging',
+      stale: 'Stale',
+      option: '{{filter}} ({{count}})',
+    },
+    card: {
+      chosenOption: 'OPCIÓN ELEGIDA',
+      barbell: 'Estructura Barbell sellada: verás sus partes al registrar el Resultado Real.',
+    },
+    empty: {
+      title: 'Aún no tienes Decisiones activas',
+      body: 'Plantea un Dilema y, desde su Evaluación, compromete una Decisión. Aquí verás su clase y su Validez.',
+    },
+    filterEmpty: 'Ninguna Decisión activa en {{filter}}.',
+    loadError: 'No se pudieron cargar tus Decisiones. Vuelve a abrir la pestaña.',
+  },
   settings: {
     open: 'Ajustes',
     title: 'Ajustes',
