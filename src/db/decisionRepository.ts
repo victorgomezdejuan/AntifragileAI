@@ -90,6 +90,19 @@ export function createDecisionRepository(db: SqlDatabase, clock: Clock) {
       const row = await db.getFirst<DecisionRow>('SELECT * FROM decision WHERE dilemma_id = ?', [dilemmaId]);
       return row ? toRecord(row) : null;
     },
+    /**
+     * Decisiones en alguno de los estados dados, de la más reciente a la más antigua
+     * (`committed_at DESC, id DESC`). Sin estados devuelve `[]` sin consultar.
+     */
+    async listByStatus(statuses: readonly DecisionStatus[]): Promise<DecisionRecord[]> {
+      if (statuses.length === 0) return [];
+      const placeholders = statuses.map(() => '?').join(', ');
+      const rows = await db.getAll<DecisionRow>(
+        `SELECT * FROM decision WHERE status IN (${placeholders}) ORDER BY committed_at DESC, id DESC`,
+        [...statuses],
+      );
+      return rows.map(toRecord);
+    },
     /** Borra la Decisión y, en cascada, sus Supuestos (con historial) y su Revisión a Ciegas. */
     async delete(id: number): Promise<boolean> {
       const { changes } = await db.run('DELETE FROM decision WHERE id = ?', [id]);

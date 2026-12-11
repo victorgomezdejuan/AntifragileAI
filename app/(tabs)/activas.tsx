@@ -1,9 +1,5 @@
-import { useTranslation } from 'react-i18next';
-
-import { PlaceholderScreen } from '@/components/PlaceholderScreen';
-import { TAB_TITLE_KEYS } from '@/navigation/tabs';
+import { ActiveDecisionsScreen } from '@/tracking/components/ActiveDecisionsScreen';
 
 export default function ActivasScreen() {
-  const { t } = useTranslation();
-  return <PlaceholderScreen title={t(TAB_TITLE_KEYS.activas)} />;
+  return <ActiveDecisionsScreen />;
 }

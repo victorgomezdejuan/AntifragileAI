@@ -244,7 +244,7 @@ describe('repositorios (escenario 3)', () => {
       'listByDilemma',
       'updateUserOption',
     ]);
-    expect(Object.keys(repos.decisions).sort()).toEqual(['create', 'delete', 'getByDilemma', 'getById']);
+    expect(Object.keys(repos.decisions).sort()).toEqual(['create', 'delete', 'getByDilemma', 'getById', 'listByStatus']);
     expect(Object.keys(repos.assumptions).sort()).toEqual([
       'create',
       'delete',
@@ -580,5 +580,46 @@ describe('Hechos por Opción (facts-manual-form)', () => {
     await expect(repos.options.deleteUserOptionsExcept(dilemma.id, [])).resolves.toBe(1);
     expect(await repos.options.listByDilemma(dilemma.id)).toEqual([statusQuo]);
     expect(await repos.options.listByDilemma(other.dilemma.id)).toHaveLength(3);
+  });
+});
+
+describe('Decisiones por estado (active-decisions-list, D9)', () => {
+  async function decisionWith(status: 'active' | 'pending_review' | 'reviewed' | 'archived' | 'reverted') {
+    const dilemma = await repos.dilemmas.create({ text: `Dilema ${status}`, language: 'es', status: 'committed' });
+    const option = await repos.options.create({ dilemmaId: dilemma.id, position: 0, description: 'Opción', isStatusQuo: false });
+    return repos.decisions.create({ ...canicaDecision(dilemma.id, option.id), status });
+  }
+
+  it('filtra por los estados dados y ordena por committed_at desc, luego id desc', async () => {
+    const older = await decisionWith('active');
+    clock.advanceBy(DAY_MS);
+    const pending = await decisionWith('pending_review');
+    const sameTime = await decisionWith('active');
+    await decisionWith('reviewed');
+    await decisionWith('archived');
+    await decisionWith('reverted');
+
+    const listed = await repos.decisions.listByStatus(['active', 'pending_review']);
+    expect(listed.map((d) => d.id)).toEqual([sameTime.id, pending.id, older.id]);
+    expect(listed[0]).toEqual(sameTime);
+    expect((await repos.decisions.listByStatus(['reverted'])).map((d) => d.status)).toEqual(['reverted']);
+  });
+
+  it('sin estados devuelve [] sin consultar', async () => {
+    await decisionWith('active');
+    const getAll = jest.spyOn(db, 'getAll');
+    await expect(repos.decisions.listByStatus([])).resolves.toEqual([]);
+    expect(getAll).not.toHaveBeenCalled();
+    getAll.mockRestore();
+  });
+
+  it('pasa los estados como parámetros, nunca interpolados en el SQL', async () => {
+    const getAll = jest.spyOn(db, 'getAll');
+    await repos.decisions.listByStatus(['active', 'pending_review']);
+    const [sql, params] = getAll.mock.calls[0];
+    expect(sql).toContain('IN (?, ?)');
+    expect(sql).not.toContain('active');
+    expect(params).toEqual(['active', 'pending_review']);
+    getAll.mockRestore();
   });
 });

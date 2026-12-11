@@ -435,13 +435,16 @@
     "depends_on": [
       "commit-canica-decision"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Test de componente con Decisiones en los tres estados de Validez",
       "Captura"
     ],
-    "evidence": [],
-    "notes": "Referencia visual: 3_active_decisions_dashboard.png, sin R_c ni P(RUIN)."
+    "evidence": [
+      "2026-12-11 validator (independiente): accept — ./init.sh exit 0 (80 suites / 1535 tests); negativas N1, N2, N3, N4 y N6 re-ejecutadas (3/5/3/1/3 fallos) y revertidas con árbol idéntico; escudo anti-retrospectiva (DTO cerrado, centinelas), sin %, i18n ES/EN, Validez derivada y no persistida, sin red ni migración; 4 capturas ES/EN revisadas, emulador no re-ejecutado; D3 y D4 para revisión humana en la PR."
+    ],
+    "evidence_file": "docs/evidence/active-decisions-list/evidence.md",
+    "notes": "Referencia visual: 3_active_decisions_dashboard.png, sin R_c ni P(RUIN). Implementado en la sesión 031 (spec D1–D11); D3 (DTO cerrado: Opción elegida y texto del Dilema visibles) y D4 (Barra Barbell de plantilla en Activas) para revisión humana en la PR."
   },
   {
     "id": "assumption-checkin",

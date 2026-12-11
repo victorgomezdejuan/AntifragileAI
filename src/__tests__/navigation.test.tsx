@@ -57,8 +57,8 @@ describe('navegación de pestañas', () => {
     expect(screen.getByRole('button', { name: 'Raise a Dilemma' })).toBeTruthy();
     expect(screen.getByRole('header', { name: 'Drafts' })).toBeTruthy();
 
-    // El chip del marcador de posición se comprueba ahora en una pestaña que sigue siéndolo.
-    await fireEvent.press(tabButton('Active'));
+    // El chip del marcador de posición se comprueba en una pestaña que sigue siéndolo (Activas ya no lo es).
+    await fireEvent.press(tabButton('Calibration'));
     expect(screen.getByText('COMING SOON')).toBeTruthy();
   });
 
@@ -67,9 +67,9 @@ describe('navegación de pestañas', () => {
     [[], 'COMING SOON'],
     [['ca-ES', 'es-ES'], 'PRÓXIMAMENTE'],
     [['de-DE', 'en-GB', 'es-ES'], 'COMING SOON'],
-  ])('sistema %j -> chip "%s" (en /activas: Intake ya no es marcador de posición)', async (tags, chip) => {
+  ])('sistema %j -> chip "%s" (en /calibracion: Intake y Activas ya no son marcadores de posición)', async (tags, chip) => {
     jest.mocked(getLocales).mockReturnValue(systemLocales(...tags));
-    await renderRouter('./app', { initialUrl: '/activas' });
+    await renderRouter('./app', { initialUrl: '/calibracion' });
     expect(screen.getByText(chip)).toBeTruthy();
   });
 
@@ -83,8 +83,8 @@ describe('navegación de pestañas', () => {
     expect(screen.getByRole('button', { name: 'Plantear un Dilema' })).toBeTruthy();
   });
 
-  it('aplica el tema oscuro: el marcador de posición (/activas) muestra tarjeta y chip sobre el fondo del tema', async () => {
-    await renderRouter('./app', { initialUrl: '/activas' });
+  it('aplica el tema oscuro: el marcador de posición (/calibracion) muestra tarjeta y chip sobre el fondo del tema', async () => {
+    await renderRouter('./app', { initialUrl: '/calibracion' });
 
     expect(StyleSheet.flatten(screen.getByTestId('placeholder-screen').props.style)).toMatchObject({
       backgroundColor: colors.background,
@@ -93,10 +93,10 @@ describe('navegación de pestañas', () => {
     expect(screen.getByText('PRÓXIMAMENTE')).toBeTruthy();
   });
 
-  it('las demás pestañas muestran tarjeta y chip sin botón primario', async () => {
-    await renderRouter('./app', { initialUrl: '/activas' });
+  it('las pestañas marcador de posición muestran tarjeta y chip sin botón primario', async () => {
+    await renderRouter('./app', { initialUrl: '/calibracion' });
 
-    expect(screen.getByRole('header', { name: 'Activas' })).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Calibración' })).toBeTruthy();
     expect(screen.getByText('PRÓXIMAMENTE')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Plantear un Dilema' })).toBeNull();
   });
