@@ -9,6 +9,7 @@ export {
   ASSUMPTION_STATES,
   isAllowedTransition,
   loadCheckin,
+  recordUnchangedCheckin,
   saveCheckin,
   type CheckinAssumption,
   type CheckinChange,
@@ -16,3 +17,19 @@ export {
   type CheckinView,
 } from './checkin';
 export { CheckinError, type CheckinErrorCode } from './errors';
+export {
+  CHECKIN_INTERVAL_DAYS,
+  CHECKIN_INTERVAL_MS,
+  checkinAnchor,
+  isCheckinDue,
+  nextCheckinReminderAt,
+} from './checkinSchedule';
+export {
+  buildCheckinReminder,
+  CHECKIN_CHANNEL_ID,
+  CHECKIN_REMINDER_PREFIX,
+  checkinReminderId,
+  parseCheckinReminderData,
+  syncCheckinReminders,
+} from './reminders';
+export { useCheckinReminderNavigation } from './useCheckinReminderNavigation';

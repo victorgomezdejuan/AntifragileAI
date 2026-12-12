@@ -250,11 +250,44 @@ CREATE TABLE evaluation_explanation (
 );
 `;
 
+/**
+ * Esquema v4 (`checkin-reminders`): registro de Check-ins completados, **también sin cambios**, para
+ * saber cuándo fue el último (ancla del recordatorio a 14 días). Append-only (trigger
+ * `checkin_append_only`); borra en cascada con su Decisión. Rellena el histórico desde
+ * `assumption_change` (`source = 'checkin'`), un Check-in por Decisión y `changed_at` (un Check-in
+ * con cambios escribe todas sus filas con el mismo instante).
+ */
+const V4 = `
+CREATE TABLE checkin (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  decision_id INTEGER NOT NULL REFERENCES decision (id) ON DELETE CASCADE,
+  completed_at INTEGER NOT NULL,
+  changed_count INTEGER NOT NULL CHECK (typeof(changed_count) = 'integer' AND changed_count >= 0)
+);
+
+CREATE INDEX checkin_decision_completed_at ON checkin (decision_id, completed_at);
+
+CREATE TRIGGER checkin_append_only
+BEFORE UPDATE ON checkin
+BEGIN
+  SELECT RAISE(ABORT, 'checkin_append_only');
+END;
+
+INSERT INTO checkin (decision_id, completed_at, changed_count)
+SELECT a.decision_id, c.changed_at, COUNT(*)
+FROM assumption_change c
+JOIN assumption a ON a.id = c.assumption_id
+WHERE c.source = 'checkin'
+GROUP BY a.decision_id, c.changed_at
+ORDER BY c.changed_at, a.decision_id;
+`;
+
 /** Migraciones publicadas: nunca se editan; un cambio de esquema es una versión nueva. */
 export const MIGRATIONS: readonly Migration[] = [
   { version: 1, sql: V1 },
   { version: 2, sql: V2 },
   { version: 3, sql: V3 },
+  { version: 4, sql: V4 },
 ];
 
 function assertContiguous(migrations: readonly Migration[]): void {

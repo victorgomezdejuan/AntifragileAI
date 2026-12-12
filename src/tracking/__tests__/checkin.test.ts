@@ -9,7 +9,14 @@ import type { AssumptionState, AssumptionWeight, DecisionStatus, ReversibilityCl
 import { canicaDecision, FIXED_NOW, migratedDatabase, repositories } from '@/db/testing/fixtures';
 import { DAY_MS, type FixedClock } from '@/lib/clock';
 
-import { ASSUMPTION_STATES, isAllowedTransition, loadCheckin, saveCheckin, type CheckinView } from '../checkin';
+import {
+  ASSUMPTION_STATES,
+  isAllowedTransition,
+  loadCheckin,
+  recordUnchangedCheckin,
+  saveCheckin,
+  type CheckinView,
+} from '../checkin';
 import { CheckinError } from '../errors';
 import { deriveValidity } from '../validity';
 
@@ -355,6 +362,81 @@ describe('saveCheckin (D4, D5)', () => {
       { assumptionId: ids[1], state: 'weakened', validity: 'fresh' } as unknown as { assumptionId: number; state: AssumptionState },
     ]);
     expect(await validityOf(decisionId)).toBe('aging');
+  });
+});
+
+describe('registro de Check-in (checkin-reminders, D1/D8)', () => {
+  const checkinRows = () =>
+    db.getAll<{ decision_id: number; completed_at: number; changed_count: number }>(
+      'SELECT decision_id, completed_at, changed_count FROM checkin ORDER BY id',
+    );
+
+  it('saveCheckin inserta una fila checkin con el número de cambios y el mismo instante que el historial', async () => {
+    const { decisionId, ids } = await seed();
+    clock.advanceBy(3 * DAY_MS);
+    await saveCheckin(db, clock, decisionId, [
+      { assumptionId: ids[0], state: 'weakened' },
+      { assumptionId: ids[1], state: 'broken' },
+    ]);
+    const at = clock.now().getTime();
+    expect(await checkinRows()).toEqual([{ decision_id: decisionId, completed_at: at, changed_count: 2 }]);
+    expect((await history()).map((r) => r.changed_at)).toEqual([at, at]);
+  });
+
+  it('saveCheckin sin cambios (empty) o con error no deja fila checkin', async () => {
+    const { decisionId, ids } = await seed({ assumptions: [['key', 'broken'], ['secondary', 'intact']] });
+    await expectCode(saveCheckin(db, clock, decisionId, [{ assumptionId: ids[1], state: 'intact' }]), 'empty');
+    await expectCode(
+      saveCheckin(db, clock, decisionId, [
+        { assumptionId: ids[1], state: 'weakened' },
+        { assumptionId: ids[0], state: 'intact' },
+      ]),
+      'invalid_transition',
+    );
+    expect(await checkinRows()).toEqual([]);
+  });
+
+  it('si la fila checkin no se escribe, saveCheckin es state_conflict con ROLLBACK de los cambios de estado', async () => {
+    const { decisionId, ids } = await seed();
+    const realRun = db.run.bind(db);
+    jest.spyOn(db, 'run').mockImplementation(async (sql, params) =>
+      sql.includes('INSERT INTO checkin') ? { changes: 0, lastInsertRowId: 0 } : realRun(sql, params),
+    );
+    const exec = jest.spyOn(db, 'exec');
+    await expectCode(saveCheckin(db, clock, decisionId, [{ assumptionId: ids[0], state: 'weakened' }]), 'state_conflict');
+    expect(exec.mock.calls.map(([sql]) => sql)).toEqual(['BEGIN IMMEDIATE', 'ROLLBACK']);
+    expect(await states(decisionId)).toEqual(['intact', 'intact']);
+    expect(await history()).toEqual([]);
+  });
+
+  it('recordUnchangedCheckin inserta changed_count 0 en una transacción sin tocar los Supuestos', async () => {
+    const { decisionId } = await seed();
+    clock.advanceBy(5 * DAY_MS);
+    const exec = jest.spyOn(db, 'exec');
+    await expect(recordUnchangedCheckin(db, clock, decisionId)).resolves.toEqual({ completedAt: clock.now().getTime() });
+    expect(exec.mock.calls.map(([sql]) => sql)).toEqual(['BEGIN IMMEDIATE', 'COMMIT']);
+    expect(await checkinRows()).toEqual([{ decision_id: decisionId, completed_at: clock.now().getTime(), changed_count: 0 }]);
+    expect(await states(decisionId)).toEqual(['intact', 'intact']);
+    expect(await history()).toEqual([]);
+  });
+
+  it('recordUnchangedCheckin admite pending_review sin Resultado Real', async () => {
+    const { decisionId } = await seed({ status: 'pending_review' });
+    await recordUnchangedCheckin(db, clock, decisionId);
+    expect(await checkinRows()).toHaveLength(1);
+  });
+
+  it.each(['reviewed', 'archived', 'reverted'] as const)('recordUnchangedCheckin con una Decisión %s es not_in_progress', async (status) => {
+    const { decisionId } = await seed({ status });
+    await expectCode(recordUnchangedCheckin(db, clock, decisionId), 'not_in_progress');
+    expect(await checkinRows()).toEqual([]);
+  });
+
+  it('recordUnchangedCheckin con Resultado Real es not_in_progress; id inexistente es not_found', async () => {
+    const { decisionId } = await seed({ status: 'pending_review', recorded: true });
+    await expectCode(recordUnchangedCheckin(db, clock, decisionId), 'not_in_progress');
+    await expectCode(recordUnchangedCheckin(db, clock, 999), 'not_found');
+    expect(await checkinRows()).toEqual([]);
   });
 });
 

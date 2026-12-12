@@ -3,6 +3,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { getDatabase, initDatabase, MIGRATIONS, resetDatabaseForTests } from '@/db';
+import { FIXED_NOW } from '@/db/testing/fixtures';
 import { deleteExpoSqliteDatabase } from '@/db/expoSqliteDatabase';
 import { i18n, restoreLanguagePreference } from '@/i18n';
 import { LANGUAGE_PREFERENCE_KEY } from '@/i18n/preferenceStorage';
@@ -10,7 +11,9 @@ import { getOrCreateInstallationToken, INSTALLATION_TOKEN_KEY } from '@/llm';
 import { noopNotificationScheduler, setNotificationScheduler } from '@/notifications';
 import { createFakeNotificationScheduler, type FakeNotificationScheduler } from '@/notifications/testing/fakeNotificationScheduler';
 import { DISCLAIMER_ACCEPTANCE_KEY, restoreDisclaimerAcceptance, saveDisclaimerAcceptance } from '@/onboarding';
+import { createFixedClock } from '@/lib/clock';
 import { clearLlmCrisisFlags, crisisFingerprint, flagLlmCrisis, isLlmCrisisFlagged } from '@/safety';
+import { syncCheckinReminders } from '@/tracking';
 
 import { APP_STORAGE_PREFIX, deleteAllData, DeleteAllDataError } from '..';
 import { nonEmptyTables, SEEDED_SECRET, seedUserData } from '../testing/seedUserData';
@@ -60,6 +63,7 @@ describe('deleteAllData', () => {
         'assumption',
         'assumption_change',
         'blind_review',
+        'checkin',
         'decision',
         'dilemma',
         'evaluation_explanation',
@@ -92,6 +96,18 @@ describe('deleteAllData', () => {
     expect(i18n.language).toBe('es');
     expect(await restoreLanguagePreference()).toBe('system');
     expect(await restoreDisclaimerAcceptance()).toBe(false);
+  });
+
+  it('checkin-reminders (escenario 7): cancela los recordatorios programados por syncCheckinReminders y vacía checkin', async () => {
+    await syncCheckinReminders(getDatabase(), createFixedClock(FIXED_NOW), scheduler);
+    expect(scheduler.requests().map((request) => request.id)).toEqual([expect.stringMatching(/^checkin-\d+$/)]);
+    expect(scheduler.scheduled().length).toBeGreaterThan(1);
+
+    await deleteAllData();
+
+    expect(scheduler.scheduled()).toEqual([]);
+    await expect(scheduler.listScheduledIds()).resolves.toEqual([]);
+    expect(await getDatabase().getFirst('SELECT COUNT(*) AS n FROM checkin')).toEqual({ n: 0 });
   });
 
   it('crisis-signal-interruption (D4): vacía los flags de crisis del LLM de la sesión (estado en memoria)', async () => {

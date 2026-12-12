@@ -23,7 +23,7 @@ import { nonEmptyTables, SEEDED_SECRET, seedUserData } from '@/privacy/testing/s
 
 type Locales = ReturnType<typeof getLocales>;
 const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
-const SEEDED_TABLES = ['assumption', 'assumption_change', 'blind_review', 'decision', 'dilemma', 'evaluation_explanation', 'option', 'option_facts'];
+const SEEDED_TABLES = ['assumption', 'assumption_change', 'blind_review', 'checkin', 'decision', 'dilemma', 'evaluation_explanation', 'option', 'option_facts'];
 
 let tmpDir: string;
 let file: string;
@@ -44,7 +44,10 @@ async function seedEverything() {
 async function expectNothingDeleted() {
   expect(await nonEmptyTables(getDatabase())).toEqual(SEEDED_TABLES);
   expect(await appKeys()).toEqual(expect.arrayContaining([LANGUAGE_PREFERENCE_KEY, DISCLAIMER_ACCEPTANCE_KEY]));
-  expect(scheduler.scheduled()).toEqual(['checkin-14', 'review-30']);
+  // `checkin-reminders`: al arrancar, la sincronización sustituye el `checkin-14` sembrado por el de la
+  // Decisión activa sembrada; el `review-30` (otro prefijo) sigue intacto.
+  const decision = await getDatabase().getFirst<{ id: number }>("SELECT id FROM decision WHERE status = 'active'");
+  expect(scheduler.scheduled().sort()).toEqual([`checkin-${decision!.id}`, 'review-30']);
 }
 
 /** Desde Ajustes (en inglés por la preferencia guardada) abre la confirmación. */

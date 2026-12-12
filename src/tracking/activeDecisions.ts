@@ -9,6 +9,8 @@ import {
 } from '@/db';
 import type { Clock } from '@/lib/clock';
 
+import { isCheckinDue } from './checkinSchedule';
+import { isReminderEligible, loadCheckinAnchor } from './reminders';
 import { deriveValidity, VALIDITY_VALUES, type Validity } from './validity';
 
 /** Estados "en curso" que lista la pestaña Activas (D1): Pendiente de revisión no desaparece antes de revisarse. */
@@ -16,9 +18,9 @@ export const ACTIVE_DECISION_STATUSES = ['active', 'pending_review'] as const sa
 
 /**
  * Resumen cerrado de una Decisión para Activas (D3, escudo anti-retrospectiva): solo la Opción
- * elegida, el texto del Dilema, la clase sellada, la Validez derivada y si tiene Barbell (booleano).
- * Nunca Criterio, Confianza, Supuestos, L_max, Pre-mortem, Contención, partes del Barbell,
- * Hechos/Evaluación sellados ni fechas.
+ * elegida, el texto del Dilema, la clase sellada, la Validez derivada, si tiene Barbell (booleano)
+ * y si tiene el Check-in pendiente (booleano, `checkin-reminders` D9). Nunca Criterio, Confianza,
+ * Supuestos, L_max, Pre-mortem, Contención, partes del Barbell, Hechos/Evaluación sellados ni fechas.
  */
 export interface ActiveDecisionSummary {
   id: number;
@@ -27,13 +29,19 @@ export interface ActiveDecisionSummary {
   reversibilityClass: ReversibilityClass;
   validity: Validity;
   hasBarbell: boolean;
+  /** `active` sin Resultado Real y con 14 días o más desde el último Check-in (o el compromiso). */
+  checkinDue: boolean;
 }
 
 // Solo lectura: los repositorios piden un Clock pero las lecturas no lo usan.
 const READ_ONLY_CLOCK: Clock = { now: () => new Date(0) };
 
-/** Decisiones en curso (`active`/`pending_review`), de la más reciente a la más antigua. */
-export async function listActiveDecisions(db: SqlDatabase): Promise<ActiveDecisionSummary[]> {
+/**
+ * Decisiones en curso (`active`/`pending_review`), de la más reciente a la más antigua. `clock` fija
+ * el "ahora" del Check-in pendiente (`pending_review` nunca lo está: D3 de `checkin-reminders`).
+ */
+export async function listActiveDecisions(db: SqlDatabase, clock: Clock): Promise<ActiveDecisionSummary[]> {
+  const now = clock.now().getTime();
   const decisions = createDecisionRepository(db, READ_ONLY_CLOCK);
   const options = createOptionRepository(db, READ_ONLY_CLOCK);
   const assumptions = createAssumptionRepository(db, READ_ONLY_CLOCK);
@@ -51,6 +59,7 @@ export async function listActiveDecisions(db: SqlDatabase): Promise<ActiveDecisi
       reversibilityClass: decision.reversibilityClass,
       validity: deriveValidity(states),
       hasBarbell: decision.barbellSafe !== null,
+      checkinDue: (await isReminderEligible(db, decision)) && isCheckinDue(await loadCheckinAnchor(db, decision), now),
     });
   }
   return summaries;

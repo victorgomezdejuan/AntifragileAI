@@ -1,5 +1,6 @@
 import { DAY_MS, type FixedClock } from '@/lib/clock';
 
+import { createCheckinRepository } from '../checkinRepository';
 import { createOptionFactsRepository } from '../optionFactsRepository';
 import type { NewOptionFacts } from '../records';
 import { canicaDecision, FIXED_NOW, migratedDatabase, repositories } from '../testing/fixtures';
@@ -255,6 +256,8 @@ describe('repositorios (escenario 3)', () => {
       'listChangesByAssumption',
     ]);
     expect(Object.keys(repos.reviews).sort()).toEqual(['create', 'delete', 'getByDecision', 'getById']);
+    // `checkin-reminders`: registro append-only, sin edición ni borrado.
+    expect(Object.keys(createCheckinRepository(db, clock)).sort()).toEqual(['insert', 'lastCompletedAt', 'listByDecision']);
   });
 });
 
@@ -704,5 +707,48 @@ describe('assumptionRepository.changeState (assumption-checkin, D4)', () => {
       repos.assumptions.changeState({ assumptionId: assumption.id, decisionId: decision.id, from: 'intact', to: 'weakened', source: 'checkin', changedAt }),
     ).resolves.toBe(false);
     expect(await history()).toEqual([]);
+  });
+});
+
+describe('checkinRepository (checkin-reminders, D1)', () => {
+  async function seedDecision(status: 'active' | 'pending_review' | 'reviewed' | 'archived' | 'reverted' = 'active') {
+    const dilemma = await repos.dilemmas.create({ text: 'Dilema', language: 'es', status: 'committed' });
+    const option = await repos.options.create({ dilemmaId: dilemma.id, position: 0, description: 'X', isStatusQuo: false });
+    return repos.decisions.create({ ...canicaDecision(dilemma.id, option.id), status });
+  }
+
+  it('inserta Check-ins (también sin cambios) y devuelve el último instante; null sin ninguno', async () => {
+    const checkins = createCheckinRepository(db, clock);
+    const decision = await seedDecision();
+    const other = await seedDecision('pending_review');
+    expect(await checkins.lastCompletedAt(decision.id)).toBeNull();
+    await expect(checkins.insert({ decisionId: decision.id, completedAt: NOW + 5, changedCount: 0 })).resolves.toBe(true);
+    await expect(checkins.insert({ decisionId: decision.id, completedAt: NOW + 9, changedCount: 2 })).resolves.toBe(true);
+    await expect(checkins.insert({ decisionId: other.id, completedAt: NOW + 20, changedCount: 1 })).resolves.toBe(true);
+    expect(await checkins.lastCompletedAt(decision.id)).toBe(NOW + 9);
+    expect((await checkins.listByDecision(decision.id)).map(({ completedAt, changedCount }) => ({ completedAt, changedCount }))).toEqual([
+      { completedAt: NOW + 5, changedCount: 0 },
+      { completedAt: NOW + 9, changedCount: 2 },
+    ]);
+  });
+
+  it.each(['reviewed', 'archived', 'reverted'] as const)('no inserta si la Decisión está %s', async (status) => {
+    const checkins = createCheckinRepository(db, clock);
+    const decision = await seedDecision(status);
+    await expect(checkins.insert({ decisionId: decision.id, completedAt: NOW, changedCount: 0 })).resolves.toBe(false);
+    expect(await checkins.listByDecision(decision.id)).toEqual([]);
+  });
+
+  it('no inserta si la Decisión no existe o ya tiene Resultado Real registrado', async () => {
+    const checkins = createCheckinRepository(db, clock);
+    await expect(checkins.insert({ decisionId: 999, completedAt: NOW, changedCount: 0 })).resolves.toBe(false);
+    const decision = await seedDecision();
+    const review = await repos.reviews.create({ decisionId: decision.id, scheduledFor: NOW + 30 * DAY_MS });
+    await db.run("UPDATE blind_review SET recorded_at = ?, actual_outcome = 'x', fulfillment = 'met' WHERE id = ?", [
+      NOW + DAY_MS,
+      review.id,
+    ]);
+    await expect(checkins.insert({ decisionId: decision.id, completedAt: NOW, changedCount: 0 })).resolves.toBe(false);
+    expect(await checkins.listByDecision(decision.id)).toEqual([]);
   });
 });

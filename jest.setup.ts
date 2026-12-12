@@ -26,3 +26,12 @@ jest.mock('expo-crypto', () => ({
   ...jest.requireActual('expo-crypto'),
   randomUUID: jest.fn(() => jest.requireActual<typeof import('crypto')>('crypto').randomUUID()),
 }));
+
+// Notificaciones locales (`checkin-reminders`, D10): el adaptador real (`expo-notifications`) no se
+// carga en Jest. `registerExpoNotificationScheduler` no hace nada, así que sigue activo el planificador
+// por defecto o el falso que registre cada test con `setNotificationScheduler`.
+jest.mock('@/notifications/expoNotificationScheduler', () => ({
+  registerExpoNotificationScheduler: jest.fn(),
+  expoNotificationScheduler: jest.requireActual('@/notifications/scheduler').noopNotificationScheduler,
+  toPermission: jest.fn(() => 'undetermined'),
+}));

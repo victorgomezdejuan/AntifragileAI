@@ -13,11 +13,13 @@ import {
   ASSUMPTION_STATES,
   isAllowedTransition,
   loadCheckin,
+  recordUnchangedCheckin,
   saveCheckin,
   type CheckinAssumption,
   type CheckinView,
 } from '../checkin';
 import { CheckinError, type CheckinErrorCode } from '../errors';
+import { syncCheckinReminders } from '../reminders';
 import { deriveValidity } from '../validity';
 import { CLASS_TONES, VALIDITY_TONES } from './ActiveDecisionCard';
 
@@ -35,7 +37,9 @@ const isSelectable = (assumption: CheckinAssumption, state: AssumptionState): bo
 /**
  * Check-in de Supuestos (`assumption-checkin`, D7). Muestra solo lo del `CheckinView` cerrado; la
  * Validez se deriva en memoria con `deriveValidity` sobre los estados seleccionados y no es un
- * control. Guardar escribe en una transacción (`saveCheckin`) y recarga desde la base.
+ * control. Guardar escribe en una transacción (`saveCheckin`) y recarga desde la base. Sin cambios,
+ * "Todo sigue igual" registra el Check-in (`recordUnchangedCheckin`, `checkin-reminders` D8). Tras
+ * guardar, con o sin cambios, se reprograma el recordatorio (`syncCheckinReminders`).
  */
 export function CheckinScreen({ decisionId }: Props) {
   const { t } = useTranslation();
@@ -44,6 +48,7 @@ export function CheckinScreen({ decisionId }: Props) {
   const [selection, setSelection] = useState<Record<number, AssumptionState>>({});
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [savedUnchanged, setSavedUnchanged] = useState(false);
   const [saveError, setSaveError] = useState<CheckinErrorCode | null>(null);
 
   const load = useCallback(async (): Promise<LoadState> => {
@@ -86,6 +91,7 @@ export function CheckinScreen({ decisionId }: Props) {
     if (!isSelectable(assumption, next)) return;
     setSelection((current) => ({ ...current, [assumption.id]: next }));
     setSaved(false);
+    setSavedUnchanged(false);
     setSaveError(null);
   };
 
@@ -95,10 +101,29 @@ export function CheckinScreen({ decisionId }: Props) {
     setSaveError(null);
     try {
       await saveCheckin(getDatabase(), systemClock, view.decisionId, pending);
+      // Nunca lanza: un fallo al reprogramar no invalida el Check-in guardado.
+      await syncCheckinReminders(getDatabase(), systemClock);
       const next = await load();
       setState(next);
       setSelection({});
       setSaved(next.kind === 'ready');
+    } catch (error) {
+      // Solo el código: nunca contenido del usuario ni registro en consola.
+      setSaveError(error instanceof CheckinError ? error.code : 'state_conflict');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const confirmUnchanged = async () => {
+    if (!view || pending.length > 0 || saving) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await recordUnchangedCheckin(getDatabase(), systemClock, view.decisionId);
+      await syncCheckinReminders(getDatabase(), systemClock);
+      setSaved(false);
+      setSavedUnchanged(true);
     } catch (error) {
       // Solo el código: nunca contenido del usuario ni registro en consola.
       setSaveError(error instanceof CheckinError ? error.code : 'state_conflict');
@@ -213,6 +238,11 @@ export function CheckinScreen({ decisionId }: Props) {
             {t('checkin.saved')}
           </Text>
         ) : null}
+        {savedUnchanged ? (
+          <Text style={styles.body} accessibilityLiveRegion="polite" testID="checkin-saved-unchanged">
+            {t('checkin.savedUnchanged')}
+          </Text>
+        ) : null}
         {saved && validity === 'stale' ? (
           <Text style={styles.stale} testID="checkin-stale-note">
             {t('checkin.staleNote')}
@@ -225,7 +255,7 @@ export function CheckinScreen({ decisionId }: Props) {
         ) : null}
       </ScrollView>
       <SafeAreaView edges={['bottom']} style={styles.footer}>
-        {pending.length === 0 && !saved ? (
+        {pending.length === 0 && !saved && !savedUnchanged ? (
           <Text style={styles.note} testID="checkin-no-changes">
             {t('checkin.noChanges')}
           </Text>
@@ -237,6 +267,14 @@ export function CheckinScreen({ decisionId }: Props) {
           accessibilityHint={pending.length === 0 ? t('checkin.noChanges') : undefined}
           testID="checkin-save"
         />
+        {pending.length === 0 && !savedUnchanged ? (
+          <GhostButton
+            label={t('checkin.confirmUnchanged')}
+            onPress={() => void confirmUnchanged()}
+            disabled={saving}
+            testID="checkin-confirm-unchanged"
+          />
+        ) : null}
         {back}
       </SafeAreaView>
     </View>

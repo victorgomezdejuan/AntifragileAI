@@ -3,12 +3,14 @@
  * Decisión en curso como Intacto, Debilitado o Roto; la Validez se deriva siempre con
  * `deriveValidity` (nunca se guarda). `loadCheckin` devuelve un DTO cerrado (D3, escudo
  * anti-retrospectiva) y `saveCheckin` escribe en **una** transacción el nuevo estado de cada
- * Supuesto cambiado y su fila de historial (`source = 'checkin'`). Sin texto libre (D6): no aplica
- * el gate de crisis. Nunca registra contenido del usuario.
+ * Supuesto cambiado y su fila de historial (`source = 'checkin'`), más la fila del registro de
+ * Check-ins (`checkin`, `checkin-reminders` D1); `recordUnchangedCheckin` registra un Check-in "Todo
+ * sigue igual". Sin texto libre (D6): no aplica el gate de crisis. Nunca registra contenido del usuario.
  */
 import {
   createAssumptionRepository,
   createBlindReviewRepository,
+  createCheckinRepository,
   createDecisionRepository,
   createDilemmaRepository,
   createOptionRepository,
@@ -112,8 +114,9 @@ const isState = (value: unknown): value is AssumptionState =>
  * conocidos) y, en **una** transacción: Decisión existente (`not_found`) y en curso sin Resultado
  * Real (`not_in_progress`), Supuestos de esa Decisión (`invalid_input`), descarta cambios a mismo
  * estado (`empty` si no queda ninguno), transiciones permitidas (`invalid_transition`) y, por cada
- * cambio, `changeState` guardado (`state_conflict` si no escribe: ROLLBACK de todo). Todos los
- * cambios llevan el mismo `changedAt` (`clock`). Devuelve cuántos Supuestos cambiaron.
+ * cambio, `changeState` guardado (`state_conflict` si no escribe: ROLLBACK de todo), y la fila del
+ * registro `checkin` con el número de cambios (`state_conflict` si no escribe). Todo lleva el mismo
+ * `changedAt` (`clock`). Devuelve cuántos Supuestos cambiaron.
  */
 export async function saveCheckin(
   db: SqlDatabase,
@@ -132,6 +135,7 @@ export async function saveCheckin(
 
   const decisions = createDecisionRepository(db, clock);
   const assumptions = createAssumptionRepository(db, clock);
+  const checkins = createCheckinRepository(db, clock);
   return withTransaction(db, async () => {
     const decision = await decisions.getById(decisionId);
     if (!decision) throw new CheckinError('not_found', decisionId);
@@ -153,6 +157,33 @@ export async function saveCheckin(
       const written = await assumptions.changeState({ assumptionId, decisionId, from, to, source: 'checkin', changedAt });
       if (!written) throw new CheckinError('state_conflict', decisionId);
     }
+    const recorded = await checkins.insert({ decisionId, completedAt: changedAt, changedCount: pending.length });
+    if (!recorded) throw new CheckinError('state_conflict', decisionId);
     return { changed: pending.length };
+  });
+}
+
+/**
+ * Registra un Check-in sin cambios ("Todo sigue igual", `checkin-reminders` D8): en una transacción,
+ * Decisión existente (`not_found`) y en curso sin Resultado Real (`not_in_progress`) e inserta la
+ * fila `checkin` con `changedCount = 0` (`state_conflict` si la guarda del `INSERT` no escribe).
+ * No toca ningún Supuesto. Devuelve el instante registrado.
+ */
+export async function recordUnchangedCheckin(
+  db: SqlDatabase,
+  clock: Clock,
+  decisionId: number,
+): Promise<{ completedAt: number }> {
+  if (!Number.isSafeInteger(decisionId)) throw new CheckinError('not_found', decisionId);
+  const decisions = createDecisionRepository(db, clock);
+  const checkins = createCheckinRepository(db, clock);
+  return withTransaction(db, async () => {
+    const decision = await decisions.getById(decisionId);
+    if (!decision) throw new CheckinError('not_found', decisionId);
+    if (!(await admitsCheckin(db, decision))) throw new CheckinError('not_in_progress', decisionId);
+    const completedAt = clock.now().getTime();
+    const recorded = await checkins.insert({ decisionId, completedAt, changedCount: 0 });
+    if (!recorded) throw new CheckinError('state_conflict', decisionId);
+    return { completedAt };
   });
 }

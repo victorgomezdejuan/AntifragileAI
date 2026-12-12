@@ -54,6 +54,10 @@ export function ActiveDecisionCard({ item }: Props) {
             testID={`active-decision-validity-${id}`}
           />
           {item.chosenOption.isStatusQuo ? <Chip label={t('intake.statusQuoChip')} tone="neutral" /> : null}
+          {/* Check-in pendiente (`checkin-reminders`, D9): ámbar de aviso no crítico, nunca coral. */}
+          {item.checkinDue ? (
+            <Chip label={t('activas.card.checkinDue')} tone="heuristic" testID={`active-decision-checkin-due-${id}`} />
+          ) : null}
         </View>
         <Text style={styles.label}>{t('activas.card.chosenOption')}</Text>
         <Text style={styles.option} testID={`active-decision-option-${id}`}>

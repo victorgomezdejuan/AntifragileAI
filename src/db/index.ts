@@ -16,6 +16,7 @@ export { createOptionFactsRepository } from './optionFactsRepository';
 export { createDecisionRepository } from './decisionRepository';
 export { createAssumptionRepository, type AssumptionStateChange } from './assumptionRepository';
 export { createBlindReviewRepository } from './blindReviewRepository';
+export { createCheckinRepository, type CheckinRepository } from './checkinRepository';
 export {
   createExplanationRepository,
   type EvaluationExplanationRecord,
