@@ -144,7 +144,7 @@ describe('captura de Borradores', () => {
     await openNewEditor();
     await createDraftThroughUi();
     await screen.findByText('2 Opciones + statu quo');
-    expect(info).toHaveBeenCalledWith('[db] schema v0 -> v4');
+    expect(info).toHaveBeenCalledWith('[db] schema v0 -> v5');
 
     const draftId = (await getDatabase().getFirst<{ id: number }>('SELECT id FROM dilemma'))!.id;
 
@@ -161,7 +161,7 @@ describe('captura de Borradores', () => {
     // Tras reabrir, Intake lista el Borrador.
     await restartApp('/');
     expect(await screen.findByRole('button', { name: 'Abrir borrador: ¿Acepto la oferta de Lisboa?' })).toBeTruthy();
-    expect(info).toHaveBeenCalledWith('[db] schema v4 -> v4');
+    expect(info).toHaveBeenCalledWith('[db] schema v5 -> v5');
     expect(screen.getByText('2 Opciones + statu quo')).toBeTruthy();
 
     // Tras reabrir otra vez, el editor del Borrador muestra todo su contenido. Se abre por URL: tras

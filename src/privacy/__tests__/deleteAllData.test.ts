@@ -3,7 +3,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { getDatabase, initDatabase, MIGRATIONS, resetDatabaseForTests } from '@/db';
-import { FIXED_NOW } from '@/db/testing/fixtures';
+import { committedDecision, FIXED_NOW, repositories } from '@/db/testing/fixtures';
 import { deleteExpoSqliteDatabase } from '@/db/expoSqliteDatabase';
 import { i18n, restoreLanguagePreference } from '@/i18n';
 import { LANGUAGE_PREFERENCE_KEY } from '@/i18n/preferenceStorage';
@@ -13,7 +13,7 @@ import { createFakeNotificationScheduler, type FakeNotificationScheduler } from 
 import { DISCLAIMER_ACCEPTANCE_KEY, restoreDisclaimerAcceptance, saveDisclaimerAcceptance } from '@/onboarding';
 import { createFixedClock } from '@/lib/clock';
 import { clearLlmCrisisFlags, crisisFingerprint, flagLlmCrisis, isLlmCrisisFlagged } from '@/safety';
-import { syncCheckinReminders } from '@/tracking';
+import { maintainDecision, reopenDecision, syncCheckinReminders } from '@/tracking';
 
 import { APP_STORAGE_PREFIX, deleteAllData, DeleteAllDataError } from '..';
 import { nonEmptyTables, SEEDED_SECRET, seedUserData } from '../testing/seedUserData';
@@ -108,6 +108,25 @@ describe('deleteAllData', () => {
     expect(scheduler.scheduled()).toEqual([]);
     await expect(scheduler.listScheduledIds()).resolves.toEqual([]);
     expect(await getDatabase().getFirst('SELECT COUNT(*) AS n FROM checkin')).toEqual({ n: 0 });
+  });
+
+  it('stale-reevaluation (escenario 8): vacía reevaluation y borra el Dilema vinculado (base recreada en v5)', async () => {
+    const db = getDatabase();
+    const clock = createFixedClock(FIXED_NOW);
+    const repos = repositories(db, clock);
+    const { decision } = await committedDecision(repos);
+    await repos.assumptions.create({ decisionId: decision.id, position: 0, text: SEEDED_SECRET, weight: 'key', state: 'broken' });
+    await maintainDecision(db, clock, decision.id, SEEDED_SECRET);
+    const { dilemmaId } = await reopenDecision(db, clock, decision.id);
+    expect(await nonEmptyTables(db)).toEqual(expect.arrayContaining(['reevaluation']));
+    expect((await repos.dilemmas.getById(dilemmaId))?.replacesDecisionId).toBe(decision.id);
+
+    await deleteAllData();
+
+    const fresh = getDatabase();
+    expect(await nonEmptyTables(fresh)).toEqual([]);
+    expect(await fresh.getFirst('SELECT COUNT(*) AS n FROM reevaluation')).toEqual({ n: 0 });
+    expect(await fresh.getFirst('PRAGMA user_version')).toEqual({ user_version: 5 });
   });
 
   it('crisis-signal-interruption (D4): vacía los flags de crisis del LLM de la sesión (estado en memoria)', async () => {

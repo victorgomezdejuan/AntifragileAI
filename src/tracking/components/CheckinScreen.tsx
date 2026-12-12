@@ -39,7 +39,8 @@ const isSelectable = (assumption: CheckinAssumption, state: AssumptionState): bo
  * Validez se deriva en memoria con `deriveValidity` sobre los estados seleccionados y no es un
  * control. Guardar escribe en una transacción (`saveCheckin`) y recarga desde la base. Sin cambios,
  * "Todo sigue igual" registra el Check-in (`recordUnchangedCheckin`, `checkin-reminders` D8). Tras
- * guardar, con o sin cambios, se reprograma el recordatorio (`syncCheckinReminders`).
+ * guardar, con o sin cambios, se reprograma el recordatorio (`syncCheckinReminders`). Si lo guardado
+ * es Stale, ofrece abrir la Reevaluación (`checkin-reevaluate`, `stale-reevaluation` D9).
  */
 export function CheckinScreen({ decisionId }: Props) {
   const { t } = useTranslation();
@@ -86,6 +87,8 @@ export function CheckinScreen({ decisionId }: Props) {
   );
   // Validez siempre derivada (nunca guardada ni editable): de lo seleccionado mientras se marca.
   const validity = deriveValidity((view?.assumptions ?? []).map((a) => ({ weight: a.weight, state: selected(a) })));
+  // Validez de lo guardado (no de la selección): la Alerta de Reevaluación solo con Stale guardado.
+  const savedValidity = deriveValidity((view?.assumptions ?? []).map((a) => ({ weight: a.weight, state: a.state })));
 
   const choose = (assumption: CheckinAssumption, next: AssumptionState) => {
     if (!isSelectable(assumption, next)) return;
@@ -247,6 +250,16 @@ export function CheckinScreen({ decisionId }: Props) {
           <Text style={styles.stale} testID="checkin-stale-note">
             {t('checkin.staleNote')}
           </Text>
+        ) : null}
+        {/* Alerta de Reevaluación (`stale-reevaluation`, D9): solo si lo guardado ya es Stale. */}
+        {savedValidity === 'stale' ? (
+          <PrimaryButton
+            label={t('checkin.reevaluate')}
+            onPress={() =>
+              router.push({ pathname: '/reevaluacion/[id]', params: { id: String(view.decisionId) } })
+            }
+            testID="checkin-reevaluate"
+          />
         ) : null}
         {saveError ? (
           <Text style={styles.error} accessibilityRole="alert" testID="checkin-save-error">

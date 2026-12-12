@@ -46,6 +46,10 @@ const V3_TABLES = [...V2_TABLES, 'evaluation_explanation'].sort();
 const V4_TABLES = [...V3_TABLES, 'checkin'].sort();
 const V4_INDEXES = [...V1_INDEXES, 'checkin_decision_completed_at'].sort();
 const V4_TRIGGERS = [...V2_TRIGGERS, 'checkin_append_only'].sort();
+// v5 (`stale-reevaluation`): registro append-only de Reevaluaciones y un vinculado no descartado.
+const V5_TABLES = [...V4_TABLES, 'reevaluation'].sort();
+const V5_INDEXES = [...V4_INDEXES, 'dilemma_one_active_replacement', 'reevaluation_decision_created_at'].sort();
+const V5_TRIGGERS = [...V4_TRIGGERS, 'reevaluation_append_only'].sort();
 const LATEST = MIGRATIONS.length;
 
 let db: SqlDatabase;
@@ -127,7 +131,7 @@ describe('runMigrations', () => {
     await expect(runMigrations(db)).resolves.toEqual({ from: LATEST, to: LATEST });
 
     expect(await db.getAll('SELECT text FROM dilemma')).toEqual([{ text: 'd' }]);
-    expect(await schemaObjects(db, 'table')).toEqual(V4_TABLES);
+    expect(await schemaObjects(db, 'table')).toEqual(V5_TABLES);
   });
 
   it('lanza DatabaseVersionError con una base de una versión futura sin tocarla', async () => {
@@ -148,7 +152,7 @@ describe('runMigrations', () => {
     await expect(runMigrations(db, broken)).rejects.toThrow();
 
     expect(await userVersion(db)).toBe(LATEST);
-    expect(await schemaObjects(db, 'table')).toEqual(V4_TABLES);
+    expect(await schemaObjects(db, 'table')).toEqual(V5_TABLES);
   });
 
   it('aplica una versión siguiente válida sobre la última en su propia transacción', async () => {
@@ -220,9 +224,8 @@ describe('runMigrations', () => {
     expect(await db.getFirst('SELECT COUNT(*) AS n FROM evaluation_explanation')).toEqual({ n: 0 });
   });
 
-  it('migra una base vacía a la última versión (v4) con checkin, su índice y su trigger append-only', async () => {
-    expect(LATEST).toBe(4);
-    await expect(runMigrations(db)).resolves.toEqual({ from: 0, to: 4 });
+  it('migra una base vacía a v4 con checkin, su índice y su trigger append-only', async () => {
+    await expect(runMigrations(db, MIGRATIONS.slice(0, 4))).resolves.toEqual({ from: 0, to: 4 });
 
     expect(await userVersion(db)).toBe(4);
     expect(await schemaObjects(db, 'table')).toEqual(V4_TABLES);
@@ -253,7 +256,7 @@ describe('runMigrations', () => {
     await change(b1.id, 'checkin', 3000);
     await change(b1.id, 'manual', 4000);
 
-    await expect(runMigrations(db)).resolves.toEqual({ from: 3, to: 4 });
+    await expect(runMigrations(db, MIGRATIONS.slice(0, 4))).resolves.toEqual({ from: 3, to: 4 });
 
     expect(
       await db.getAll('SELECT decision_id, completed_at, changed_count FROM checkin ORDER BY decision_id, completed_at'),
@@ -278,6 +281,105 @@ describe('runMigrations', () => {
     await expect(db.run('UPDATE checkin SET changed_count = 3')).rejects.toThrow('checkin_append_only');
     await db.run('DELETE FROM decision WHERE id = ?', [decision.id]);
     expect(await db.getFirst('SELECT COUNT(*) AS n FROM checkin')).toEqual({ n: 0 });
+  });
+
+  it('migra una base vacía a la última versión (v5) con reevaluation, sus índices y su trigger append-only', async () => {
+    expect(LATEST).toBe(5);
+    await expect(runMigrations(db)).resolves.toEqual({ from: 0, to: 5 });
+
+    expect(await userVersion(db)).toBe(5);
+    expect(await schemaObjects(db, 'table')).toEqual(V5_TABLES);
+    expect(await schemaObjects(db, 'index')).toEqual(V5_INDEXES);
+    expect(await schemaObjects(db, 'trigger')).toEqual(V5_TRIGGERS);
+    const columns = await db.getAll<{ name: string }>('SELECT name FROM pragma_table_info(?)', ['reevaluation']);
+    expect(columns.map((c) => c.name)).toEqual(['id', 'decision_id', 'action', 'justification', 'dilemma_id', 'created_at']);
+  });
+
+  it('migra v4 -> v5 sobre una base v4 con datos sin tocarlos', async () => {
+    await runMigrations(db, MIGRATIONS.slice(0, 4));
+    const repos = repositories(db, createFixedClock(FIXED_NOW));
+    const { decision, dilemma } = await committedDecision(repos);
+    await db.run('INSERT INTO checkin (decision_id, completed_at, changed_count) VALUES (?, 10, 0)', [decision.id]);
+
+    await expect(runMigrations(db)).resolves.toEqual({ from: 4, to: 5 });
+
+    expect(await repos.decisions.getById(decision.id)).toEqual(decision);
+    expect(await repos.dilemmas.getById(dilemma.id)).toEqual(dilemma);
+    expect(await db.getFirst('SELECT COUNT(*) AS n FROM checkin')).toEqual({ n: 1 });
+    expect(await db.getFirst('SELECT COUNT(*) AS n FROM reevaluation')).toEqual({ n: 0 });
+  });
+
+  describe('v5: reevaluation', () => {
+    let decisionId: number;
+    let repos: ReturnType<typeof repositories>;
+    const insert = (values: { decisionId: number; action: string; justification?: string | null; dilemmaId?: number | null }) =>
+      db.run('INSERT INTO reevaluation (decision_id, action, justification, dilemma_id, created_at) VALUES (?, ?, ?, ?, 10)', [
+        values.decisionId,
+        values.action,
+        values.justification ?? null,
+        values.dilemmaId ?? null,
+      ]);
+
+    beforeEach(async () => {
+      await runMigrations(db);
+      repos = repositories(db, createFixedClock(FIXED_NOW));
+      decisionId = (await committedDecision(repos)).decision.id;
+    });
+
+    it('CHECK: acción conocida, justificación no vacía solo en maintain y dilemma_id solo en reopen', async () => {
+      await expect(insert({ decisionId, action: 'archive' })).rejects.toThrow(/CHECK/);
+      await expect(insert({ decisionId, action: 'maintain' })).rejects.toThrow(/CHECK/);
+      await expect(insert({ decisionId, action: 'maintain', justification: '   ' })).rejects.toThrow(/CHECK/);
+      await expect(insert({ decisionId, action: 'revert', justification: 'x' })).rejects.toThrow(/CHECK/);
+      await expect(insert({ decisionId, action: 'reopen', justification: 'x' })).rejects.toThrow(/CHECK/);
+      const linked = await repos.dilemmas.create({ text: 'n', language: 'es', replacesDecisionId: decisionId });
+      await expect(insert({ decisionId, action: 'maintain', justification: 'x', dilemmaId: linked.id })).rejects.toThrow(/CHECK/);
+      await expect(insert({ decisionId, action: 'revert', dilemmaId: linked.id })).rejects.toThrow(/CHECK/);
+      await expect(insert({ decisionId: 999, action: 'revert' })).rejects.toThrow(/FOREIGN KEY/);
+
+      await insert({ decisionId, action: 'maintain', justification: 'Sigo porque X' });
+      await insert({ decisionId, action: 'revert' });
+      await insert({ decisionId, action: 'reopen', dilemmaId: linked.id });
+      expect(await db.getFirst('SELECT COUNT(*) AS n FROM reevaluation')).toEqual({ n: 3 });
+    });
+
+    it('es append-only: aborta todo UPDATE salvo anular dilemma_id', async () => {
+      const linked = await repos.dilemmas.create({ text: 'n', language: 'es', replacesDecisionId: decisionId });
+      await insert({ decisionId, action: 'maintain', justification: 'Sigo porque X' });
+      await insert({ decisionId, action: 'reopen', dilemmaId: linked.id });
+      await expect(db.run("UPDATE reevaluation SET justification = 'otra' WHERE action = 'maintain'")).rejects.toThrow(
+        'reevaluation_append_only',
+      );
+      await expect(db.run('UPDATE reevaluation SET created_at = 20')).rejects.toThrow('reevaluation_append_only');
+      await expect(db.run("UPDATE reevaluation SET action = 'revert', dilemma_id = NULL WHERE action = 'reopen'")).rejects.toThrow(
+        'reevaluation_append_only',
+      );
+      // Anular solo dilemma_id (lo que hace el ON DELETE SET NULL) está permitido.
+      await db.run("UPDATE reevaluation SET dilemma_id = NULL WHERE action = 'reopen'");
+      expect(await db.getFirst("SELECT dilemma_id FROM reevaluation WHERE action = 'reopen'")).toEqual({ dilemma_id: null });
+    });
+
+    it('borrar un Dilema vinculado descartado (deleteDiscarded) anula dilemma_id sin fallar; borrar la Decisión borra en cascada', async () => {
+      const linked = await repos.dilemmas.create({ text: 'n', language: 'es', replacesDecisionId: decisionId });
+      await insert({ decisionId, action: 'reopen', dilemmaId: linked.id });
+      expect(await repos.dilemmas.discard(linked.id)).toBe(true);
+      await expect(repos.dilemmas.deleteDiscarded(linked.id)).resolves.toBe(true);
+      expect(await db.getAll('SELECT action, dilemma_id FROM reevaluation')).toEqual([{ action: 'reopen', dilemma_id: null }]);
+
+      await db.run('DELETE FROM decision WHERE id = ?', [decisionId]);
+      expect(await db.getFirst('SELECT COUNT(*) AS n FROM reevaluation')).toEqual({ n: 0 });
+    });
+
+    it('índice único parcial: como mucho un Dilema vinculado no descartado por Decisión', async () => {
+      const first = await repos.dilemmas.create({ text: 'a', language: 'es', replacesDecisionId: decisionId });
+      await expect(repos.dilemmas.create({ text: 'b', language: 'es', replacesDecisionId: decisionId })).rejects.toThrow(/UNIQUE/);
+      expect(await repos.dilemmas.discard(first.id)).toBe(true);
+      const second = await repos.dilemmas.create({ text: 'b', language: 'es', replacesDecisionId: decisionId });
+      expect(second.replacesDecisionId).toBe(decisionId);
+      // Dilemas sin vínculo no cuentan.
+      await repos.dilemmas.create({ text: 'c', language: 'es' });
+      await repos.dilemmas.create({ text: 'd', language: 'es' });
+    });
   });
 
   it.each([

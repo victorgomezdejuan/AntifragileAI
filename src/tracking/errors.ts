@@ -28,3 +28,32 @@ export class CheckinError extends Error {
     this.decisionId = decisionId;
   }
 }
+
+/**
+ * Errores de la Reevaluación de una Decisión Stale (`stale-reevaluation`, D6). Solo código e id
+ * numérico de la Decisión: nunca la justificación ni el texto del Dilema, la Opción o los Supuestos.
+ *
+ * - `not_found`: la Decisión no existe.
+ * - `not_eligible`: no está Stale y en curso (D2): otro estado, Resultado Real o sin Clave Roto.
+ * - `invalid_justification`: justificación de mantener vacía o de más de 500 caracteres (D5).
+ * - `already_reopened`: ya tiene un Dilema vinculado no descartado (D3).
+ * - `state_conflict`: el estado de la Decisión cambió entre la lectura y la escritura.
+ */
+export type ReevaluationErrorCode =
+  | 'not_found'
+  | 'not_eligible'
+  | 'invalid_justification'
+  | 'already_reopened'
+  | 'state_conflict';
+
+export class ReevaluationError extends Error {
+  readonly code: ReevaluationErrorCode;
+  readonly decisionId: number;
+
+  constructor(code: ReevaluationErrorCode, decisionId: number) {
+    super(`reevaluation_failed: ${code} (${decisionId})`);
+    this.name = 'ReevaluationError';
+    this.code = code;
+    this.decisionId = decisionId;
+  }
+}

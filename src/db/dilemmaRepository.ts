@@ -66,6 +66,17 @@ export function createDilemmaRepository(db: SqlDatabase, clock: Clock) {
       return rows.map(toRecord);
     },
     /**
+     * Dilema vinculado ("reemplaza a") no descartado de una Decisión, o `null` (`stale-reevaluation`,
+     * D3). Como mucho hay uno: lo garantiza el índice único parcial `dilemma_one_active_replacement`.
+     */
+    async getActiveReplacement(decisionId: number): Promise<DilemmaRecord | null> {
+      const row = await db.getFirst<DilemmaRow>(
+        "SELECT * FROM dilemma WHERE replaces_decision_id = ? AND status <> 'discarded' ORDER BY id DESC LIMIT 1",
+        [decisionId],
+      );
+      return row ? toRecord(row) : null;
+    },
+    /**
      * Actualiza texto y arquetipo de un Borrador (`updated_at` del Clock) y anula la confirmación de
      * sus Hechos (`facts_confirmed_at = NULL`: editar obliga a reconfirmar). Solo edita Dilemas en
      * `draft` (la cláusula `WHERE` lo impone): devuelve `false` si no existe o no es `draft`.

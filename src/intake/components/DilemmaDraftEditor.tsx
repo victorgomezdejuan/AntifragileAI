@@ -75,6 +75,8 @@ export function DilemmaDraftEditor({ dilemmaId }: Props) {
   const [discardFailed, setDiscardFailed] = useState(false);
   // Estado de los Hechos del Borrador guardado (se refresca al volver del formulario de Hechos).
   const [factsConfirmed, setFactsConfirmed] = useState(false);
+  // Borrador que reabre una Decisión Stale (`stale-reevaluation`, D4): solo se muestra una nota.
+  const [replacesDecision, setReplacesDecision] = useState(false);
 
   useEffect(() => {
     if (dilemmaId === undefined || dilemmaId === null) return;
@@ -95,6 +97,7 @@ export function DilemmaDraftEditor({ dilemmaId }: Props) {
         setForm(loaded);
         setSavedStatusQuo(draft.statusQuo?.description ?? null);
         setFactsConfirmed(draft.dilemma.factsConfirmedAt !== null);
+        setReplacesDecision(draft.dilemma.replacesDecisionId !== null);
         setStatus('ready');
       },
       () => {
@@ -268,6 +271,11 @@ export function DilemmaDraftEditor({ dilemmaId }: Props) {
       testID="draft-editor"
     >
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        {replacesDecision ? (
+          <Text style={styles.replacesNote} testID="draft-replaces-note">
+            {t('intake.replacesNote')}
+          </Text>
+        ) : null}
         <Card style={styles.card}>
           <Text style={styles.section} accessibilityRole="header">
             {t('intake.dilemmaLabel')}
@@ -390,6 +398,10 @@ const styles = StyleSheet.create({
   },
   section: {
     ...typography.labelLg,
+    color: colors.onSurfaceVariant,
+  },
+  replacesNote: {
+    ...typography.bodyMd,
     color: colors.onSurfaceVariant,
   },
   counter: {
