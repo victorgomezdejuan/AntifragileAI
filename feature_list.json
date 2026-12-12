@@ -454,13 +454,16 @@
     "depends_on": [
       "active-decisions-list"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Tabla de tests de la regla de Validez (docs/domain-model.md)",
       "Test: Validez nunca es editable directamente"
     ],
-    "evidence": [],
-    "notes": ""
+    "evidence": [
+      "2026-12-12 validator (independiente): accept — ./init.sh exit 0 (82 suites / 1591 tests); negativas N1, N2, N3, N4 y N6 re-ejecutadas (5/2/3/6/1 fallos) y revertidas con árbol idéntico; transiciones D1 (Roto terminal) en servicio y UI, escritura guardada D4 en una transacción, CheckinView con claves exactas, Validez derivada y no persistida ni editable, sin red ni migración, deleteAllData cubre assumption_change, i18n ES/EN; capturas ES revisadas, emulador no re-ejecutado; D1 y D3 para revisión humana en la PR."
+    ],
+    "evidence_file": "docs/evidence/assumption-checkin/evidence.md",
+    "notes": "Spec docs/specs/assumption-checkin.md (D1-D9; D1 y D3 [revisión humana]). Sin migración (v3). Claves i18n extra respecto a la spec: checkin.intro."
   },
   {
     "id": "checkin-reminders",

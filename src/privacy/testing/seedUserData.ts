@@ -23,8 +23,8 @@ const fullAnswers = (): OptionFactsAnswers => ({
 
 /**
  * Un Dilema con Hechos confirmados (queda `evaluated` desde `evaluation-screen`) con su explicación LLM
- * en caché (`evaluation_explanation`, `llm-explanations`) y un Dilema `committed` con Decisión, Supuesto y
- * Revisión a Ciegas (filas en las tablas selladas: el borrado no puede hacerse fila a fila).
+ * en caché (`evaluation_explanation`, `llm-explanations`) y un Dilema `committed` con Decisión, Supuesto (con
+ * un cambio de estado de Check-in en `assumption_change`) y Revisión a Ciegas (filas en las tablas selladas: el borrado no puede hacerse fila a fila).
  */
 export async function seedUserData(db: SqlDatabase): Promise<void> {
   const clock = createFixedClock(FIXED_NOW);
@@ -52,7 +52,21 @@ export async function seedUserData(db: SqlDatabase): Promise<void> {
 
   const repos = repositories(db, clock);
   const { decision } = await committedDecision(repos);
-  await repos.assumptions.create({ decisionId: decision.id, position: 0, text: 'Mi pareja apoya', weight: 'key' });
+  const assumption = await repos.assumptions.create({
+    decisionId: decision.id,
+    position: 0,
+    text: 'Mi pareja apoya',
+    weight: 'key',
+  });
+  // Historial de un Check-in (`assumption-checkin`): el borrado también debe vaciar `assumption_change`.
+  await repos.assumptions.changeState({
+    assumptionId: assumption.id,
+    decisionId: decision.id,
+    from: 'intact',
+    to: 'weakened',
+    source: 'checkin',
+    changedAt: FIXED_NOW.getTime() + 14 * 86_400_000,
+  });
   await repos.reviews.create({ decisionId: decision.id, scheduledFor: FIXED_NOW.getTime() + 30 * 86_400_000 });
 }
 

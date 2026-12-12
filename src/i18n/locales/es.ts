@@ -497,6 +497,7 @@ export const es = {
     card: {
       chosenOption: 'OPCIÓN ELEGIDA',
       barbell: 'Estructura Barbell sellada: verás sus partes al registrar el Resultado Real.',
+      a11yCheckin: 'Abrir el Check-in de Supuestos de {{option}}',
     },
     empty: {
       title: 'Aún no tienes Decisiones activas',
@@ -504,6 +505,35 @@ export const es = {
     },
     filterEmpty: 'Ninguna Decisión activa en {{filter}}.',
     loadError: 'No se pudieron cargar tus Decisiones. Vuelve a abrir la pestaña.',
+  },
+  checkin: {
+    title: 'Check-in de Supuestos',
+    validityLabel: 'VALIDEZ TRAS EL CHECK-IN',
+    assumptionsLabel: 'Tus Supuestos',
+    intro: 'Marca cómo está hoy cada Supuesto. La Validez se recalcula sola: no se puede editar.',
+    state: {
+      intact: 'Intacto',
+      weakened: 'Debilitado',
+      broken: 'Roto',
+    },
+    a11yState: 'Estado del Supuesto {{n}}',
+    brokenWarning: 'Roto es definitivo: después no podrás volver a marcarlo Intacto ni Debilitado.',
+    brokenFinal: 'Este Supuesto está Roto: es definitivo y ya no se puede cambiar.',
+    noChanges: 'Marca al menos un Supuesto con un estado distinto para guardar.',
+    save: 'Guardar Check-in',
+    saved: 'Check-in guardado.',
+    staleNote: 'Un Supuesto Clave está Roto: la Decisión está Stale. Plantéate si sigue teniendo sentido.',
+    back: 'Volver a Activas',
+    unavailable: 'Esta Decisión no admite Check-in: no está en curso o ya tiene su Resultado Real.',
+    loadError: 'No se pudo cargar el Check-in. Vuelve a abrirlo desde Activas.',
+    errors: {
+      not_found: 'Esta Decisión ya no existe.',
+      not_in_progress: 'Esta Decisión ya no está en curso: no se ha guardado el Check-in.',
+      empty: 'No hay cambios que guardar.',
+      invalid_input: 'Los datos del Check-in no son válidos. Vuelve a abrirlo desde Activas.',
+      invalid_transition: 'Un Supuesto Roto no puede volver a Intacto ni a Debilitado.',
+      state_conflict: 'Los Supuestos han cambiado mientras tanto. Vuelve a abrir el Check-in.',
+    },
   },
   settings: {
     open: 'Ajustes',

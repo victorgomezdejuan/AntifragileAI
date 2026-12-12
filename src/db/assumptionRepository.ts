@@ -50,9 +50,22 @@ const toChangeRecord = (row: AssumptionChangeRow): AssumptionChangeRecord => ({
   changedAt: row.changed_at,
 });
 
+/** Cambio de estado de un Supuesto (`assumption-checkin`, D4): estado anterior esperado y nuevo. */
+export interface AssumptionStateChange {
+  assumptionId: number;
+  decisionId: number;
+  from: AssumptionState;
+  to: AssumptionState;
+  source: AssumptionChangeSource;
+  /** Instante del cambio (ms), del `Clock` del llamante; el mismo para todo un Check-in. */
+  changedAt: number;
+}
+
 /**
- * Supuestos de una Decisión. Texto y peso son sellados (trigger `assumption_sealed`); el cambio
- * de estado y su historial los añadirá `assumption-checkin`. Aquí solo se lee el historial.
+ * Supuestos de una Decisión. Texto y peso son sellados (trigger `assumption_sealed`). El estado
+ * solo cambia con `changeState` (`assumption-checkin`): `UPDATE` guardado por el estado anterior,
+ * la Decisión en curso y sin Resultado Real, más su fila de historial (`assumption_change`,
+ * append-only). El llamante lo envuelve en `withTransaction` (`saveCheckin`).
  */
 export function createAssumptionRepository(db: SqlDatabase, clock: Clock) {
   const getById = async (id: number): Promise<AssumptionRecord | null> => {
@@ -85,6 +98,35 @@ export function createAssumptionRepository(db: SqlDatabase, clock: Clock) {
         [assumptionId],
       );
       return rows.map(toChangeRecord);
+    },
+    /**
+     * Cambia el estado de un Supuesto si sigue en `from`, pertenece a `decisionId` y la Decisión está
+     * en curso (`active`/`pending_review`) sin Resultado Real registrado; solo entonces añade la fila
+     * de historial. Devuelve `false` (sin escribir nada) si alguna guarda no se cumple. No valida la
+     * transición: eso es de `isAllowedTransition` en `src/tracking`.
+     */
+    async changeState(change: AssumptionStateChange): Promise<boolean> {
+      const { changes } = await db.run(
+        `UPDATE assumption SET state = ?, updated_at = ?
+         WHERE id = ? AND decision_id = ? AND state = ?
+           AND EXISTS (SELECT 1 FROM decision d WHERE d.id = ? AND d.status IN ('active', 'pending_review'))
+           AND NOT EXISTS (SELECT 1 FROM blind_review r WHERE r.decision_id = ? AND r.recorded_at IS NOT NULL)`,
+        [
+          change.to,
+          change.changedAt,
+          change.assumptionId,
+          change.decisionId,
+          change.from,
+          change.decisionId,
+          change.decisionId,
+        ],
+      );
+      if (changes !== 1) return false;
+      await db.run(
+        'INSERT INTO assumption_change (assumption_id, from_state, to_state, source, changed_at) VALUES (?, ?, ?, ?, ?)',
+        [change.assumptionId, change.from, change.to, change.source, change.changedAt],
+      );
+      return true;
     },
     async delete(id: number): Promise<boolean> {
       const { changes } = await db.run('DELETE FROM assumption WHERE id = ?', [id]);

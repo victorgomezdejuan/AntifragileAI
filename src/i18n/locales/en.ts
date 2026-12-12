@@ -494,6 +494,7 @@ export const en: Catalog = {
     card: {
       chosenOption: 'CHOSEN OPTION',
       barbell: 'Barbell structure sealed: you will see its parts once you record the Actual Outcome.',
+      a11yCheckin: 'Open the Assumption Check-in for {{option}}',
     },
     empty: {
       title: 'No active Decisions yet',
@@ -501,6 +502,35 @@ export const en: Catalog = {
     },
     filterEmpty: 'No active Decisions in {{filter}}.',
     loadError: 'Your Decisions could not be loaded. Reopen the tab.',
+  },
+  checkin: {
+    title: 'Assumption Check-in',
+    validityLabel: 'VALIDITY AFTER CHECK-IN',
+    assumptionsLabel: 'Your Assumptions',
+    intro: 'Mark how each Assumption stands today. Validity is recalculated automatically: it cannot be edited.',
+    state: {
+      intact: 'Intact',
+      weakened: 'Weakened',
+      broken: 'Broken',
+    },
+    a11yState: 'State of Assumption {{n}}',
+    brokenWarning: 'Broken is final: you will not be able to mark it Intact or Weakened again.',
+    brokenFinal: 'This Assumption is Broken: it is final and can no longer change.',
+    noChanges: 'Mark at least one Assumption with a different state to save.',
+    save: 'Save Check-in',
+    saved: 'Check-in saved.',
+    staleNote: 'A Key Assumption is Broken: the Decision is Stale. Consider whether it still makes sense.',
+    back: 'Back to Active',
+    unavailable: 'This Decision does not accept a Check-in: it is no longer in progress or already has its Actual Outcome.',
+    loadError: 'The Check-in could not be loaded. Reopen it from Active.',
+    errors: {
+      not_found: 'This Decision no longer exists.',
+      not_in_progress: 'This Decision is no longer in progress: the Check-in was not saved.',
+      empty: 'There are no changes to save.',
+      invalid_input: 'The Check-in data is not valid. Reopen it from Active.',
+      invalid_transition: 'A Broken Assumption cannot go back to Intact or Weakened.',
+      state_conflict: 'The Assumptions changed in the meantime. Reopen the Check-in.',
+    },
   },
   settings: {
     open: 'Settings',

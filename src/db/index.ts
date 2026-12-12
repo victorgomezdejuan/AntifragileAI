@@ -14,7 +14,7 @@ export { createDilemmaRepository } from './dilemmaRepository';
 export { createOptionRepository } from './optionRepository';
 export { createOptionFactsRepository } from './optionFactsRepository';
 export { createDecisionRepository } from './decisionRepository';
-export { createAssumptionRepository } from './assumptionRepository';
+export { createAssumptionRepository, type AssumptionStateChange } from './assumptionRepository';
 export { createBlindReviewRepository } from './blindReviewRepository';
 export {
   createExplanationRepository,

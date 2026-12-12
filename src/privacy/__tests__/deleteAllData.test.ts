@@ -58,6 +58,7 @@ describe('deleteAllData', () => {
     expect(await nonEmptyTables(getDatabase())).toEqual(
       expect.arrayContaining([
         'assumption',
+        'assumption_change',
         'blind_review',
         'decision',
         'dilemma',
