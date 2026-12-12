@@ -11,6 +11,7 @@ import { systemClock } from '@/lib/clock';
 import { registerExpoNotificationScheduler } from '@/notifications/expoNotificationScheduler';
 import { restoreDisclaimerAcceptance, useDisclaimerAccepted } from '@/onboarding';
 import { headerOptions } from '@/navigation/headerOptions';
+import { promoteDueReviews } from '@/review';
 import { colors, fontMap, navigationTheme } from '@/theme';
 import { syncCheckinReminders, useCheckinReminderNavigation } from '@/tracking';
 
@@ -64,10 +65,11 @@ export default function RootLayout() {
     }
   }, [ready]);
 
-  // Recordatorios de Check-in (D6): sincroniza al arrancar con la base lista y el aviso aceptado.
+  // Al arrancar con la base lista y el aviso aceptado: `pending_review` de las Revisiones vencidas
+  // (`blind-review-record`, D4; nunca lanza) y después los recordatorios de Check-in (D6).
   useEffect(() => {
     if (remindersEnabled) {
-      void syncCheckinReminders(getDatabase(), systemClock);
+      void promoteDueReviews(getDatabase(), systemClock).then(() => syncCheckinReminders(getDatabase(), systemClock));
     }
   }, [remindersEnabled]);
   // Tocar un recordatorio abre su Check-in (D7).
@@ -104,6 +106,7 @@ export default function RootLayout() {
           <Stack.Screen name="compromiso/[id]" options={{ title: t('commit.title') }} />
           <Stack.Screen name="checkin/[id]" options={{ title: t('checkin.title') }} />
           <Stack.Screen name="reevaluacion/[id]" options={{ title: t('reevaluation.title') }} />
+          <Stack.Screen name="revisar/[id]" options={{ title: t('review.form.title') }} />
           <Stack.Screen name="borrar-datos" options={{ title: t('deleteData.title') }} />
           <Stack.Screen name="recursos-ayuda" options={{ title: t('crisis.title') }} />
         </Stack.Protected>

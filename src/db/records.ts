@@ -156,6 +156,16 @@ export interface NewBlindReview {
   scheduledFor: number;
 }
 
+/** Registro del Resultado Real (`blind-review-record`): una sola vez, inmutable después. */
+export interface BlindReviewRecording {
+  /** Epoch ms (Clock) del registro; también tardío. */
+  recordedAt: number;
+  actualOutcome: string;
+  fulfillment: Fulfillment;
+  /** Shocks imprevistos ya recortados; `[]` = ninguno (nunca `NULL` tras registrar). */
+  unforeseenShocks: string[];
+}
+
 /** Check-in completado (`checkin`, v4): append-only, también sin cambios (`changedCount = 0`). */
 export interface CheckinRecord {
   id: number;

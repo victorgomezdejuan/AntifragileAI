@@ -32,11 +32,16 @@ export const checkinReminderId = (decisionId: number): string => `${CHECKIN_REMI
 // Las lecturas no usan el reloj; los repositorios lo piden en su constructor.
 const READ_ONLY_CLOCK: Clock = { now: () => new Date(0) };
 
-/** D3: solo Decisiones `active` sin Resultado Real registrado reciben recordatorio y marca de pendiente. */
-export async function isReminderEligible(db: SqlDatabase, decision: DecisionRecord): Promise<boolean> {
+/**
+ * D3: solo Decisiones `active` sin Resultado Real registrado reciben recordatorio y marca de
+ * pendiente. D7 de `blind-review-record`: tampoco si su Revisión a Ciegas ya venció
+ * (`now >= scheduledFor`): ya es "Pendiente de revisión" aunque su `status` siga `active`.
+ */
+export async function isReminderEligible(db: SqlDatabase, decision: DecisionRecord, now: number): Promise<boolean> {
   if (decision.status !== 'active') return false;
   const review = await createBlindReviewRepository(db, READ_ONLY_CLOCK).getByDecision(decision.id);
-  return !review || review.recordedAt === null;
+  if (!review) return true;
+  return review.recordedAt === null && now < review.scheduledFor;
 }
 
 /** D2: ancla del calendario de la Decisión (último Check-in o compromiso). */
@@ -82,10 +87,11 @@ async function cancelCheckinReminders(
 }
 
 async function runSync(db: SqlDatabase, clock: Clock, scheduler: NotificationScheduler): Promise<NotificationPermission> {
+  const now = clock.now().getTime();
   const decisions = await createDecisionRepository(db, READ_ONLY_CLOCK).listByStatus(['active']);
   const eligible: DecisionRecord[] = [];
   for (const decision of decisions) {
-    if (await isReminderEligible(db, decision)) eligible.push(decision);
+    if (await isReminderEligible(db, decision, now)) eligible.push(decision);
   }
 
   if (eligible.length === 0) {
@@ -101,7 +107,6 @@ async function runSync(db: SqlDatabase, clock: Clock, scheduler: NotificationSch
     return permission;
   }
 
-  const now = clock.now().getTime();
   const keep = new Set<string>();
   for (const decision of eligible) {
     const anchor = await loadCheckinAnchor(db, decision);

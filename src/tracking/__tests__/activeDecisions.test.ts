@@ -166,6 +166,17 @@ describe('checkinDue (checkin-reminders, D2/D3/D9)', () => {
   });
 });
 
+describe('checkinDue con la Revisión vencida (blind-review-record, D7)', () => {
+  it('una active con la Revisión vencida no tiene Check-in pendiente aunque su status siga active', async () => {
+    const decision = await seed();
+    await repos.reviews.create({ decisionId: decision.id, scheduledFor: clock.now().getTime() + 30 * DAY_MS });
+    clock.advanceBy(30 * DAY_MS - 1);
+    expect((await listActiveDecisions(db, clock))[0].checkinDue).toBe(true);
+    clock.advanceBy(1);
+    expect((await listActiveDecisions(db, clock))[0]).toMatchObject({ id: decision.id, checkinDue: false });
+  });
+});
+
 describe('reevaluation (stale-reevaluation, D8)', () => {
   const insert = (decisionId: number, action: 'maintain' | 'reopen', dilemmaId: number | null, at: number) =>
     createReevaluationRepository(db, clock).insert({

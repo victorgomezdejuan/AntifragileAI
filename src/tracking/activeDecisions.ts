@@ -79,7 +79,7 @@ export async function listActiveDecisions(db: SqlDatabase, clock: Clock): Promis
       reversibilityClass: decision.reversibilityClass,
       validity,
       hasBarbell: decision.barbellSafe !== null,
-      checkinDue: (await isReminderEligible(db, decision)) && isCheckinDue(await loadCheckinAnchor(db, decision), now),
+      checkinDue: (await isReminderEligible(db, decision, now)) && isCheckinDue(await loadCheckinAnchor(db, decision), now),
       reevaluation,
     });
   }
