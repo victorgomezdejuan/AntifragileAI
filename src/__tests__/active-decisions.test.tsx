@@ -162,8 +162,15 @@ describe('pestaña Activas (active-decisions-list)', () => {
     expect(texts.some((text) => text.includes('%'))).toBe(false);
     expect(texts.some((text) => text.includes('73'))).toBe(false);
     expect(screen.queryByTestId(/^active-decision-barbell-/)).toBeNull();
-    // Las tarjetas no son pulsables en esta feature.
-    expect(within(screen.getByTestId(`active-decision-${a}`)).queryAllByRole('button')).toHaveLength(0);
+    // `assumption-checkin` (D8): la tarjeta entera es un único botón que solo navega al Check-in;
+    // dentro no hay otros controles (la Validez no se edita).
+    const card = screen.getByTestId(`active-decision-${a}`);
+    expect(card.props.accessibilityRole).toBe('button');
+    expect(card.props.accessibilityLabel).toBe('Abrir el Check-in de Supuestos de Opción A');
+    expect(within(card).queryAllByRole('radio')).toHaveLength(0);
+    expect(within(screen.getByTestId(`active-decision-validity-${a}`)).queryAllByRole('button')).toHaveLength(0);
+    await fireEvent.press(card);
+    await waitFor(() => expect(screen).toHavePathname(`/checkin/${a}`));
   });
 
   it('escenario 2: Clave intacto + Secundario roto es AGING, no STALE', async () => {

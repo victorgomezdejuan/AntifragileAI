@@ -1,5 +1,6 @@
+import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BarbellBar, Chip, type ChipTone } from '@/components/ui';
 import type { ReversibilityClass } from '@/db';
@@ -13,22 +14,29 @@ export const CLASS_COLORS: Record<ReversibilityClass, string> = {
   canica: semantic.convex,
   ventana: semantic.ruin,
 };
-const CLASS_TONES: Record<ReversibilityClass, ChipTone> = { canica: 'convex', ventana: 'ruin' };
+export const CLASS_TONES: Record<ReversibilityClass, ChipTone> = { canica: 'convex', ventana: 'ruin' };
 /** Chip de Validez (D10): Fresh esmeralda, Aging ámbar, Stale coral; con texto, no solo color. */
-const VALIDITY_TONES: Record<Validity, ChipTone> = { fresh: 'convex', aging: 'heuristic', stale: 'ruin' };
+export const VALIDITY_TONES: Record<Validity, ChipTone> = { fresh: 'convex', aging: 'heuristic', stale: 'ruin' };
 
 type Props = { item: ActiveDecisionSummary };
 
 /**
  * Tarjeta de Decisión (DESIGN.md) de la pestaña Activas. Solo muestra lo que trae el resumen
  * cerrado (D3): nunca Razonamiento Sellado; el Barbell solo como Barra de plantilla (D4).
- * No es pulsable en esta feature.
+ * Pulsarla solo navega al Check-in de Supuestos (`assumption-checkin`, D8): la Validez no se edita.
  */
 export function ActiveDecisionCard({ item }: Props) {
   const { t } = useTranslation();
+  const router = useRouter();
   const { id } = item;
   return (
-    <View testID={`active-decision-${id}`}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t('activas.card.a11yCheckin', { option: item.chosenOption.description })}
+      onPress={() => router.push({ pathname: '/checkin/[id]', params: { id: String(id) } })}
+      style={({ pressed }) => pressed && styles.pressed}
+      testID={`active-decision-${id}`}
+    >
       {/* La banda lateral de 3px es el borde izquierdo de la propia tarjeta (DESIGN.md). */}
       <View
         style={[styles.card, { borderLeftColor: CLASS_COLORS[item.reversibilityClass] }]}
@@ -66,7 +74,7 @@ export function ActiveDecisionCard({ item }: Props) {
           </View>
         ) : null}
       </View>
-    </View>
+    </Pressable>
   );
 }
 
@@ -105,5 +113,8 @@ const styles = StyleSheet.create({
   note: {
     ...typography.bodySm,
     color: colors.onSurfaceVariant,
+  },
+  pressed: {
+    opacity: 0.6,
   },
 });

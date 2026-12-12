@@ -98,6 +98,8 @@ Compromiso de una Canica (`commit-canica-decision`): solo desde un Dilema `Evalu
 ### Supuesto
 `Intacto` ⇄ `Debilitado` → `Roto`. Cambia solo vía Check-in (o edición manual desde la Decisión). Check-in periódico por notificación local (posición inicial: cada 14 días por Decisión `Activa`).
 
+Check-in de Supuestos (`assumption-checkin`): transiciones permitidas `Intacto → Debilitado`, `Debilitado → Intacto`, `Intacto → Roto` (un Check-in puede encontrarlo roto sin pasar por Debilitado) y `Debilitado → Roto`; **`Roto` es terminal**. Marcar el mismo estado no es un cambio. Solo admiten Check-in las Decisiones `Activa` o `Pendiente de revisión` sin Resultado Real registrado. Cada Supuesto cambiado escribe su nuevo estado y una entrada de historial (`checkin`, mismo instante para todo el Check-in) en una sola transacción; la Validez se recalcula al mostrarla y nunca se guarda. El Check-in no tiene notas ni texto libre (si se añaden, pasan por la detección de Señales de crisis y necesitan migración). No hay registro de un Check-in "sin cambios" (lo necesitará `checkin-reminders`).
+
 ### Validez (derivada, nunca editable)
 - `Stale`: algún Supuesto Clave `Roto` → Alerta de Reevaluación.
 - `Aging`: algún Supuesto `Debilitado`, o algún Secundario `Roto`.

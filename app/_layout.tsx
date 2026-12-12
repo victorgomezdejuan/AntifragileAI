@@ -87,6 +87,7 @@ export default function RootLayout() {
           <Stack.Screen name="hechos/[id]" options={{ title: t('facts.title') }} />
           <Stack.Screen name="evaluacion/[id]" options={{ title: t('evaluation.title') }} />
           <Stack.Screen name="compromiso/[id]" options={{ title: t('commit.title') }} />
+          <Stack.Screen name="checkin/[id]" options={{ title: t('checkin.title') }} />
           <Stack.Screen name="borrar-datos" options={{ title: t('deleteData.title') }} />
           <Stack.Screen name="recursos-ayuda" options={{ title: t('crisis.title') }} />
         </Stack.Protected>

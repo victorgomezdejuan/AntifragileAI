@@ -221,7 +221,8 @@ describe('repositorios (escenario 3)', () => {
   // (ambas protegidas por `status = 'draft'` / triggers de sellado); `evaluation-screen` convierte la
   // confirmación en `markEvaluated` (`draft`/`evaluated` -> `evaluated`); `dilemma-discard` añade descartar
   // (solo `draft`/`evaluated`) y borrar descartados (solo `discarded`), con el estado en el `WHERE`;
-  // `commit-canica-decision` añade `markCommitted` (solo `evaluated` con la misma confirmación).
+  // `commit-canica-decision` añade `markCommitted` (solo `evaluated` con la misma confirmación);
+  // `assumption-checkin` añade `changeState` (solo el estado del Supuesto, guardado, con historial).
   it('los repositorios no exponen funciones de edición salvo la del contenido y los Hechos de Borradores', () => {
     expect(Object.keys(repos.dilemmas).sort()).toEqual([
       'create',
@@ -246,6 +247,7 @@ describe('repositorios (escenario 3)', () => {
     ]);
     expect(Object.keys(repos.decisions).sort()).toEqual(['create', 'delete', 'getByDilemma', 'getById', 'listByStatus']);
     expect(Object.keys(repos.assumptions).sort()).toEqual([
+      'changeState',
       'create',
       'delete',
       'getById',
@@ -621,5 +623,86 @@ describe('Decisiones por estado (active-decisions-list, D9)', () => {
     expect(sql).not.toContain('active');
     expect(params).toEqual(['active', 'pending_review']);
     getAll.mockRestore();
+  });
+});
+
+describe('assumptionRepository.changeState (assumption-checkin, D4)', () => {
+  const changedAt = NOW + 14 * DAY_MS;
+  const history = async () =>
+    db.getAll<{ assumption_id: number; from_state: string; to_state: string; source: string; changed_at: number }>(
+      'SELECT assumption_id, from_state, to_state, source, changed_at FROM assumption_change ORDER BY id',
+    );
+
+  async function seedActive(status: 'active' | 'pending_review' | 'reviewed' | 'archived' | 'reverted' = 'active') {
+    const dilemma = await repos.dilemmas.create({ text: 'Dilema', language: 'es', status: 'committed' });
+    const option = await repos.options.create({ dilemmaId: dilemma.id, position: 0, description: 'X', isStatusQuo: false });
+    const decision = await repos.decisions.create({ ...canicaDecision(dilemma.id, option.id), status });
+    const assumption = await repos.assumptions.create({ decisionId: decision.id, position: 0, text: 'S', weight: 'key' });
+    return { decision, assumption };
+  }
+
+  it('cambia el estado y updated_at, y añade una fila de historial con source y changed_at', async () => {
+    const { decision, assumption } = await seedActive();
+    const ok = await repos.assumptions.changeState({
+      assumptionId: assumption.id,
+      decisionId: decision.id,
+      from: 'intact',
+      to: 'weakened',
+      source: 'checkin',
+      changedAt,
+    });
+    expect(ok).toBe(true);
+    const after = await repos.assumptions.getById(assumption.id);
+    expect(after).toEqual({ ...assumption, state: 'weakened', updatedAt: changedAt });
+    expect(await history()).toEqual([
+      { assumption_id: assumption.id, from_state: 'intact', to_state: 'weakened', source: 'checkin', changed_at: changedAt },
+    ]);
+  });
+
+  it('admite pending_review', async () => {
+    const { decision, assumption } = await seedActive('pending_review');
+    await expect(
+      repos.assumptions.changeState({ assumptionId: assumption.id, decisionId: decision.id, from: 'intact', to: 'broken', source: 'checkin', changedAt }),
+    ).resolves.toBe(true);
+  });
+
+  it('no escribe nada si el estado anterior no coincide (state_conflict)', async () => {
+    const { decision, assumption } = await seedActive();
+    await expect(
+      repos.assumptions.changeState({ assumptionId: assumption.id, decisionId: decision.id, from: 'weakened', to: 'broken', source: 'checkin', changedAt }),
+    ).resolves.toBe(false);
+    expect((await repos.assumptions.getById(assumption.id))?.state).toBe('intact');
+    expect(await history()).toEqual([]);
+  });
+
+  it('no escribe nada si el Supuesto no es de esa Decisión', async () => {
+    const { assumption } = await seedActive();
+    const other = await seedActive();
+    await expect(
+      repos.assumptions.changeState({ assumptionId: assumption.id, decisionId: other.decision.id, from: 'intact', to: 'broken', source: 'checkin', changedAt }),
+    ).resolves.toBe(false);
+    expect(await history()).toEqual([]);
+  });
+
+  it.each(['reviewed', 'archived', 'reverted'] as const)('no escribe nada si la Decisión está %s (not_in_progress)', async (status) => {
+    const { decision, assumption } = await seedActive(status);
+    await expect(
+      repos.assumptions.changeState({ assumptionId: assumption.id, decisionId: decision.id, from: 'intact', to: 'weakened', source: 'checkin', changedAt }),
+    ).resolves.toBe(false);
+    expect((await repos.assumptions.getById(assumption.id))?.state).toBe('intact');
+    expect(await history()).toEqual([]);
+  });
+
+  it('no escribe nada si la Decisión ya tiene Resultado Real registrado', async () => {
+    const { decision, assumption } = await seedActive('pending_review');
+    const review = await repos.reviews.create({ decisionId: decision.id, scheduledFor: NOW + 30 * DAY_MS });
+    await db.run("UPDATE blind_review SET recorded_at = ?, actual_outcome = 'x', fulfillment = 'met' WHERE id = ?", [
+      NOW + 31 * DAY_MS,
+      review.id,
+    ]);
+    await expect(
+      repos.assumptions.changeState({ assumptionId: assumption.id, decisionId: decision.id, from: 'intact', to: 'weakened', source: 'checkin', changedAt }),
+    ).resolves.toBe(false);
+    expect(await history()).toEqual([]);
   });
 });
