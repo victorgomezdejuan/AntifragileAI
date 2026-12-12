@@ -282,12 +282,55 @@ GROUP BY a.decision_id, c.changed_at
 ORDER BY c.changed_at, a.decision_id;
 `;
 
+/**
+ * Esquema v5 (`stale-reevaluation`, D1): registro append-only de las respuestas a la Alerta de
+ * Reevaluación de una Decisión Stale (mantener con justificación, revertir, reabrir con el Dilema
+ * vinculado). El trigger `reevaluation_append_only` aborta todo `UPDATE` salvo el que solo anula
+ * `dilemma_id` (el `ON DELETE SET NULL` al borrar un Dilema vinculado descartado). Como mucho un
+ * Dilema vinculado ("reemplaza a") no descartado por Decisión (`dilemma_one_active_replacement`).
+ */
+const V5 = `
+CREATE TABLE reevaluation (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  decision_id INTEGER NOT NULL REFERENCES decision (id) ON DELETE CASCADE,
+  action TEXT NOT NULL CHECK (action IN ('maintain', 'revert', 'reopen')),
+  justification TEXT,
+  dilemma_id INTEGER REFERENCES dilemma (id) ON DELETE SET NULL,
+  created_at INTEGER NOT NULL,
+  CHECK (
+    (action = 'maintain' AND justification IS NOT NULL AND trim(justification) <> '')
+    OR (action <> 'maintain' AND justification IS NULL)
+  ),
+  CHECK (action = 'reopen' OR dilemma_id IS NULL)
+);
+
+CREATE INDEX reevaluation_decision_created_at ON reevaluation (decision_id, created_at);
+
+CREATE TRIGGER reevaluation_append_only
+BEFORE UPDATE ON reevaluation
+WHEN NOT (
+  OLD.dilemma_id IS NOT NULL AND NEW.dilemma_id IS NULL
+  AND NEW.id IS OLD.id
+  AND NEW.decision_id IS OLD.decision_id
+  AND NEW.action IS OLD.action
+  AND NEW.justification IS OLD.justification
+  AND NEW.created_at IS OLD.created_at
+)
+BEGIN
+  SELECT RAISE(ABORT, 'reevaluation_append_only');
+END;
+
+CREATE UNIQUE INDEX dilemma_one_active_replacement ON dilemma (replaces_decision_id)
+WHERE replaces_decision_id IS NOT NULL AND status <> 'discarded';
+`;
+
 /** Migraciones publicadas: nunca se editan; un cambio de esquema es una versión nueva. */
 export const MIGRATIONS: readonly Migration[] = [
   { version: 1, sql: V1 },
   { version: 2, sql: V2 },
   { version: 3, sql: V3 },
   { version: 4, sql: V4 },
+  { version: 5, sql: V5 },
 ];
 
 function assertContiguous(migrations: readonly Migration[]): void {

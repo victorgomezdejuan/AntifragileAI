@@ -1,7 +1,7 @@
 import type { AssumptionState, AssumptionWeight, DecisionStatus, ReversibilityClass, SqlDatabase } from '@/db';
 import { canicaDecision, migratedDatabase, repositories } from '@/db/testing/fixtures';
 import { DAY_MS, type FixedClock } from '@/lib/clock';
-import { createCheckinRepository } from '@/db';
+import { createCheckinRepository, createReevaluationRepository } from '@/db';
 
 import { ACTIVE_DECISION_STATUSES, countByValidity, listActiveDecisions } from '../activeDecisions';
 
@@ -83,7 +83,7 @@ describe('listActiveDecisions (active-decisions-list)', () => {
     await seed({ klass: 'ventana', barbell: true, assumptions: [['key', 'broken'], ['secondary', 'intact']] });
     const [item] = await listActiveDecisions(db, clock);
     expect(Object.keys(item).sort()).toEqual(
-      ['checkinDue', 'chosenOption', 'dilemmaText', 'hasBarbell', 'id', 'reversibilityClass', 'validity'].sort(),
+      ['checkinDue', 'chosenOption', 'dilemmaText', 'hasBarbell', 'id', 'reevaluation', 'reversibilityClass', 'validity'].sort(),
     );
     expect(Object.keys(item.chosenOption).sort()).toEqual(['description', 'isStatusQuo']);
     expect(item).toMatchObject({
@@ -92,6 +92,7 @@ describe('listActiveDecisions (active-decisions-list)', () => {
       reversibilityClass: 'ventana',
       validity: 'stale',
       hasBarbell: true,
+      reevaluation: 'pending',
     });
     const json = JSON.stringify(item);
     Object.values(SENTINELS).forEach((sentinel) => expect(json).not.toContain(sentinel));
@@ -162,6 +163,54 @@ describe('checkinDue (checkin-reminders, D2/D3/D9)', () => {
     ]);
     clock.advanceBy(20 * DAY_MS);
     expect((await listActiveDecisions(db, clock))[0].checkinDue).toBe(false);
+  });
+});
+
+describe('reevaluation (stale-reevaluation, D8)', () => {
+  const insert = (decisionId: number, action: 'maintain' | 'reopen', dilemmaId: number | null, at: number) =>
+    createReevaluationRepository(db, clock).insert({
+      decisionId,
+      action,
+      justification: action === 'maintain' ? 'CENTINELA-JUSTIFICACION' : null,
+      dilemmaId,
+      createdAt: at,
+    });
+
+  it('none si no es Stale; pending si es Stale sin respuestas', async () => {
+    const fresh = await seed();
+    const aging = await seed({ assumptions: [['key', 'weakened'], ['secondary', 'broken']] });
+    const stale = await seed({ assumptions: [['key', 'broken']] });
+    const pendingReview = await seed({ status: 'pending_review', assumptions: [['key', 'broken']] });
+    const byId = new Map((await listActiveDecisions(db, clock)).map((item) => [item.id, item.reevaluation]));
+    expect(byId.get(fresh.id)).toBe('none');
+    expect(byId.get(aging.id)).toBe('none');
+    expect(byId.get(stale.id)).toBe('pending');
+    expect(byId.get(pendingReview.id)).toBe('pending');
+  });
+
+  it('la última respuesta registrada: maintained o reopened (sin la justificación en el DTO)', async () => {
+    const decision = await seed({ assumptions: [['key', 'broken']] });
+    await insert(decision.id, 'maintain', null, 10);
+    let [item] = await listActiveDecisions(db, clock);
+    expect(item.reevaluation).toBe('maintained');
+    expect(JSON.stringify(item)).not.toContain('CENTINELA-JUSTIFICACION');
+    const linked = await repos.dilemmas.create({ text: 'n', language: 'es', replacesDecisionId: decision.id });
+    await insert(decision.id, 'reopen', linked.id, 20);
+    [item] = await listActiveDecisions(db, clock);
+    expect(item.reevaluation).toBe('reopened');
+    await insert(decision.id, 'maintain', null, 30);
+    [item] = await listActiveDecisions(db, clock);
+    expect(item.reevaluation).toBe('maintained');
+  });
+
+  it('none si la Decisión Stale ya tiene Resultado Real registrado', async () => {
+    const decision = await seed({ assumptions: [['key', 'broken']] });
+    const review = await repos.reviews.create({ decisionId: decision.id, scheduledFor: clock.now().getTime() + 30 * DAY_MS });
+    await db.run("UPDATE blind_review SET recorded_at = ?, actual_outcome = 'x', fulfillment = 'met' WHERE id = ?", [
+      clock.now().getTime(),
+      review.id,
+    ]);
+    expect((await listActiveDecisions(db, clock))[0].reevaluation).toBe('none');
   });
 });
 

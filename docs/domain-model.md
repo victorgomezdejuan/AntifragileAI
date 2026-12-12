@@ -22,7 +22,7 @@ Vocabulario según `CONTEXT.md`. Todo el dominio vive en el dispositivo de un ú
 - Dilema comprometido 1 — 1 Decisión.
 - Decisión 1 — 2..4 Supuestos (≥ 1 Clave).
 - Decisión 1 — 1 Revisión a Ciegas (MVP).
-- Decisión 0..1 → Dilema de Reevaluación (vínculo "reemplaza a").
+- Decisión 0..1 → Dilema de Reevaluación **no descartado** (vínculo "reemplaza a", `dilemma.replaces_decision_id`); los vinculados descartados no cuentan y una Decisión puede reabrirse otra vez tras descartar el anterior (`stale-reevaluation`, D3).
 - Índice de Sobreconfianza = agregado de todas las Revisiones a Ciegas reveladas.
 
 ## Motor Heurístico (reglas iniciales)
@@ -113,6 +113,11 @@ Lista las Decisiones "en curso": `Activa` y `Pendiente de revisión` (esta no de
 
 ### Reevaluación (desde Stale)
 El usuario elige: **mantener** (registra justificación; la Decisión sigue Stale con aviso atenuado), **revertir** (→ `Revertida`) o **reabrir** (crea un Dilema nuevo vinculado; la Decisión original sigue su ciclo hasta revisión).
+
+Implementación (`stale-reevaluation`): admite Reevaluación una Decisión `Activa` o `Pendiente de revisión`, sin Resultado Real registrado y con algún Supuesto Clave `Roto` (Validez derivada Stale; nunca se guarda). La Alerta aparece en su Tarjeta de Activas (coral mientras no haya respuesta; atenuada tras mantener o reabrir) y en el Check-in cuyo estado guardado es Stale. Las tres respuestas solo se ofrecen desde Stale y quedan en un registro append-only (`reevaluation`, v5) con el instante del Reloj:
+- **Mantener**: justificación obligatoria de 1–500 caracteres tras recortar, que pasa por la detección de Señales de crisis antes de guardarse (con señal no se guarda y se muestran los Recursos de ayuda); se puede mantener varias veces mientras siga Stale; la justificación no se vuelve a mostrar.
+- **Revertir**: con confirmación; la Decisión pasa a `Revertida` (terminal en esta feature: no hay "deshacer"), sale de Activas, deja de admitir Check-in y se cancela su recordatorio. Su Revisión a Ciegas sigue programada (las Revertidas se revisan y cuentan en la Calibración: obligación de `blind-review-record`/`review-reminder`). El Dilema original sigue `Comprometido`.
+- **Reabrir**: crea un Dilema `Borrador` vinculado ("reemplaza a") con el texto, arquetipo, idioma y Opciones del original (statu quo incluido, en el mismo orden), **sin** Hechos (el contexto cambió: se redeclaran). Solo si no hay ya un vinculado no descartado (si lo hay, se ofrece abrirlo). La Decisión original sigue `Activa` y Stale hasta su Revisión.
 
 ### Revisión a Ciegas
 `Programada` (desde el compromiso, con `scheduled_for` fijo) → `Disponible` (día 30) → `Registrada` (Resultado Real guardado, irreversible) → `Revelada` (se muestra el Razonamiento Sellado lado a lado y se recalcula I_s).

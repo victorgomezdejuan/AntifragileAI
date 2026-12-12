@@ -171,3 +171,20 @@ export interface NewCheckin {
   completedAt: number;
   changedCount: number;
 }
+
+/** Respuesta a la Alerta de Reevaluación (`reevaluation`, v5). */
+export type ReevaluationAction = 'maintain' | 'revert' | 'reopen';
+
+/** Fila del registro de Reevaluaciones (append-only). */
+export interface ReevaluationRecord {
+  id: number;
+  decisionId: number;
+  action: ReevaluationAction;
+  /** Solo en `maintain` (contenido del usuario, no se muestra en la UI). */
+  justification: string | null;
+  /** Dilema vinculado de un `reopen`; `null` si se borró (descartado) o en otra acción. */
+  dilemmaId: number | null;
+  createdAt: number;
+}
+
+export type NewReevaluation = Omit<ReevaluationRecord, 'id'>;

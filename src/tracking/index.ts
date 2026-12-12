@@ -4,6 +4,7 @@ export {
   countByValidity,
   listActiveDecisions,
   type ActiveDecisionSummary,
+  type ReevaluationBadge,
 } from './activeDecisions';
 export {
   ASSUMPTION_STATES,
@@ -16,7 +17,20 @@ export {
   type CheckinLoadResult,
   type CheckinView,
 } from './checkin';
-export { CheckinError, type CheckinErrorCode } from './errors';
+export { CheckinError, ReevaluationError, type CheckinErrorCode, type ReevaluationErrorCode } from './errors';
+export {
+  admitsReevaluation,
+  isValidJustification,
+  justificationHasCrisisSignal,
+  loadReevaluation,
+  maintainDecision,
+  REEVALUATION_LIMITS,
+  reopenDecision,
+  revertDecision,
+  type ReevaluationLastAction,
+  type ReevaluationLoadResult,
+  type ReevaluationView,
+} from './reevaluation';
 export {
   CHECKIN_INTERVAL_DAYS,
   CHECKIN_INTERVAL_MS,

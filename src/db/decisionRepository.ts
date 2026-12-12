@@ -45,8 +45,8 @@ const toRecord = (row: DecisionRow): DecisionRecord => ({
 
 /**
  * Decisiones comprometidas. Sin funciones de edición: el Razonamiento Sellado es inmutable
- * (lo garantiza además el trigger `decision_sealed`). El cambio de `status` lo añadirán las
- * features del ciclo de vida.
+ * (lo garantiza además el trigger `decision_sealed`). El único cambio de `status` hoy es
+ * `markReverted` (`stale-reevaluation`), que solo toca `status`/`updated_at` (fuera del sellado).
  */
 export function createDecisionRepository(db: SqlDatabase, clock: Clock) {
   const getById = async (id: number): Promise<DecisionRecord | null> => {
@@ -102,6 +102,20 @@ export function createDecisionRepository(db: SqlDatabase, clock: Clock) {
         [...statuses],
       );
       return rows.map(toRecord);
+    },
+    /**
+     * Revierte una Decisión (`status = 'reverted'`, `updated_at` del Clock). Solo si está en curso
+     * (`active`/`pending_review`) y sin Resultado Real registrado (cláusula `WHERE`): devuelve `false`
+     * si no cambió ninguna fila. Solo lo llama `revertDecision` dentro de su transacción (D6).
+     */
+    async markReverted(id: number): Promise<boolean> {
+      const { changes } = await db.run(
+        `UPDATE decision SET status = 'reverted', updated_at = ?
+         WHERE id = ? AND status IN ('active', 'pending_review')
+           AND NOT EXISTS (SELECT 1 FROM blind_review r WHERE r.decision_id = decision.id AND r.recorded_at IS NOT NULL)`,
+        [clock.now().getTime(), id],
+      );
+      return changes > 0;
     },
     /** Borra la Decisión y, en cascada, sus Supuestos (con historial) y su Revisión a Ciegas. */
     async delete(id: number): Promise<boolean> {

@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { BarbellBar, Chip, type ChipTone } from '@/components/ui';
+import { BarbellBar, Chip, GhostButton, PrimaryButton, type ChipTone } from '@/components/ui';
 import type { ReversibilityClass } from '@/db';
 import { colors, components, semantic, spacing, typography } from '@/theme';
 
@@ -23,24 +23,29 @@ type Props = { item: ActiveDecisionSummary };
 /**
  * Tarjeta de Decisión (DESIGN.md) de la pestaña Activas. Solo muestra lo que trae el resumen
  * cerrado (D3): nunca Razonamiento Sellado; el Barbell solo como Barra de plantilla (D4).
- * Pulsarla solo navega al Check-in de Supuestos (`assumption-checkin`, D8): la Validez no se edita.
+ * Pulsar su contenido solo navega al Check-in de Supuestos (`assumption-checkin`, D8): la Validez no
+ * se edita. Con la Alerta de Reevaluación (`stale-reevaluation`, D9) muestra el bloque de la alerta
+ * (coral si está pendiente, neutro atenuado si ya se respondió) y un botón **hermano** del contenido
+ * pulsable (no anidado, por accesibilidad) que abre `/reevaluacion/[id]`.
  */
 export function ActiveDecisionCard({ item }: Props) {
   const { t } = useTranslation();
   const router = useRouter();
   const { id } = item;
+  const pendingAlert = item.reevaluation === 'pending';
+  const openReevaluation = () => router.push({ pathname: '/reevaluacion/[id]', params: { id: String(id) } });
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={t('activas.card.a11yCheckin', { option: item.chosenOption.description })}
-      onPress={() => router.push({ pathname: '/checkin/[id]', params: { id: String(id) } })}
-      style={({ pressed }) => pressed && styles.pressed}
-      testID={`active-decision-${id}`}
+    // La banda lateral de 3px es el borde izquierdo de la propia tarjeta (DESIGN.md).
+    <View
+      style={[styles.card, { borderLeftColor: CLASS_COLORS[item.reversibilityClass] }]}
+      testID={`active-decision-band-${id}`}
     >
-      {/* La banda lateral de 3px es el borde izquierdo de la propia tarjeta (DESIGN.md). */}
-      <View
-        style={[styles.card, { borderLeftColor: CLASS_COLORS[item.reversibilityClass] }]}
-        testID={`active-decision-band-${id}`}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={t('activas.card.a11yCheckin', { option: item.chosenOption.description })}
+        onPress={() => router.push({ pathname: '/checkin/[id]', params: { id: String(id) } })}
+        style={({ pressed }) => [styles.content, pressed && styles.pressed]}
+        testID={`active-decision-${id}`}
       >
         <View style={styles.chips}>
           <Chip
@@ -77,8 +82,38 @@ export function ActiveDecisionCard({ item }: Props) {
             <Text style={styles.note}>{t('activas.card.barbell')}</Text>
           </View>
         ) : null}
-      </View>
-    </Pressable>
+      </Pressable>
+      {item.reevaluation !== 'none' ? (
+        <View style={styles.reevaluation}>
+          <View testID={`active-decision-reevaluation-${id}`}>
+            {pendingAlert ? (
+              <>
+                {/* Coral permitido: Alerta de una Decisión Stale (CONSTRAINTS.md). */}
+                <Text style={styles.alertTitle}>{t('activas.card.reevaluation.pendingTitle')}</Text>
+                <Text style={styles.alertBody}>{t('activas.card.reevaluation.pending')}</Text>
+              </>
+            ) : (
+              <Text style={styles.note}>{t(`activas.card.reevaluation.${item.reevaluation}`)}</Text>
+            )}
+          </View>
+          {pendingAlert ? (
+            <PrimaryButton
+              label={t('activas.card.reevaluation.action')}
+              accessibilityLabel={t('activas.card.reevaluation.a11yAction', { option: item.chosenOption.description })}
+              onPress={openReevaluation}
+              testID={`active-decision-reevaluate-${id}`}
+            />
+          ) : (
+            <GhostButton
+              label={t('activas.card.reevaluation.action')}
+              accessibilityLabel={t('activas.card.reevaluation.a11yAction', { option: item.chosenOption.description })}
+              onPress={openReevaluation}
+              testID={`active-decision-reevaluate-${id}`}
+            />
+          )}
+        </View>
+      ) : null}
+    </View>
   );
 }
 
@@ -93,6 +128,9 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderLeftWidth: BAND_WIDTH,
     borderRadius: components.card.borderRadius,
+  },
+  content: {
+    gap: spacing.sm,
   },
   chips: {
     flexDirection: 'row',
@@ -117,6 +155,20 @@ const styles = StyleSheet.create({
   note: {
     ...typography.bodySm,
     color: colors.onSurfaceVariant,
+  },
+  reevaluation: {
+    gap: spacing.sm,
+    paddingTop: spacing.sm,
+    borderTopColor: colors.hairline,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  alertTitle: {
+    ...typography.labelMd,
+    color: semantic.ruin,
+  },
+  alertBody: {
+    ...typography.bodySm,
+    color: semantic.ruin,
   },
   pressed: {
     opacity: 0.6,

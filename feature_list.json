@@ -492,11 +492,14 @@
     "depends_on": [
       "assumption-checkin"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Tests de las tres transiciones y del vínculo 'reemplaza a'"
     ],
-    "evidence": [],
+    "evidence": [
+      "2026-12-12 validator (independiente): accept — ./init.sh exit 0 (89 suites / 1732 tests); negativas N1, N3b, N5, N7 y una propia (excepción del trigger ensanchada) re-ejecutadas (4/2/1/3/1 fallos) y revertidas idénticas; migración v5 (CHECKs, trigger append-only con excepción estrecha para ON DELETE SET NULL, índice único parcial), guardas en el WHERE dentro de una transacción por acción, gate de crisis en servicio y pantalla, DTOs cerrados con claves exactas (la justificación no se vuelve a mostrar), revertir resincroniza recordatorios, deleteAllData cubre reevaluation, i18n ES/EN, tokens y accesibilidad de la tarjeta revisados; 2 capturas revisadas, emulador no re-ejecutado, iOS sin verificar; D1, D3, D4, D5 y D8 para revisión humana en la PR."
+    ],
+    "evidence_file": "docs/evidence/stale-reevaluation/evidence.md",
     "notes": "La Decisión original sigue su ciclo hasta la Revisión."
   },
   {
