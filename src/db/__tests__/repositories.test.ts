@@ -256,7 +256,10 @@ describe('repositorios (escenario 3)', () => {
       'getByDilemma',
       'getById',
       'listByStatus',
+      // `blind-review-record` (D4/D6): solo `status`/`updated_at`, guardados en el `WHERE`.
+      'markPendingReviewDue',
       'markReverted',
+      'markReviewed',
     ]);
     expect(Object.keys(repos.assumptions).sort()).toEqual([
       'changeState',
@@ -266,7 +269,8 @@ describe('repositorios (escenario 3)', () => {
       'listByDecision',
       'listChangesByAssumption',
     ]);
-    expect(Object.keys(repos.reviews).sort()).toEqual(['create', 'delete', 'getByDecision', 'getById']);
+    // `blind-review-record` (D6): `record` registra una sola vez (guardado; el trigger impide editarlo).
+    expect(Object.keys(repos.reviews).sort()).toEqual(['create', 'delete', 'getByDecision', 'getById', 'record']);
     // `checkin-reminders`: registro append-only, sin edición ni borrado.
     expect(Object.keys(createCheckinRepository(db, clock)).sort()).toEqual(['insert', 'lastCompletedAt', 'listByDecision']);
     // `stale-reevaluation`: registro append-only, sin edición ni borrado.
@@ -866,5 +870,121 @@ describe('Reevaluación (stale-reevaluation, D1/D2/D6)', () => {
     expect(await repos.dilemmas.getActiveReplacement(decision.id)).toBeNull();
     const second = await repos.dilemmas.create({ text: 'b', language: 'es', replacesDecisionId: decision.id });
     expect((await repos.dilemmas.getActiveReplacement(decision.id))?.id).toBe(second.id);
+  });
+});
+
+describe('Revisión a Ciegas: registro y estados (blind-review-record, D4/D6)', () => {
+  type Status = 'active' | 'pending_review' | 'reviewed' | 'archived' | 'reverted';
+  const DUE = NOW + 30 * DAY_MS;
+  async function seedReview(status: Status = 'active') {
+    const dilemma = await repos.dilemmas.create({ text: 'Dilema', language: 'es', status: 'committed' });
+    const option = await repos.options.create({ dilemmaId: dilemma.id, position: 0, description: 'X', isStatusQuo: false });
+    const decision = await repos.decisions.create({ ...canicaDecision(dilemma.id, option.id), status });
+    const review = await repos.reviews.create({ decisionId: decision.id, scheduledFor: DUE });
+    return { decision, review };
+  }
+  async function createFutureReview() {
+    const dilemma = await repos.dilemmas.create({ text: 'Dilema', language: 'es', status: 'committed' });
+    const option = await repos.options.create({ dilemmaId: dilemma.id, position: 0, description: 'X', isStatusQuo: false });
+    const decision = await repos.decisions.create(canicaDecision(dilemma.id, option.id));
+    const review = await repos.reviews.create({ decisionId: decision.id, scheduledFor: DUE + DAY_MS });
+    return { decision, review };
+  }
+  const recording = (recordedAt: number) => ({
+    recordedAt,
+    actualOutcome: 'Lo que pasó',
+    fulfillment: 'partial' as const,
+    unforeseenShocks: ['shock'],
+  });
+
+  it('record escribe desde el día 30 exacto (no el día 29 ni scheduled_for − 1 ms) y guarda los shocks como JSON', async () => {
+    const { decision, review } = await seedReview();
+    await expect(repos.reviews.record(decision.id, recording(NOW + 29 * DAY_MS), NOW + 29 * DAY_MS)).resolves.toBe(false);
+    await expect(repos.reviews.record(decision.id, recording(DUE - 1), DUE - 1)).resolves.toBe(false);
+    expect(await repos.reviews.getById(review.id)).toEqual(review);
+    await expect(repos.reviews.record(decision.id, recording(DUE), DUE)).resolves.toBe(true);
+    expect(await repos.reviews.getById(review.id)).toEqual({
+      ...review,
+      recordedAt: DUE,
+      actualOutcome: 'Lo que pasó',
+      fulfillment: 'partial',
+      unforeseenShocks: ['shock'],
+    });
+    const raw = await db.getFirst<{ s: string }>('SELECT unforeseen_shocks_json AS s FROM blind_review WHERE id = ?', [review.id]);
+    expect(raw?.s).toBe('["shock"]');
+  });
+
+  it('record admite pending_review y reverted (también tardía) y guarda [] sin shocks', async () => {
+    const pending = await seedReview('pending_review');
+    const reverted = await seedReview('reverted');
+    const late = DUE + 400 * DAY_MS;
+    await expect(repos.reviews.record(pending.decision.id, recording(late), late)).resolves.toBe(true);
+    await expect(
+      repos.reviews.record(reverted.decision.id, { ...recording(late), unforeseenShocks: [] }, late),
+    ).resolves.toBe(true);
+    expect((await repos.reviews.getById(reverted.review.id))?.unforeseenShocks).toEqual([]);
+  });
+
+  it.each(['reviewed', 'archived'] as const)('record no escribe con la Decisión %s', async (status) => {
+    const { decision, review } = await seedReview(status);
+    await expect(repos.reviews.record(decision.id, recording(DUE), DUE)).resolves.toBe(false);
+    expect(await repos.reviews.getById(review.id)).toEqual(review);
+  });
+
+  it('record no reescribe una Revisión ya registrada y el trigger aborta un UPDATE directo', async () => {
+    const { decision, review } = await seedReview();
+    await repos.reviews.record(decision.id, recording(DUE), DUE);
+    const recorded = await repos.reviews.getById(review.id);
+    await expect(repos.reviews.record(decision.id, { ...recording(DUE + 1), actualOutcome: 'otro' }, DUE + 1)).resolves.toBe(false);
+    expect(await repos.reviews.getById(review.id)).toEqual(recorded);
+    await expect(db.run("UPDATE blind_review SET actual_outcome = 'otro' WHERE id = ?", [review.id])).rejects.toThrow(
+      'actual_outcome_immutable',
+    );
+    await expect(repos.reviews.record(999, recording(DUE), DUE)).resolves.toBe(false);
+  });
+
+  it('markPendingReviewDue solo pasa active con Revisión vencida y sin registrar; nunca reverted/reviewed ni futuras', async () => {
+    const due = await seedReview();
+    const future = await createFutureReview();
+    const reverted = await seedReview('reverted');
+    const reviewed = await seedReview('reviewed');
+    const recordedActive = await seedReview();
+    await db.run("UPDATE blind_review SET recorded_at = ?, actual_outcome = 'x', fulfillment = 'met' WHERE id = ?", [
+      DUE,
+      recordedActive.review.id,
+    ]);
+    // Día 29: nada vence.
+    await expect(repos.decisions.markPendingReviewDue(DUE - 1)).resolves.toBe(0);
+    expect((await repos.decisions.getById(due.decision.id))?.status).toBe('active');
+    // Día 30 exacto: solo la active sin registrar y vencida.
+    await expect(repos.decisions.markPendingReviewDue(DUE)).resolves.toBe(1);
+    expect((await repos.decisions.getById(future.decision.id))?.status).toBe('active');
+    expect(await repos.decisions.getById(due.decision.id)).toEqual({ ...due.decision, status: 'pending_review', updatedAt: DUE });
+    expect((await repos.decisions.getById(reverted.decision.id))?.status).toBe('reverted');
+    expect((await repos.decisions.getById(reviewed.decision.id))?.status).toBe('reviewed');
+    expect((await repos.decisions.getById(recordedActive.decision.id))?.status).toBe('active');
+    // Un día después vence la otra; la ya promovida no se vuelve a tocar.
+    await expect(repos.decisions.markPendingReviewDue(DUE + DAY_MS)).resolves.toBe(1);
+    await expect(repos.decisions.markPendingReviewDue(DUE + DAY_MS)).resolves.toBe(0);
+  });
+
+  it('markReviewed exige estado en curso y Revisión registrada', async () => {
+    const active = await seedReview();
+    const pending = await seedReview('pending_review');
+    const reverted = await seedReview('reverted');
+    await expect(repos.decisions.markReviewed(active.decision.id)).resolves.toBe(false);
+    for (const seeded of [active, pending, reverted]) await repos.reviews.record(seeded.decision.id, recording(DUE), DUE);
+    clock.advanceBy(DAY_MS);
+    await expect(repos.decisions.markReviewed(active.decision.id)).resolves.toBe(true);
+    await expect(repos.decisions.markReviewed(pending.decision.id)).resolves.toBe(true);
+    await expect(repos.decisions.markReviewed(reverted.decision.id)).resolves.toBe(false);
+    expect(await repos.decisions.getById(active.decision.id)).toEqual({
+      ...active.decision,
+      status: 'reviewed',
+      updatedAt: clock.now().getTime(),
+    });
+    expect((await repos.decisions.getById(reverted.decision.id))?.status).toBe('reverted');
+    await expect(repos.decisions.markReviewed(active.decision.id)).resolves.toBe(false);
+    await expect(repos.decisions.markReviewed(999)).resolves.toBe(false);
   });
 });

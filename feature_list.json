@@ -510,12 +510,15 @@
     "depends_on": [
       "commit-canica-decision"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Test con reloj simulado: no disponible el día 29, disponible el día 30",
       "Test: el Razonamiento Sellado no se renderiza antes del registro"
     ],
-    "evidence": [],
+    "evidence": [
+      "2026-12-12 validator (independiente): accept — ./init.sh exit 0 (92 suites / 1781 tests); negativas N1–N7 (+N3b) re-ejecutadas (4/3/3·5/6/2/3/2 fallos) y revertidas con sha1 idéntico; escrituras guardadas en el WHERE (record, markPendingReviewDue, markReviewed) en una transacción, triggers blind_review intactos, DTOs cerrados con claves exactas (solo successCriterion, sin Barbell), gate de crisis en servicio y pantalla, sin %, i18n ES/EN, tokens; D7 sobre checkin-reminders cubierto por tests; archivo de sesiones 024–030 literal; 2 capturas revisadas, emulador no re-ejecutado, iOS sin verificar; D1, D2, D4, D7 y D8 para revisión humana en la PR. Notas menores: centinela CENTINELA-JUSTIFICACION sin fila sembrada; error no BlindReviewError muestra state_conflict."
+    ],
+    "evidence_file": "docs/evidence/blind-review-record/evidence.md",
     "notes": "Referencia visual: 4_blind_retrospective_audit.png. También aplica a Decisiones Revertidas. Revisión tardía siempre disponible."
   },
   {

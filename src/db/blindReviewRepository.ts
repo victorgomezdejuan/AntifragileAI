@@ -1,6 +1,6 @@
 import type { Clock } from '@/lib/clock';
 
-import type { BlindReviewRecord, Fulfillment, NewBlindReview } from './records';
+import type { BlindReviewRecord, BlindReviewRecording, Fulfillment, NewBlindReview } from './records';
 import type { SqlDatabase } from './types';
 
 interface BlindReviewRow {
@@ -26,10 +26,10 @@ const toRecord = (row: BlindReviewRow): BlindReviewRecord => ({
 });
 
 /**
- * Revisión a Ciegas de una Decisión. Solo se crea programada (`scheduledFor`, calculado por el
- * llamante con `Clock`); registrar el Resultado Real y revelar los añadirán `blind-review-record`
- * y `blind-review-reveal`. No hay funciones de edición. `_clock` mantiene la firma común de los
- * repositorios (hoy no se escribe ninguna fecha "ahora" en esta tabla al crear).
+ * Revisión a Ciegas de una Decisión. Se crea programada (`scheduledFor`, calculado por el llamante
+ * con `Clock`); el Resultado Real se registra una sola vez con `record` (`blind-review-record`, solo
+ * desde `recordBlindReview`) y revelar lo añadirá `blind-review-reveal`. No hay funciones de
+ * edición: el trigger `blind_review_outcome_immutable` aborta todo cambio del registro.
  */
 export function createBlindReviewRepository(db: SqlDatabase, _clock: Clock) {
   const getById = async (id: number): Promise<BlindReviewRecord | null> => {
@@ -51,6 +51,32 @@ export function createBlindReviewRepository(db: SqlDatabase, _clock: Clock) {
         decisionId,
       ]);
       return row ? toRecord(row) : null;
+    },
+    /**
+     * Registra el Resultado Real (D6 de `blind-review-record`). Guardas en el `WHERE` del propio
+     * `UPDATE`: sin registrar, Revisión vencida (`scheduled_for <= now`) y Decisión
+     * `active`/`pending_review`/`reverted`. Devuelve `false` si no escribió ninguna fila (el llamante
+     * relee para saber por qué). Solo lo llama `recordBlindReview` dentro de su transacción.
+     */
+    async record(decisionId: number, input: BlindReviewRecording, now: number): Promise<boolean> {
+      const { changes } = await db.run(
+        `UPDATE blind_review
+         SET recorded_at = ?, actual_outcome = ?, fulfillment = ?, unforeseen_shocks_json = ?
+         WHERE decision_id = ? AND recorded_at IS NULL AND scheduled_for <= ?
+           AND EXISTS (
+             SELECT 1 FROM decision d
+             WHERE d.id = blind_review.decision_id AND d.status IN ('active', 'pending_review', 'reverted')
+           )`,
+        [
+          input.recordedAt,
+          input.actualOutcome,
+          input.fulfillment,
+          JSON.stringify(input.unforeseenShocks),
+          decisionId,
+          now,
+        ],
+      );
+      return changes > 0;
     },
     async delete(id: number): Promise<boolean> {
       const { changes } = await db.run('DELETE FROM blind_review WHERE id = ?', [id]);

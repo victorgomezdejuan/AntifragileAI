@@ -45,8 +45,9 @@ const toRecord = (row: DecisionRow): DecisionRecord => ({
 
 /**
  * Decisiones comprometidas. Sin funciones de edición: el Razonamiento Sellado es inmutable
- * (lo garantiza además el trigger `decision_sealed`). El único cambio de `status` hoy es
- * `markReverted` (`stale-reevaluation`), que solo toca `status`/`updated_at` (fuera del sellado).
+ * (lo garantiza además el trigger `decision_sealed`). Los únicos cambios de `status` son
+ * `markReverted` (`stale-reevaluation`), `markPendingReviewDue` y `markReviewed`
+ * (`blind-review-record`); solo tocan `status`/`updated_at` (fuera del sellado).
  */
 export function createDecisionRepository(db: SqlDatabase, clock: Clock) {
   const getById = async (id: number): Promise<DecisionRecord | null> => {
@@ -113,6 +114,38 @@ export function createDecisionRepository(db: SqlDatabase, clock: Clock) {
         `UPDATE decision SET status = 'reverted', updated_at = ?
          WHERE id = ? AND status IN ('active', 'pending_review')
            AND NOT EXISTS (SELECT 1 FROM blind_review r WHERE r.decision_id = decision.id AND r.recorded_at IS NOT NULL)`,
+        [clock.now().getTime(), id],
+      );
+      return changes > 0;
+    },
+    /**
+     * D4 de `blind-review-record`: pasa a `pending_review` toda Decisión `active` cuya Revisión a
+     * Ciegas sigue sin registrar y ya venció (`scheduled_for <= now`), con `updated_at = now`. Nunca
+     * toca `reverted` ni otros estados. Devuelve el número de filas cambiadas. Solo lo llama
+     * `promoteDueReviews`; el estado es informativo (la disponibilidad se deriva de `scheduled_for`).
+     */
+    async markPendingReviewDue(now: number): Promise<number> {
+      const { changes } = await db.run(
+        `UPDATE decision SET status = 'pending_review', updated_at = ?
+         WHERE status = 'active'
+           AND EXISTS (
+             SELECT 1 FROM blind_review r
+             WHERE r.decision_id = decision.id AND r.recorded_at IS NULL AND r.scheduled_for <= ?
+           )`,
+        [now, now],
+      );
+      return changes;
+    },
+    /**
+     * D6 de `blind-review-record`: pasa a `reviewed` una Decisión en curso (`active`/`pending_review`)
+     * cuya Revisión ya está registrada (guardas en el `WHERE`), con `updated_at` del Clock. Devuelve
+     * `false` si no cambió ninguna fila. Solo lo llama `recordBlindReview` dentro de su transacción.
+     */
+    async markReviewed(id: number): Promise<boolean> {
+      const { changes } = await db.run(
+        `UPDATE decision SET status = 'reviewed', updated_at = ?
+         WHERE id = ? AND status IN ('active', 'pending_review')
+           AND EXISTS (SELECT 1 FROM blind_review r WHERE r.decision_id = decision.id AND r.recorded_at IS NOT NULL)`,
         [clock.now().getTime(), id],
       );
       return changes > 0;

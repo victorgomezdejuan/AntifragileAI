@@ -153,6 +153,20 @@ describe('syncCheckinReminders (checkin-reminders, D6)', () => {
     expect(fake.scheduled()).toEqual([]);
   });
 
+  it('D7 (blind-review-record): una active con la Revisión vencida (día 30) deja de tener recordatorio; el día 29 aún lo tiene', async () => {
+    const { decision } = await seed();
+    const other = await seed();
+    fake.schedule('review-7');
+    clock.set(new Date(T0 + 30 * DAY_MS - 1));
+    await syncCheckinReminders(db, clock, fake);
+    expect(fake.scheduled().sort()).toEqual([`checkin-${decision.id}`, `checkin-${other.decision.id}`, 'review-7'].sort());
+    clock.set(new Date(T0 + 30 * DAY_MS));
+    await syncCheckinReminders(db, clock, fake);
+    // Sin depender de `pending_review` (D4): el status sigue active. Otros prefijos intactos.
+    expect((await repos.decisions.getById(decision.id))?.status).toBe('active');
+    expect(fake.scheduled()).toEqual(['review-7']);
+  });
+
   it('es idempotente: sincronizar dos veces deja lo mismo', async () => {
     await seed();
     await seed();
