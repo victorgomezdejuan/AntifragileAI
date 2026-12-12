@@ -5,11 +5,14 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { StartupErrorScreen } from '@/components/StartupErrorScreen';
-import { initDatabase } from '@/db';
+import { getDatabase, initDatabase } from '@/db';
 import { restoreLanguagePreference } from '@/i18n';
+import { systemClock } from '@/lib/clock';
+import { registerExpoNotificationScheduler } from '@/notifications/expoNotificationScheduler';
 import { restoreDisclaimerAcceptance, useDisclaimerAccepted } from '@/onboarding';
 import { headerOptions } from '@/navigation/headerOptions';
 import { colors, fontMap, navigationTheme } from '@/theme';
+import { syncCheckinReminders, useCheckinReminderNavigation } from '@/tracking';
 
 export {
   // Captura errores lanzados en el árbol de navegación.
@@ -34,8 +37,11 @@ export default function RootLayout() {
   const [dbState, setDbState] = useState<'pending' | 'ready' | 'failed'>('pending');
   const dbSettled = dbState !== 'pending';
   const ready = fontsReady && prefsLoaded && disclaimerLoaded && dbSettled;
+  const remindersEnabled = ready && dbState === 'ready' && accepted;
 
   useEffect(() => {
+    // Adaptador real de notificaciones locales (`checkin-reminders`, D10); en Jest es un mock.
+    registerExpoNotificationScheduler();
     // `restoreLanguagePreference` nunca lanza: si falla la lectura sigue el idioma del sistema.
     restoreLanguagePreference().finally(() => setPrefsLoaded(true));
     // `restoreDisclaimerAcceptance` nunca lanza: si falla la lectura se muestra el onboarding.
@@ -57,6 +63,15 @@ export default function RootLayout() {
       SplashScreen.hideAsync();
     }
   }, [ready]);
+
+  // Recordatorios de Check-in (D6): sincroniza al arrancar con la base lista y el aviso aceptado.
+  useEffect(() => {
+    if (remindersEnabled) {
+      void syncCheckinReminders(getDatabase(), systemClock);
+    }
+  }, [remindersEnabled]);
+  // Tocar un recordatorio abre su Check-in (D7).
+  useCheckinReminderNavigation(remindersEnabled);
 
   // Si las fuentes fallan se sigue con las del sistema: nunca quedarse en blanco.
   if (!ready) {

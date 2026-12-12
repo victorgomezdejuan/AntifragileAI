@@ -1,6 +1,6 @@
 // Datos de usuario de ejemplo para los tests de `delete-all-data`. Solo tests: nunca se importa
 // desde código de la app (usa `src/db/testing/`).
-import { createExplanationRepository, type SqlDatabase } from '@/db';
+import { createCheckinRepository, createExplanationRepository, type SqlDatabase } from '@/db';
 import { committedDecision, FIXED_NOW, repositories } from '@/db/testing/fixtures';
 import { ENGINE_VERSION } from '@/engine';
 import { confirmFacts, createDraft, emptyAnswers, loadDraft, loadEvaluation, type OptionFactsAnswers } from '@/intake';
@@ -24,7 +24,7 @@ const fullAnswers = (): OptionFactsAnswers => ({
 /**
  * Un Dilema con Hechos confirmados (queda `evaluated` desde `evaluation-screen`) con su explicación LLM
  * en caché (`evaluation_explanation`, `llm-explanations`) y un Dilema `committed` con Decisión, Supuesto (con
- * un cambio de estado de Check-in en `assumption_change`) y Revisión a Ciegas (filas en las tablas selladas: el borrado no puede hacerse fila a fila).
+ * un cambio de estado de Check-in en `assumption_change` y su fila en `checkin`) y Revisión a Ciegas (filas en las tablas selladas: el borrado no puede hacerse fila a fila).
  */
 export async function seedUserData(db: SqlDatabase): Promise<void> {
   const clock = createFixedClock(FIXED_NOW);
@@ -66,6 +66,12 @@ export async function seedUserData(db: SqlDatabase): Promise<void> {
     to: 'weakened',
     source: 'checkin',
     changedAt: FIXED_NOW.getTime() + 14 * 86_400_000,
+  });
+  // Registro del Check-in (`checkin-reminders`, tabla `checkin`): el borrado también debe vaciarlo.
+  await createCheckinRepository(db, clock).insert({
+    decisionId: decision.id,
+    completedAt: FIXED_NOW.getTime() + 14 * 86_400_000,
+    changedCount: 1,
   });
   await repos.reviews.create({ decisionId: decision.id, scheduledFor: FIXED_NOW.getTime() + 30 * 86_400_000 });
 }

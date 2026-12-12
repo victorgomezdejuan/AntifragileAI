@@ -155,3 +155,19 @@ export interface NewBlindReview {
   decisionId: number;
   scheduledFor: number;
 }
+
+/** Check-in completado (`checkin`, v4): append-only, también sin cambios (`changedCount = 0`). */
+export interface CheckinRecord {
+  id: number;
+  decisionId: number;
+  /** Epoch ms (Clock) en que se completó el Check-in. */
+  completedAt: number;
+  /** Supuestos que cambiaron de estado en ese Check-in (0 = "Todo sigue igual"). */
+  changedCount: number;
+}
+
+export interface NewCheckin {
+  decisionId: number;
+  completedAt: number;
+  changedCount: number;
+}

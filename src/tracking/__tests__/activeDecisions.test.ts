@@ -1,6 +1,7 @@
 import type { AssumptionState, AssumptionWeight, DecisionStatus, ReversibilityClass, SqlDatabase } from '@/db';
 import { canicaDecision, migratedDatabase, repositories } from '@/db/testing/fixtures';
 import { DAY_MS, type FixedClock } from '@/lib/clock';
+import { createCheckinRepository } from '@/db';
 
 import { ACTIVE_DECISION_STATUSES, countByValidity, listActiveDecisions } from '../activeDecisions';
 
@@ -73,16 +74,16 @@ describe('listActiveDecisions (active-decisions-list)', () => {
     clock.advanceBy(DAY_MS);
     const last = await seed({ status: 'active', text: 'Último' });
 
-    const items = await listActiveDecisions(db);
+    const items = await listActiveDecisions(db, clock);
     expect(items.map((item) => item.id)).toEqual([last.id, pending.id, first.id]);
     expect(items.map((item) => item.dilemmaText)).toEqual(['Último', 'Pendiente', 'Primero']);
   });
 
   it('devuelve exactamente las claves del DTO cerrado (D3) y ningún texto sellado', async () => {
     await seed({ klass: 'ventana', barbell: true, assumptions: [['key', 'broken'], ['secondary', 'intact']] });
-    const [item] = await listActiveDecisions(db);
+    const [item] = await listActiveDecisions(db, clock);
     expect(Object.keys(item).sort()).toEqual(
-      ['chosenOption', 'dilemmaText', 'hasBarbell', 'id', 'reversibilityClass', 'validity'].sort(),
+      ['checkinDue', 'chosenOption', 'dilemmaText', 'hasBarbell', 'id', 'reversibilityClass', 'validity'].sort(),
     );
     expect(Object.keys(item.chosenOption).sort()).toEqual(['description', 'isStatusQuo']);
     expect(item).toMatchObject({
@@ -99,7 +100,7 @@ describe('listActiveDecisions (active-decisions-list)', () => {
   it('deriva la Validez de los Supuestos, marca statu quo y hasBarbell=false sin Barbell', async () => {
     const fresh = await seed();
     const aging = await seed({ assumptions: [['key', 'intact'], ['secondary', 'broken']], statusQuo: true });
-    const items = await listActiveDecisions(db);
+    const items = await listActiveDecisions(db, clock);
     const byId = new Map(items.map((item) => [item.id, item]));
     expect(byId.get(fresh.id)).toMatchObject({ validity: 'fresh', hasBarbell: false });
     expect(byId.get(aging.id)).toMatchObject({
@@ -110,16 +111,57 @@ describe('listActiveDecisions (active-decisions-list)', () => {
 
   it('sin Decisiones devuelve []', async () => {
     await repos.dilemmas.create({ text: 'Sin comprometer', language: 'es' });
-    await expect(listActiveDecisions(db)).resolves.toEqual([]);
+    await expect(listActiveDecisions(db, clock)).resolves.toEqual([]);
   });
 
   it('no escribe en la base', async () => {
     await seed();
     const run = jest.spyOn(db, 'run');
     const exec = jest.spyOn(db, 'exec');
-    await listActiveDecisions(db);
+    await listActiveDecisions(db, clock);
     expect(run).not.toHaveBeenCalled();
     expect(exec).not.toHaveBeenCalled();
+  });
+});
+
+describe('checkinDue (checkin-reminders, D2/D3/D9)', () => {
+  it('false antes de 14 días, true justo a los 14 días desde el compromiso', async () => {
+    const decision = await seed();
+    clock.advanceBy(14 * DAY_MS - 1);
+    expect((await listActiveDecisions(db, clock))[0].checkinDue).toBe(false);
+    clock.advanceBy(1);
+    expect((await listActiveDecisions(db, clock))[0]).toMatchObject({ id: decision.id, checkinDue: true });
+  });
+
+  it('el último Check-in (también sin cambios) es el ancla', async () => {
+    const decision = await seed();
+    clock.advanceBy(10 * DAY_MS);
+    await createCheckinRepository(db, clock).insert({
+      decisionId: decision.id,
+      completedAt: clock.now().getTime(),
+      changedCount: 0,
+    });
+    clock.advanceBy(5 * DAY_MS);
+    expect((await listActiveDecisions(db, clock))[0].checkinDue).toBe(false);
+    clock.advanceBy(9 * DAY_MS);
+    expect((await listActiveDecisions(db, clock))[0].checkinDue).toBe(true);
+  });
+
+  it('pending_review nunca tiene Check-in pendiente (D3)', async () => {
+    await seed({ status: 'pending_review' });
+    clock.advanceBy(40 * DAY_MS);
+    expect((await listActiveDecisions(db, clock))[0].checkinDue).toBe(false);
+  });
+
+  it('una Decisión active con Resultado Real registrado no tiene Check-in pendiente (D3)', async () => {
+    const decision = await seed();
+    const review = await repos.reviews.create({ decisionId: decision.id, scheduledFor: clock.now().getTime() + 30 * DAY_MS });
+    await db.run("UPDATE blind_review SET recorded_at = ?, actual_outcome = 'x', fulfillment = 'met' WHERE id = ?", [
+      clock.now().getTime(),
+      review.id,
+    ]);
+    clock.advanceBy(20 * DAY_MS);
+    expect((await listActiveDecisions(db, clock))[0].checkinDue).toBe(false);
   });
 });
 

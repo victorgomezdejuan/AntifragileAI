@@ -1,7 +1,13 @@
 // Registro del planificador de notificaciones locales (sin React). Ver `scheduler.ts`.
 import { noopNotificationScheduler, type NotificationScheduler } from './scheduler';
 
-export { noopNotificationScheduler, type NotificationScheduler } from './scheduler';
+export {
+  noopNotificationScheduler,
+  type NotificationData,
+  type NotificationPermission,
+  type NotificationScheduler,
+  type ScheduleRequest,
+} from './scheduler';
 
 let current: NotificationScheduler = noopNotificationScheduler;
 

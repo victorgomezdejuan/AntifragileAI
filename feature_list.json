@@ -473,13 +473,16 @@
     "depends_on": [
       "assumption-checkin"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Test con reloj simulado: la notificación se programa y reprograma",
       "Test: Check-in pendiente visible sin permisos de notificación"
     ],
-    "evidence": [],
-    "notes": "Sin push remoto."
+    "evidence": [
+      "2026-12-12 validator (independiente): accept — ./init.sh exit 0 (87 suites / 1660 tests); negativas N3 (variante data), N4, N5 y N6 re-ejecutadas (4/4/7/7 fallos) y revertidas idénticas; privacidad de la notificación (solo plantillas i18n, data { kind, decisionId }), v4 + backfill y trigger de inmutabilidad, deleteAllData cancela recordatorios y vacía checkin, reloj inyectado, fronteras (expo-notifications solo en el adaptador) e i18n ES/EN revisados; 3 capturas revisadas, emulador no re-ejecutado; tap-to-open solo por tests (Expo Go se cierra), iOS sin verificar; D1, D3, D4 y D9 para revisión humana en la PR."
+    ],
+    "evidence_file": "docs/evidence/checkin-reminders/evidence.md",
+    "notes": "Sin push remoto. Spec docs/specs/checkin-reminders.md (D1-D10; D1, D3, D4 y D9 [revisión humana]). Migración v4 (tabla checkin). expo-notifications ~58.1.11."
   },
   {
     "id": "stale-reevaluation",

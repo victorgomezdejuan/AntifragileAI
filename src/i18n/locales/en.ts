@@ -495,6 +495,11 @@ export const en: Catalog = {
       chosenOption: 'CHOSEN OPTION',
       barbell: 'Barbell structure sealed: you will see its parts once you record the Actual Outcome.',
       a11yCheckin: 'Open the Assumption Check-in for {{option}}',
+      checkinDue: 'CHECK-IN DUE',
+    },
+    remindersOff: {
+      title: 'Reminders turned off',
+      body: 'Notifications are turned off, so we will not remind you. Check-ins due: {{count}}. Review them here: the Decisions marked Check-in due.',
     },
     empty: {
       title: 'No active Decisions yet',
@@ -519,6 +524,8 @@ export const en: Catalog = {
     noChanges: 'Mark at least one Assumption with a different state to save.',
     save: 'Save Check-in',
     saved: 'Check-in saved.',
+    confirmUnchanged: 'Nothing has changed',
+    savedUnchanged: 'Check-in saved: nothing has changed.',
     staleNote: 'A Key Assumption is Broken: the Decision is Stale. Consider whether it still makes sense.',
     back: 'Back to Active',
     unavailable: 'This Decision does not accept a Check-in: it is no longer in progress or already has its Actual Outcome.',
@@ -530,6 +537,15 @@ export const en: Catalog = {
       invalid_input: 'The Check-in data is not valid. Reopen it from Active.',
       invalid_transition: 'A Broken Assumption cannot go back to Intact or Weakened.',
       state_conflict: 'The Assumptions changed in the meantime. Reopen the Check-in.',
+    },
+  },
+  reminders: {
+    checkin: {
+      title: 'Assumption Check-in',
+      body: '{{days}} days have passed: check whether your Assumptions still hold.',
+    },
+    channel: {
+      checkin: 'Check-in reminders',
     },
   },
   settings: {

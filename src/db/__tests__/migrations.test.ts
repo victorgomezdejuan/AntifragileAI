@@ -1,5 +1,8 @@
+import { createFixedClock } from '@/lib/clock';
+
 import { DatabaseVersionError, MigrationListError } from '../errors';
 import { MIGRATIONS, runMigrations, type Migration } from '../migrations';
+import { committedDecision, FIXED_NOW, repositories } from '../testing/fixtures';
 import { createNodeSqliteDatabase } from '../testing/nodeSqliteDatabase';
 import type { SqlDatabase } from '../types';
 
@@ -39,6 +42,10 @@ const V2_TABLES = [...V1_TABLES, 'option_facts'].sort();
 const V2_TRIGGERS = [...V1_TRIGGERS, 'option_facts_sealed_delete', 'option_facts_sealed_update'].sort();
 // v3 (`llm-explanations`): caché de explicaciones LLM por Dilema.
 const V3_TABLES = [...V2_TABLES, 'evaluation_explanation'].sort();
+// v4 (`checkin-reminders`): registro append-only de Check-ins.
+const V4_TABLES = [...V3_TABLES, 'checkin'].sort();
+const V4_INDEXES = [...V1_INDEXES, 'checkin_decision_completed_at'].sort();
+const V4_TRIGGERS = [...V2_TRIGGERS, 'checkin_append_only'].sort();
 const LATEST = MIGRATIONS.length;
 
 let db: SqlDatabase;
@@ -120,7 +127,7 @@ describe('runMigrations', () => {
     await expect(runMigrations(db)).resolves.toEqual({ from: LATEST, to: LATEST });
 
     expect(await db.getAll('SELECT text FROM dilemma')).toEqual([{ text: 'd' }]);
-    expect(await schemaObjects(db, 'table')).toEqual(V3_TABLES);
+    expect(await schemaObjects(db, 'table')).toEqual(V4_TABLES);
   });
 
   it('lanza DatabaseVersionError con una base de una versión futura sin tocarla', async () => {
@@ -141,7 +148,7 @@ describe('runMigrations', () => {
     await expect(runMigrations(db, broken)).rejects.toThrow();
 
     expect(await userVersion(db)).toBe(LATEST);
-    expect(await schemaObjects(db, 'table')).toEqual(V3_TABLES);
+    expect(await schemaObjects(db, 'table')).toEqual(V4_TABLES);
   });
 
   it('aplica una versión siguiente válida sobre la última en su propia transacción', async () => {
@@ -157,9 +164,8 @@ describe('runMigrations', () => {
     expect(await schemaObjects(db, 'table')).toContain('next_table');
   });
 
-  it('migra una base vacía a la última versión (v3) con evaluation_explanation', async () => {
-    expect(LATEST).toBe(3);
-    await expect(runMigrations(db)).resolves.toEqual({ from: 0, to: 3 });
+  it('migra una base vacía a v3 con evaluation_explanation', async () => {
+    await expect(runMigrations(db, MIGRATIONS.slice(0, 3))).resolves.toEqual({ from: 0, to: 3 });
 
     expect(await userVersion(db)).toBe(3);
     expect(await schemaObjects(db, 'table')).toEqual(V3_TABLES);
@@ -181,7 +187,7 @@ describe('runMigrations', () => {
     await runMigrations(db, MIGRATIONS.slice(0, 2));
     await db.run("INSERT INTO dilemma (text, language, status, created_at, updated_at) VALUES ('d', 'es', 'draft', 1, 1)");
 
-    await expect(runMigrations(db)).resolves.toEqual({ from: 2, to: 3 });
+    await expect(runMigrations(db, MIGRATIONS.slice(0, 3))).resolves.toEqual({ from: 2, to: 3 });
 
     expect(await db.getAll('SELECT id, text FROM dilemma')).toEqual([{ id: 1, text: 'd' }]);
     expect(await db.getFirst('SELECT COUNT(*) AS n FROM evaluation_explanation')).toEqual({ n: 0 });
@@ -212,6 +218,66 @@ describe('runMigrations', () => {
     await insert('es', 'ready', '{}');
     await db.run('DELETE FROM dilemma WHERE id = 1');
     expect(await db.getFirst('SELECT COUNT(*) AS n FROM evaluation_explanation')).toEqual({ n: 0 });
+  });
+
+  it('migra una base vacía a la última versión (v4) con checkin, su índice y su trigger append-only', async () => {
+    expect(LATEST).toBe(4);
+    await expect(runMigrations(db)).resolves.toEqual({ from: 0, to: 4 });
+
+    expect(await userVersion(db)).toBe(4);
+    expect(await schemaObjects(db, 'table')).toEqual(V4_TABLES);
+    expect(await schemaObjects(db, 'index')).toEqual(V4_INDEXES);
+    expect(await schemaObjects(db, 'trigger')).toEqual(V4_TRIGGERS);
+    const columns = await db.getAll<{ name: string }>('SELECT name FROM pragma_table_info(?)', ['checkin']);
+    expect(columns.map((c) => c.name)).toEqual(['id', 'decision_id', 'completed_at', 'changed_count']);
+  });
+
+  it('migra v3 -> v4 rellenando checkin desde assumption_change (source checkin), uno por Decisión e instante', async () => {
+    await runMigrations(db, MIGRATIONS.slice(0, 3));
+    const clock = createFixedClock(FIXED_NOW);
+    const repos = repositories(db, clock);
+    const { decision } = await committedDecision(repos);
+    const other = await committedDecision(repos);
+    const a1 = await repos.assumptions.create({ decisionId: decision.id, position: 0, text: 's1', weight: 'key' });
+    const a2 = await repos.assumptions.create({ decisionId: decision.id, position: 1, text: 's2', weight: 'secondary' });
+    const b1 = await repos.assumptions.create({ decisionId: other.decision.id, position: 0, text: 's3', weight: 'key' });
+    const change = (assumptionId: number, source: string, at: number) =>
+      db.run(
+        "INSERT INTO assumption_change (assumption_id, from_state, to_state, source, changed_at) VALUES (?, 'intact', 'weakened', ?, ?)",
+        [assumptionId, source, at],
+      );
+    // Check-in de dos cambios (mismo instante), otro de uno más tarde, uno de otra Decisión y uno manual.
+    await change(a1.id, 'checkin', 1000);
+    await change(a2.id, 'checkin', 1000);
+    await change(a1.id, 'checkin', 5000);
+    await change(b1.id, 'checkin', 3000);
+    await change(b1.id, 'manual', 4000);
+
+    await expect(runMigrations(db)).resolves.toEqual({ from: 3, to: 4 });
+
+    expect(
+      await db.getAll('SELECT decision_id, completed_at, changed_count FROM checkin ORDER BY decision_id, completed_at'),
+    ).toEqual([
+      { decision_id: decision.id, completed_at: 1000, changed_count: 2 },
+      { decision_id: decision.id, completed_at: 5000, changed_count: 1 },
+      { decision_id: other.decision.id, completed_at: 3000, changed_count: 1 },
+    ]);
+  });
+
+  it('v4: checkin es append-only, valida changed_count y su Decisión, y borra en cascada', async () => {
+    await runMigrations(db);
+    const repos = repositories(db, createFixedClock(FIXED_NOW));
+    const { decision } = await committedDecision(repos);
+    const insert = (decisionId: number, count: number | string) =>
+      db.run('INSERT INTO checkin (decision_id, completed_at, changed_count) VALUES (?, 10, ?)', [decisionId, count]);
+    await expect(insert(decision.id, -1)).rejects.toThrow();
+    await expect(insert(decision.id, 'x')).rejects.toThrow();
+    await expect(insert(999, 0)).rejects.toThrow();
+    await insert(decision.id, 0);
+    await expect(db.run('UPDATE checkin SET completed_at = 20')).rejects.toThrow('checkin_append_only');
+    await expect(db.run('UPDATE checkin SET changed_count = 3')).rejects.toThrow('checkin_append_only');
+    await db.run('DELETE FROM decision WHERE id = ?', [decision.id]);
+    expect(await db.getFirst('SELECT COUNT(*) AS n FROM checkin')).toEqual({ n: 0 });
   });
 
   it.each([
