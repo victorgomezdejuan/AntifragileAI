@@ -529,12 +529,15 @@
     "depends_on": [
       "blind-review-record"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Tests de máquina de estados: Registrada → Revelada; no se revela sin registrar; no se edita tras revelar"
     ],
-    "evidence": [],
-    "notes": ""
+    "evidence": [
+      "2026-12-14 validator (independiente): accept (2.ª pasada tras revise por recorrido en dispositivo) — ./init.sh exit 0 (95 suites / 1821 tests); negativas N1, N2, N4, N5, N6 re-ejecutadas (2/2/3/4/3 fallos) y N1 de nuevo en la 2.ª pasada (2 de 220), revertidas con sha256 idéntico; satisfies de SEALED_SIGNAL_SOURCES comprobado con 'lindyy' → TS2820; markRevealed guardado en el WHERE en una transacción, idempotente, decision.status intacto, triggers blind_review intactos; BlindReviewRevealView con claves exactas (sin Supuestos, L_max, Barbell, Hechos, engineVersion ni justificación); solo import type de @/engine; Confianza 'N de 100' sin %, coral solo en clase y perfil, i18n ES/EN, sin red ni logs; aserción de blind-review-record.test.tsx no debilitada; 5 de 13 capturas revisadas, emulador no re-ejecutado; iOS sin verificar; D2, D4, D6 y D7 para revisión humana en la PR."
+    ],
+    "evidence_file": "docs/evidence/blind-review-reveal/evidence.md",
+    "notes": "Spec docs/specs/blind-review-reveal.md (D1–D9; D2, D4, D6, D7 de revisión humana). Desviación menor: la clave del sufijo % citada en la spec (decision.confidence.suffix) es en realidad commit.confidence.suffix; N5 se ejecutó con ella. Smoke en emulador Android hecho (reparación); iOS sin verificar."
   },
   {
     "id": "review-reminder",

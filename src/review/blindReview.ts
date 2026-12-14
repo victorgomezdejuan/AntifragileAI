@@ -37,10 +37,11 @@ export const FULFILLMENT_VALUES = ['met', 'partial', 'not_met'] as const satisfi
 /** Estados cuya Revisión sin registrar se puede registrar (D3): también Revertidas. */
 export const REVIEWABLE_STATUSES = ['active', 'pending_review', 'reverted'] as const satisfies readonly DecisionStatus[];
 
-/** Estados de una Revisión registrada pendiente de revelar que lista la pestaña (D9). */
-const RECORDED_STATUSES = ['reviewed', 'reverted'] as const satisfies readonly DecisionStatus[];
+/** Estados de una Revisión registrada (pendiente de revelar o revelada) que lista la pestaña (D9). */
+export const RECORDED_STATUSES = ['reviewed', 'reverted'] as const satisfies readonly DecisionStatus[];
 
-export type BlindReviewAvailability = 'available' | 'scheduled' | 'recorded';
+/** `revealed` (`blind-review-reveal`, D8): Revisión registrada y ya revelada. */
+export type BlindReviewAvailability = 'available' | 'scheduled' | 'recorded' | 'revealed';
 
 /**
  * Resumen cerrado para la lista de Revisión (D8). Solo `scheduled` lleva días (enteros). Nunca
@@ -78,6 +79,7 @@ export type BlindReviewLoadResult =
   | { status: 'not_found' }
   | { status: 'not_eligible' }
   | { status: 'recorded' }
+  | { status: 'revealed' }
   | { status: 'scheduled'; daysUntilAvailable: number }
   | { status: 'ready'; view: BlindReviewView };
 
@@ -98,11 +100,12 @@ export type BlindReviewValidation =
   | { ok: false; code: BlindReviewInputCode };
 
 // Las lecturas no usan el reloj; los repositorios lo piden en su constructor.
-const READ_ONLY_CLOCK: Clock = { now: () => new Date(0) };
+export const READ_ONLY_CLOCK: Clock = { now: () => new Date(0) };
 
 const isReviewable = (status: DecisionStatus): boolean => (REVIEWABLE_STATUSES as readonly string[]).includes(status);
 
-async function headerOf(db: SqlDatabase, decision: DecisionRecord) {
+/** Cabecera cerrada común a los DTOs de Revisión (también la usa `reveal.ts`; no se exporta en `index`). */
+export async function headerOf(db: SqlDatabase, decision: DecisionRecord) {
   const option = await createOptionRepository(db, READ_ONLY_CLOCK).getById(decision.chosenOptionId);
   const dilemma = await createDilemmaRepository(db, READ_ONLY_CLOCK).getById(decision.dilemmaId);
   return {
@@ -116,9 +119,9 @@ async function headerOf(db: SqlDatabase, decision: DecisionRecord) {
 
 /**
  * Lista de la pestaña Revisión (D9): Disponibles (`scheduled_for ASC`), Programadas
- * (`scheduled_for ASC`) y Registradas sin revelar (`recorded_at DESC`), en ese orden. Incluye
- * `active`/`pending_review`/`reverted` sin Resultado Real y `reviewed`/`reverted` registradas sin
- * revelar; excluye `archived`.
+ * (`scheduled_for ASC`), Registradas sin revelar (`recorded_at DESC`) y Reveladas (`revealed_at
+ * DESC`, `blind-review-reveal` D8), en ese orden. Incluye `active`/`pending_review`/`reverted` sin
+ * Resultado Real y `reviewed`/`reverted` registradas; excluye `archived`.
  */
 export async function listBlindReviews(db: SqlDatabase, clock: Clock): Promise<BlindReviewSummary[]> {
   const now = clock.now().getTime();
@@ -131,6 +134,7 @@ export async function listBlindReviews(db: SqlDatabase, clock: Clock): Promise<B
   const available: { at: number; item: BlindReviewSummary }[] = [];
   const scheduled: { at: number; item: BlindReviewSummary }[] = [];
   const recorded: { at: number; item: BlindReviewSummary }[] = [];
+  const revealed: { at: number; item: BlindReviewSummary }[] = [];
   for (const decision of decisions) {
     const review = await reviews.getByDecision(decision.id);
     if (!review) continue;
@@ -145,19 +149,25 @@ export async function listBlindReviews(db: SqlDatabase, clock: Clock): Promise<B
           item: { ...header, availability: 'scheduled', daysUntilAvailable: daysUntilAvailable(review.scheduledFor, now) },
         });
       }
-    } else if (review.revealedAt === null && (RECORDED_STATUSES as readonly string[]).includes(decision.status)) {
+    } else if ((RECORDED_STATUSES as readonly string[]).includes(decision.status)) {
       const header = await headerOf(db, decision);
-      recorded.push({ at: review.recordedAt, item: { ...header, availability: 'recorded', daysUntilAvailable: null } });
+      if (review.revealedAt === null) {
+        recorded.push({ at: review.recordedAt, item: { ...header, availability: 'recorded', daysUntilAvailable: null } });
+      } else {
+        revealed.push({ at: review.revealedAt, item: { ...header, availability: 'revealed', daysUntilAvailable: null } });
+      }
     }
   }
   available.sort((a, b) => a.at - b.at || a.item.decisionId - b.item.decisionId);
   scheduled.sort((a, b) => a.at - b.at || a.item.decisionId - b.item.decisionId);
   recorded.sort((a, b) => b.at - a.at || b.item.decisionId - a.item.decisionId);
-  return [...available, ...scheduled, ...recorded].map(({ item }) => item);
+  revealed.sort((a, b) => b.at - a.at || b.item.decisionId - a.item.decisionId);
+  return [...available, ...scheduled, ...recorded, ...revealed].map(({ item }) => item);
 }
 
 /**
- * Carga el formulario (D8): `not_found`, `recorded` (ya registrado), `not_eligible` (estado sin
+ * Carga el formulario (D8): `not_found`, `recorded` (ya registrado, sin revelar), `revealed` (ya
+ * revelado: la pantalla carga la comparación con `loadRevealedReview`), `not_eligible` (estado sin
  * Revisión registrable o sin Revisión), `scheduled` con los días que faltan o `ready` con la vista.
  * Los estados no `ready` no llevan contenido.
  */
@@ -167,7 +177,7 @@ export async function loadBlindReview(db: SqlDatabase, clock: Clock, decisionId:
   if (!decision) return { status: 'not_found' };
   const review = await createBlindReviewRepository(db, READ_ONLY_CLOCK).getByDecision(decisionId);
   if (!review) return { status: 'not_eligible' };
-  if (review.recordedAt !== null) return { status: 'recorded' };
+  if (review.recordedAt !== null) return { status: review.revealedAt === null ? 'recorded' : 'revealed' };
   if (!isReviewable(decision.status)) return { status: 'not_eligible' };
   const now = clock.now().getTime();
   if (!isReviewAvailable(review.scheduledFor, review.recordedAt, now)) {

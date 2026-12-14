@@ -28,8 +28,9 @@ const toRecord = (row: BlindReviewRow): BlindReviewRecord => ({
 /**
  * Revisión a Ciegas de una Decisión. Se crea programada (`scheduledFor`, calculado por el llamante
  * con `Clock`); el Resultado Real se registra una sola vez con `record` (`blind-review-record`, solo
- * desde `recordBlindReview`) y revelar lo añadirá `blind-review-reveal`. No hay funciones de
- * edición: el trigger `blind_review_outcome_immutable` aborta todo cambio del registro.
+ * desde `recordBlindReview`) y se revela una sola vez con `markRevealed` (`blind-review-reveal`, solo
+ * desde `revealBlindReview`). No hay funciones de edición: los triggers
+ * `blind_review_outcome_immutable` y `blind_review_revealed_immutable` abortan todo cambio.
  */
 export function createBlindReviewRepository(db: SqlDatabase, _clock: Clock) {
   const getById = async (id: number): Promise<BlindReviewRecord | null> => {
@@ -75,6 +76,25 @@ export function createBlindReviewRepository(db: SqlDatabase, _clock: Clock) {
           decisionId,
           now,
         ],
+      );
+      return changes > 0;
+    },
+    /**
+     * Revela la Revisión (D1 de `blind-review-reveal`). Guardas en el `WHERE` del propio `UPDATE`:
+     * registrada (`recorded_at IS NOT NULL`), sin revelar (`revealed_at IS NULL`) y Decisión
+     * `reviewed`/`reverted`. Solo escribe `revealed_at` (nunca `decision.status`). Devuelve `false`
+     * si no escribió ninguna fila (el llamante relee). Solo lo llama `revealBlindReview`.
+     */
+    async markRevealed(decisionId: number, now: number): Promise<boolean> {
+      const { changes } = await db.run(
+        `UPDATE blind_review
+         SET revealed_at = ?
+         WHERE decision_id = ? AND recorded_at IS NOT NULL AND revealed_at IS NULL
+           AND EXISTS (
+             SELECT 1 FROM decision d
+             WHERE d.id = blind_review.decision_id AND d.status IN ('reviewed', 'reverted')
+           )`,
+        [now, decisionId],
       );
       return changes > 0;
     },

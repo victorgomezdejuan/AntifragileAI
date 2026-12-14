@@ -207,7 +207,7 @@ describe('Revisión a Ciegas: registro (blind-review-record)', () => {
     [title, body, buttons] = alert.mock.calls[1] as [string, string, AlertButton[]];
     await act(async () => buttons[1].onPress?.());
     const done = await screen.findByTestId('blind-review-recorded');
-    expect(within(done).getByText(/Resultado Real registrado; podrás compararlo/)).toBeTruthy();
+    expect(within(done).getByText(/Resultado Real registrado; ya puedes compararlo/)).toBeTruthy();
     expectNoSealedContent();
 
     const review = await readRepos().reviews.getById(reviewId);

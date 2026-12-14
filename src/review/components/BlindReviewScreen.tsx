@@ -19,7 +19,9 @@ import {
   type BlindReviewView,
 } from '../blindReview';
 import { BlindReviewError, type BlindReviewErrorCode } from '../errors';
+import { loadRevealedReview, revealBlindReview, type BlindReviewRevealView } from '../reveal';
 import { REVIEW_CLASS_TONES } from './BlindReviewCard';
+import { BlindReviewReveal } from './BlindReviewReveal';
 import { FulfillmentSelector } from './FulfillmentSelector';
 
 type Props = {
@@ -34,6 +36,7 @@ type LoadState =
   | { kind: 'scheduled'; days: number }
   | { kind: 'alreadyRecorded' }
   | { kind: 'recorded' }
+  | { kind: 'revealed'; view: BlindReviewRevealView }
   | { kind: 'ready'; view: BlindReviewView };
 
 const ERROR_PARAMS = {
@@ -58,11 +61,19 @@ function SuccessCriterion({ text }: { text: string }) {
   );
 }
 
+/** Carga la comparación revelada; cualquier estado no `ready` se trata como no disponible. */
+async function loadRevealState(decisionId: number): Promise<LoadState> {
+  const result = await loadRevealedReview(getDatabase(), decisionId);
+  return result.status === 'ready' ? { kind: 'revealed', view: result.view } : { kind: 'unavailable' };
+}
+
 /**
  * Registro de la Revisión a Ciegas (D10). Muestra solo lo de `BlindReviewView` (cabecera, día y el
  * Criterio, D1) y nunca el Razonamiento Sellado. Gate de crisis y validación antes del diálogo de
  * confirmación; registrar es definitivo y después se sincronizan los recordatorios de Check-in.
- * Sin cifras ni `%`; sin coral salvo el chip de clase Ventana.
+ * Sin cifras ni `%`; sin coral salvo el chip de clase Ventana. Una Registrada ofrece revelar
+ * (`blind-review-reveal`, D9, sin diálogo) y una Revelada abre directamente la comparación
+ * (`BlindReviewReveal`); el Razonamiento Sellado solo llega por `loadRevealedReview`.
  */
 export function BlindReviewScreen({ decisionId }: Props) {
   const { t } = useTranslation();
@@ -77,19 +88,23 @@ export function BlindReviewScreen({ decisionId }: Props) {
   useEffect(() => {
     if (decisionId === null) return;
     let active = true;
-    loadBlindReview(getDatabase(), systemClock, decisionId).then(
-      (result) => {
-        if (!active) return;
-        if (result.status === 'ready') setState({ kind: 'ready', view: result.view });
-        else if (result.status === 'scheduled') setState({ kind: 'scheduled', days: result.daysUntilAvailable });
-        else if (result.status === 'recorded') setState({ kind: 'alreadyRecorded' });
-        else setState({ kind: 'unavailable' });
-      },
-      () => {
-        // Sin registrar el error: podría contener contenido del usuario.
-        if (active) setState({ kind: 'error' });
-      },
-    );
+    loadBlindReview(getDatabase(), systemClock, decisionId)
+      .then(async (result): Promise<LoadState> => {
+        if (result.status === 'ready') return { kind: 'ready', view: result.view };
+        if (result.status === 'scheduled') return { kind: 'scheduled', days: result.daysUntilAvailable };
+        if (result.status === 'recorded') return { kind: 'alreadyRecorded' };
+        if (result.status === 'revealed') return loadRevealState(decisionId);
+        return { kind: 'unavailable' };
+      })
+      .then(
+        (next) => {
+          if (active) setState(next);
+        },
+        () => {
+          // Sin registrar el error: podría contener contenido del usuario.
+          if (active) setState({ kind: 'error' });
+        },
+      );
     return () => {
       active = false;
     };
@@ -134,6 +149,41 @@ export function BlindReviewScreen({ decisionId }: Props) {
     ]);
   };
 
+  // D9 (`blind-review-reveal`): sin diálogo; revelar no cambia lo registrado.
+  const reveal = async () => {
+    if (decisionId === null || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await revealBlindReview(getDatabase(), systemClock, decisionId);
+      setState(await loadRevealState(decisionId));
+    } catch (caught) {
+      // Solo el código: nunca contenido del usuario ni registro en consola.
+      setError(caught instanceof BlindReviewError ? caught.code : 'state_conflict');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const errorMessage = error ? (
+    <Text style={styles.error} accessibilityRole="alert" testID="blind-review-error-message">
+      {t(`review.errors.${error}`, ERROR_PARAMS)}
+    </Text>
+  ) : null;
+
+  const revealPrompt = (
+    <>
+      <Text style={styles.note}>{t('review.form.revealNote')}</Text>
+      {errorMessage}
+      <PrimaryButton
+        label={t('review.form.revealAction')}
+        onPress={() => void reveal()}
+        disabled={busy}
+        testID="blind-review-reveal-button"
+      />
+    </>
+  );
+
   const edit = <T,>(setter: (value: T) => void) => (value: T) => {
     setter(value);
     setError(null);
@@ -150,7 +200,24 @@ export function BlindReviewScreen({ decisionId }: Props) {
           <Text style={styles.body} accessibilityLiveRegion="polite">
             {t('review.form.recorded')}
           </Text>
+          {revealPrompt}
           <GhostButton label={t('review.form.backToList')} onPress={backToList} testID="blind-review-back-to-list" />
+        </Card>
+      </View>
+    );
+  }
+
+  if (state.kind === 'revealed') {
+    return <BlindReviewReveal view={state.view} onBackToList={backToList} />;
+  }
+
+  if (state.kind === 'alreadyRecorded') {
+    return (
+      <View style={[styles.screen, styles.padded]} testID="blind-review-already-recorded">
+        <Card style={styles.card}>
+          <Text style={styles.body}>{t('review.form.alreadyRecorded')}</Text>
+          {revealPrompt}
+          <GhostButton label={t('review.form.back')} onPress={() => router.back()} testID="blind-review-back" />
         </Card>
       </View>
     );
@@ -162,17 +229,13 @@ export function BlindReviewScreen({ decisionId }: Props) {
         ? 'blind-review-error'
         : state.kind === 'scheduled'
           ? 'blind-review-scheduled'
-          : state.kind === 'alreadyRecorded'
-            ? 'blind-review-already-recorded'
-            : 'blind-review-unavailable';
+          : 'blind-review-unavailable';
     const message =
       state.kind === 'error'
         ? t('review.form.loadError')
         : state.kind === 'scheduled'
           ? t('review.form.scheduled', { count: state.days })
-          : state.kind === 'alreadyRecorded'
-            ? t('review.form.alreadyRecorded')
-            : t('review.form.unavailable');
+          : t('review.form.unavailable');
     return (
       <View style={[styles.screen, styles.padded]} testID={testID}>
         <Card style={styles.card}>
@@ -273,11 +336,7 @@ export function BlindReviewScreen({ decisionId }: Props) {
         ) : null}
       </Card>
 
-      {error ? (
-        <Text style={styles.error} accessibilityRole="alert" testID="blind-review-error-message">
-          {t(`review.errors.${error}`, ERROR_PARAMS)}
-        </Text>
-      ) : null}
+      {errorMessage}
       <PrimaryButton label={t('review.form.submit')} onPress={submit} disabled={busy} testID="blind-review-submit" />
     </ScrollView>
   );
