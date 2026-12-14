@@ -1,6 +1,7 @@
 /**
- * Errores del registro de la Revisión a Ciegas (`blind-review-record`, D6). Solo código e id
- * numérico de la Decisión: nunca el Resultado Real, los shocks ni el texto del Dilema u Opción.
+ * Errores del registro (`blind-review-record`, D6) y del revelado (`blind-review-reveal`, D1) de la
+ * Revisión a Ciegas. Solo código e id numérico de la Decisión: nunca el Resultado Real, los shocks
+ * ni el texto del Dilema u Opción.
  *
  * - `not_found`: la Decisión no existe.
  * - `invalid_outcome`: Resultado Real vacío o de más de 1000 caracteres tras `trim`.
@@ -11,6 +12,7 @@
  * - `not_available`: la Revisión aún no está disponible (antes del día 30).
  * - `not_eligible`: la Decisión no está `active`/`pending_review`/`reverted` o no tiene Revisión.
  * - `state_conflict`: el estado de la Decisión cambió entre la lectura y la escritura.
+ * - `not_recorded` (`blind-review-reveal`): se intentó revelar sin Resultado Real registrado.
  */
 export type BlindReviewErrorCode =
   | 'not_found'
@@ -21,7 +23,8 @@ export type BlindReviewErrorCode =
   | 'already_recorded'
   | 'not_available'
   | 'not_eligible'
-  | 'state_conflict';
+  | 'state_conflict'
+  | 'not_recorded';
 
 export class BlindReviewError extends Error {
   readonly code: BlindReviewErrorCode;

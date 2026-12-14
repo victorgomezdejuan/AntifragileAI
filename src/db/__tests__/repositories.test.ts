@@ -270,7 +270,8 @@ describe('repositorios (escenario 3)', () => {
       'listChangesByAssumption',
     ]);
     // `blind-review-record` (D6): `record` registra una sola vez (guardado; el trigger impide editarlo).
-    expect(Object.keys(repos.reviews).sort()).toEqual(['create', 'delete', 'getByDecision', 'getById', 'record']);
+    // `blind-review-reveal` (D1): `markRevealed` revela una sola vez (guardado; trigger `revealed_at_immutable`).
+    expect(Object.keys(repos.reviews).sort()).toEqual(['create', 'delete', 'getByDecision', 'getById', 'markRevealed', 'record']);
     // `checkin-reminders`: registro append-only, sin edición ni borrado.
     expect(Object.keys(createCheckinRepository(db, clock)).sort()).toEqual(['insert', 'lastCompletedAt', 'listByDecision']);
     // `stale-reevaluation`: registro append-only, sin edición ni borrado.
@@ -986,5 +987,59 @@ describe('Revisión a Ciegas: registro y estados (blind-review-record, D4/D6)', 
     expect((await repos.decisions.getById(reverted.decision.id))?.status).toBe('reverted');
     await expect(repos.decisions.markReviewed(active.decision.id)).resolves.toBe(false);
     await expect(repos.decisions.markReviewed(999)).resolves.toBe(false);
+  });
+  // `blind-review-reveal` (D1): `markRevealed` solo revela una Revisión registrada, una vez, con la
+  // Decisión `reviewed`/`reverted`, y no toca nada más.
+  it('markRevealed no revela sin registrar (ni con la Decisión en curso)', async () => {
+    const { decision, review } = await seedReview('reviewed');
+    await expect(repos.reviews.markRevealed(decision.id, DUE)).resolves.toBe(false);
+    expect(await repos.reviews.getById(review.id)).toEqual(review);
+    const active = await seedReview();
+    await repos.reviews.record(active.decision.id, recording(DUE), DUE);
+    // Registrada pero la Decisión sigue `active` (estado no elegible): no revela.
+    await expect(repos.reviews.markRevealed(active.decision.id, DUE)).resolves.toBe(false);
+    expect((await repos.reviews.getById(active.review.id))?.revealedAt).toBeNull();
+    await expect(repos.reviews.markRevealed(999, DUE)).resolves.toBe(false);
+  });
+
+  it.each(['reviewed', 'reverted'] as const)(
+    'markRevealed revela una registrada (%s) una sola vez, sin cambiar la Decisión; los triggers abortan después',
+    async (status) => {
+      const { decision, review } = await seedReview(status === 'reviewed' ? 'active' : 'reverted');
+      await repos.reviews.record(decision.id, recording(DUE), DUE);
+      if (status === 'reviewed') await repos.decisions.markReviewed(decision.id);
+      const before = await repos.decisions.getById(decision.id);
+      const recorded = await repos.reviews.getById(review.id);
+      await expect(repos.reviews.markRevealed(decision.id, DUE + DAY_MS)).resolves.toBe(true);
+      expect(await repos.reviews.getById(review.id)).toEqual({ ...recorded, revealedAt: DUE + DAY_MS });
+      expect(await repos.decisions.getById(decision.id)).toEqual(before);
+      // Ya revelada: no reescribe.
+      await expect(repos.reviews.markRevealed(decision.id, DUE + 2 * DAY_MS)).resolves.toBe(false);
+      expect((await repos.reviews.getById(review.id))?.revealedAt).toBe(DUE + DAY_MS);
+      // Nada editable tras revelar.
+      for (const sql of [
+        "UPDATE blind_review SET actual_outcome = 'otro' WHERE id = ?",
+        "UPDATE blind_review SET fulfillment = 'met' WHERE id = ?",
+        "UPDATE blind_review SET unforeseen_shocks_json = '[]' WHERE id = ?",
+        'UPDATE blind_review SET recorded_at = recorded_at + 1 WHERE id = ?',
+      ]) {
+        await expect(db.run(sql, [review.id])).rejects.toThrow('actual_outcome_immutable');
+      }
+      await expect(db.run('UPDATE blind_review SET revealed_at = NULL WHERE id = ?', [review.id])).rejects.toThrow(
+        'revealed_at_immutable',
+      );
+      await expect(db.run('UPDATE blind_review SET revealed_at = ? WHERE id = ?', [DUE, review.id])).rejects.toThrow(
+        'revealed_at_immutable',
+      );
+      expect(await repos.reviews.getById(review.id)).toEqual({ ...recorded, revealedAt: DUE + DAY_MS });
+    },
+  );
+
+  it('markRevealed no revela con la Decisión archived', async () => {
+    const { decision, review } = await seedReview('reverted');
+    await repos.reviews.record(decision.id, recording(DUE), DUE);
+    await db.run("UPDATE decision SET status = 'archived' WHERE id = ?", [decision.id]);
+    await expect(repos.reviews.markRevealed(decision.id, DUE)).resolves.toBe(false);
+    expect((await repos.reviews.getById(review.id))?.revealedAt).toBeNull();
   });
 });

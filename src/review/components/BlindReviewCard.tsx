@@ -16,8 +16,8 @@ type Props = { item: BlindReviewSummary };
 /**
  * Tarjeta de la lista de Revisión (D10). Solo muestra lo que trae `BlindReviewSummary` (clase,
  * statu quo, Opción elegida, Dilema y chip `REVERTIDA` neutro): nunca Razonamiento Sellado ni
- * Barra Barbell (D2). Disponible y Registrada abren `/revisar/[id]`; Programada no es pulsable y
- * muestra los días enteros que faltan.
+ * Barra Barbell (D2). Disponible, Registrada y Revelada (`blind-review-reveal`) abren
+ * `/revisar/[id]`; Programada no es pulsable y muestra los días enteros que faltan.
  */
 export function BlindReviewCard({ item }: Props) {
   const { t } = useTranslation();
@@ -49,6 +49,9 @@ export function BlindReviewCard({ item }: Props) {
       ) : null}
       {item.availability === 'recorded' ? (
         <Text style={styles.note}>{t('review.list.recordedNote')}</Text>
+      ) : null}
+      {item.availability === 'revealed' ? (
+        <Text style={styles.note}>{t('review.list.revealedNote')}</Text>
       ) : null}
     </>
   );

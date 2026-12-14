@@ -14,11 +14,11 @@ import { BlindReviewCard } from './BlindReviewCard';
 
 type LoadState = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; items: BlindReviewSummary[] };
 
-const SECTIONS: readonly BlindReviewAvailability[] = ['available', 'scheduled', 'recorded'];
+const SECTIONS: readonly BlindReviewAvailability[] = ['available', 'scheduled', 'recorded', 'revealed'];
 
 /**
- * Pestaña Revisión (D10): Revisiones a Ciegas Disponibles, Programadas y Registradas (pendientes de
- * revelar). Al enfocarse escribe `pending_review` en las vencidas (`promoteDueReviews`, D4,
+ * Pestaña Revisión (D10): Revisiones a Ciegas Disponibles, Programadas, Registradas (pendientes de
+ * revelar) y Reveladas (`blind-review-reveal`, D8). Al enfocarse escribe `pending_review` en las vencidas (`promoteDueReviews`, D4,
  * informativo y sin bloquear) y después recarga la lista. Solo muestra lo de `BlindReviewSummary`.
  */
 export function BlindReviewListScreen() {

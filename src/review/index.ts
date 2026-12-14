@@ -18,3 +18,10 @@ export {
   type BlindReviewView,
 } from './blindReview';
 export { BlindReviewError, type BlindReviewErrorCode } from './errors';
+export {
+  loadRevealedReview,
+  revealBlindReview,
+  type BlindReviewRevealView,
+  type RevealedReviewLoadResult,
+} from './reveal';
+export { summarizeSealedEvaluation, type SealedEvaluationSummary, type SealedSignalCode } from './sealedEvaluation';

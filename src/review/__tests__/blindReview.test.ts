@@ -165,6 +165,9 @@ describe('DTOs cerrados (D8) y escudo (escenario 4)', () => {
     clock.set(new Date(T + 30 * DAY_MS));
     await recordBlindReview(db, clock, decision.id, input());
     expect(await loadBlindReview(db, clock, decision.id)).toEqual({ status: 'recorded' });
+    // `blind-review-reveal` (D3): ya revelada → `revealed`, también sin contenido.
+    await db.run('UPDATE blind_review SET revealed_at = ? WHERE decision_id = ?', [clock.now().getTime(), decision.id]);
+    expect(await loadBlindReview(db, clock, decision.id)).toEqual({ status: 'revealed' });
   });
 
   it('las lecturas no escriben', async () => {
@@ -234,7 +237,7 @@ describe('escenario 3: Revertida y revisión tardía', () => {
 });
 
 describe('lista (D9)', () => {
-  it('ordena Disponibles y Programadas por scheduled_for ASC y Registradas por recorded_at DESC; excluye archived y reveladas', async () => {
+  it('ordena Disponibles y Programadas por scheduled_for ASC, Registradas por recorded_at DESC y Reveladas al final por revealed_at DESC; excluye archived', async () => {
     await seed({ dilemma: 'A' });
     clock.advanceBy(DAY_MS);
     await seed({ dilemma: 'B' });
@@ -242,6 +245,7 @@ describe('lista (D9)', () => {
     const recordedFirst = await seed({ dilemma: 'C' });
     const recordedSecond = await seed({ dilemma: 'D' });
     const revealed = await seed({ dilemma: 'E' });
+    const revealedLater = await seed({ dilemma: 'H' });
     await seed({ dilemma: 'F', status: 'archived' });
     clock.advanceBy(10 * DAY_MS);
     await seed({ dilemma: 'G' });
@@ -250,7 +254,9 @@ describe('lista (D9)', () => {
     clock.advanceBy(1000);
     await recordBlindReview(db, clock, recordedSecond.decision.id, input());
     await recordBlindReview(db, clock, revealed.decision.id, input());
+    await recordBlindReview(db, clock, revealedLater.decision.id, input());
     await db.run('UPDATE blind_review SET revealed_at = ? WHERE id = ?', [clock.now().getTime(), revealed.review.id]);
+    await db.run('UPDATE blind_review SET revealed_at = ? WHERE id = ?', [clock.now().getTime() + 1, revealedLater.review.id]);
     const list = await listBlindReviews(db, clock);
     expect(list.map((item) => [item.dilemmaText, item.availability])).toEqual([
       ['A', 'available'],
@@ -258,7 +264,12 @@ describe('lista (D9)', () => {
       ['G', 'scheduled'],
       ['D', 'recorded'],
       ['C', 'recorded'],
+      ['H', 'revealed'],
+      ['E', 'revealed'],
     ]);
+    // `blind-review-reveal` (D8): las Reveladas no ganan campos.
+    expect(Object.keys(list[5]).sort()).toEqual(Object.keys(list[3]).sort());
+    expect(list[5].daysUntilAvailable).toBeNull();
     expect(list[2].daysUntilAvailable).toBe(10);
   });
 });
