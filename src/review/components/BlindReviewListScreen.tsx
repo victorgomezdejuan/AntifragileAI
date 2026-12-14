@@ -10,6 +10,7 @@ import { TAB_TITLE_KEYS } from '@/navigation/tabs';
 import { colors, spacing, typography } from '@/theme';
 
 import { listBlindReviews, promoteDueReviews, type BlindReviewAvailability, type BlindReviewSummary } from '../blindReview';
+import { syncReviewReminders } from '../reminders';
 import { BlindReviewCard } from './BlindReviewCard';
 
 type LoadState = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; items: BlindReviewSummary[] };
@@ -31,6 +32,8 @@ export function BlindReviewListScreen() {
       (async () => {
         // Nunca lanza.
         await promoteDueReviews(getDatabase(), systemClock);
+        // Nunca lanza; no bloquea la carga de la lista (`review-reminder`, D4).
+        void syncReviewReminders(getDatabase(), systemClock);
         try {
           const items = await listBlindReviews(getDatabase(), systemClock);
           if (active) setState({ kind: 'ready', items });

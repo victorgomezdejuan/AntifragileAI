@@ -163,7 +163,8 @@ describe('Revisión a Ciegas: registro (blind-review-record)', () => {
     await start();
     const { decisionId, reviewId } = await seedDecision({ daysAgo: 30.5 });
     fake.schedule(`checkin-${decisionId}`);
-    fake.schedule('review-99');
+    fake.schedule(`review-${decisionId}`);
+    fake.schedule('other-99');
     await openReviewTab();
     await fireEvent.press(await screen.findByTestId(`review-item-${decisionId}`));
     await waitFor(() => expect(screen).toHavePathname(`/revisar/${decisionId}`));
@@ -220,7 +221,8 @@ describe('Revisión a Ciegas: registro (blind-review-record)', () => {
     expect(review?.recordedAt).toEqual(expect.any(Number));
     expect((await readRepos().decisions.getById(decisionId))?.status).toBe('reviewed');
     expect(fake.scheduled()).not.toContain(`checkin-${decisionId}`);
-    expect(fake.scheduled()).toContain('review-99');
+    expect(fake.scheduled()).not.toContain(`review-${decisionId}`);
+    expect(fake.scheduled()).toContain('other-99');
 
     await fireEvent.press(screen.getByTestId('blind-review-back-to-list'));
     await waitFor(() => expect(screen).toHavePathname('/revision'));

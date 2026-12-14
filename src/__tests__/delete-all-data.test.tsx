@@ -38,16 +38,16 @@ async function seedEverything() {
   await AsyncStorage.setItem(LANGUAGE_PREFERENCE_KEY, 'en');
   await seedUserData(await initDatabase());
   scheduler.schedule('checkin-14');
-  scheduler.schedule('review-30');
+  scheduler.schedule('other-30');
 }
 
 async function expectNothingDeleted() {
   expect(await nonEmptyTables(getDatabase())).toEqual(SEEDED_TABLES);
   expect(await appKeys()).toEqual(expect.arrayContaining([LANGUAGE_PREFERENCE_KEY, DISCLAIMER_ACCEPTANCE_KEY]));
   // `checkin-reminders`: al arrancar, la sincronización sustituye el `checkin-14` sembrado por el de la
-  // Decisión activa sembrada; el `review-30` (otro prefijo) sigue intacto.
+  // Decisión activa sembrada, y `review-reminder` programa su `review-<id>`; el `other-30` (otro prefijo) sigue intacto.
   const decision = await getDatabase().getFirst<{ id: number }>("SELECT id FROM decision WHERE status = 'active'");
-  expect(scheduler.scheduled().sort()).toEqual([`checkin-${decision!.id}`, 'review-30']);
+  expect(scheduler.scheduled().sort()).toEqual([`checkin-${decision!.id}`, 'other-30', `review-${decision!.id}`]);
 }
 
 /** Desde Ajustes (en inglés por la preferencia guardada) abre la confirmación. */

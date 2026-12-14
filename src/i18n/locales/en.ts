@@ -699,8 +699,13 @@ export const en: Catalog = {
       title: 'Assumption Check-in',
       body: '{{days}} days have passed: check whether your Assumptions still hold.',
     },
+    review: {
+      title: 'Blind Review',
+      body: '{{days}} days have passed: record what happened before you see what you thought.',
+    },
     channel: {
       checkin: 'Check-in reminders',
+      review: 'Blind Review reminders',
     },
   },
   settings: {

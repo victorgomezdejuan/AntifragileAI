@@ -46,4 +46,3 @@ export {
   parseCheckinReminderData,
   syncCheckinReminders,
 } from './reminders';
-export { useCheckinReminderNavigation } from './useCheckinReminderNavigation';

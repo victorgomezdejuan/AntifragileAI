@@ -11,9 +11,10 @@ import { systemClock } from '@/lib/clock';
 import { registerExpoNotificationScheduler } from '@/notifications/expoNotificationScheduler';
 import { restoreDisclaimerAcceptance, useDisclaimerAccepted } from '@/onboarding';
 import { headerOptions } from '@/navigation/headerOptions';
-import { promoteDueReviews } from '@/review';
+import { useReminderNavigation } from '@/navigation/useReminderNavigation';
+import { promoteDueReviews, syncReviewReminders } from '@/review';
 import { colors, fontMap, navigationTheme } from '@/theme';
-import { syncCheckinReminders, useCheckinReminderNavigation } from '@/tracking';
+import { syncCheckinReminders } from '@/tracking';
 
 export {
   // Captura errores lanzados en el árbol de navegación.
@@ -66,14 +67,17 @@ export default function RootLayout() {
   }, [ready]);
 
   // Al arrancar con la base lista y el aviso aceptado: `pending_review` de las Revisiones vencidas
-  // (`blind-review-record`, D4; nunca lanza) y después los recordatorios de Check-in (D6).
+  // (`blind-review-record`, D4; nunca lanza), después los recordatorios de Check-in (D6) y por último
+  // los de Revisión (`review-reminder`, D4); encadenados para no pedir el permiso dos veces a la vez.
   useEffect(() => {
     if (remindersEnabled) {
-      void promoteDueReviews(getDatabase(), systemClock).then(() => syncCheckinReminders(getDatabase(), systemClock));
+      void promoteDueReviews(getDatabase(), systemClock)
+        .then(() => syncCheckinReminders(getDatabase(), systemClock))
+        .then(() => syncReviewReminders(getDatabase(), systemClock));
     }
   }, [remindersEnabled]);
-  // Tocar un recordatorio abre su Check-in (D7).
-  useCheckinReminderNavigation(remindersEnabled);
+  // Tocar un recordatorio abre su Check-in o su Revisión (`review-reminder`, D5).
+  useReminderNavigation(remindersEnabled);
 
   // Si las fuentes fallan se sigue con las del sistema: nunca quedarse en blanco.
   if (!ready) {
