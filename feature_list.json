@@ -565,12 +565,15 @@
     "depends_on": [
       "blind-review-reveal"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Tests unitarios del cálculo de I_s con cumplido=1, parcial=0,5, no cumplido=0",
       "Test: borrar una Decisión revelada la excluye del cálculo"
     ],
-    "evidence": [],
+    "evidence": [
+      "2026-12-15 validator (independiente): accept — ./init.sh exit 0 (100 suites / 1878 tests); negativas N1, N2, N4, N5, N7 re-ejecutadas (5/8/8/5/2 fallos) y revertidas con md5 idéntico; guardas (catalogs, no-hardcoded-*, no-db-time-defaults, purity) no tocadas; navigation.test.tsx con los mismos casos; capturas 03/04 aritméticamente correctas, sin %, PROVISIONAL; sin red ni escrituras; emulador no re-ejecutado; iOS y font_scale 1.3 sin verificar; nota menor: ARCHITECTURE.md dice que src/calibration solo lee de @/db pero importa el tipo Clock de @/lib/clock; D2, D4, D5 y D6 para revisión humana en la PR."
+    ],
+    "evidence_file": "docs/evidence/overconfidence-index/evidence.md",
     "notes": "Sustituye a la pestaña 'Convexity' de Stitch. R_c y V_a fuera del MVP."
   },
   {

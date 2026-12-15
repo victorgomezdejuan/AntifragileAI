@@ -109,7 +109,7 @@ Cuaderno de un estratega: tranquilo, denso pero legible, números en monoespacia
 ## Layout
 
 - Mobile-first, una columna, margen lateral 16px, separación entre tarjetas 12–16px, rejilla 4/8px.
-- Navegación inferior de 4 pestañas: **Intake**, **Activas**, **Revisión**, **Calibración** (sustituye a "Convexity"; en MVP muestra solo I_s y su historial).
+- Navegación inferior de 4 pestañas: **Intake**, **Activas**, **Revisión**, **Calibración** (sustituye a "Convexity"; en MVP muestra solo I_s; el historial queda diferido).
 - Acción principal anclada abajo, alcanzable con el pulgar.
 - Tablet: fuera de alcance MVP (la app debe funcionar, sin layout específico).
 
@@ -126,7 +126,7 @@ Botones e inputs 8px; tarjetas 16px; chips y badges en píldora; barras de progr
 - **Mini-curva de asimetría**: SVG esquemático (cóncavo/lineal/convexo) sin ejes numéricos inventados.
 - **Botón Ventana**: borde coral, confirmación por pulsación larga de 1,2 s.
 - **Escudo anti-retrospectiva**: bloque que oculta el Razonamiento Sellado hasta registrar el Resultado Real.
-- **Indicador de I_s**: anillo con brecha confianza vs cumplimiento, n de revisiones y etiqueta "provisional" si n < 5.
+- **Indicador de I_s**: brecha confianza vs cumplimiento, n de revisiones y etiqueta "provisional" si n < 5. En el MVP (`overconfidence-index`, D6) se dibuja sin dependencias nuevas: cifra de I_s con signo en JetBrains Mono ("+14 puntos", nunca `%`) y dos barras planas "N de 100" (Confianza media en `on-surface-variant`, Cumplimiento medio en `primary`) sobre una pista `surface-container-high`; sin coral ni ámbar. El anillo (requiere `react-native-svg`) queda diferido.
 
 ## Core Screens
 

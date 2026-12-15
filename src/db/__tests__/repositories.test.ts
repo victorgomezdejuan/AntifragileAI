@@ -271,7 +271,16 @@ describe('repositorios (escenario 3)', () => {
     ]);
     // `blind-review-record` (D6): `record` registra una sola vez (guardado; el trigger impide editarlo).
     // `blind-review-reveal` (D1): `markRevealed` revela una sola vez (guardado; trigger `revealed_at_immutable`).
-    expect(Object.keys(repos.reviews).sort()).toEqual(['create', 'delete', 'getByDecision', 'getById', 'markRevealed', 'record']);
+    // `overconfidence-index` (D2): `listRevealedCalibrationSamples` es de solo lectura.
+    expect(Object.keys(repos.reviews).sort()).toEqual([
+      'create',
+      'delete',
+      'getByDecision',
+      'getById',
+      'listRevealedCalibrationSamples',
+      'markRevealed',
+      'record',
+    ]);
     // `checkin-reminders`: registro append-only, sin edición ni borrado.
     expect(Object.keys(createCheckinRepository(db, clock)).sort()).toEqual(['insert', 'lastCompletedAt', 'listByDecision']);
     // `stale-reevaluation`: registro append-only, sin edición ni borrado.
@@ -877,10 +886,10 @@ describe('Reevaluación (stale-reevaluation, D1/D2/D6)', () => {
 describe('Revisión a Ciegas: registro y estados (blind-review-record, D4/D6)', () => {
   type Status = 'active' | 'pending_review' | 'reviewed' | 'archived' | 'reverted';
   const DUE = NOW + 30 * DAY_MS;
-  async function seedReview(status: Status = 'active') {
+  async function seedReview(status: Status = 'active', initialConfidence = 70) {
     const dilemma = await repos.dilemmas.create({ text: 'Dilema', language: 'es', status: 'committed' });
     const option = await repos.options.create({ dilemmaId: dilemma.id, position: 0, description: 'X', isStatusQuo: false });
-    const decision = await repos.decisions.create({ ...canicaDecision(dilemma.id, option.id), status });
+    const decision = await repos.decisions.create({ ...canicaDecision(dilemma.id, option.id), status, initialConfidence });
     const review = await repos.reviews.create({ decisionId: decision.id, scheduledFor: DUE });
     return { decision, review };
   }
@@ -1041,5 +1050,38 @@ describe('Revisión a Ciegas: registro y estados (blind-review-record, D4/D6)', 
     await db.run("UPDATE decision SET status = 'archived' WHERE id = ?", [decision.id]);
     await expect(repos.reviews.markRevealed(decision.id, DUE)).resolves.toBe(false);
     expect((await repos.reviews.getById(review.id))?.revealedAt).toBeNull();
+  });
+
+  // `overconfidence-index` (D2): solo Revisiones reveladas, solo Confianza y Cumplimiento.
+  it('listRevealedCalibrationSamples devuelve solo las reveladas (Revertidas incluidas) y excluye una Decisión borrada', async () => {
+    const reveal = async (status: 'reviewed' | 'reverted', confidence: number, fulfillment: 'met' | 'partial' | 'not_met') => {
+      const { decision } = await seedReview(status === 'reviewed' ? 'active' : 'reverted', confidence);
+      await repos.reviews.record(decision.id, { ...recording(DUE), fulfillment }, DUE);
+      if (status === 'reviewed') await repos.decisions.markReviewed(decision.id);
+      await repos.reviews.markRevealed(decision.id, DUE + DAY_MS);
+      return decision;
+    };
+    // Programada, vencida sin registrar y registrada sin revelar: no cuentan.
+    await createFutureReview();
+    await seedReview();
+    const recordedOnly = await seedReview('active', 99);
+    await repos.reviews.record(recordedOnly.decision.id, { ...recording(DUE), fulfillment: 'not_met' }, DUE);
+    await expect(repos.reviews.listRevealedCalibrationSamples()).resolves.toEqual([]);
+
+    const reviewed = await reveal('reviewed', 80, 'met');
+    const reverted = await reveal('reverted', 40, 'partial');
+    const samples = await repos.reviews.listRevealedCalibrationSamples();
+    expect(samples).toEqual([
+      { initialConfidence: 80, fulfillment: 'met' },
+      { initialConfidence: 40, fulfillment: 'partial' },
+    ]);
+    samples.forEach((sample) => expect(Object.keys(sample).sort()).toEqual(['fulfillment', 'initialConfidence']));
+
+    await repos.decisions.delete(reviewed.id);
+    await expect(repos.reviews.listRevealedCalibrationSamples()).resolves.toEqual([
+      { initialConfidence: 40, fulfillment: 'partial' },
+    ]);
+    await repos.decisions.delete(reverted.id);
+    await expect(repos.reviews.listRevealedCalibrationSamples()).resolves.toEqual([]);
   });
 });
