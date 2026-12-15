@@ -12,6 +12,7 @@ import { noopNotificationScheduler, setNotificationScheduler } from '@/notificat
 import { createFakeNotificationScheduler, type FakeNotificationScheduler } from '@/notifications/testing/fakeNotificationScheduler';
 import { DISCLAIMER_ACCEPTANCE_KEY, restoreDisclaimerAcceptance, saveDisclaimerAcceptance } from '@/onboarding';
 import { createFixedClock } from '@/lib/clock';
+import { syncReviewReminders } from '@/review';
 import { clearLlmCrisisFlags, crisisFingerprint, flagLlmCrisis, isLlmCrisisFlagged } from '@/safety';
 import { maintainDecision, reopenDecision, syncCheckinReminders } from '@/tracking';
 
@@ -108,6 +109,18 @@ describe('deleteAllData', () => {
     expect(scheduler.scheduled()).toEqual([]);
     await expect(scheduler.listScheduledIds()).resolves.toEqual([]);
     expect(await getDatabase().getFirst('SELECT COUNT(*) AS n FROM checkin')).toEqual({ n: 0 });
+  });
+
+  it('review-reminder (escenario 8): cancela los recordatorios programados por syncReviewReminders', async () => {
+    await syncReviewReminders(getDatabase(), createFixedClock(FIXED_NOW), scheduler);
+    expect(scheduler.requests().map((request) => request.id)).toEqual([expect.stringMatching(/^review-\d+$/)]);
+    expect(scheduler.scheduled()).toEqual(expect.arrayContaining(['checkin-14']));
+
+    await deleteAllData();
+
+    expect(scheduler.scheduled()).toEqual([]);
+    await expect(scheduler.listScheduledIds()).resolves.toEqual([]);
+    expect(await getDatabase().getFirst('SELECT COUNT(*) AS n FROM blind_review')).toEqual({ n: 0 });
   });
 
   it('stale-reevaluation (escenario 8): vacía reevaluation y borra el Dilema vinculado (base recreada en v5)', async () => {

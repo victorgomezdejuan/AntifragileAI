@@ -181,7 +181,7 @@ describe('recordatorios de Check-in (checkin-reminders)', () => {
     'escenario 4 / flujo (c) (%s): permiso denegado y Decisión de hace 15 días: chip, aviso con 1 pendiente y nada programado',
     async (language, tab, chip, title, count) => {
       fake.setPermission('denied');
-      fake.schedule('review-9');
+      fake.schedule('other-9');
       await renderRouter('./app', { initialUrl: '/' });
       await screen.findByTestId('drafts-empty');
       await act(async () => applyLanguagePreference(language));
@@ -197,7 +197,7 @@ describe('recordatorios de Check-in (checkin-reminders)', () => {
       const off = await screen.findByTestId('activas-reminders-off');
       expect(within(off).getByText(title)).toBeTruthy();
       expect(within(off).getByText(new RegExp(count.replace('.', '\\.')))).toBeTruthy();
-      expect(fake.scheduled()).toEqual(['review-9']);
+      expect(fake.scheduled()).toEqual(['other-9']);
       expect(fake.permissionRequests()).toBe(0);
     },
   );
@@ -215,7 +215,7 @@ describe('recordatorios de Check-in (checkin-reminders)', () => {
     await start();
     const decision = await seedDecision(Date.now() - 15 * DAY_MS);
 
-    for (const invalid of [{ kind: 'checkin', decisionId: String(decision.id) }, { kind: 'checkin', decisionId: 1.5 }, { kind: 'review', decisionId: decision.id }, null]) {
+    for (const invalid of [{ kind: 'checkin', decisionId: String(decision.id) }, { kind: 'checkin', decisionId: 1.5 }, { kind: 'otro', decisionId: decision.id }, null]) {
       await act(async () => fake.emitResponse(invalid));
     }
     expect(screen).toHavePathname('/');

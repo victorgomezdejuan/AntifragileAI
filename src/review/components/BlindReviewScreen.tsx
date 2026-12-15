@@ -19,6 +19,7 @@ import {
   type BlindReviewView,
 } from '../blindReview';
 import { BlindReviewError, type BlindReviewErrorCode } from '../errors';
+import { syncReviewReminders } from '../reminders';
 import { loadRevealedReview, revealBlindReview, type BlindReviewRevealView } from '../reveal';
 import { REVIEW_CLASS_TONES } from './BlindReviewCard';
 import { BlindReviewReveal } from './BlindReviewReveal';
@@ -118,8 +119,9 @@ export function BlindReviewScreen({ decisionId }: Props) {
     setBusy(true);
     try {
       await recordBlindReview(getDatabase(), systemClock, view.decisionId, { actualOutcome: outcome, fulfillment, shocks });
-      // Nunca lanza: cancela `checkin-<id>` (una Revisada no es elegible).
+      // Nunca lanzan: cancelan `checkin-<id>` y `review-<id>` (una Revisión registrada no es elegible).
       await syncCheckinReminders(getDatabase(), systemClock);
+      await syncReviewReminders(getDatabase(), systemClock);
       setState({ kind: 'recorded' });
     } catch (caught) {
       if (caught instanceof CrisisSignalError) router.push('/recursos-ayuda');

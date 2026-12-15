@@ -702,8 +702,13 @@ export const es = {
       title: 'Check-in de Supuestos',
       body: 'Han pasado {{days}} días: revisa si tus Supuestos siguen en pie.',
     },
+    review: {
+      title: 'Revisión a Ciegas',
+      body: 'Han pasado {{days}} días: registra qué ocurrió antes de ver lo que pensabas.',
+    },
     channel: {
       checkin: 'Recordatorios de Check-in',
+      review: 'Recordatorios de Revisión',
     },
   },
   settings: {

@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { BarbellBar, Card, Chip, GhostButton, PrimaryButton, TextField } from '@/components/ui';
 import { getDatabase, type AssumptionWeight } from '@/db';
 import { systemClock } from '@/lib/clock';
+import { syncReviewReminders } from '@/review';
 import { CrisisSignalError } from '@/safety';
 import { syncCheckinReminders } from '@/tracking';
 import { colors, MIN_TOUCH_TARGET, radii, spacing, typography } from '@/theme';
@@ -184,8 +185,10 @@ export function CommitCanicaScreen({ dilemmaId }: Props) {
       else await commitCanicaDecision(getDatabase(), systemClock, dilemmaId, input);
       setSealedBarbell(Boolean(input.barbell?.safe.trim() && input.barbell.bet.trim()));
       setStatus('committed');
-      // Programa el recordatorio de Check-in a 14 días (`checkin-reminders`, D6). Nunca lanza.
-      void syncCheckinReminders(getDatabase(), systemClock);
+      // Programa el recordatorio de Check-in a 14 días (`checkin-reminders`, D6) y después el de la
+      // Revisión a Ciegas a 30 días (`review-reminder`, D4): encadenados para no pedir el permiso dos
+      // veces a la vez. Nunca lanzan.
+      void syncCheckinReminders(getDatabase(), systemClock).then(() => syncReviewReminders(getDatabase(), systemClock));
     } catch (caught) {
       // Sin registrar el error: no debe acabar contenido del usuario en los logs.
       if (caught instanceof DecisionNotCommittableError) setStatus('unavailable');

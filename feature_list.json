@@ -547,12 +547,15 @@
     "depends_on": [
       "blind-review-record"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Test con reloj simulado de la programación de la notificación"
     ],
-    "evidence": [],
-    "notes": ""
+    "evidence": [
+      "2026-12-14 validator (independiente): accept — ./init.sh exit 0 (97 suites / 1852 tests); negativas N1, N2, N3, N7, N8 re-ejecutadas (10/2/5/2/2 fallos) y revertidas con sha1 idéntico; greps de frontera (expo-notifications solo en src/notifications; sin Date.now/new Date() en src/review/reminders.ts ni src/navigation); guardas no tocadas; renombrado de fixtures review-* → other-* / kind otro conserva la intención (desviación justificada); capturas ES/EN y dumpsys coherentes, emulador no re-ejecutado; tocar la notificación solo por renderRouter; iOS sin verificar; expectNothingDeleted de delete-all-data.test.tsx falla con fecha ≥ 2026-12-20 (preexistente, mismo umbral que checkin-<id>): arreglo aparte urgente; D2, D3, D5 y D7 para revisión humana en la PR."
+    ],
+    "evidence_file": "docs/evidence/review-reminder/evidence.md",
+    "notes": "Desviación: tests existentes que usaban review-* / kind review como ids ajenos o datos inválidos (checkin-reminders.test.tsx, blind-review-record.test.tsx, delete-all-data.test.tsx) pasan a other-* / kind otro con la misma intención; se añadieron aserciones del review-<id> propio. D2, D3, D5 y D7 para revisión humana en la PR."
   },
   {
     "id": "overconfidence-index",
