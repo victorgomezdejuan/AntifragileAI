@@ -62,20 +62,26 @@ const isRecordedStatus = (status: string): boolean => (RECORDED_STATUSES as read
  * (`not_found`) y `markRevealed` guardado. Si no escribe, relee: sin Revisión → `not_eligible`; sin
  * registrar → `not_recorded`; ya revelada → éxito sin escribir (idempotente); otro caso →
  * `state_conflict`. No cambia `decision.status`. Sin gate de crisis: no hay texto nuevo.
+ * Devuelve `{ revealed: true }` solo si esta llamada escribió `revealed_at` (D8 de
+ * `beta-anonymous-events`: el evento `revision_revelada` se emite una vez); ya revelada → `false`.
  */
-export async function revealBlindReview(db: SqlDatabase, clock: Clock, decisionId: number): Promise<void> {
+export async function revealBlindReview(
+  db: SqlDatabase,
+  clock: Clock,
+  decisionId: number,
+): Promise<{ revealed: boolean }> {
   if (!Number.isSafeInteger(decisionId)) throw new BlindReviewError('not_found', decisionId);
   const decisions = createDecisionRepository(db, clock);
   const reviews = createBlindReviewRepository(db, clock);
   const now = clock.now().getTime();
-  await withTransaction(db, async () => {
+  return withTransaction(db, async () => {
     const decision = await decisions.getById(decisionId);
     if (!decision) throw new BlindReviewError('not_found', decisionId);
-    if (await reviews.markRevealed(decisionId, now)) return;
+    if (await reviews.markRevealed(decisionId, now)) return { revealed: true };
     const review = await reviews.getByDecision(decisionId);
     if (!review) throw new BlindReviewError('not_eligible', decisionId);
     if (review.recordedAt === null) throw new BlindReviewError('not_recorded', decisionId);
-    if (review.revealedAt !== null) return;
+    if (review.revealedAt !== null) return { revealed: false };
     throw new BlindReviewError('state_conflict', decisionId);
   });
 }

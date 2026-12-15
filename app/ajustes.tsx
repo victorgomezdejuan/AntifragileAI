@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { LanguageSelector } from '@/components/LanguageSelector';
 import { SettingsLinkRow } from '@/components/SettingsLinkRow';
+import { BetaEventsConsentCard } from '@/telemetry/components/BetaEventsConsentCard';
 import { colors, spacing } from '@/theme';
 
 export default function AjustesScreen() {
@@ -11,6 +12,7 @@ export default function AjustesScreen() {
   return (
     <View style={styles.container}>
       <LanguageSelector />
+      <BetaEventsConsentCard />
       <SettingsLinkRow
         label={t('settings.disclaimerLink')}
         onPress={() => router.push('/aviso')}

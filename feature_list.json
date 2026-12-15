@@ -604,12 +604,15 @@
       "blind-review-reveal",
       "checkin-reminders"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "Test: sin consentimiento no se envía nada",
       "Test: el payload de cada evento no contiene campos de texto libre"
     ],
-    "evidence": [],
+    "evidence": [
+      "2026-12-15 validator (independiente): accept — ./init.sh exit 0 (105 suites / 1943 tests); negativas N1 (sin consentimiento -> 9 fallos), N2 (dilemmaText en el payload -> 5) y N5 (emitir con revealed false -> 2) re-ejecutadas y revertidas con md5 idéntico; guardas (no-hardcoded-ui-strings, catalogs, purity, llm-boundaries) sin cambios, fetch( solo en src/llm/client.ts; sin migración, DISCLAIMER_VERSION 1 y disclaimer.* intactos; app.json sin extra (todo evento acaba not_configured); capturas 01/02/07 coherentes; emulador, iOS y envío real no re-ejecutados; hallazgo menor: carrera en vuelo (consentimiento leído justo antes de revocar/borrar puede recrear el id y enviar un evento); D3, D7 y D9 y la política de privacidad para revisión humana en la PR."
+    ],
+    "evidence_file": "docs/evidence/beta-anonymous-events/evidence.md",
     "notes": "Necesario para medir los criterios de éxito 2 y 3 del brief."
   },
   {

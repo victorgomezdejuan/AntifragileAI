@@ -10,6 +10,7 @@ import { RUIN_DOMAIN_VALUES, type RuinDomain } from '@/engine';
 import { systemClock } from '@/lib/clock';
 import type { ExtractionResult } from '@/llm';
 import { CrisisSignalError } from '@/safety';
+import { trackBetaEvent } from '@/telemetry';
 import { colors, spacing, typography } from '@/theme';
 
 import { DraftNotEditableError, FactsValidationError, type FactsValidationCode } from '../errors';
@@ -304,6 +305,8 @@ export function FactsForm({ dilemmaId }: Props) {
     setSaving(true);
     try {
       await confirmFacts(getDatabase(), systemClock, dilemmaId, answers);
+      // Evento anónimo de la beta (`beta-anonymous-events`, D6): sin await, nunca lanza.
+      void trackBetaEvent({ name: 'dilema_evaluado' });
       setLeaving(true);
       disablePrevention();
       // Confirmar evalúa el Dilema (D1): el editor de Borrador ya no aplica, así que la pila queda

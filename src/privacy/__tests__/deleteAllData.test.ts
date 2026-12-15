@@ -14,6 +14,13 @@ import { DISCLAIMER_ACCEPTANCE_KEY, restoreDisclaimerAcceptance, saveDisclaimerA
 import { createFixedClock } from '@/lib/clock';
 import { syncReviewReminders } from '@/review';
 import { clearLlmCrisisFlags, crisisFingerprint, flagLlmCrisis, isLlmCrisisFlagged } from '@/safety';
+import {
+  BETA_EVENTS_CONSENT_KEY,
+  BETA_EVENTS_ID_KEY,
+  createRecordBetaEvent,
+  grantBetaEventsConsent,
+  loadBetaEventsConsent,
+} from '@/telemetry';
 import { maintainDecision, reopenDecision, syncCheckinReminders } from '@/tracking';
 
 import { APP_STORAGE_PREFIX, deleteAllData, DeleteAllDataError } from '..';
@@ -38,6 +45,8 @@ beforeEach(async () => {
   await AsyncStorage.setItem(THIRD_PARTY_KEY, 'keep');
   // Token anónimo de instalación del proxy LLM (`llm-facts-prefill`).
   await getOrCreateInstallationToken(() => SEEDED_TOKEN);
+  // Consentimiento e identificador de los eventos anónimos de la beta (`beta-anonymous-events`, D10).
+  await grantBetaEventsConsent(createFixedClock(FIXED_NOW));
   await restoreLanguagePreference();
   await restoreDisclaimerAcceptance();
 
@@ -73,8 +82,15 @@ describe('deleteAllData', () => {
       ]),
     );
     expect(await appKeys()).toEqual(
-      expect.arrayContaining([LANGUAGE_PREFERENCE_KEY, DISCLAIMER_ACCEPTANCE_KEY, INSTALLATION_TOKEN_KEY]),
+      expect.arrayContaining([
+        LANGUAGE_PREFERENCE_KEY,
+        DISCLAIMER_ACCEPTANCE_KEY,
+        INSTALLATION_TOKEN_KEY,
+        BETA_EVENTS_CONSENT_KEY,
+        BETA_EVENTS_ID_KEY,
+      ]),
     );
+    expect(await loadBetaEventsConsent()).toBe(true);
     expect(await AsyncStorage.getItem(INSTALLATION_TOKEN_KEY)).toBe(SEEDED_TOKEN);
     expect(i18n.language).toBe('en');
 
@@ -89,6 +105,14 @@ describe('deleteAllData', () => {
     expect(scheduler.scheduled()).toEqual([]);
     expect(await appKeys()).toEqual([]);
     expect(await AsyncStorage.getItem(INSTALLATION_TOKEN_KEY)).toBeNull();
+    // beta-anonymous-events (escenario 6): borrar revoca; el siguiente evento es `no_consent` sin red.
+    expect(await AsyncStorage.getItem(BETA_EVENTS_CONSENT_KEY)).toBeNull();
+    expect(await AsyncStorage.getItem(BETA_EVENTS_ID_KEY)).toBeNull();
+    const fetchFn = jest.fn();
+    await expect(
+      createRecordBetaEvent({ getEndpoint: () => 'https://events.test/beta', fetchFn })({ name: 'dilema_evaluado' }),
+    ).resolves.toEqual({ ok: false, code: 'no_consent' });
+    expect(fetchFn).not.toHaveBeenCalled();
     // La siguiente petición genera un token nuevo (sin caché en memoria).
     expect(await getOrCreateInstallationToken(() => 'install_token_AFTER_DELETE_000_0002')).not.toBe(SEEDED_TOKEN);
     await AsyncStorage.removeItem(INSTALLATION_TOKEN_KEY);

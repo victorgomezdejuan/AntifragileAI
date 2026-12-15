@@ -122,7 +122,8 @@ describe('escenario 1: Registrada → Revelada (reloj fijo)', () => {
 
     clock.set(new Date(T + 40 * DAY_MS));
     const revealedAt = clock.now().getTime();
-    await revealBlindReview(db, clock, decision.id);
+    // D8 de `beta-anonymous-events`: `revealed: true` solo cuando esta llamada escribe.
+    await expect(revealBlindReview(db, clock, decision.id)).resolves.toEqual({ revealed: true });
     expect(await repos.reviews.getById(review.id)).toEqual({ ...recorded, revealedAt });
     expect(await repos.decisions.getById(decision.id)).toEqual(decisionBefore);
     expect(await loadBlindReview(db, clock, decision.id)).toEqual({ status: 'revealed' });
@@ -132,7 +133,7 @@ describe('escenario 1: Registrada → Revelada (reloj fijo)', () => {
     // Segunda llamada (T + 1): éxito sin escribir.
     clock.advanceBy(1);
     const run = jest.spyOn(db, 'run');
-    await revealBlindReview(db, clock, decision.id);
+    await expect(revealBlindReview(db, clock, decision.id)).resolves.toEqual({ revealed: false });
     expect(run.mock.calls.filter(([sql]) => /^\s*UPDATE/i.test(sql))).toHaveLength(1);
     run.mockRestore();
     expect((await repos.reviews.getById(review.id))?.revealedAt).toBe(revealedAt);
@@ -141,7 +142,7 @@ describe('escenario 1: Registrada → Revelada (reloj fijo)', () => {
 
   it('escenario 5: una Revertida registrada se revela y sigue reverted', async () => {
     const { decision, review } = await seedRecorded({ status: 'reverted' });
-    await revealBlindReview(db, clock, decision.id);
+    await expect(revealBlindReview(db, clock, decision.id)).resolves.toEqual({ revealed: true });
     expect((await repos.reviews.getById(review.id))?.revealedAt).toBe(clock.now().getTime());
     expect(await status(decision.id)).toBe('reverted');
     const loaded = await loadRevealedReview(db, decision.id);

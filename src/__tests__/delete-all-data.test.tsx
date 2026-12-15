@@ -103,7 +103,7 @@ describe('borrar todos los datos', () => {
     // La confirmación explica qué se borra y que es irreversible.
     expect(screen.getByText('Everything AntifragileAI keeps on this device will be deleted:')).toBeTruthy();
     expect(screen.getByText('Your Dilemmas, Drafts, Facts, Decisions, Assumptions and Reviews.')).toBeTruthy();
-    expect(screen.getByText('Your language preference and the acceptance of the notice.')).toBeTruthy();
+    expect(screen.getByText('Your language preference, the acceptance of the notice and your choice about anonymous events.')).toBeTruthy();
     expect(screen.getByText('Scheduled reminders.')).toBeTruthy();
     expect(screen.getByText(/can't be undone/)).toBeTruthy();
     const confirm = screen.getByRole('button', { name: 'Delete everything' });

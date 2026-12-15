@@ -742,13 +742,20 @@ export const en: Catalog = {
     languageEn: 'English',
     disclaimerLink: 'Notice and privacy',
     deleteDataLink: 'Delete all my data',
+    betaEvents: {
+      title: 'Anonymous beta events',
+      body: 'If you turn this on, the app sends four usage facts (Dilemma evaluated, Decision committed, Check-in completed and Review revealed) and the class of the Decision. It never sends your text, Dilemmas, Assumptions, dates or figures.',
+      toggleLabel: 'Send anonymous beta events',
+      notConfigured: 'This version has no events server: even if you turn this on, nothing is sent.',
+      error: 'Your choice could not be saved. Try again.',
+    },
   },
   deleteData: {
     title: 'Delete all my data',
     intro: 'Everything AntifragileAI keeps on this device will be deleted:',
     items: {
       content: 'Your Dilemmas, Drafts, Facts, Decisions, Assumptions and Reviews.',
-      preferences: 'Your language preference and the acceptance of the notice.',
+      preferences: 'Your language preference, the acceptance of the notice and your choice about anonymous events.',
       reminders: 'Scheduled reminders.',
     },
     irreversible: "This can't be undone: there is no copy on any server. The app will go back to the welcome screen.",

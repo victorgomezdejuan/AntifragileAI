@@ -7,6 +7,7 @@ import { Card, Chip, GhostButton, PrimaryButton, TextField } from '@/components/
 import { getDatabase, type Fulfillment } from '@/db';
 import { systemClock } from '@/lib/clock';
 import { CrisisSignalError } from '@/safety';
+import { trackBetaEvent } from '@/telemetry';
 import { colors, radii, spacing, typography } from '@/theme';
 import { syncCheckinReminders } from '@/tracking';
 
@@ -157,7 +158,9 @@ export function BlindReviewScreen({ decisionId }: Props) {
     setBusy(true);
     setError(null);
     try {
-      await revealBlindReview(getDatabase(), systemClock, decisionId);
+      const { revealed } = await revealBlindReview(getDatabase(), systemClock, decisionId);
+      // Evento anónimo de la beta (`beta-anonymous-events`, D6/D8): solo si esta llamada reveló.
+      if (revealed) void trackBetaEvent({ name: 'revision_revelada' });
       setState(await loadRevealState(decisionId));
     } catch (caught) {
       // Solo el código: nunca contenido del usuario ni registro en consola.
