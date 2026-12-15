@@ -57,20 +57,20 @@ describe('navegación de pestañas', () => {
     expect(screen.getByRole('button', { name: 'Raise a Dilemma' })).toBeTruthy();
     expect(screen.getByRole('header', { name: 'Drafts' })).toBeTruthy();
 
-    // El chip del marcador de posición se comprueba en una pestaña que sigue siéndolo (Activas ya no lo es).
+    // overconfidence-index: Calibración ya no es un marcador de posición; su estado vacío sale en inglés.
     await fireEvent.press(tabButton('Calibration'));
-    expect(screen.getByText('COMING SOON')).toBeTruthy();
+    expect(await screen.findByText('No calibration yet')).toBeTruthy();
   });
 
   it.each([
-    [['fr-FR'], 'COMING SOON'],
-    [[], 'COMING SOON'],
-    [['ca-ES', 'es-ES'], 'PRÓXIMAMENTE'],
-    [['de-DE', 'en-GB', 'es-ES'], 'COMING SOON'],
-  ])('sistema %j -> chip "%s" (en /calibracion: Intake y Activas ya no son marcadores de posición)', async (tags, chip) => {
+    [['fr-FR'], 'No calibration yet'],
+    [[], 'No calibration yet'],
+    [['ca-ES', 'es-ES'], 'Aún no hay calibración'],
+    [['de-DE', 'en-GB', 'es-ES'], 'No calibration yet'],
+  ])('sistema %j -> estado vacío de Calibración "%s" (en /calibracion)', async (tags, emptyTitle) => {
     jest.mocked(getLocales).mockReturnValue(systemLocales(...tags));
     await renderRouter('./app', { initialUrl: '/calibracion' });
-    expect(screen.getByText(chip)).toBeTruthy();
+    expect(await screen.findByText(emptyTitle)).toBeTruthy();
   });
 
   it('aplica el tema oscuro: Intake muestra tarjeta y botón primario sobre el fondo del tema', async () => {
@@ -83,21 +83,21 @@ describe('navegación de pestañas', () => {
     expect(screen.getByRole('button', { name: 'Plantear un Dilema' })).toBeTruthy();
   });
 
-  it('aplica el tema oscuro: el marcador de posición (/calibracion) muestra tarjeta y chip sobre el fondo del tema', async () => {
+  it('aplica el tema oscuro: Calibración (/calibracion) muestra su tarjeta de estado vacío sobre el fondo del tema', async () => {
     await renderRouter('./app', { initialUrl: '/calibracion' });
 
-    expect(StyleSheet.flatten(screen.getByTestId('placeholder-screen').props.style)).toMatchObject({
+    expect(StyleSheet.flatten(screen.getByTestId('calibration-screen').props.style)).toMatchObject({
       backgroundColor: colors.background,
     });
-    expect(screen.getByTestId('placeholder-card')).toBeTruthy();
-    expect(screen.getByText('PRÓXIMAMENTE')).toBeTruthy();
+    expect(await screen.findByTestId('calibration-empty')).toBeTruthy();
+    expect(screen.getByText('Aún no hay calibración')).toBeTruthy();
   });
 
-  it('las pestañas marcador de posición muestran tarjeta y chip sin botón primario', async () => {
+  it('Calibración muestra su encabezado y el estado vacío, sin botón primario', async () => {
     await renderRouter('./app', { initialUrl: '/calibracion' });
 
     expect(screen.getByRole('header', { name: 'Calibración' })).toBeTruthy();
-    expect(screen.getByText('PRÓXIMAMENTE')).toBeTruthy();
+    expect(await screen.findByTestId('calibration-empty')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Plantear un Dilema' })).toBeNull();
   });
 

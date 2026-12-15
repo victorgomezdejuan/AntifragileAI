@@ -6,10 +6,6 @@ export const es = {
     revision: 'Revisión',
     calibracion: 'Calibración',
   },
-  placeholder: {
-    comingSoon: 'PRÓXIMAMENTE',
-    body: 'Esta sección se construirá en las próximas features.',
-  },
   intake: {
     intro: 'Escribe la decisión que te ronda y tus alternativas. Se guarda solo en este dispositivo.',
     newDilemma: 'Plantear un Dilema',
@@ -695,6 +691,35 @@ export const es = {
       shocksLabel: 'SHOCKS IMPREVISTOS',
       noShocks: 'Sin shocks imprevistos.',
       locked: 'El Resultado Real es definitivo y ya no se puede editar.',
+    },
+  },
+  calibration: {
+    explainer:
+      'El Índice de Sobreconfianza compara tu Confianza Inicial media con tu Cumplimiento medio en las Revisiones a Ciegas reveladas. Positivo: confiabas más de lo que cumpliste. Negativo: menos.',
+    indexLabel: 'ÍNDICE DE SOBRECONFIANZA',
+    indexPoints_one: '{{sign}}{{count}} punto',
+    indexPoints_other: '{{sign}}{{count}} puntos',
+    direction: {
+      over: 'Sobreconfianza',
+      under: 'Infraconfianza',
+      none: 'Sin desviación',
+    },
+    confidenceLabel: 'Confianza media',
+    fulfillmentLabel: 'Cumplimiento medio',
+    pointsOutOf100: '{{value}} de 100',
+    count_one: 'Basado en {{count}} revisión revelada',
+    count_other: 'Basado en {{count}} revisiones reveladas',
+    provisionalChip: 'PROVISIONAL',
+    provisionalNote: 'Con menos de 5 revisiones el índice es orientativo.',
+    empty: {
+      title: 'Aún no hay calibración',
+      body: 'Revela tu primera Revisión a Ciegas para ver tu calibración.',
+    },
+    loadError: 'No se pudo calcular tu calibración. Vuelve a abrir la pestaña.',
+    a11y: {
+      index: 'Índice de Sobreconfianza: {{value}}, {{direction}}',
+      confidenceBar: 'Confianza media: {{value}} de 100',
+      fulfillmentBar: 'Cumplimiento medio: {{value}} de 100',
     },
   },
   reminders: {

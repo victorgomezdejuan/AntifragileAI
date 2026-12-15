@@ -98,6 +98,21 @@ export function createBlindReviewRepository(db: SqlDatabase, _clock: Clock) {
       );
       return changes > 0;
     },
+    /**
+     * Muestras de Calibración (`overconfidence-index`, D2), de solo lectura: Confianza Inicial y
+     * Cumplimiento de cada Revisión **revelada** (`revealed_at IS NOT NULL`), sin filtrar por el
+     * estado de la Decisión (cuentan las Revertidas). Nada de texto, ids ni fechas. Borrar una
+     * Decisión la excluye por la cascada. Es la única lectura del Índice de Sobreconfianza.
+     */
+    async listRevealedCalibrationSamples(): Promise<{ initialConfidence: number; fulfillment: Fulfillment }[]> {
+      const rows = await db.getAll<{ initial_confidence: number; fulfillment: Fulfillment }>(
+        `SELECT d.initial_confidence AS initial_confidence, b.fulfillment AS fulfillment
+         FROM blind_review b JOIN decision d ON d.id = b.decision_id
+         WHERE b.revealed_at IS NOT NULL AND b.recorded_at IS NOT NULL AND b.fulfillment IS NOT NULL
+         ORDER BY b.decision_id`,
+      );
+      return rows.map((row) => ({ initialConfidence: row.initial_confidence, fulfillment: row.fulfillment }));
+    },
     async delete(id: number): Promise<boolean> {
       const { changes } = await db.run('DELETE FROM blind_review WHERE id = ?', [id]);
       return changes > 0;

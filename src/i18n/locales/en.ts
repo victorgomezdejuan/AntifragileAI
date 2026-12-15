@@ -7,10 +7,6 @@ export const en: Catalog = {
     revision: 'Review',
     calibracion: 'Calibration',
   },
-  placeholder: {
-    comingSoon: 'COMING SOON',
-    body: 'This section will be built in upcoming features.',
-  },
   intake: {
     intro: 'Write down the decision on your mind and your alternatives. It is stored only on this device.',
     newDilemma: 'Raise a Dilemma',
@@ -692,6 +688,35 @@ export const en: Catalog = {
       shocksLabel: 'UNFORESEEN SHOCKS',
       noShocks: 'No unforeseen shocks.',
       locked: 'The Actual Outcome is final and can no longer be edited.',
+    },
+  },
+  calibration: {
+    explainer:
+      'The Overconfidence Index compares your average Initial Confidence with your average Fulfillment across revealed Blind Reviews. Positive: you were more confident than what you achieved. Negative: less.',
+    indexLabel: 'OVERCONFIDENCE INDEX',
+    indexPoints_one: '{{sign}}{{count}} point',
+    indexPoints_other: '{{sign}}{{count}} points',
+    direction: {
+      over: 'Overconfidence',
+      under: 'Underconfidence',
+      none: 'No deviation',
+    },
+    confidenceLabel: 'Average confidence',
+    fulfillmentLabel: 'Average fulfillment',
+    pointsOutOf100: '{{value}} out of 100',
+    count_one: 'Based on {{count}} revealed review',
+    count_other: 'Based on {{count}} revealed reviews',
+    provisionalChip: 'PROVISIONAL',
+    provisionalNote: 'With fewer than 5 reviews the index is only indicative.',
+    empty: {
+      title: 'No calibration yet',
+      body: 'Reveal your first Blind Review to see your calibration.',
+    },
+    loadError: 'Your calibration could not be calculated. Open the tab again.',
+    a11y: {
+      index: 'Overconfidence Index: {{value}}, {{direction}}',
+      confidenceBar: 'Average confidence: {{value}} out of 100',
+      fulfillmentBar: 'Average fulfillment: {{value}} out of 100',
     },
   },
   reminders: {
