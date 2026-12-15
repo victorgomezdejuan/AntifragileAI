@@ -11,9 +11,11 @@ import os from 'os';
 import path from 'path';
 
 import { getDatabase, initDatabase, MIGRATIONS, resetDatabaseForTests } from '@/db';
+import { FIXED_NOW } from '@/db/testing/fixtures';
 import { deleteExpoSqliteDatabase, openExpoSqliteDatabase } from '@/db/expoSqliteDatabase';
 import { createNodeSqliteDatabase } from '@/db/testing/nodeSqliteDatabase';
 import { i18n } from '@/i18n';
+import { DAY_MS, systemClock } from '@/lib/clock';
 import { LANGUAGE_PREFERENCE_KEY } from '@/i18n/preferenceStorage';
 import { noopNotificationScheduler, setNotificationScheduler } from '@/notifications';
 import { createFakeNotificationScheduler, type FakeNotificationScheduler } from '@/notifications/testing/fakeNotificationScheduler';
@@ -23,6 +25,11 @@ import { nonEmptyTables, SEEDED_SECRET, seedUserData } from '@/privacy/testing/s
 
 type Locales = ReturnType<typeof getLocales>;
 const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
+// `seedUserData` siembra en `FIXED_NOW` (compromiso, Check-in a +14 d, Revisión a +30 d). Las pantallas leen
+// `systemClock`, así que se fija a +15 d: Decisión `active` con Check-in (+28 d) y Revisión (+30 d) futuros,
+// sin depender de la fecha real (con la hora real, desde FIXED_NOW + 30 d `promoteDueReviews` la pasaba a
+// `pending_review` y quitaba sus recordatorios).
+const NOW = new Date(FIXED_NOW.getTime() + 15 * DAY_MS);
 const SEEDED_TABLES = ['assumption', 'assumption_change', 'blind_review', 'checkin', 'decision', 'dilemma', 'evaluation_explanation', 'option', 'option_facts'];
 
 let tmpDir: string;
@@ -67,6 +74,7 @@ beforeEach(async () => {
     { languageTag: 'es-ES', languageCode: 'es', regionCode: 'ES' },
   ] as unknown as Locales);
   await i18n.changeLanguage('es');
+  spies.push(jest.spyOn(systemClock, 'now').mockReturnValue(NOW));
   spies.push(jest.spyOn(console, 'info').mockImplementation(() => undefined));
   spies.push(jest.spyOn(console, 'warn').mockImplementation(() => undefined));
 
