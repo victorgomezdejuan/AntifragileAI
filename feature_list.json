@@ -625,12 +625,15 @@
       "stale-reevaluation",
       "overconfidence-index"
     ],
-    "status": "not_started",
+    "status": "accepted",
     "verification": [
       "El test pasa dentro del gate estándar de ./init.sh",
       "Recorrido E2E en emulador (p. ej. Maestro) en ambos idiomas"
     ],
-    "evidence": [],
+    "evidence": [
+      "2026-12-15 validator (independiente): accept — npx jest src/__tests__/full-cycle.test.tsx 2/2 (ES, EN); ./init.sh exit 0 (106 suites / 1945 tests); negativas N4 (sin spy de systemClock -> 2 fallos: sin dependencia de la fecha real), N3 (validity.ts -> 2) y N5 (en.ts review.form.day -> solo EN falla) re-ejecutadas y revertidas con md5 idéntico; N1/N2 no re-ejecutadas; git diff de app/src/package.json/jest.setup.ts vacío salvo el test nuevo; sin Date.now()/new Date() sin argumento/fake timers/router.push; todo por la UI (base solo leída); 4 de 22 capturas revisadas y coherentes; emulador e iOS no re-ejecutados; D4 (sin Maestro, recorrido manual) registrado como pendiente de revisión humana en riesgos, PROGRESS.md y technical-discovery."
+    ],
+    "evidence_file": "docs/evidence/full-cycle-integration-test/evidence.md",
     "notes": "Criterio de éxito 1 del brief."
   }
 ]

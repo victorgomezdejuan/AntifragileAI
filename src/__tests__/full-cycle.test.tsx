@@ -1,0 +1,451 @@
+// full-cycle-integration-test (criterio de éxito 1 del brief): un único recorrido por la UI, en ES y
+// en EN, de Dilema → Hechos → Evaluación Ventana → compromiso → Check-in del día 14 que deja la
+// Decisión Stale → Revisión a Ciegas del día 30 (registrar y revelar) → I_s en Calibración.
+// Todo el tiempo lo controla un `FixedClock` al que delega `systemClock.now` (D1): nunca la hora real
+// ni fake timers. Nada se siembra con repositorios ni SQL (D2); la base solo se lee para aserciones.
+// Planificador de notificaciones falso; sin red.
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
+import { Alert, type AlertButton } from 'react-native';
+
+import { getDatabase, resetDatabaseForTests } from '@/db';
+import { applyLanguagePreference, i18n } from '@/i18n';
+import { createFixedClock, DAY_MS, systemClock } from '@/lib/clock';
+import { noopNotificationScheduler, setNotificationScheduler } from '@/notifications';
+import { createFakeNotificationScheduler, type FakeNotificationScheduler } from '@/notifications/testing/fakeNotificationScheduler';
+import { saveDisclaimerAcceptance } from '@/onboarding';
+
+/** Deliberadamente lejos de la fecha real: el resultado no depende del día en que se ejecuta. */
+const T0 = Date.parse('2030-01-15T09:00:00.000Z');
+
+/** Literales escritos a mano (no `i18n.t`): una traducción rota debe hacer fallar el ciclo. */
+type Lang = {
+  lang: 'es' | 'en';
+  tabs: { intake: string; activas: string; revision: string; calibracion: string };
+  newDilemma: string;
+  dilemmaLabel: string;
+  optionLabel: string;
+  removeOption2: string;
+  saveDraft: string;
+  openDraft: string;
+  completeFacts: string;
+  confirmFacts: string;
+  ventanaChip: string;
+  commitVentana: string;
+  committedTitle: string;
+  backToIntake: string;
+  checkinDue: string;
+  openCheckin: string;
+  saveCheckin: string;
+  backToActivas: string;
+  reevaluationAlert: string;
+  availableIn16: string;
+  availableIn1: string;
+  day30: string;
+  recordTitle: string;
+  recordButtons: [string, string];
+  originalTitle: string;
+  confidence70: string;
+  outcomeTitle: string;
+  partial: string;
+  calibrationIndex: string;
+  calibrationConfidence: string;
+  calibrationFulfillment: string;
+  calibrationCount: string;
+  user: {
+    dilemma: string;
+    option: string;
+    lMax: string;
+    preMortem: string;
+    containment: string;
+    criterion: string;
+    keyAssumption: string;
+    secondaryAssumption: string;
+    outcome: string;
+  };
+};
+
+const LANGS: Lang[] = [
+  {
+    lang: 'es',
+    tabs: { intake: 'Intake', activas: 'Activas', revision: 'Revisión', calibracion: 'Calibración' },
+    newDilemma: 'Plantear un Dilema',
+    dilemmaLabel: 'Tu Dilema',
+    optionLabel: 'Opción 1',
+    removeOption2: 'Quitar Opción 2',
+    saveDraft: 'Guardar borrador',
+    openDraft: 'Abrir borrador: ',
+    completeFacts: 'Completar Hechos',
+    confirmFacts: 'Confirmar Hechos',
+    ventanaChip: 'VENTANA',
+    commitVentana: 'Comprometer Ventana',
+    committedTitle: 'Decisión comprometida',
+    backToIntake: 'Volver a Intake',
+    checkinDue: 'CHECK-IN PENDIENTE',
+    openCheckin: 'Abrir el Check-in de Supuestos de ',
+    saveCheckin: 'Guardar Check-in',
+    backToActivas: 'Volver a Activas',
+    reevaluationAlert: 'ALERTA DE REEVALUACIÓN',
+    availableIn16: 'Disponible en 16 días',
+    availableIn1: 'Disponible en 1 día',
+    day30: 'Día 30',
+    recordTitle: 'Registrar es definitivo',
+    recordButtons: ['Cancelar', 'Registrar'],
+    originalTitle: 'Lo que pensabas · Día 0',
+    confidence70: '70 de 100',
+    outcomeTitle: 'Lo que ocurrió · Día 30',
+    partial: 'Parcial',
+    calibrationIndex: 'ÍNDICE DE SOBRECONFIANZA\n+20 puntos\nSobreconfianza',
+    calibrationConfidence: 'Confianza media\n70 de 100',
+    calibrationFulfillment: 'Cumplimiento medio\n50 de 100',
+    calibrationCount: 'Basado en 1 revisión revelada',
+    user: {
+      dilemma: '¿Dejo mi empleo para montar un estudio?',
+      option: 'Dejar el empleo',
+      lMax: 'Doce meses de ahorro',
+      preMortem: 'Al sexto mes no tenía clientes y gasté el colchón',
+      containment: 'Si en cuatro meses no facturo, vuelvo a buscar empleo',
+      criterion: 'Facturar lo mismo que mi sueldo en un año',
+      keyAssumption: 'Tengo tres clientes interesados',
+      secondaryAssumption: 'El alquiler no sube',
+      outcome: 'Conseguí dos clientes pero facturo la mitad',
+    },
+  },
+  {
+    lang: 'en',
+    tabs: { intake: 'Intake', activas: 'Active', revision: 'Review', calibracion: 'Calibration' },
+    newDilemma: 'Raise a Dilemma',
+    dilemmaLabel: 'Your Dilemma',
+    optionLabel: 'Option 1',
+    removeOption2: 'Remove Option 2',
+    saveDraft: 'Save draft',
+    openDraft: 'Open draft: ',
+    completeFacts: 'Complete Facts',
+    confirmFacts: 'Confirm Facts',
+    ventanaChip: 'WINDOW',
+    commitVentana: 'Commit Window',
+    committedTitle: 'Decision committed',
+    backToIntake: 'Back to Intake',
+    checkinDue: 'CHECK-IN DUE',
+    openCheckin: 'Open the Assumption Check-in for ',
+    saveCheckin: 'Save Check-in',
+    backToActivas: 'Back to Active',
+    reevaluationAlert: 'RE-EVALUATION ALERT',
+    availableIn16: 'Available in 16 days',
+    availableIn1: 'Available in 1 day',
+    day30: 'Day 30',
+    recordTitle: 'Recording is final',
+    recordButtons: ['Cancel', 'Record'],
+    originalTitle: 'What you thought · Day 0',
+    confidence70: '70 out of 100',
+    outcomeTitle: 'What happened · Day 30',
+    partial: 'Partial',
+    calibrationIndex: 'OVERCONFIDENCE INDEX\n+20 points\nOverconfidence',
+    calibrationConfidence: 'Average confidence\n70 out of 100',
+    calibrationFulfillment: 'Average fulfillment\n50 out of 100',
+    calibrationCount: 'Based on 1 revealed review',
+    user: {
+      dilemma: 'Do I quit my job to start a studio?',
+      option: 'Quit the job',
+      lMax: 'Twelve months of savings',
+      preMortem: 'By month six I had no clients and spent the cushion',
+      containment: 'If I am not invoicing in four months, I look for a job again',
+      criterion: 'Invoice as much as my salary within a year',
+      keyAssumption: 'I have three interested clients',
+      secondaryAssumption: 'The rent does not go up',
+      outcome: 'I got two clients but invoice half as much',
+    },
+  },
+];
+
+const realFetch = global.fetch;
+let fetchMock: jest.Mock;
+let fake: FakeNotificationScheduler;
+const spies: jest.SpyInstance[] = [];
+const clock = createFixedClock(new Date(T0));
+
+beforeEach(async () => {
+  resetDatabaseForTests();
+  await AsyncStorage.clear();
+  await saveDisclaimerAcceptance(0);
+  await i18n.changeLanguage('es');
+  fetchMock = jest.fn(() => Promise.reject(new Error('offline')));
+  global.fetch = fetchMock;
+  fake = createFakeNotificationScheduler('granted');
+  setNotificationScheduler(fake);
+  // D1: las pantallas leen `systemClock.now()` en cada llamada; delega en el reloj simulado.
+  clock.set(new Date(T0));
+  spies.push(jest.spyOn(systemClock, 'now').mockImplementation(() => clock.now()));
+});
+
+afterEach(() => {
+  // Sin `jest.restoreAllMocks()`: también vaciaría el mock global de `openExpoSqliteDatabase`.
+  spies.splice(0).forEach((instance) => instance.mockRestore());
+  setNotificationScheduler(noopNotificationScheduler);
+  expect(fetchMock).not.toHaveBeenCalled();
+  global.fetch = realFetch;
+});
+
+const db = () => getDatabase();
+const flatten = (children: unknown): string =>
+  Array.isArray(children) ? children.map(flatten).join('') : typeof children === 'string' || typeof children === 'number' ? String(children) : '';
+const allText = () =>
+  screen.container.queryAll((node) => node.type === 'Text').map((node) => flatten(node.props.children));
+const allInputValues = () =>
+  screen.container.queryAll((node) => node.type === 'TextInput').map((node) => String(node.props.value ?? ''));
+const textOf = (testID: string) => {
+  const element = screen.getByTestId(testID);
+  if (element.type === 'Text') return flatten(element.props.children);
+  return element
+    .queryAll((node) => node.type === 'Text')
+    .map((node) => flatten(node.props.children))
+    .join('\n');
+};
+const chipText = (testID: string) => flatten(within(screen.getByTestId(testID)).getByText(/.+/).props.children);
+const tabButton = (title: string) => screen.getByRole('button', { name: new RegExp(`^${title}, tab,`) });
+
+async function openTab(title: string, path: string, testID: string) {
+  await fireEvent.press(tabButton(title));
+  await waitFor(() => expect(screen).toHavePathname(path));
+  await screen.findByTestId(testID);
+}
+
+type DecisionRow = { id: number; status: string; reversibility_class: string; committed_at: number };
+const decisionRow = async () => (await db().getFirst<DecisionRow>('SELECT id, status, reversibility_class, committed_at FROM decision'))!;
+type ReviewRow = { scheduled_for: number; recorded_at: number | null; fulfillment: string | null; revealed_at: number | null };
+const reviewRow = async () =>
+  (await db().getFirst<ReviewRow>('SELECT scheduled_for, recorded_at, fulfillment, revealed_at FROM blind_review'))!;
+
+/** Escudo anti-retrospectiva: ningún dato sellado (ni la Confianza) en pantalla. */
+function expectNothingSealed(L: Lang, { allowCriterion = false } = {}) {
+  const sealed = [L.user.preMortem, L.user.containment, L.user.lMax, L.user.keyAssumption, L.user.secondaryAssumption];
+  if (!allowCriterion) sealed.push(L.user.criterion);
+  const texts = allText();
+  expect(texts.filter((text) => sealed.some((value) => text.includes(value)))).toEqual([]);
+  expect(texts.filter((text) => /(^|\D)70(\D|$)/.test(text))).toEqual([]);
+}
+
+/** Escenario 1: Borrador por "Plantear un Dilema", Hechos por el formulario → Evaluación Ventana. */
+async function createDilemmaAndEvaluate(L: Lang) {
+  await fireEvent.press(screen.getByRole('button', { name: L.newDilemma }));
+  await waitFor(() => expect(screen).toHavePathname('/dilema/nuevo'));
+  await fireEvent.changeText(screen.getByLabelText(L.dilemmaLabel), L.user.dilemma);
+  await fireEvent.changeText(screen.getByLabelText(L.optionLabel), L.user.option);
+  await fireEvent.press(screen.getByRole('button', { name: L.removeOption2 }));
+  await fireEvent.press(screen.getByRole('button', { name: L.saveDraft }));
+  await waitFor(() => expect(screen).toHavePathname('/'));
+
+  await fireEvent.press(await screen.findByRole('button', { name: `${L.openDraft}${L.user.dilemma}` }));
+  await screen.findByTestId('draft-editor');
+  const dilemma = (await db().getFirst<{ id: number; language: string; status: string }>('SELECT id, language, status FROM dilemma'))!;
+  expect(dilemma).toMatchObject({ language: L.lang, status: 'draft' });
+  await fireEvent.press(screen.getByRole('button', { name: L.completeFacts }));
+  await waitFor(() => expect(screen).toHavePathname(`/hechos/${dilemma.id}`));
+  await screen.findByTestId('facts-form');
+
+  const options = await db().getAll<{ id: number; is_status_quo: number }>(
+    'SELECT id, is_status_quo FROM option WHERE dilemma_id = ? ORDER BY position',
+    [dilemma.id],
+  );
+  const own = options.find((o) => o.is_status_quo === 0)!.id;
+  const sq = options.find((o) => o.is_status_quo === 1)!.id;
+  const answer = (optionId: number, field: string, key: string) => fireEvent.press(screen.getByTestId(`fact-${optionId}-${field}-${key}`));
+
+  // Opción propia: irreversible, L_max acotada (texto y magnitud), sin abrir otras condicionales.
+  for (const [field, key] of [
+    ['reversibility', 'no'],
+    ['ruinRisk', 'no'],
+    ['lMaxBoundedness', 'bounded'],
+    ['lMaxMagnitude', 'high'],
+    ['upsideShape', 'bounded'],
+    ['addsComplexity', 'no'],
+    ['reliesOnUntestedNovelty', 'no'],
+    ['affectsOthers', 'no'],
+    ['reliesOnAdviceWithoutSkin', 'no'],
+  ]) {
+    await answer(own, field, key);
+  }
+  await fireEvent.changeText(screen.getByTestId(`fact-${own}-lMaxText`), L.user.lMax);
+  // Statu quo: Canica.
+  for (const [field, key] of [
+    ['reversibility', 'yes'],
+    ['reversalCost', 'low'],
+    ['ruinRisk', 'no'],
+    ['lMaxBoundedness', 'bounded'],
+    ['lMaxMagnitude', 'low'],
+    ['upsideShape', 'bounded'],
+    ['addsComplexity', 'no'],
+    ['reliesOnUntestedNovelty', 'no'],
+    ['affectsOthers', 'no'],
+    ['reliesOnAdviceWithoutSkin', 'no'],
+  ]) {
+    await answer(sq, field, key);
+  }
+  await fireEvent.press(screen.getByRole('button', { name: L.confirmFacts }));
+  await waitFor(() => expect(screen).toHavePathname(`/evaluacion/${dilemma.id}`));
+  await screen.findByTestId('evaluation-screen');
+  expect(chipText('evaluation-class-chip')).toBe(L.ventanaChip);
+  expect(screen.getByRole('button', { name: L.commitVentana })).toBeTruthy();
+  expect((await db().getFirst<{ status: string }>('SELECT status FROM dilemma WHERE id = ?', [dilemma.id]))?.status).toBe('evaluated');
+  return { dilemmaId: dilemma.id, own };
+}
+
+/** Escenario 2: compromiso de la Ventana con el Botón Ventana (pulsación larga). */
+async function commitVentana(L: Lang, dilemmaId: number, own: number) {
+  await fireEvent.press(screen.getByRole('button', { name: L.commitVentana }));
+  await waitFor(() => expect(screen).toHavePathname(`/compromiso/${dilemmaId}`));
+  await screen.findByTestId('commit-screen');
+  await fireEvent.press(screen.getByTestId(`commit-option-${own}`));
+  expect(screen.getByTestId('commit-ventana-lmax-input').props.value).toBe(L.user.lMax);
+  await fireEvent.changeText(screen.getByTestId('commit-ventana-pre-mortem-input'), L.user.preMortem);
+  await fireEvent.changeText(screen.getByTestId('commit-ventana-containment-input'), L.user.containment);
+  await fireEvent.changeText(screen.getByTestId('commit-criterion-input'), L.user.criterion);
+  await fireEvent.changeText(screen.getByTestId('commit-confidence-input'), '70');
+  await fireEvent.changeText(screen.getByTestId('commit-assumption-0-text'), L.user.keyAssumption);
+  await fireEvent.press(screen.getByTestId('commit-assumption-0-key'));
+  await fireEvent.changeText(screen.getByTestId('commit-assumption-1-text'), L.user.secondaryAssumption);
+  await fireEvent(screen.getByTestId('commit-ventana-submit'), 'longPress');
+
+  await screen.findByTestId('commit-done');
+  expect(screen.getByRole('header', { name: L.committedTitle })).toBeTruthy();
+  const decision = await decisionRow();
+  expect(decision).toMatchObject({ status: 'active', reversibility_class: 'ventana', committed_at: T0 });
+  expect((await reviewRow()).scheduled_for).toBe(T0 + 30 * DAY_MS);
+  const request = (id: string) => fake.requests().find((r) => r.id === id);
+  await waitFor(() => expect(request(`review-${decision.id}`)).toBeDefined());
+  expect(request(`checkin-${decision.id}`)?.fireAt).toBe(T0 + 14 * DAY_MS);
+  expect(request(`review-${decision.id}`)?.fireAt).toBe(T0 + 30 * DAY_MS);
+  // Plantillas sin contenido del usuario.
+  const visible = JSON.stringify(fake.requests().map(({ title, body }) => ({ title, body })));
+  Object.values(L.user).forEach((value) => expect(visible).not.toContain(value));
+  expectNothingSealed(L);
+  expect(allInputValues()).toEqual([]);
+
+  await fireEvent.press(screen.getByRole('button', { name: L.backToIntake }));
+  await waitFor(() => expect(screen).toHavePathname('/'));
+  return decision.id;
+}
+
+/** Escenario 3: el Check-in vence en el día 14 exacto y un Clave Roto deja la Decisión Stale. */
+async function checkinToStale(L: Lang, decisionId: number) {
+  clock.set(new Date(T0 + 14 * DAY_MS - 1));
+  await openTab(L.tabs.activas, '/activas', 'activas-screen');
+  await screen.findByTestId(`active-decision-${decisionId}`);
+  expect(chipText(`active-decision-validity-${decisionId}`)).toBe('FRESH');
+  expect(screen.queryByTestId(`active-decision-checkin-due-${decisionId}`)).toBeNull();
+  expect(screen.queryByText(L.checkinDue)).toBeNull();
+  expectNothingSealed(L);
+
+  clock.advanceBy(1);
+  await openTab(L.tabs.intake, '/', 'draft-list');
+  await openTab(L.tabs.activas, '/activas', 'activas-screen');
+  await waitFor(() => expect(chipText(`active-decision-checkin-due-${decisionId}`)).toBe(L.checkinDue));
+
+  await fireEvent.press(screen.getByRole('button', { name: `${L.openCheckin}${L.user.option}` }));
+  await waitFor(() => expect(screen).toHavePathname(`/checkin/${decisionId}`));
+  await screen.findByTestId('checkin-screen');
+  const key = (await db().getFirst<{ id: number }>("SELECT id FROM assumption WHERE decision_id = ? AND weight = 'key'", [decisionId]))!;
+  await fireEvent.press(screen.getByTestId(`checkin-assumption-${key.id}-broken`));
+  await fireEvent.press(screen.getByRole('button', { name: L.saveCheckin }));
+  await screen.findByTestId('checkin-saved');
+  expect(screen.getByTestId('checkin-stale-note')).toBeTruthy();
+
+  await fireEvent.press(screen.getByRole('button', { name: L.backToActivas }));
+  await waitFor(() => expect(screen).toHavePathname('/activas'));
+  await waitFor(() => expect(chipText(`active-decision-validity-${decisionId}`)).toBe('STALE'));
+  expect(within(screen.getByTestId(`active-decision-reevaluation-${decisionId}`)).getByText(L.reevaluationAlert)).toBeTruthy();
+  expect((await decisionRow()).status).toBe('active');
+
+  await openTab(L.tabs.revision, '/revision', 'review-screen');
+  const scheduled = await screen.findByTestId('review-section-scheduled');
+  expect(within(scheduled).getByTestId(`review-item-${decisionId}`)).toBeTruthy();
+  expect(flatten(screen.getByTestId(`review-item-days-${decisionId}`).props.children)).toBe(L.availableIn16);
+}
+
+/** Escenario 4: la Revisión se abre en el día 30 exacto y se registra con Cumplimiento parcial. */
+async function recordReview(L: Lang, decisionId: number) {
+  clock.set(new Date(T0 + 30 * DAY_MS - 1));
+  await openTab(L.tabs.activas, '/activas', 'activas-screen');
+  await openTab(L.tabs.revision, '/revision', 'review-screen');
+  await waitFor(() => expect(flatten(screen.getByTestId(`review-item-days-${decisionId}`).props.children)).toBe(L.availableIn1));
+  expect(screen.queryByTestId('review-section-available')).toBeNull();
+  expect((await decisionRow()).status).toBe('active');
+
+  clock.set(new Date(T0 + 30 * DAY_MS));
+  await openTab(L.tabs.activas, '/activas', 'activas-screen');
+  await openTab(L.tabs.revision, '/revision', 'review-screen');
+  const available = await screen.findByTestId('review-section-available');
+  const item = within(available).getByTestId(`review-item-${decisionId}`);
+  expect(screen.queryByTestId('review-section-scheduled')).toBeNull();
+  expect((await decisionRow()).status).toBe('pending_review');
+
+  await fireEvent.press(item);
+  await waitFor(() => expect(screen).toHavePathname(`/revisar/${decisionId}`));
+  await screen.findByTestId('blind-review-screen');
+  expect(chipText('blind-review-day')).toBe(L.day30);
+  expect(within(screen.getByTestId('blind-review-criterion')).getByText(L.user.criterion)).toBeTruthy();
+  expectNothingSealed(L, { allowCriterion: true });
+
+  await fireEvent.changeText(screen.getByTestId('blind-review-outcome'), L.user.outcome);
+  await fireEvent.press(screen.getByTestId('blind-review-fulfillment-partial'));
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  spies.push(alert);
+  await fireEvent.press(screen.getByTestId('blind-review-submit'));
+  expect(alert).toHaveBeenCalledTimes(1);
+  const [title, , buttons] = alert.mock.calls[0] as [string, string, AlertButton[]];
+  expect(title).toBe(L.recordTitle);
+  expect(buttons.map((b) => b.text)).toEqual(L.recordButtons);
+  await act(async () => buttons[1].onPress?.());
+
+  await screen.findByTestId('blind-review-recorded');
+  expect((await decisionRow()).status).toBe('reviewed');
+  expect(await reviewRow()).toMatchObject({ recorded_at: T0 + 30 * DAY_MS, fulfillment: 'partial', revealed_at: null });
+  await waitFor(() => expect(fake.scheduled()).not.toContain(`review-${decisionId}`));
+  expect(fake.scheduled()).not.toContain(`checkin-${decisionId}`);
+  expectNothingSealed(L);
+}
+
+/** Escenario 5: revelado (Día 0 frente a Día 30) e I_s en Calibración. */
+async function revealAndCalibrate(L: Lang) {
+  await fireEvent.press(screen.getByTestId('blind-review-reveal-button'));
+  await screen.findByTestId('blind-review-reveal');
+  expect(textOf('blind-review-reveal-original')).toContain(L.originalTitle);
+  expect(textOf('blind-review-reveal-criterion')).toContain(L.user.criterion);
+  expect(textOf('blind-review-reveal-confidence')).toContain(L.confidence70);
+  expect(textOf('blind-review-reveal-premortem')).toContain(L.user.preMortem);
+  expect(textOf('blind-review-reveal-containment')).toContain(L.user.containment);
+  expect(textOf('blind-review-reveal-outcome')).toContain(L.outcomeTitle);
+  expect(textOf('blind-review-reveal-outcome-text')).toContain(L.user.outcome);
+  expect(textOf('blind-review-reveal-fulfillment')).toContain(L.partial);
+  expect(allText().filter((text) => text.includes('%'))).toEqual([]);
+  expect((await reviewRow()).revealed_at).toBe(T0 + 30 * DAY_MS);
+
+  await fireEvent.press(screen.getByTestId('blind-review-back-to-list'));
+  await waitFor(() => expect(screen).toHavePathname('/revision'));
+  await openTab(L.tabs.calibracion, '/calibracion', 'calibration-screen');
+  await screen.findByTestId('calibration-indicator');
+  expect(textOf('calibration-index')).toBe(L.calibrationIndex);
+  expect(textOf('calibration-confidence')).toBe(L.calibrationConfidence);
+  expect(textOf('calibration-fulfillment')).toBe(L.calibrationFulfillment);
+  expect(textOf('calibration-count')).toBe(L.calibrationCount);
+  expect(textOf('calibration-provisional')).toBe('PROVISIONAL');
+  expect(allText().filter((text) => text.includes('%'))).toEqual([]);
+}
+
+describe.each(LANGS)('ciclo completo con reloj simulado ($lang)', (L) => {
+  it(
+    'Dilema → Evaluación Ventana → compromiso → Check-in día 14 (Stale) → Revisión día 30 → revelado → I_s',
+    async () => {
+      await renderRouter('./app', { initialUrl: '/' });
+      await screen.findByTestId('drafts-empty');
+      if (L.lang === 'en') await act(async () => applyLanguagePreference('en'));
+
+      const { dilemmaId, own } = await createDilemmaAndEvaluate(L);
+      const decisionId = await commitVentana(L, dilemmaId, own);
+      await checkinToStale(L, decisionId);
+      await recordReview(L, decisionId);
+      await revealAndCalibrate(L);
+    },
+    120_000,
+  );
+});
