@@ -63,6 +63,8 @@ Transacciones: `withTransaction` serializa las transacciones de una misma conexi
 
 `Clock` es la única fuente de tiempo para el código de dominio (cálculo de día 14/30, revisiones, etc.). El código de producción recibe un `Clock` (por parámetro o, más adelante, por contexto React); los tests usan `createFixedClock` y `advanceBy`.
 
+Las pantallas pasan el objeto `systemClock` de `src/lib/clock.ts` a los servicios, que leen `clock.now()` en cada llamada. Un test de flujo (`renderRouter`) que cruza días simula el tiempo con un `FixedClock` al que delega `jest.spyOn(systemClock, 'now').mockImplementation(() => clock.now())` antes de renderizar, y lo avanza solo con `clock.set`/`clock.advanceBy` (sin `Date.now()`, `new Date()` sin argumento ni fake timers, que rompen las esperas asíncronas de RNTL). Referencia: `src/__tests__/full-cycle.test.tsx` (`full-cycle-integration-test`: ciclo completo por la UI en ES y EN con T0 fijo en 2030, día 14 y día 30 exactos).
+
 ## Verificación
 
 - `npm run typecheck` (`tsc --noEmit`), `npm run lint` (ESLint flat config `eslint-config-expo`, `--max-warnings=0`), `npm test` (Jest con preset `jest-expo`, `@testing-library/react-native` y `expo-router/testing-library`).

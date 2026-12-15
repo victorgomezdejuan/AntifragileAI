@@ -51,10 +51,10 @@ Sin login. El proxy limita abuso con un token anónimo por instalación + rate l
 
 - Unitarias del Motor (tabla de casos por heurística y por regla de Validez).
 - Máquinas de estado de Dilema, Decisión, Supuesto y Revisión.
-- Integración del ciclo completo con reloj inyectable (simular día 14 y día 30).
+- Integración del ciclo completo con reloj inyectable (simular día 14 y día 30): `src/__tests__/full-cycle.test.tsx`.
 - Contrato del esquema de Hechos Extraídos con respuestas LLM grabadas (sin llamar a la API en CI).
 - Casos de seguridad: señales de crisis ES/EN.
-- Al menos un recorrido E2E en dispositivo/emulador (p. ej. Maestro) en ambos idiomas.
+- Al menos un recorrido E2E en dispositivo/emulador en ambos idiomas. Herramienta E2E aplazada (D4 de `full-cycle-integration-test`, ver "Herramienta E2E: aplazada" en `docs/risks-and-open-questions.md`): recorrido manual en emulador Android + Expo Go con la hora avanzada por `adb`.
 
 ## Observabilidad
 
