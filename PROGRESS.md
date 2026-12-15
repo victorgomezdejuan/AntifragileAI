@@ -58,7 +58,6 @@ Consolidado el 2026-12-02 a partir de los "Riesgos sin resolver" de las sesiones
 ### Calidad, guardas y plataforma
 
 - Herramienta E2E aplazada (`full-cycle-integration-test`, D4, **pendiente de revisión humana**): sin Maestro/Detox; el ciclo lo cubre `full-cycle.test.tsx` y el recorrido en dispositivo es manual. Revisión humana opcional: convertir el patrón de reloj simulado (D1) en regla de `CONSTRAINTS.md` para tests de flujo nuevos (hoy varios tests siembran relativo a la hora real).
-- `src/__tests__/delete-all-data.test.tsx` (`expectNothingDeleted`) espera `checkin-<id>` y `review-<id>` de una Decisión sembrada en `FIXED_NOW` (2026-11-20) pero las pantallas usan la hora real: a partir del 2026-12-20 `promoteDueReviews` la pasa a `pending_review` al arrancar y la consulta `status = 'active'` del test devuelve `null` (`TypeError` en la línea 50; reproducido por el validator con fecha simulada 2026-12-21). Arreglo URGENTE antes del 2026-12-20, aparte de `review-reminder`: sembrar relativo a la hora real o no filtrar por `status = 'active'`.
 - Emulador: el Expo Go del emulador compartido tenía una base v3 (de la rama `llm-explanations`) y esta rama (v2) muestra `DatabaseVersionError`; para el recorrido de `commit-canica-decision` se borraron los datos de Expo Go (`adb shell pm clear host.exp.exponent`). Quien alterne ramas con distinto esquema en el mismo emulador tendrá que hacer lo mismo.
 - Jest: en 1 de 3 ejecuciones completas apareció "A worker process has failed to exit gracefully" (sin fallos; no se reproduce en las suites nuevas por separado). Sin diagnosticar (`--detectOpenHandles`).
 - "Confirmar Hechos" deshabilitado durante el análisis (`llm-facts-prefill`, I5) sin test automatizado: `fireEvent.press` de RNTL v14 espera al manejador asíncrono dentro de `act`.
@@ -79,7 +78,7 @@ Consolidado el 2026-12-02 a partir de los "Riesgos sin resolver" de las sesiones
 
 ## Registro de sesiones
 
-Sesiones archivadas (texto literal en `docs/progress/sessions-001-013.md`, `docs/progress/sessions-014-015.md`, `docs/progress/sessions-016.md`, `docs/progress/sessions-017-019.md`, `docs/progress/sessions-020.md`, `docs/progress/sessions-021.md`, `docs/progress/sessions-022.md`, `docs/progress/sessions-023.md`, `docs/progress/sessions-024-030.md`, `docs/progress/sessions-031.md`, `docs/progress/sessions-032.md`, `docs/progress/sessions-033.md`, `docs/progress/sessions-034.md` y `docs/progress/sessions-035.md`):
+Sesiones archivadas (texto literal en `docs/progress/sessions-001-013.md`, `docs/progress/sessions-014-015.md`, `docs/progress/sessions-016.md`, `docs/progress/sessions-017-019.md`, `docs/progress/sessions-020.md`, `docs/progress/sessions-021.md`, `docs/progress/sessions-022.md`, `docs/progress/sessions-023.md`, `docs/progress/sessions-024-030.md`, `docs/progress/sessions-031.md`, `docs/progress/sessions-032.md`, `docs/progress/sessions-033.md`, `docs/progress/sessions-034.md`, `docs/progress/sessions-035.md` y `docs/progress/sessions-036.md`):
 
 | Sesión | Fecha | Feature / objetivo | Resultado |
 | --- | --- | --- | --- |
@@ -118,17 +117,7 @@ Sesiones archivadas (texto literal en `docs/progress/sessions-001-013.md`, `docs
 | 033 | 2026-12-12 | `checkin-reminders` | accepted |
 | 034 | 2026-12-12 | `stale-reevaluation` | accepted |
 | 035 | 2026-12-12 | `blind-review-record` | accepted |
-
-### Sesión 036
-
-- Fecha: 2026-12-14
-- Objetivo: `blind-review-reveal` (implementer; spec `docs/specs/blind-review-reveal.md`, D1–D9; rama `feature/blind-review-reveal`, worktree de `github-flow`).
-- Completado: `CONSTRAINTS.md` antes del código (escudo con `BlindReviewRevealView` y la sección `revealed`, regla nueva del escritor de `revealed_at`, Evaluación sellada solo como chips vía `summarizeSealedEvaluation`) y `docs/domain-model.md`; `blindReviewRepository.markRevealed` (guardado); `src/review/sealedEvaluation.ts` (puro, defensivo, solo `import type` de `@/engine`), `src/review/reveal.ts` (`revealBlindReview`, `loadRevealedReview`), código `not_recorded`, `'revealed'` en `listBlindReviews` y `loadBlindReview`; UI `BlindReviewReveal`, botón Revelar en `BlindReviewScreen`, sección Reveladas en la lista; i18n `review.reveal.*`, `review.form.reveal*`, `review.list.revealedNote`/`sections.revealed`, `review.errors.not_recorded` ES/EN (y `review.list.recordedNote` reescrito: ya se puede revelar). Docs: `ARCHITECTURE.md`, `docs/architecture/modules.md`, `docs/risks-and-open-questions.md` (D1–D9 en Decided). Sesión 031 archivada en `docs/progress/sessions-031.md`. Sin migración.
-- Verificación ejecutada: `./init.sh` exit 0 (95 suites / 1821 tests, +40); negativas N1–N7 y una de frontera ejecutadas y revertidas (sha256 idéntico). Detalle en `feature_list.json`.
-- Reparación (validator `revise`): recorrido en emulador Android ES/EN hecho con datos de prueba (Canica y Ventana: Registrada -> Revelar -> comparación -> Reveladas; EN) y 13 capturas en `docs/evidence/blind-review-reveal/`; `SEALED_SIGNAL_SOURCES` con `satisfies` contra los tipos de Señal del Motor (negativa con tsc); `review.form.recorded` ES/EN sin "más adelante"/"later". `./init.sh` exit 0 (95 / 1821).
-- Riesgos sin resolver: D2, D4, D6 y D7 pendientes de revisión humana en la PR; iOS sin verificar; "evaluación no disponible" solo por tests; la spec cita `decision.confidence.suffix`, la clave real es `commit.confidence.suffix` (N5 usó esta).
-- Validación: 2026-12-14 validator (independiente) `accept` en la 2.ª pasada (la 1.ª fue `revise` por faltar el recorrido en dispositivo): `./init.sh` 95 / 1821, negativas re-ejecutadas, `satisfies` comprobado; detalle en `docs/evidence/blind-review-reveal/evidence.md`.
-- Siguiente paso: push de `feature/blind-review-reveal` y PR cuando Victor lo apruebe; después, `review-reminder`.
+| 036 | 2026-12-14 | `blind-review-reveal` | accepted |
 
 ### Sesión 037
 
@@ -173,3 +162,11 @@ Sesiones archivadas (texto literal en `docs/progress/sessions-001-013.md`, `docs
 - Riesgos sin resolver: D4 pendiente de revisión humana; iOS sin verificar; `delete-all-data.test.tsx` sigue rompiéndose a partir del 2026-12-20 (fuera de alcance, ver Pendientes).
 - Validación: 2026-12-15 validator (independiente) accept — test 2/2, `./init.sh` exit 0 (106 suites / 1945 tests), negativas N3, N4 y N5 re-ejecutadas; D4 pendiente de revisión humana. Evidencia en `docs/evidence/full-cycle-integration-test/evidence.md`.
 - Siguiente paso: revisar y mergear la PR; arreglar `delete-all-data.test.tsx` antes del 2026-12-20.
+
+### Sesión 041
+
+- Fecha: 2026-12-15
+- Objetivo: arreglo de soporte (sin feature): `src/__tests__/delete-all-data.test.tsx` dependía de la fecha real y fallaba desde el 2026-12-20 (rama `fix/delete-all-data-date-test`).
+- Completado: el test fija `systemClock.now` a `FIXED_NOW + 15 d` (mismo patrón que `full-cycle.test.tsx`): la Decisión sembrada sigue `active` con Check-in (+28 d) y Revisión (+30 d) futuros. Sin cambios de producto. Riesgo cerrado en Pendientes. Sesión 036 archivada en `docs/progress/sessions-036.md`.
+- Verificación ejecutada: con fecha simulada 2026-12-21 (fake timers solo de `Date`, inyectados temporalmente y revertidos) el test original falla (2 de 6) y el arreglado pasa (6/6); con la fecha real 6/6; `./init.sh` exit 0 (106 suites / 1945 tests).
+- Siguiente paso: revisar y mergear la PR.
