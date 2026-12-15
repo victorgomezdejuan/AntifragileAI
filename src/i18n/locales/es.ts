@@ -746,13 +746,21 @@ export const es = {
     languageEn: 'English',
     disclaimerLink: 'Aviso y privacidad',
     deleteDataLink: 'Borrar todos mis datos',
+    // Eventos anónimos de la beta (`beta-anonymous-events`, D9). No es texto del aviso.
+    betaEvents: {
+      title: 'Eventos anónimos de la beta',
+      body: 'Si lo activas, la app envía cuatro hechos de uso (Dilema evaluado, Decisión comprometida, Check-in completado y Revisión revelada) y la clase de la Decisión. Nunca envía texto tuyo, Dilemas, Supuestos, fechas ni cifras.',
+      toggleLabel: 'Enviar eventos anónimos de la beta',
+      notConfigured: 'Esta versión no tiene servidor de eventos: aunque lo actives, no se envía nada.',
+      error: 'No se pudo guardar tu elección. Inténtalo de nuevo.',
+    },
   },
   deleteData: {
     title: 'Borrar todos mis datos',
     intro: 'Se borrará todo lo que AntifragileAI guarda en este dispositivo:',
     items: {
       content: 'Tus Dilemas, Borradores, Hechos, Decisiones, Supuestos y Revisiones.',
-      preferences: 'Tu preferencia de idioma y la aceptación del aviso.',
+      preferences: 'Tu preferencia de idioma, la aceptación del aviso y tu elección sobre los eventos anónimos.',
       reminders: 'Los recordatorios programados.',
     },
     irreversible: 'No se puede deshacer: no hay ninguna copia en un servidor. La app volverá a la pantalla de bienvenida.',

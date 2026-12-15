@@ -9,6 +9,7 @@ import { getDatabase, type AssumptionWeight } from '@/db';
 import { systemClock } from '@/lib/clock';
 import { syncReviewReminders } from '@/review';
 import { CrisisSignalError } from '@/safety';
+import { trackBetaEvent } from '@/telemetry';
 import { syncCheckinReminders } from '@/tracking';
 import { colors, MIN_TOUCH_TARGET, radii, spacing, typography } from '@/theme';
 
@@ -183,6 +184,8 @@ export function CommitCanicaScreen({ dilemmaId }: Props) {
     try {
       if (isVentana) await commitVentanaDecision(getDatabase(), systemClock, dilemmaId, input as VentanaCommitInput);
       else await commitCanicaDecision(getDatabase(), systemClock, dilemmaId, input);
+      // Evento anónimo de la beta (`beta-anonymous-events`, D6): solo la clase de la vía.
+      void trackBetaEvent({ name: 'decision_comprometida', decisionClass: isVentana ? 'ventana' : 'canica' });
       setSealedBarbell(Boolean(input.barbell?.safe.trim() && input.barbell.bet.trim()));
       setStatus('committed');
       // Programa el recordatorio de Check-in a 14 días (`checkin-reminders`, D6) y después el de la

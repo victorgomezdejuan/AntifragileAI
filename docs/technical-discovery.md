@@ -28,7 +28,8 @@ El LLM nunca decide clasificación ni avisos. Sin conexión, el paso 1 se sustit
 ## Datos y almacenamiento
 
 - Todo en el dispositivo. Sin cuenta ni identificador personal.
-- Única salida de datos: el texto del Dilema y los Hechos al LLM, en tránsito, vía proxy.
+- Única salida de contenido: el texto del Dilema y los Hechos al LLM, en tránsito, vía proxy.
+- Segunda salida, opt-in y sin contenido (`beta-anonymous-events`): eventos anónimos de la beta con payload cerrado (nombre, versión del esquema, UUID aleatorio de la beta y, al comprometer, la clase), solo con consentimiento explícito en Ajustes y endpoint `https://` en `expo.extra.betaEventsEndpoint`.
 - Razonamiento Sellado: inmutable a nivel de dominio (sin operaciones de edición) y oculto en UI hasta registrar el Resultado Real. No requiere cifrado criptográfico en MVP.
 - Borrado total de datos disponible en ajustes.
 
@@ -58,7 +59,7 @@ Sin login. El proxy limita abuso con un token anónimo por instalación + rate l
 ## Observabilidad
 
 - Sin telemetría de contenido.
-- Eventos anónimos opt-in durante la beta para medir criterios de éxito: `dilema_evaluado`, `decision_comprometida` (clase), `checkin_completado`, `revision_revelada`.
+- Eventos anónimos opt-in durante la beta para medir criterios de éxito: `dilema_evaluado`, `decision_comprometida` (clase), `checkin_completado`, `revision_revelada`. Implementado en `beta-anonymous-events` (`src/telemetry`): consentimiento apagado por defecto, sin cola ni reintento; el endpoint (`expo.extra.betaEventsEndpoint`) y el receptor siguen sin fijar, así que hoy no se envía nada.
 - Proxy: métricas de latencia, errores y uso de tokens, sin cuerpos de petición.
 - Crash reporting con scrubbing de texto de usuario.
 

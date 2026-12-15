@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Card, Chip, GhostButton, PrimaryButton } from '@/components/ui';
 import { getDatabase, type AssumptionState } from '@/db';
 import { systemClock } from '@/lib/clock';
+import { trackBetaEvent } from '@/telemetry';
 import { colors, MIN_TOUCH_TARGET, radii, semantic, spacing, typography } from '@/theme';
 
 import {
@@ -104,6 +105,8 @@ export function CheckinScreen({ decisionId }: Props) {
     setSaveError(null);
     try {
       await saveCheckin(getDatabase(), systemClock, view.decisionId, pending);
+      // Evento anónimo de la beta (`beta-anonymous-events`, D6): sin await, nunca lanza.
+      void trackBetaEvent({ name: 'checkin_completado' });
       // Nunca lanza: un fallo al reprogramar no invalida el Check-in guardado.
       await syncCheckinReminders(getDatabase(), systemClock);
       const next = await load();
@@ -124,6 +127,7 @@ export function CheckinScreen({ decisionId }: Props) {
     setSaveError(null);
     try {
       await recordUnchangedCheckin(getDatabase(), systemClock, view.decisionId);
+      void trackBetaEvent({ name: 'checkin_completado' });
       await syncCheckinReminders(getDatabase(), systemClock);
       setSaved(false);
       setSavedUnchanged(true);
