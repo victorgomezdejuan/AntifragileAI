@@ -2,7 +2,7 @@
 
 Status on 2026-12-16: the MVP backlog is complete (33/33 features `accepted` and merged into `main`). The full cycle Dilemma → Facts → Evaluation → Decision → Check-in → Blind Review → Calibration works in ES and EN, but only with test doubles for the network and only verified on Android with Expo Go.
 
-This roadmap is a **proposal**. Nothing here is in `feature_list.json` yet: every item must be added there (with `depends_on` and verification) before it is implemented with `feature-flow`. Proposed feature ids are in `code`.
+This roadmap is a **proposal**. Phase 1 is in `feature_list.json` (6 `not_started` features, added 2026-12-16; order and dependencies there are authoritative). Items from later phases must be added there (with `depends_on` and verification) before they are implemented with `feature-flow`. Proposed feature ids are in `code`.
 
 Sources: `PROGRESS.md` (Open items and risks), `docs/build-brief.md` (Goals, Non-goals, Success criteria), `docs/risks-and-open-questions.md` (Implementation-time questions, Later / Not MVP, Research tasks).
 

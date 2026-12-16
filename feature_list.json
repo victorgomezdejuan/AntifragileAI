@@ -635,5 +635,115 @@
     ],
     "evidence_file": "docs/evidence/full-cycle-integration-test/evidence.md",
     "notes": "Success criterion 1 of the brief."
+  },
+  {
+    "id": "dependency-maintenance",
+    "area": "platform",
+    "title": "Expo dependencies are aligned with the SDK and audited",
+    "user_visible_behavior": "No visible change: the app keeps working while its Expo dependencies match the SDK versions and the audit findings are triaged.",
+    "depends_on": [
+      "bootstrap-expo-app"
+    ],
+    "verification": [
+      "npx expo install --check reports no mismatches and npx expo-doctor passes all checks",
+      "npm audit findings reviewed and recorded (fixed or justified); npm audit fix --force is never used",
+      "./init.sh passes and the app opens with npx expo start on the Android emulator, with the full cycle walked through in ES and EN"
+    ],
+    "notes": "Roadmap phase 1 (docs/roadmap.md). Today expo-doctor is 19/20 because of patch drift and npm audit shows moderate transitive vulnerabilities in the Expo toolchain. Dependency changes go through npx expo install (npm install is in ask).",
+    "status": "not_started",
+    "evidence": []
+  },
+  {
+    "id": "ci-gate",
+    "area": "verification",
+    "title": "Every pull request runs the verification gate in CI",
+    "user_visible_behavior": "No visible change in the app: every PR on GitHub shows a required check that runs the same gate as ./init.sh.",
+    "depends_on": [
+      "bootstrap-expo-app"
+    ],
+    "verification": [
+      "A GitHub Actions workflow runs node scripts/check-feature-list.mjs, npm run typecheck, npm run lint and npm test on pull requests to main and on pushes to main",
+      "Typed routes are regenerated in CI before typecheck, so a route that does not exist fails the job (negative check: a wrong route in a scratch branch makes the job fail)",
+      "The workflow passes on the feature PR; the Node version matches engines.node"
+    ],
+    "notes": "Roadmap phase 1 (docs/roadmap.md). Motivation: a stale local .expo/types/router.d.ts hid route errors after PR #43 (session 042). Making the check required on main is a repository setting for the human owner.",
+    "status": "not_started",
+    "evidence": []
+  },
+  {
+    "id": "release-build-config",
+    "area": "platform",
+    "title": "The app can be built and installed as a development and release build",
+    "user_visible_behavior": "The app installs on Android and iOS as its own app (not inside Expo Go), with its own name, icon and splash screen.",
+    "depends_on": [
+      "dependency-maintenance"
+    ],
+    "verification": [
+      "eas.json with development, preview and production profiles; ios.bundleIdentifier and android.package set in app.json; versioning policy (version, buildNumber, versionCode) documented",
+      "Real app icon, adaptive icon and splash replace the Expo template defaults, following DESIGN.md",
+      "A development build installs on the Android emulator and on an iOS simulator or device, opens and walks through the full cycle in ES and EN",
+      "./init.sh passes"
+    ],
+    "notes": "Roadmap phase 1 (docs/roadmap.md). Needs an Expo/EAS account and, for iOS, an Apple developer account and macOS or EAS cloud builds: human steps. Bundle id and package name are a human decision (they cannot change after publishing).",
+    "status": "not_started",
+    "evidence": []
+  },
+  {
+    "id": "device-verification-pass",
+    "area": "verification",
+    "title": "Behaviors that Expo Go could not show are verified on development builds",
+    "user_visible_behavior": "Tapping a Check-in or Review reminder opens that Decision; the app starts without network; deleting all data works on the device; large text does not break Calibration or the tab bar.",
+    "depends_on": [
+      "release-build-config",
+      "checkin-reminders",
+      "review-reminder",
+      "delete-all-data"
+    ],
+    "verification": [
+      "On a development build (Android and iOS), tapping a checkin-<id> notification opens /checkin/[id] and a review-<id> notification opens /blind-review/[id], from a closed and from a backgrounded app",
+      "Cold start in airplane mode reaches the tabs without errors; no white flash on startup",
+      "Delete all data on the device removes antifragile.db (and its WAL files on iOS), the AsyncStorage keys and the scheduled notifications, and returns to onboarding",
+      "With font scale 1.3 Calibration and the tab labels are readable (no truncated Calibración/Calibration tab); fixes found here stay minimal or become their own feature",
+      "Screenshots and results recorded in the evidence; ./init.sh passes"
+    ],
+    "notes": "Roadmap phase 1 (docs/roadmap.md). Closes the on-device open items in PROGRESS.md (notification tap closes Expo Go, offline cold start, delete-all-data on device, iOS unverified, large text).",
+    "status": "not_started",
+    "evidence": []
+  },
+  {
+    "id": "llm-proxy-deployment",
+    "area": "llm",
+    "title": "The LLM proxy is deployed and the app uses it",
+    "user_visible_behavior": "Request analysis prefills the Facts and the Evaluation shows AI-written explanations on a real device, instead of the error notice and the templates.",
+    "depends_on": [
+      "llm-proxy-extraction",
+      "llm-explanations"
+    ],
+    "verification": [
+      "Platform adapter for proxy/ deployed in an EU region with the Anthropic key in managed secrets; request bodies are never logged (checked in the platform logs after real calls)",
+      "Rate limiting uses a store shared between instances (not in memory per instance); tests cover the limit",
+      "expo.extra.extractionEndpoint and expo.extra.explanationEndpoint set to the https:// URLs; prefill and explanations succeed on a device in ES and EN, and the crisis flag still interrupts the flow",
+      "proxy/README.md documents deployment, secrets rotation and rollback; ./init.sh passes"
+    ],
+    "notes": "Roadmap phase 1 (docs/roadmap.md). Choosing the platform and creating the cloud account and secrets are human steps. Consider merging the duplicated upstream/client code (proxy/handler.ts + proxy/upstream.ts, src/llm/client.ts + src/llm/explanationClient.ts) here only if it is needed for the deployment.",
+    "status": "not_started",
+    "evidence": []
+  },
+  {
+    "id": "proxy-abuse-hardening",
+    "area": "llm",
+    "title": "The deployed proxy resists forged tokens and runaway cost",
+    "user_visible_behavior": "No visible change for a normal user; a client without a valid installation token, or over the daily cost cap, gets a clear error and the app falls back to the manual form and templates.",
+    "depends_on": [
+      "llm-proxy-deployment"
+    ],
+    "verification": [
+      "Installation tokens are issued or attested by the server (App Attest / Play Integrity or a proxy-issued token); a self-generated token is rejected (tested)",
+      "A global daily cost or call cap is enforced and tested; reaching it returns a defined error code that the app maps to the existing fallback",
+      "Device check: prefill still works with a valid token; ./init.sh passes"
+    ],
+    "notes": "Roadmap phase 1 (docs/roadmap.md). Today the anonymous token is self-generated (forgeable). Any new local store (e.g. a server-issued token) must be added to deleteAllData and its test (CONSTRAINTS.md).",
+    "status": "not_started",
+    "evidence": []
   }
 ]
