@@ -8,7 +8,7 @@ import type { BlindReviewRevealView } from '../reveal';
 import type { SealedEvaluationSummary } from '../sealedEvaluation';
 import { REVIEW_CLASS_TONES } from './BlindReviewCard';
 
-/** Coral solo en el perfil cóncavo (como en Evaluación) y en el chip de clase Ventana. */
+/** Coral only on the concave profile (as in Evaluation) and on the Ventana class chip. */
 const PROFILE_TONES: Record<SealedEvaluationSummary['profile'], ChipTone> = { convex: 'convex', linear: 'neutral', concave: 'ruin' };
 
 type Props = {
@@ -20,13 +20,13 @@ function Field({ label, testID, children }: { label: string; testID: string; chi
   return (
     <View style={styles.field} testID={testID}>
       <Text style={styles.label}>{label}</Text>
-      {/* Contenido del usuario, no pasa por i18n. */}
+      {/* User content, not routed through i18n. */}
       <Text style={styles.body}>{children}</Text>
     </View>
   );
 }
 
-/** Evaluación sellada (D5): solo chips de plantilla, sin motivos ni cuerpos de texto. */
+/** Sealed Evaluation (D5): template chips only, no reasons or text bodies. */
 function SealedEvaluation({ evaluation }: { evaluation: SealedEvaluationSummary | null }) {
   const { t } = useTranslation();
   if (!evaluation) {
@@ -78,10 +78,10 @@ function SealedEvaluation({ evaluation }: { evaluation: SealedEvaluationSummary 
 }
 
 /**
- * Comparación de la Revisión revelada (`blind-review-reveal`, D7/D9): dos bloques apilados, "Lo que
- * pensabas · Día 0" y "Lo que ocurrió · Día N", todo de solo lectura. Solo muestra lo que trae
- * `BlindReviewRevealView`: nunca Supuestos, L_max, Barbell, Hechos ni justificación. La Confianza
- * Inicial es la cifra del usuario ("N de 100", sin `%`); el Cumplimiento, solo su etiqueta.
+ * Comparison of the revealed Review (`blind-review-reveal`, D7/D9): two stacked blocks, "What you
+ * thought · Day 0" and "What happened · Day N", all read-only. Only shows what
+ * `BlindReviewRevealView` provides: never Assumptions, L_max, Barbell, Facts, or justification. The
+ * Initial Confidence is the user's number ("N of 100", no `%`); the Fulfillment, only its label.
  */
 export function BlindReviewReveal({ view, onBackToList }: Props) {
   const { t } = useTranslation();
@@ -93,7 +93,7 @@ export function BlindReviewReveal({ view, onBackToList }: Props) {
         {view.chosenOption.isStatusQuo ? <Chip label={t('intake.statusQuoChip')} tone="neutral" /> : null}
         {view.isReverted ? <Chip label={t('review.card.reverted')} tone="neutral" testID="blind-review-reveal-reverted" /> : null}
       </View>
-      {/* Opción elegida y Dilema: contenido del usuario, no pasa por i18n. */}
+      {/* Chosen Option and Dilemma: user content, not routed through i18n. */}
       <Text style={styles.option} accessibilityRole="header" testID="blind-review-reveal-option">
         {view.chosenOption.description}
       </Text>

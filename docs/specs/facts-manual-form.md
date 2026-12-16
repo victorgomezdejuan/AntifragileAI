@@ -1,199 +1,199 @@
-# Feature Implementation Spec: El usuario rellena y confirma los Hechos Extraídos en un formulario
+# Feature Implementation Spec: The user fills in and confirms the Extracted Facts in a form
 
 ## Source Feature
 
 - `id`: facts-manual-form
 - `area`: intake
-- `depends_on`: [`dilemma-draft-capture`, `engine-reversibility-rule`] (ambas `accepted`, HEAD b32956e)
-- `status`: not_started (al planificar, 2026-12-02; issue GitHub #8, rama `feature/facts-manual-form`)
-- `source`: `feature_list.json` (verificación: "Test de componente: no se puede confirmar con campos obligatorios vacíos", "Prueba manual en modo avión"; nota: "Es también la ruta offline y el destino del prefill del LLM. Editar Hechos devuelve el Dilema a Borrador.")
+- `depends_on`: [`dilemma-draft-capture`, `engine-reversibility-rule`] (both `accepted`, HEAD b32956e)
+- `status`: not_started (at planning time, 2026-12-02; GitHub issue #8, branch `feature/facts-manual-form`)
+- `source`: `feature_list.json` (verification: "Component test: cannot confirm with required fields empty", "Manual test in airplane mode"; note: "It is also the offline path and the target of the LLM prefill. Editing Facts returns the Dilemma to Draft.")
 
 ## Goal
 
-Desde un Borrador guardado el usuario abre el formulario estructurado de Hechos Extraídos, responde por cada Opción (incluido el statu quo) las preguntas que lee el Motor Heurístico (R1–R6) y pulsa "Confirmar Hechos". Las respuestas se guardan en `antifragile.db` ligadas a la Opción y el Dilema queda con los Hechos confirmados, listos para que `evaluation-screen` ejecute el Motor. Todo funciona sin conexión: no hay red, ni LLM, ni proxy. El formulario es también el destino futuro del prefill (`llm-facts-prefill`).
+From a saved Draft the user opens the structured Extracted Facts form, answers for each Option (including the status quo) the questions the Heuristic Engine reads (R1–R6) and taps "Confirmar Hechos" (Confirm Facts). The answers are stored in `antifragile.db` linked to the Option, and the Dilemma is left with confirmed Facts, ready for `evaluation-screen` to run the Engine. Everything works offline: no network, no LLM, no proxy. The form is also the future target of the prefill (`llm-facts-prefill`).
 
-## Decisiones (sesión no interactiva: se toma la opción recomendada y se registra el motivo)
+## Decisions (non-interactive session: the recommended option is taken and the reason recorded)
 
-- **D1 — Q8, identidad de las Opciones**: `saveDraft` deja de borrar y re-insertar: **actualiza en sitio** las Opciones propias que ya existían (mismo id; `description` y `position` nuevas), borra las quitadas e inserta las nuevas. Los Hechos se guardan por `option_id` con `ON DELETE CASCADE`: quitar una Opción borra sus Hechos; renombrarla los conserva. **Motivo**: es la única opción con identidad estable sin heurísticas frágiles (ligar por `position`/texto se rompe al quitar o renombrar) y sin perder trabajo del usuario (invalidar = borrar todo al editar). Descartadas: A (ligar por posición/contenido) y C (borrar los Hechos en cada edición).
-- **D2 — Editar el Borrador invalida la confirmación, no las respuestas**: todo `saveDraft` correcto pone `dilemma.facts_confirmed_at = NULL` en el mismo `UPDATE` de `updateDraftContent`. Las respuestas se conservan para prerrellenar el formulario; el usuario debe revisarlas y volver a confirmar. **Motivo**: unos Hechos confirmados para otro texto u otras Opciones no son "confirmados" (el Motor exige `confirmedByUser`); coherente con "editar devuelve a Borrador".
-- **D3 — El Dilema sigue en `draft` tras confirmar**: esta feature no cambia `dilemma.status`; la transición `draft → evaluated` ("tras confirmar Hechos y ejecutar el Motor") es de `evaluation-screen`, que también extenderá la edición de Hechos a Dilemas `evaluated` (devolviéndolos a `draft`). Aquí solo se editan Hechos de Dilemas `draft` (`WHERE status = 'draft'`).
-- **D4 — "Campo obligatorio" = pregunta sin responder; "No lo sé" es una respuesta explícita**: cada pregunta que lee el Motor ofrece sus valores más un chip "No lo sé" (→ `null` para el Motor). No se puede confirmar con una pregunta aplicable sin responder. Textos libres (L_max, Upside) y ámbitos de Ruina son opcionales. **Motivo**: es la mitigación de la obligación de `PROGRESS.md` sobre Señales/Avisos por duda (Barbell, Via Negativa, Lindy, Skin in the Game casi universal, cóncavo): el formulario pide explícitamente cada hecho que evita una salida `byDoubt` y la duda deja de ser un olvido para ser una elección consciente, sin relajar el Motor (CONSTRAINTS: "MUST NOT sustituir `null` por un valor por defecto").
-- **D5 — Preguntas condicionales** (aparecen solo cuando pueden cambiar la salida del Motor; si no aplican se guardan `null`):
-  - `reversalCost` solo si `reversibility` ∈ {`yes`, `partial`} (R1: con `no` no aplica; con `null` ya es Ventana por duda).
-  - `lMax.magnitude` si `lMax.boundedness` ∈ {`bounded`, No lo sé} (R3: una magnitud `low` excluye Barbell aunque la acotación sea `null`).
-  - `subtractiveAlternativeExists` si `addsComplexity` ∈ {`true`, No lo sé} (R4: `false` ya la excluye).
-  - `longStandingAlternativeExists` si `reliesOnUntestedNovelty` ∈ {`true`, No lo sé} (R5, igual).
-  - `ruinDomains` (multi, opcional) solo si `ruinRisk = true` (informativo).
-  - Siempre: `reversibility`, `ruinRisk`, `lMax.boundedness`, `upside.shape`, `addsComplexity`, `reliesOnUntestedNovelty`, `affectsOthers`, `reliesOnAdviceWithoutSkin` (R6: solo `false`/`false` evita la Señal, así que ambas se piden siempre).
-- **D6 — Mínimo de Opciones** (pendiente de Q5 de `dilemma-draft-capture`): para confirmar hace falta ≥ 1 Opción propia + statu quo. Con 0 propias el formulario muestra un aviso y un botón para volver al editor; el servicio lanza `FactsValidationError('options_required')`.
-- **D7 — Persistencia**: migración **v2** (nueva, contigua): tabla `option_facts` (una fila por Opción, `option_id` PK/FK `ON DELETE CASCADE`, columnas nullable con CHECK; `NULL` = No lo sé o no aplica; booleanos `0/1`; `ruin_domains_json` TEXT; `l_max_text`/`upside_text` TEXT NOT NULL; `updated_at` INTEGER del Clock) + `ALTER TABLE dilemma ADD COLUMN facts_confirmed_at INTEGER` + trigger `option_facts_sealed` (`BEFORE UPDATE`/`BEFORE DELETE` si el Dilema de la Opción está `committed`, `RAISE(ABORT, 'sealed_reasoning_immutable')`), igual que `option_sealed`. Las filas solo se escriben al confirmar (siempre completas); una Opción sin fila = sin responder.
-- **D8 — Un solo botón "Confirmar Hechos"** (sin guardado parcial). Salir con respuestas sin confirmar pide confirmación (`usePreventRemove` + `Alert`, reutiliza `intake.leave.*`). El botón está siempre habilitado salvo mientras guarda: pulsarlo con preguntas sin responder no escribe nada, muestra un error resumen accesible y marca cada pregunta pendiente (un botón deshabilitado no explica por qué).
-- **D9 — Entrada y ruta**: `app/hechos/[id].tsx` (`/hechos/<id>`, solo id numérico) dentro de `Stack.Protected`. Se entra desde el editor de un Borrador existente (sección "Hechos": estado "Pendientes"/"Confirmados" y botón "Completar Hechos"/"Revisar Hechos", deshabilitado con explicación si hay cambios sin guardar). Tras confirmar, `router.back()` al editor, que refresca el estado con `useFocusEffect`. En Intake, chip neutro `HECHOS CONFIRMADOS` en los Borradores confirmados. Se usa `app/hechos/[id].tsx` y no `app/dilema/[id]/hechos.tsx` para no convivir con `app/dilema/[id].tsx` (fichero y carpeta homónimos).
-- **D10 — Statu quo**: se pregunta como cualquier Opción (el Motor lo evalúa); sigue sin poder ocultarse (fuera de alcance). `candidateAssumptions = []` (los Supuestos llegan con el prefill o con el compromiso).
+- **D1 — Q8, Option identity**: `saveDraft` no longer deletes and re-inserts: it **updates in place** the user's own Options that already existed (same id; new `description` and `position`), deletes the removed ones and inserts the new ones. Facts are stored per `option_id` with `ON DELETE CASCADE`: removing an Option deletes its Facts; renaming it keeps them. **Reason**: it is the only option with stable identity without fragile heuristics (linking by `position`/text breaks when removing or renaming) and without losing the user's work (invalidate = delete everything on edit). Discarded: A (link by position/content) and C (delete the Facts on every edit).
+- **D2 — Editing the Draft invalidates the confirmation, not the answers**: every successful `saveDraft` sets `dilemma.facts_confirmed_at = NULL` in the same `UPDATE` of `updateDraftContent`. The answers are kept to prefill the form; the user must review them and confirm again. **Reason**: Facts confirmed for another text or other Options are not "confirmed" (the Engine requires `confirmedByUser`); consistent with "editing returns to Draft".
+- **D3 — The Dilemma stays in `draft` after confirming**: this feature does not change `dilemma.status`; the `draft → evaluated` transition ("after confirming Facts and running the Engine") belongs to `evaluation-screen`, which will also extend Facts editing to `evaluated` Dilemmas (returning them to `draft`). Here only Facts of `draft` Dilemmas are edited (`WHERE status = 'draft'`).
+- **D4 — "Required field" = unanswered question; "I don't know" is an explicit answer**: each question the Engine reads offers its values plus an "I don't know" chip (→ `null` for the Engine). It is not possible to confirm with an applicable question unanswered. Free texts (L_max, Upside) and Ruin domains are optional. **Reason**: it is the mitigation of the `PROGRESS.md` obligation about Signals/Warnings by doubt (Barbell, Via Negativa, Lindy, near-universal Skin in the Game, concave): the form explicitly asks for each fact that avoids a `byDoubt` output, and doubt stops being an omission and becomes a conscious choice, without relaxing the Engine (CONSTRAINTS: "MUST NOT replace `null` with a default value").
+- **D5 — Conditional questions** (shown only when they can change the Engine output; if they do not apply, `null` is stored):
+  - `reversalCost` only if `reversibility` ∈ {`yes`, `partial`} (R1: with `no` it does not apply; with `null` it is already a Ventana by doubt).
+  - `lMax.magnitude` if `lMax.boundedness` ∈ {`bounded`, I don't know} (R3: a `low` magnitude excludes Barbell even if the boundedness is `null`).
+  - `subtractiveAlternativeExists` if `addsComplexity` ∈ {`true`, I don't know} (R4: `false` already excludes it).
+  - `longStandingAlternativeExists` if `reliesOnUntestedNovelty` ∈ {`true`, I don't know} (R5, same).
+  - `ruinDomains` (multi, optional) only if `ruinRisk = true` (informational).
+  - Always: `reversibility`, `ruinRisk`, `lMax.boundedness`, `upside.shape`, `addsComplexity`, `reliesOnUntestedNovelty`, `affectsOthers`, `reliesOnAdviceWithoutSkin` (R6: only `false`/`false` avoids the Signal, so both are always asked).
+- **D6 — Minimum Options** (pending Q5 of `dilemma-draft-capture`): confirming requires ≥ 1 user Option + status quo. With 0 user Options the form shows a notice and a button to go back to the editor; the service throws `FactsValidationError('options_required')`.
+- **D7 — Persistence**: migration **v2** (new, contiguous): table `option_facts` (one row per Option, `option_id` PK/FK `ON DELETE CASCADE`, nullable columns with CHECK; `NULL` = I don't know or not applicable; booleans `0/1`; `ruin_domains_json` TEXT; `l_max_text`/`upside_text` TEXT NOT NULL; `updated_at` INTEGER from the Clock) + `ALTER TABLE dilemma ADD COLUMN facts_confirmed_at INTEGER` + trigger `option_facts_sealed` (`BEFORE UPDATE`/`BEFORE DELETE` if the Option's Dilemma is `committed`, `RAISE(ABORT, 'sealed_reasoning_immutable')`), same as `option_sealed`. Rows are only written on confirmation (always complete); an Option without a row = unanswered.
+- **D8 — A single "Confirmar Hechos" (Confirm Facts) button** (no partial save). Leaving with unconfirmed answers asks for confirmation (`usePreventRemove` + `Alert`, reuses `intake.leave.*`). The button is always enabled except while saving: tapping it with unanswered questions writes nothing, shows an accessible summary error and marks each pending question (a disabled button does not explain why).
+- **D9 — Entry point and route**: `app/facts/[id].tsx` (`/facts/<id>`, numeric id only) inside `Stack.Protected`. It is entered from the editor of an existing Draft ("Hechos" (Facts) section: status "Pendientes" (Pending confirmation)/"Confirmados" (Facts confirmed) and button "Completar Hechos" (Complete Facts)/"Revisar Hechos" (Review Facts), disabled with an explanation if there are unsaved changes). After confirming, `router.back()` to the editor, which refreshes the status with `useFocusEffect`. In Intake, neutral chip `HECHOS CONFIRMADOS` (FACTS CONFIRMED) on confirmed Drafts. `app/facts/[id].tsx` is used instead of `app/dilemma/[id]/facts.tsx` to avoid coexisting with `app/dilemma/[id].tsx` (file and folder with the same name).
+- **D10 — Status quo**: it is asked like any other Option (the Engine evaluates it); it still cannot be hidden (out of scope). `candidateAssumptions = []` (Assumptions arrive with the prefill or with the commitment).
 
 ## Non-Goals
 
-- Ejecutar el Motor, mostrar la Evaluación o pasar a `evaluated` (`evaluation-screen`); textos `byDoubt` de la Evaluación.
-- LLM, proxy, prefill o prompt de extracción (`llm-proxy-extraction`, `llm-facts-prefill`; la obligación de pedir los hechos "por duda" en el prompt sigue abierta para ellas). Detección de crisis.
-- Supuestos candidatos, ocultar el statu quo, descartar Dilemas, guardado parcial de Hechos, cambios en `src/engine/` o `ENGINE_VERSION`.
+- Running the Engine, showing the Evaluation or moving to `evaluated` (`evaluation-screen`); `byDoubt` texts of the Evaluation.
+- LLM, proxy, prefill or extraction prompt (`llm-proxy-extraction`, `llm-facts-prefill`; the obligation to ask for the "by doubt" facts in the prompt remains open for them). Crisis detection.
+- Candidate Assumptions, hiding the status quo, discarding Dilemmas, partial saving of Facts, changes in `src/engine/` or `ENGINE_VERSION`.
 
 ## Job Story
 
-Cuando ya he escrito mi Dilema y sus Opciones, aunque no tenga conexión,
-quiero responder de forma guiada las preguntas que importan de cada Opción y confirmarlas,
-para que la evaluación se base en hechos que he declarado yo y no en suposiciones.
+When I have already written my Dilemma and its Options, even without a connection,
+I want to answer, in a guided way, the questions that matter for each Option and confirm them,
+so that the evaluation is based on facts I declared myself and not on assumptions.
 
 ## Acceptance Scenarios
 
-1. **Confirmar**: Given un Borrador con 1 Opción propia + statu quo. When abre "Completar Hechos", responde todas las preguntas aplicables de ambas Opciones (algunas con "No lo sé") y pulsa "Confirmar Hechos". Then vuelve al editor con "Hechos confirmados"; en la base hay 2 filas `option_facts`, `facts_confirmed_at` y `updated_at` del Clock, `status = 'draft'`; `loadConfirmedFacts` devuelve `HechosExtraidos` con `confirmedByUser: true` y "No lo sé" como `null`, aceptados sin error por las 6 reglas del Motor.
-2. **Obligatorios vacíos (test de componente de la verificación)**: Given el formulario sin responder. When pulsa "Confirmar Hechos". Then ve el error resumen (`accessibilityLiveRegion="polite"`) y cada pregunta pendiente marcada; 0 filas en `option_facts` y `facts_confirmed_at` NULL. Responder todo salvo una pregunta sigue bloqueando; al responder la última, confirma.
-3. **Condicionales**: `reversibility = no` oculta el coste; `boundedness = unbounded` oculta la magnitud; `addsComplexity = false` oculta la alternativa sustractiva; `reliesOnUntestedNovelty = false` oculta la práctica longeva; `ruinRisk = true` muestra los ámbitos. Una pregunta oculta no bloquea y se guarda `null`.
-4. **Reabrir**: Given Hechos confirmados. When vuelve a abrir el formulario. Then ve todas las respuestas (incluido "No lo sé"); cambiar una y confirmar la actualiza.
-5. **Q8, renombrar conserva**: Given Hechos confirmados. When en el editor renombra la Opción 1 y guarda. Then la Opción conserva id y sus Hechos; `facts_confirmed_at` vuelve a NULL; el formulario aparece prerrellenado y exige confirmar de nuevo.
-6. **Q8, quitar y añadir**: When quita la Opción 1 y añade otra. Then los Hechos de la quitada desaparecen (cascada), la nueva aparece sin responder y bloquea la confirmación hasta responderla.
-7. **Sin Opciones propias**: Given un Borrador con 0 propias. Then el formulario muestra el aviso y "Volver al Borrador"; no se puede confirmar.
-8. **No editable**: Given un Dilema `discarded` o `committed` (sembrado). When abre `/hechos/<id>` o llama a `confirmFacts`. Then estado "no disponible" / `DraftNotEditableError`, sin cambios.
-9. **Salir sin confirmar**: con respuestas sin confirmar, atrás → "¿Salir sin guardar?"; "Salir" no escribe nada.
-10. **Gate y bilingüe**: sin aviso aceptado `/hechos/1` redirige a `/onboarding`; en EN todos los textos del formulario salen en inglés y las descripciones de las Opciones no se traducen.
-11. **Sin red**: en todo el flujo no se llama a `fetch` y ningún contenido aparece en `console.*` ni en errores.
+1. **Confirm**: Given a Draft with 1 user Option + status quo. When the user opens "Completar Hechos" (Complete Facts), answers all applicable questions of both Options (some with "I don't know") and taps "Confirmar Hechos" (Confirm Facts). Then they return to the editor with "Hechos confirmados" (Facts confirmed); the database has 2 `option_facts` rows, `facts_confirmed_at` and `updated_at` from the Clock, `status = 'draft'`; `loadConfirmedFacts` returns `DilemmaFacts` with `confirmedByUser: true` and "I don't know" as `null`, accepted without error by the 6 Engine rules.
+2. **Required fields empty (the verification's component test)**: Given the unanswered form. When the user taps "Confirmar Hechos". Then they see the summary error (`accessibilityLiveRegion="polite"`) and each pending question marked; 0 rows in `option_facts` and `facts_confirmed_at` NULL. Answering everything except one question still blocks; answering the last one confirms.
+3. **Conditionals**: `reversibility = no` hides the cost; `boundedness = unbounded` hides the magnitude; `addsComplexity = false` hides the subtractive alternative; `reliesOnUntestedNovelty = false` hides the long-standing practice; `ruinRisk = true` shows the domains. A hidden question does not block and `null` is stored.
+4. **Reopen**: Given confirmed Facts. When the user opens the form again. Then they see all answers (including "I don't know"); changing one and confirming updates it.
+5. **Q8, renaming keeps**: Given confirmed Facts. When in the editor the user renames Option 1 and saves. Then the Option keeps its id and its Facts; `facts_confirmed_at` goes back to NULL; the form appears prefilled and requires confirming again.
+6. **Q8, remove and add**: When the user removes Option 1 and adds another. Then the removed one's Facts disappear (cascade), the new one appears unanswered and blocks confirmation until answered.
+7. **No user Options**: Given a Draft with 0 user Options. Then the form shows the notice and "Volver al Borrador" (Back to the draft); confirming is not possible.
+8. **Not editable**: Given a `discarded` or `committed` Dilemma (seeded). When the user opens `/facts/<id>` or calls `confirmFacts`. Then "unavailable" state / `DraftNotEditableError`, no changes.
+9. **Leave without confirming**: with unconfirmed answers, back → "¿Salir sin guardar?" (Leave without saving?); "Salir" (Leave) writes nothing.
+10. **Gate and bilingual**: without an accepted disclaimer `/facts/1` redirects to `/onboarding`; in EN all form texts appear in English and Option descriptions are not translated.
+11. **No network**: throughout the flow `fetch` is never called and no content appears in `console.*` or in errors.
 
 ## Repository Research
 
 ### Files Inspected
 
-- `AGENTS.md`, `PROGRESS.md`, `CONTEXT.md` (vía AGENTS), `ARCHITECTURE.md`, `CONSTRAINTS.md`, `DESIGN.md`, `docs/domain-model.md` (Hechos, R1–R6, estados, casos límite "sin conexión"/"sin Opciones"), `docs/risks-and-open-questions.md` (Q8, riesgos por duda), `docs/architecture/modules.md` (sección intake), `docs/specs/dilemma-draft-capture.md`.
-- `node scripts/features.mjs show` de esta feature, `evaluation-screen`, `llm-facts-prefill`, `llm-proxy-extraction`, `dilemma-discard`.
-- `src/engine/facts.ts` (forma de `OptionFacts`/`HechosExtraidos`), `src/engine/validation.ts`, `src/engine/index.ts`.
-- `src/db/migrations.ts` (v1: `option` con `UNIQUE (dilemma_id, position)`, `option_sealed`), `connection.ts` (`foreign_keys = ON`), `dilemmaRepository.ts`, `optionRepository.ts`, `records.ts`, `index.ts`.
-- `src/intake/drafts.ts`, `errors.ts`, `index.ts`, `components/DilemmaDraftEditor.tsx`, `DraftList.tsx`, `ArchetypeChips.tsx` (radiogroup accesible); `src/components/ui/Chip.tsx`; `app/_layout.tsx`, `app/dilema/[id].tsx`.
-- Tests que fijan la versión de esquema o Q8: `src/db/__tests__/migrations.test.ts` (l. 52, 68), `persistence.test.ts` (l. 30, 36), `src/__tests__/startup-database.test.tsx` (l. 45), `src/__tests__/dilemma-draft.test.tsx` (l. 152, 164), `src/intake/__tests__/drafts.test.ts` (l. 176–178 Q8; l. 234–250 `listDrafts` con `toEqual`).
+- `AGENTS.md`, `PROGRESS.md`, `CONTEXT.md` (via AGENTS), `ARCHITECTURE.md`, `CONSTRAINTS.md`, `DESIGN.md`, `docs/domain-model.md` (Facts, R1–R6, states, edge cases "offline"/"no Options"), `docs/risks-and-open-questions.md` (Q8, by-doubt risks), `docs/architecture/modules.md` (intake section), `docs/specs/dilemma-draft-capture.md`.
+- `node scripts/features.mjs show` for this feature, `evaluation-screen`, `llm-facts-prefill`, `llm-proxy-extraction`, `dilemma-discard`.
+- `src/engine/facts.ts` (shape of `OptionFacts`/`DilemmaFacts`), `src/engine/validation.ts`, `src/engine/index.ts`.
+- `src/db/migrations.ts` (v1: `option` with `UNIQUE (dilemma_id, position)`, `option_sealed`), `connection.ts` (`foreign_keys = ON`), `dilemmaRepository.ts`, `optionRepository.ts`, `records.ts`, `index.ts`.
+- `src/intake/drafts.ts`, `errors.ts`, `index.ts`, `components/DilemmaDraftEditor.tsx`, `DraftList.tsx`, `ArchetypeChips.tsx` (accessible radiogroup); `src/components/ui/Chip.tsx`; `app/_layout.tsx`, `app/dilemma/[id].tsx`.
+- Tests that pin the schema version or Q8: `src/db/__tests__/migrations.test.ts` (l. 52, 68), `persistence.test.ts` (l. 30, 36), `src/__tests__/startup-database.test.tsx` (l. 45), `src/__tests__/dilemma-draft.test.tsx` (l. 152, 164), `src/intake/__tests__/drafts.test.ts` (l. 176–178 Q8; l. 234–250 `listDrafts` with `toEqual`).
 
 ### Existing Patterns To Follow
 
-- Servicio sin React `(db, clock, …)` + `withTransaction` + errores con código e id, sin contenido; componentes en `src/intake/components/`; ruta fina en `app/`; `getDatabase()` + `systemClock` en UI.
-- Radios con `accessibilityRole="radiogroup"/"radio"`, `accessibilityState.checked`, punto de selección (forma, no solo color), 44 pt (`ArchetypeChips`, `LanguageSelector`).
-- Tests de flujo: `renderRouter('./app', { initialUrl })`, `saveDisclaimerAcceptance(0)`, `resetDatabaseForTests()`, `createDraft` para sembrar; spies restaurados uno a uno (no `jest.restoreAllMocks`).
+- React-free service `(db, clock, …)` + `withTransaction` + errors with code and id, without content; components in `src/intake/components/`; thin route in `app/`; `getDatabase()` + `systemClock` in the UI.
+- Radios with `accessibilityRole="radiogroup"/"radio"`, `accessibilityState.checked`, selection dot (shape, not just color), 44 pt (`ArchetypeChips`, `LanguageSelector`).
+- Flow tests: `renderRouter('./app', { initialUrl })`, `saveDisclaimerAcceptance(0)`, `resetDatabaseForTests()`, `createDraft` for seeding; spies restored one by one (no `jest.restoreAllMocks`).
 
 ### Current Gaps
 
-- Sin almacenamiento de Hechos ni columna de confirmación; `saveDraft` reemplaza ids (Q8); el editor solo maneja strings de Opción (sin id).
+- No Facts storage nor confirmation column; `saveDraft` replaces ids (Q8); the editor only handles Option strings (no id).
 
 ## Technical Approach
 
-1. **Migración v2** en `src/db/migrations.ts` (D7), añadida a `MIGRATIONS` sin tocar `V1`. Sin defaults de tiempo.
-2. **Repositorios**: `src/db/optionFactsRepository.ts` (`upsert(optionId, row)` con `INSERT … ON CONFLICT(option_id) DO UPDATE`, `listByDilemma(dilemmaId)` vía `JOIN option`); `dilemmaRepository.updateDraftContent` añade `facts_confirmed_at = NULL`; nuevo `dilemmaRepository.markFactsConfirmed(id): boolean` (`UPDATE dilemma SET facts_confirmed_at = ?, updated_at = ? WHERE id = ? AND status = 'draft'`); `DilemmaRecord.factsConfirmedAt: number | null`; `optionRepository.updateUserOption(id, { description, position })` y `deleteUserOptionsExcept(dilemmaId, keepIds)`. SQL siempre con `?`.
-3. **`saveDraft` en sitio (D1)**: `DraftInput.options: readonly (string | { id: number; description: string })[]` (string = Opción nueva; compatible con los tests existentes). En la transacción: `updateDraftContent` → borrar propias cuyo id no se conserva → mover las conservadas a posiciones temporales negativas (`-(i+1)`) y luego a la definitiva (evita choques con `UNIQUE (dilemma_id, position)`) → insertar nuevas. Ids ajenos al Dilema, del statu quo o repetidos → `DraftValidationError('unknown_option')` sin escribir. `normalizeDraftInput` conserva el id al recortar y descarta las vacías (vaciar una fila = quitarla). El editor guarda `optionId` en cada `OptionField`.
-4. **Servicio `src/intake/facts.ts`** (sin React, importa tipos de `@/engine`):
-   - Tipos: `FactAnswer<T> = T | 'unknown'`; `OptionFactsAnswers` con cada campo opcional (`undefined` = sin responder), `lMaxText`/`upsideText` string, `ruinDomains`. `FACTS_LIMITS = { textMax: 200 }`.
-   - Puras: `applicableFields(answers)` (D5), `missingAnswers(answers): FactField[]`, `validateFactsInput(options, answersByOptionId): FactsValidationCode | null` (`options_required | answer_required | option_mismatch | invalid_answer | text_too_long`).
-   - `loadFactsForm(db, dilemmaId)` → `{ dilemma, options: { option, answers }[] (propias por position, statu quo al final), confirmedAt } | null` (null si no existe o no es `draft`); filas existentes → respuestas (`NULL` aplicable → `'unknown'`).
-   - `confirmFacts(db, clock, dilemmaId, answersByOptionId)`: valida antes; en `withTransaction`: `markFactsConfirmed` (si `false` → `DraftNotEditableError`), comprueba que las claves coinciden con las Opciones actuales (si no, `option_mismatch`), `upsert` de cada Opción con `null` en lo no aplicable.
-   - `loadConfirmedFacts(db, dilemmaId): HechosExtraidos | null` (null si `facts_confirmed_at` es NULL): `'unknown'`→`null`, `confirmedByUser: true`, `candidateAssumptions: []`. Es el contrato para `evaluation-screen`.
-   - `listDrafts` añade `factsConfirmed: boolean`. Errores en `src/intake/errors.ts`: `FactsValidationError(code, optionId?)`.
-5. **UI**: `src/intake/components/FactsForm.tsx` (carga, estados loading/unavailable/needsOptions; intro + nota "No lo sé se trata con prudencia"; una `Card` por Opción con su descripción (contenido del usuario, sin `t()`) y chip `STATU QUO` si aplica; preguntas en orden R1→R6; errores por pregunta; footer fijo con progreso "{{answered}}/{{total}} respuestas", error resumen y `PrimaryButton` "Confirmar Hechos"; `usePreventRemove`), `FactQuestion.tsx` (etiqueta, ayuda, radiogroup de chips con "No lo sé"; variante multi para ámbitos), `TextField` para textos con `maxLength`. Editor: sección "Hechos" (D9). `DraftList`: chip.
-6. **Ruta** `app/hechos/[id].tsx` (fina, mismo `parseId` que `dilema/[id]`) + `<Stack.Screen name="hechos/[id]" options={{ title: t('facts.title') }} />` dentro de `Stack.Protected`.
+1. **Migration v2** in `src/db/migrations.ts` (D7), added to `MIGRATIONS` without touching `V1`. No time defaults.
+2. **Repositories**: `src/db/optionFactsRepository.ts` (`upsert(optionId, row)` with `INSERT … ON CONFLICT(option_id) DO UPDATE`, `listByDilemma(dilemmaId)` via `JOIN option`); `dilemmaRepository.updateDraftContent` adds `facts_confirmed_at = NULL`; new `dilemmaRepository.markFactsConfirmed(id): boolean` (`UPDATE dilemma SET facts_confirmed_at = ?, updated_at = ? WHERE id = ? AND status = 'draft'`); `DilemmaRecord.factsConfirmedAt: number | null`; `optionRepository.updateUserOption(id, { description, position })` and `deleteUserOptionsExcept(dilemmaId, keepIds)`. SQL always with `?`.
+3. **In-place `saveDraft` (D1)**: `DraftInput.options: readonly (string | { id: number; description: string })[]` (string = new Option; compatible with the existing tests). In the transaction: `updateDraftContent` → delete user Options whose id is not kept → move the kept ones to temporary negative positions (`-(i+1)`) and then to the final one (avoids clashes with `UNIQUE (dilemma_id, position)`) → insert new ones. Ids from another Dilemma, of the status quo or repeated → `DraftValidationError('unknown_option')` without writing. `normalizeDraftInput` keeps the id when trimming and drops empty ones (emptying a row = removing it). The editor stores `optionId` in each `OptionField`.
+4. **Service `src/intake/facts.ts`** (React-free, imports types from `@/engine`):
+   - Types: `FactAnswer<T> = T | 'unknown'`; `OptionFactsAnswers` with each field optional (`undefined` = unanswered), `lMaxText`/`upsideText` string, `ruinDomains`. `FACTS_LIMITS = { textMax: 200 }`.
+   - Pure: `applicableFields(answers)` (D5), `missingAnswers(answers): FactField[]`, `validateFactsInput(options, answersByOptionId): FactsValidationCode | null` (`options_required | answer_required | option_mismatch | invalid_answer | text_too_long`).
+   - `loadFactsForm(db, dilemmaId)` → `{ dilemma, options: { option, answers }[] (user Options by position, status quo last), confirmedAt } | null` (null if it does not exist or is not `draft`); existing rows → answers (applicable `NULL` → `'unknown'`).
+   - `confirmFacts(db, clock, dilemmaId, answersByOptionId)`: validates first; in `withTransaction`: `markFactsConfirmed` (if `false` → `DraftNotEditableError`), checks that the keys match the current Options (otherwise `option_mismatch`), `upsert` of each Option with `null` in what does not apply.
+   - `loadConfirmedFacts(db, dilemmaId): DilemmaFacts | null` (null if `facts_confirmed_at` is NULL): `'unknown'`→`null`, `confirmedByUser: true`, `candidateAssumptions: []`. It is the contract for `evaluation-screen`.
+   - `listDrafts` adds `factsConfirmed: boolean`. Errors in `src/intake/errors.ts`: `FactsValidationError(code, optionId?)`.
+5. **UI**: `src/intake/components/FactsForm.tsx` (loading, loading/unavailable/needsOptions states; intro + note "I don't know is treated with caution"; one `Card` per Option with its description (user content, no `t()`) and `STATU QUO` (STATUS QUO) chip if applicable; questions in R1→R6 order; per-question errors; fixed footer with progress "{{answered}}/{{total}} respuestas" ({{answered}}/{{total}} answers), summary error and `PrimaryButton` "Confirmar Hechos" (Confirm Facts); `usePreventRemove`), `FactQuestion.tsx` (label, hint, radiogroup of chips with "I don't know"; multi variant for domains), `TextField` for texts with `maxLength`. Editor: "Facts" section (D9). `DraftList`: chip.
+6. **Route** `app/facts/[id].tsx` (thin, same `parseId` as `dilemma/[id]`) + `<Stack.Screen name="facts/[id]" options={{ title: t('facts.title') }} />` inside `Stack.Protected`.
 
 ## Expected File Changes
 
-- `src/db/migrations.ts` (v2), `src/db/optionFactsRepository.ts` (crear), `dilemmaRepository.ts`, `optionRepository.ts`, `records.ts`, `index.ts` — modificar.
-- `src/intake/facts.ts` (crear), `drafts.ts`, `errors.ts`, `index.ts` — modificar; `src/intake/components/{FactsForm,FactQuestion}.tsx` (crear), `DilemmaDraftEditor.tsx`, `DraftList.tsx` — modificar.
-- `app/hechos/[id].tsx` (crear), `app/_layout.tsx` — modificar.
-- `src/i18n/locales/es.ts`, `en.ts` — claves `facts.*` e `intake.facts*`.
-- Tests: `src/intake/__tests__/facts.test.ts` (crear), `src/__tests__/facts-form.test.tsx` (crear), `src/db/__tests__/repositories.test.ts`, `migrations.test.ts`, `sealed-immutability.test.ts` (ampliar). Ajustes explícitos (no relajaciones): versión de esquema 1→2 en `migrations.test.ts`, `persistence.test.ts`, `startup-database.test.tsx`, `dilemma-draft.test.tsx` (`'[db] schema v2 -> v2'`); en `drafts.test.ts` la aserción Q8 se invierte (ids conservados) y `listDrafts` incluye `factsConfirmed`.
-- Docs: `ARCHITECTURE.md`, `docs/architecture/modules.md`, `CONSTRAINTS.md`, `docs/domain-model.md`, `docs/risks-and-open-questions.md` (Q8 ya marcada como decidida al planificar), `PROGRESS.md`, `feature_list.json`, `docs/evidence/facts-manual-form/`.
+- `src/db/migrations.ts` (v2), `src/db/optionFactsRepository.ts` (create), `dilemmaRepository.ts`, `optionRepository.ts`, `records.ts`, `index.ts` — modify.
+- `src/intake/facts.ts` (create), `drafts.ts`, `errors.ts`, `index.ts` — modify; `src/intake/components/{FactsForm,FactQuestion}.tsx` (create), `DilemmaDraftEditor.tsx`, `DraftList.tsx` — modify.
+- `app/facts/[id].tsx` (create), `app/_layout.tsx` — modify.
+- `src/i18n/locales/es.ts`, `en.ts` — keys `facts.*` and `intake.facts*`.
+- Tests: `src/intake/__tests__/facts.test.ts` (create), `src/__tests__/facts-form.test.tsx` (create), `src/db/__tests__/repositories.test.ts`, `migrations.test.ts`, `sealed-immutability.test.ts` (extend). Explicit adjustments (not relaxations): schema version 1→2 in `migrations.test.ts`, `persistence.test.ts`, `startup-database.test.tsx`, `dilemma-draft.test.tsx` (`'[db] schema v2 -> v2'`); in `drafts.test.ts` the Q8 assertion is inverted (ids kept) and `listDrafts` includes `factsConfirmed`.
+- Docs: `ARCHITECTURE.md`, `docs/architecture/modules.md`, `CONSTRAINTS.md`, `docs/domain-model.md`, `docs/risks-and-open-questions.md` (Q8 already marked as decided at planning), `PROGRESS.md`, `feature_list.json`, `docs/evidence/facts-manual-form/`.
 
 ## Visual Design Impact
 
-- UI: sí. Fuente: `DESIGN.md` (tokens vinculantes), `1_decision_intake.png` ("añadir formulario de Hechos Extraídos editable"). Sin "% Conf", sin probabilidades.
-- Chips de respuesta: píldora neutra, seleccionada con borde `primary` + punto (forma, no solo color); "No lo sé" igual que el resto (sin coral ni ámbar: el formulario no es una Señal). Errores con `colors.error`. Chips `STATU QUO`/`HECHOS CONFIRMADOS` tono `neutral`. Progreso en `labelMd` mono.
-- Estados: cargando, no disponible, sin Opciones propias, vacío, parcialmente respondido con errores, confirmando, reabierto con respuestas, condicionales visibles/ocultas, diálogo de salida; editor con "Pendientes"/"Confirmados"/"Guarda primero". `font_scale` 1.3 sin truncados (ES más largo). Sin artefacto de diseño nuevo.
+- UI: yes. Source: `DESIGN.md` (binding tokens), `1_decision_intake.png` ("add editable Extracted Facts form"). No "% Conf", no probabilities.
+- Answer chips: neutral pill, selected with `primary` border + dot (shape, not just color); "I don't know" same as the rest (no coral or amber: the form is not a Signal). Errors with `colors.error`. `STATU QUO`/`HECHOS CONFIRMADOS` chips with `neutral` tone. Progress in mono `labelMd`.
+- States: loading, unavailable, no user Options, empty, partially answered with errors, confirming, reopened with answers, conditionals visible/hidden, leave dialog; editor with "Pending"/"Confirmed"/"Save first". `font_scale` 1.3 without truncation (ES is longer). No new design artifact.
 
 ## Durable Documentation Impact
 
-- `ARCHITECTURE.md`: actualizar — esquema v2 (`option_facts`, `facts_confirmed_at`), `src/intake/facts.ts`, ruta `hechos/[id]`; estado de la cabecera.
-- `docs/architecture/modules.md`: actualizar sección intake/db (Q8 en sitio, API de facts).
-- `CONSTRAINTS.md`: actualizar — MUST escribir Hechos solo con `status = 'draft'` en el `WHERE` de `markFactsConfirmed` y en la misma transacción que las filas; MUST anular `facts_confirmed_at` en todo `updateDraftContent`; MUST NOT borrar y re-insertar Opciones de un Dilema con Hechos (identidad estable por id); MUST mapear "No lo sé" a `null`, nunca a un valor.
-- `AGENTS.md`: no necesario (flujo de trabajo sin cambios).
-- `docs/domain-model.md`: actualizar — entidad Hechos (persistencia por Opción, confirmación anulada al editar, preguntas condicionales); casos límite "sin conexión".
-- `docs/risks-and-open-questions.md`: Q8 y mitigación por duda ya registradas como decididas por el planner; el implementer solo ajusta si cambia algo.
+- `ARCHITECTURE.md`: update — schema v2 (`option_facts`, `facts_confirmed_at`), `src/intake/facts.ts`, route `facts/[id]`; header status.
+- `docs/architecture/modules.md`: update the intake/db section (Q8 in place, facts API).
+- `CONSTRAINTS.md`: update — MUST write Facts only with `status = 'draft'` in the `WHERE` of `markFactsConfirmed` and in the same transaction as the rows; MUST clear `facts_confirmed_at` in every `updateDraftContent`; MUST NOT delete and re-insert Options of a Dilemma with Facts (stable identity by id); MUST map "I don't know" to `null`, never to a value.
+- `AGENTS.md`: not needed (workflow unchanged).
+- `docs/domain-model.md`: update — Facts entity (per-Option persistence, confirmation cleared on edit, conditional questions); "offline" edge cases.
+- `docs/risks-and-open-questions.md`: Q8 and the by-doubt mitigation already recorded as decided by the planner; the implementer only adjusts if something changes.
 
 ## Product Rules Impact
 
-- Motor determinista; el LLM solo extrae: **aplica** — no se toca `src/engine/`; el formulario no clasifica ni muestra clases; "No lo sé" llega como `null` (test de `loadConfirmedFacts` + negativa 4). `ENGINE_VERSION` sin cambios.
-- Ventana sin Pre-mortem/Contención/L_max: n.a. (compromiso); el texto de L_max aquí es informativo.
-- Razonamiento Sellado inmutable: **aplica** — trigger `option_facts_sealed` (test en `sealed-immutability.test.ts`); no se exponen escrituras sobre Dilemas `committed`.
-- Sin probabilidades inventadas: **aplica** — solo el recuento de respuestas del usuario; ningún porcentaje.
-- Contenido en el dispositivo: **aplica** — sin `fetch`, `console.*`, AsyncStorage ni contenido en rutas/errores (tests de privacidad y de `fetch`).
-- Crisis: n.a. (`crisis-signal-interruption`; el texto ya se persiste en local desde `dilemma-draft-capture`).
-- i18n: **aplica** — claves nuevas `facts.{title,intro,doubtNote,progress,confirm,confirming,confirmed,needsOptions.{body,back},missing,unavailable.*,answers.{yes,no,unknown},questions.<campo>.{label,hint,…valores}}`, `intake.facts.{section,pending,confirmed,open,review,saveFirst}`, `intake.factsConfirmedChip`, `facts.errors.<code>`, `intake.errors.unknown_option`.
-- `CONSTRAINTS.md` tocadas: `Clock` (fechas), parámetros `?`, migración nueva sin editar v1, sin defaults de tiempo, triggers de sellado, rutas en `Stack.Protected`, sin contenido fuera de `antifragile.db`, edición solo en `draft`, `null` nunca por defecto en el Motor, i18n y tokens/44 pt, `await` en `renderRouter`/`fireEvent`.
+- Deterministic Engine; the LLM only extracts: **applies** — `src/engine/` is not touched; the form does not classify nor show classes; "I don't know" arrives as `null` (`loadConfirmedFacts` test + negative 4). `ENGINE_VERSION` unchanged.
+- Ventana without Pre-mortem/Containment/L_max: n/a (commitment); the L_max text here is informational.
+- Immutable Sealed Reasoning: **applies** — trigger `option_facts_sealed` (test in `sealed-immutability.test.ts`); no writes on `committed` Dilemmas are exposed.
+- No invented probabilities: **applies** — only the count of the user's answers; no percentages.
+- Content on device: **applies** — no `fetch`, `console.*`, AsyncStorage nor content in routes/errors (privacy and `fetch` tests).
+- Crisis: n/a (`crisis-signal-interruption`; the text is already persisted locally since `dilemma-draft-capture`).
+- i18n: **applies** — new keys `facts.{title,intro,doubtNote,progress,confirm,confirming,confirmed,needsOptions.{body,back},missing,unavailable.*,answers.{yes,no,unknown},questions.<field>.{label,hint,…values}}`, `intake.facts.{section,pending,confirmed,open,review,saveFirst}`, `intake.factsConfirmedChip`, `facts.errors.<code>`, `intake.errors.unknown_option`.
+- `CONSTRAINTS.md` rules touched: `Clock` (dates), `?` parameters, new migration without editing v1, no time defaults, sealing triggers, routes in `Stack.Protected`, no content outside `antifragile.db`, editing only in `draft`, `null` never defaulted in the Engine, i18n and tokens/44 pt, `await` on `renderRouter`/`fireEvent`.
 
 ## Implementation Plan
 
-1. Migración v2 + repositorios + tests de esquema/sellado/repos; ajustar versión en tests.
-2. `saveDraft` en sitio + invalidación; editor con ids; invertir aserción Q8.
-3. `src/intake/facts.ts` + errores + tests unitarios (incluida compatibilidad con R1–R6).
-4. Claves ES/EN; `FactQuestion`, `FactsForm`; sección en editor; chip en `DraftList`; ruta y `_layout`.
-5. `src/__tests__/facts-form.test.tsx`; negativas; `./init.sh`; emulador (incluido modo avión); docs y evidencia.
+1. Migration v2 + repositories + schema/sealing/repo tests; adjust version in tests.
+2. In-place `saveDraft` + invalidation; editor with ids; invert the Q8 assertion.
+3. `src/intake/facts.ts` + errors + unit tests (including compatibility with R1–R6).
+4. ES/EN keys; `FactQuestion`, `FactsForm`; section in the editor; chip in `DraftList`; route and `_layout`.
+5. `src/__tests__/facts-form.test.tsx`; negatives; `./init.sh`; emulator (including airplane mode); docs and evidence.
 
 ## Implementation Tasks
 
-- [ ] v2 con `option_facts`, `facts_confirmed_at`, `option_facts_sealed`; `no-db-time-defaults` verde.
-- [ ] `optionFactsRepository`, `markFactsConfirmed`, `updateDraftContent` con anulación, `updateUserOption`, `deleteUserOptionsExcept`.
-- [ ] `saveDraft` en sitio (posiciones temporales negativas) + `unknown_option`.
-- [ ] `facts.ts` (aplicabilidad, faltantes, validar, cargar, confirmar, `loadConfirmedFacts`).
-- [ ] UI, ruta, i18n; guardas de colores y literales verdes.
-- [ ] Tests de flujo, negativas, emulador, docs, `feature_list.json`, `PROGRESS.md`.
+- [ ] v2 with `option_facts`, `facts_confirmed_at`, `option_facts_sealed`; `no-db-time-defaults` green.
+- [ ] `optionFactsRepository`, `markFactsConfirmed`, `updateDraftContent` with clearing, `updateUserOption`, `deleteUserOptionsExcept`.
+- [ ] In-place `saveDraft` (temporary negative positions) + `unknown_option`.
+- [ ] `facts.ts` (applicability, missing, validate, load, confirm, `loadConfirmedFacts`).
+- [ ] UI, route, i18n; color and literal guards green.
+- [ ] Flow tests, negatives, emulator, docs, `feature_list.json`, `PROGRESS.md`.
 
 ## Verification Plan
 
-- `./init.sh` → exit 0 (check de la lista + typecheck + lint + todas las suites; los 599 tests previos verdes salvo los ajustes explícitos listados).
-- `src/intake/__tests__/facts.test.ts` (`node:sqlite` + migraciones reales + `createFixedClock`): tabla de aplicabilidad D5; `missingAnswers` por cada campo; `confirmFacts` feliz (filas, fechas del Clock, `status` sigue `draft`); cada código de error sin escritura; `discarded`/`committed` → `DraftNotEditableError` sin cambios; reabrir con `'unknown'`; Q8: renombrar conserva id y Hechos y anula confirmación, quitar borra en cascada, añadir queda sin responder; `loadConfirmedFacts` → pasa por `classifyReversibility`, `classifyAsymmetry`, `classifyBarbell`, `classifyViaNegativa`, `classifyLindy` y `classifySkinInTheGame` sin `EngineInputError`, y "No lo sé" en R1 da Ventana por duda; `console.*` espiado sin contenido.
-- `src/__tests__/facts-form.test.tsx` (`renderRouter`): **"no se puede confirmar con campos obligatorios vacíos"** (escenario 2: pulsar con todo vacío y con una sola pregunta pendiente → error visible, preguntas marcadas, `COUNT(*) FROM option_facts` = 0 y `facts_confirmed_at` NULL; tras responder la última → confirma y vuelve al editor con "Hechos confirmados"); escenarios 1, 3, 5–10; `global.fetch` sustituido por `jest.fn()` y `expect(fetch).not.toHaveBeenCalled()` en todo el flujo (cobertura automática del modo offline).
-- Ampliar `repositories.test.ts`, `migrations.test.ts` (v1→v2 sobre una base v1 con datos: las filas existentes quedan con `facts_confirmed_at` NULL) y `sealed-immutability.test.ts` (`UPDATE`/`DELETE` de `option_facts` con Dilema `committed` aborta).
-- **Prueba manual en modo avión** (Android emulator + Expo Go; iOS no verificable): `npx expo start --android`; con el bundle ya cargado, activar modo avión (`adb shell cmd connectivity airplane-mode enable`, comprobar `adb shell settings get global airplane_mode_on` = 1); crear Borrador con 2 Opciones → "Completar Hechos" → intentar confirmar vacío (error) → responder (incluido algún "No lo sé") → confirmar → editor "Hechos confirmados" → Intake con chip; renombrar una Opción y guardar → formulario prerrellenado y pendiente. Repetir el formulario en EN y con `font_scale` 1.3. Limitación: un arranque en frío sin red no es representativo con Expo Go (necesita Metro); la persistencia tras reinicio la cubre el test con SQLite en fichero de `dilemma-draft-capture` y aquí basta `force-stop` con red tras desactivar el modo avión. Registrar si Metro se desconecta.
+- `./init.sh` → exit 0 (list check + typecheck + lint + all suites; the 599 previous tests green except the explicit adjustments listed).
+- `src/intake/__tests__/facts.test.ts` (`node:sqlite` + real migrations + `createFixedClock`): D5 applicability table; `missingAnswers` per field; happy `confirmFacts` (rows, Clock dates, `status` stays `draft`); each error code without writing; `discarded`/`committed` → `DraftNotEditableError` without changes; reopen with `'unknown'`; Q8: renaming keeps id and Facts and clears confirmation, removing deletes in cascade, adding leaves it unanswered; `loadConfirmedFacts` → goes through `classifyReversibility`, `classifyAsymmetry`, `classifyBarbell`, `classifyViaNegativa`, `classifyLindy` and `classifySkinInTheGame` without `EngineInputError`, and "I don't know" in R1 gives a Ventana by doubt; spied `console.*` without content.
+- `src/__tests__/facts-form.test.tsx` (`renderRouter`): **"cannot confirm with required fields empty"** (scenario 2: tap with everything empty and with a single pending question → visible error, questions marked, `COUNT(*) FROM option_facts` = 0 and `facts_confirmed_at` NULL; after answering the last one → confirms and returns to the editor with "Hechos confirmados" (Facts confirmed)); scenarios 1, 3, 5–10; `global.fetch` replaced with `jest.fn()` and `expect(fetch).not.toHaveBeenCalled()` throughout the flow (automatic coverage of offline mode).
+- Extend `repositories.test.ts`, `migrations.test.ts` (v1→v2 on a v1 database with data: existing rows end up with `facts_confirmed_at` NULL) and `sealed-immutability.test.ts` (`UPDATE`/`DELETE` of `option_facts` with a `committed` Dilemma aborts).
+- **Manual test in airplane mode** (Android emulator + Expo Go; iOS not verifiable): `npx expo start --android`; with the bundle already loaded, enable airplane mode (`adb shell cmd connectivity airplane-mode enable`, check `adb shell settings get global airplane_mode_on` = 1); create a Draft with 2 Options → "Completar Hechos" (Complete Facts) → try to confirm empty (error) → answer (including some "I don't know") → confirm → editor "Hechos confirmados" (Facts confirmed) → Intake with chip; rename an Option and save → form prefilled and pending. Repeat the form in EN and with `font_scale` 1.3. Limitation: a cold start without network is not representative with Expo Go (it needs Metro); persistence across restarts is covered by the file-backed SQLite test of `dilemma-draft-capture`, and here a `force-stop` with network after disabling airplane mode is enough. Record if Metro disconnects.
 
 ### Negative Checks
 
-1. Quitar `affectsOthers` de los obligatorios en `missingAnswers` → fallan `facts.test.ts` y el test de componente de obligatorios.
-2. Quitar `facts_confirmed_at = NULL` de `updateDraftContent` → falla el escenario 5 (unidad y flujo).
-3. Volver a borrar y re-insertar en `saveDraft` → fallan los tests Q8 (id y Hechos conservados).
-4. Mapear `'unknown'` a `false` en `loadConfirmedFacts` → falla el test de `null`/Ventana por duda.
-5. Quitar `AND status = 'draft'` de `markFactsConfirmed` → falla el test de `discarded`.
-6. `console.log` de `lMaxText` en `confirmFacts` o un `fetch('https://example.com')` en `FactsForm` → fallan privacidad / `fetch` no llamado.
-7. Declarar `hechos/[id]` fuera de `Stack.Protected` → falla el gate. 8. Literal `'Confirmar Hechos'` → falla `no-hardcoded-ui-strings`.
+1. Remove `affectsOthers` from the required ones in `missingAnswers` → `facts.test.ts` and the required-fields component test fail.
+2. Remove `facts_confirmed_at = NULL` from `updateDraftContent` → scenario 5 fails (unit and flow).
+3. Go back to deleting and re-inserting in `saveDraft` → the Q8 tests fail (id and Facts kept).
+4. Map `'unknown'` to `false` in `loadConfirmedFacts` → the `null`/Ventana-by-doubt test fails.
+5. Remove `AND status = 'draft'` from `markFactsConfirmed` → the `discarded` test fails.
+6. `console.log` of `lMaxText` in `confirmFacts` or a `fetch('https://example.com')` in `FactsForm` → privacy / `fetch` not called fail.
+7. Declare `facts/[id]` outside `Stack.Protected` → the gate fails. 8. Literal `'Confirmar Hechos'` → `no-hardcoded-ui-strings` fails.
 
 ## Evidence To Capture
 
-- Salida de `./init.sh` (suites/tests); resultado (nº de tests que fallan) de cada negativa y árbol limpio tras revertir.
-- Capturas en `docs/evidence/facts-manual-form/`: `airplane-mode-on.png`, `facts-empty-errors-es.png`, `facts-filled-es.png`, `editor-facts-confirmed-es.png`, `intake-confirmed-chip-es.png`, `facts-prefilled-after-edit-es.png`, `facts-en.png`, `facts-font-scale-1.3.png`.
-- `feature_list.json` (evidencia), sesión en `PROGRESS.md` (cerrar la obligación de `facts-manual-form` y dejar la del prompt para `llm-proxy-extraction`/`llm-facts-prefill`).
+- `./init.sh` output (suites/tests); result (number of failing tests) of each negative and clean tree after reverting.
+- Screenshots in `docs/evidence/facts-manual-form/`: `airplane-mode-on.png`, `facts-empty-errors-es.png`, `facts-filled-es.png`, `editor-facts-confirmed-es.png`, `intake-confirmed-chip-es.png`, `facts-prefilled-after-edit-es.png`, `facts-en.png`, `facts-font-scale-1.3.png`.
+- `feature_list.json` (evidence), session in `PROGRESS.md` (close the `facts-manual-form` obligation and leave the prompt one for `llm-proxy-extraction`/`llm-facts-prefill`).
 
 ## Validator Checklist
 
-- [ ] Sin Motor ejecutado, sin `evaluated`, sin LLM/red, sin cambios en `src/engine/`.
-- [ ] v1 intacta; v2 contigua; sin defaults de tiempo; trigger de sellado probado.
-- [ ] Q8: ids estables, cascada al quitar, confirmación anulada al editar.
-- [ ] No se confirma con preguntas aplicables sin responder; "No lo sé" → `null`; condicionales según D5.
-- [ ] Escrituras solo en `draft` (cláusula `WHERE`) y en una transacción; fechas del Clock; SQL parametrizado.
-- [ ] Sin contenido en logs, red, rutas ni errores; ruta protegida; ES/EN; 44 pt; tokens.
-- [ ] Ajustes de tests previos limitados a los listados; negativas ejecutadas; evidencia en modo avión.
-- [ ] Docs, `feature_list.json` y `PROGRESS.md` actualizados.
+- [ ] No Engine run, no `evaluated`, no LLM/network, no changes in `src/engine/`.
+- [ ] v1 intact; v2 contiguous; no time defaults; sealing trigger tested.
+- [ ] Q8: stable ids, cascade on removal, confirmation cleared on edit.
+- [ ] Cannot confirm with applicable questions unanswered; "I don't know" → `null`; conditionals per D5.
+- [ ] Writes only in `draft` (`WHERE` clause) and in one transaction; Clock dates; parameterized SQL.
+- [ ] No content in logs, network, routes or errors; protected route; ES/EN; 44 pt; tokens.
+- [ ] Adjustments to previous tests limited to those listed; negatives run; airplane-mode evidence.
+- [ ] Docs, `feature_list.json` and `PROGRESS.md` updated.
 
-## Riesgos
+## Risks
 
-- Formulario largo (hasta 10 preguntas × 6 Opciones): riesgo de abandono; mitigado por condicionales y por el prefill futuro. Validar en beta.
-- Renombrar una Opción hasta cambiar su sentido conserva sus Hechos: mitigado por D2 (hay que reconfirmar con el formulario prerrellenado).
-- `withTransaction` sin mutex: el botón se deshabilita mientras confirma.
-- Modo avión con Expo Go depende de Metro: la prueba manual se hace con el bundle cargado; el arranque en frío offline queda sin verificar hasta tener una build.
+- Long form (up to 10 questions × 6 Options): risk of abandonment; mitigated by conditionals and by the future prefill. Validate in beta.
+- Renaming an Option until its meaning changes keeps its Facts: mitigated by D2 (re-confirmation required with the prefilled form).
+- `withTransaction` without a mutex: the button is disabled while confirming.
+- Airplane mode with Expo Go depends on Metro: the manual test is done with the bundle loaded; an offline cold start remains unverified until there is a build.
 
-## Notas de implementación (implementer, 2026-12-02)
+## Implementation notes (implementer, 2026-12-02)
 
-Decisiones tomadas al implementar (sesión no interactiva; opción más cercana a la spec) y desviaciones menores:
+Decisions taken during implementation (non-interactive session; option closest to the spec) and minor deviations:
 
-- **Trigger de sellado partido en dos**: SQLite no permite un trigger para `UPDATE` y `DELETE` a la vez; `option_facts_sealed` se implementa como `option_facts_sealed_update` y `option_facts_sealed_delete` (mismo `RAISE(ABORT, 'sealed_reasoning_immutable')`). Borrar el Dilema comprometido entero en cascada sigue funcionando (test en `sealed-immutability.test.ts`), necesario para `delete-all-data`.
-- **Botón del editor**: "Revisar Hechos" solo cuando están confirmados; "Completar Hechos" en cualquier otro caso (también si hay respuestas guardadas pero la confirmación se anuló al editar).
-- **`deleteUserOptionsByDilemma` se conserva** en `optionRepository` (ya no la usa `saveDraft`; la siguen probando sus tests).
-- **Negativa 4** se aplica en `toOptionFacts` de `loadConfirmedFacts` (`?? false` en `affectsOthers`, `?? 'yes'` en `reversibility`), porque "No lo sé" ya llega a esa función como `NULL` de la base. **Negativa 5** solo la detecta `repositories.test.ts`: `confirmFacts` comprueba `draft` también con `loadFactsForm` antes de la transacción (defensa en profundidad), así que el servicio no llega a `markFactsConfirmed` con un Dilema no `draft`.
-- **Ajustes explícitos de tests previos** (además de los listados): `factsConfirmedAt: null` en las aserciones `toEqual` de `DilemmaRecord` (`repositories.test.ts`, `drafts.test.ts`); lista de funciones expuestas por los repositorios (+`markFactsConfirmed`, `updateUserOption`, `deleteUserOptionsExcept`); en `migrations.test.ts` las migraciones de prueba "siguiente versión" pasan de v2 a v3 y el test v1 aplica solo `MIGRATIONS.slice(0, 1)`. La aserción Q8 de `drafts.test.ts` ahora pasa `{ id, description }` y comprueba id y `created_at` conservados.
-- **Prueba manual en modo avión** (emulador Android + Expo Go 58.0.6; `expo start --android` actualizó Expo Go desde 58.0.5): con el bundle cargado y `airplane_mode_on = 1` (ping a 8.8.8.8 100 % perdido) se recorrió crear Borrador → "Completar Hechos" → confirmar vacío (error) → responder (con "No lo sé" que abre la magnitud) → confirmar → editor "Hechos confirmados" → chip en Intake → renombrar y guardar → formulario prerrellenado y "Pendientes"; también en EN. Cambiar `font_scale` hace que Expo Go recargue el bundle y, sin red, falla ("Failed to download remote update", `expo-go-reload-offline-limitation.png`): limitación de Expo Go, no de la app; la captura con `font_scale` 1.3 se hizo tras desactivar el modo avión (los datos persistieron tras la recarga).
+- **Sealing trigger split in two**: SQLite does not allow one trigger for both `UPDATE` and `DELETE`; `option_facts_sealed` is implemented as `option_facts_sealed_update` and `option_facts_sealed_delete` (same `RAISE(ABORT, 'sealed_reasoning_immutable')`). Deleting the whole committed Dilemma in cascade still works (test in `sealed-immutability.test.ts`), required for `delete-all-data`.
+- **Editor button**: "Revisar Hechos" (Review Facts) only when they are confirmed; "Completar Hechos" (Complete Facts) in any other case (also if there are saved answers but the confirmation was cleared on edit).
+- **`deleteUserOptionsByDilemma` is kept** in `optionRepository` (`saveDraft` no longer uses it; its tests still exercise it).
+- **Negative 4** is applied in `toOptionFacts` of `loadConfirmedFacts` (`?? false` on `affectsOthers`, `?? 'yes'` on `reversibility`), because "I don't know" already reaches that function as a database `NULL`. **Negative 5** is only detected by `repositories.test.ts`: `confirmFacts` also checks `draft` with `loadFactsForm` before the transaction (defense in depth), so the service never reaches `markFactsConfirmed` with a non-`draft` Dilemma.
+- **Explicit adjustments to previous tests** (in addition to those listed): `factsConfirmedAt: null` in the `toEqual` assertions of `DilemmaRecord` (`repositories.test.ts`, `drafts.test.ts`); list of functions exposed by the repositories (+`markFactsConfirmed`, `updateUserOption`, `deleteUserOptionsExcept`); in `migrations.test.ts` the "next version" test migrations go from v2 to v3 and the v1 test applies only `MIGRATIONS.slice(0, 1)`. The Q8 assertion in `drafts.test.ts` now passes `{ id, description }` and checks that id and `created_at` are kept.
+- **Manual test in airplane mode** (Android emulator + Expo Go 58.0.6; `expo start --android` updated Expo Go from 58.0.5): with the bundle loaded and `airplane_mode_on = 1` (ping to 8.8.8.8 100 % lost) the flow create Draft → "Completar Hechos" (Complete Facts) → confirm empty (error) → answer (with an "I don't know" that opens the magnitude) → confirm → editor "Hechos confirmados" (Facts confirmed) → chip in Intake → rename and save → form prefilled and "Pendientes" (Pending confirmation) was walked through; also in EN. Changing `font_scale` makes Expo Go reload the bundle and, without network, it fails ("Failed to download remote update", `expo-go-reload-offline-limitation.png`): an Expo Go limitation, not the app's; the `font_scale` 1.3 screenshot was taken after disabling airplane mode (the data persisted after the reload).

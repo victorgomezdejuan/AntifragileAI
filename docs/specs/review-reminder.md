@@ -1,205 +1,205 @@
-# Feature Implementation Spec: La app avisa al día 30 de la Revisión a Ciegas
+# Feature Implementation Spec: The app notifies on day 30 about the Blind Review
 
 ## Source Feature
 
 - `id`: review-reminder
 - `area`: review
 - `depends_on`: blind-review-record (accepted)
-- `status`: not_started (al planificar)
-- `source`: `feature_list.json` — "Al comprometer una Decisión se programa una notificación local para el día 30 que abre su Revisión." Verificación: "Test con reloj simulado de la programación de la notificación".
+- `status`: not_started (at planning time)
+- `source`: `feature_list.json` — "When a Decision is committed, a local notification is scheduled for day 30 that opens its Review." Verification: "Test with a simulated clock of the notification scheduling".
 
 ## Goal
 
-Toda Decisión con la Revisión a Ciegas sin registrar (`active`, `pending_review` o `reverted`, `REVIEWABLE_STATUSES`) tiene una notificación local `review-<decisionId>` programada en su `blind_review.scheduled_for` (compromiso + 30 días en ms fijos). Comprometer la programa; registrar el Resultado Real la cancela; tocarla abre `/revisar/[id]`. Todo pasa por `src/notifications` con plantilla i18n sin contenido, y "Borrar todos mis datos" la cancela (ya lo hace `cancelAll`; se añade test). Sin migración, sin pantallas nuevas.
+Every Decision with an unrecorded Blind Review (`active`, `pending_review` or `reverted`, `REVIEWABLE_STATUSES`) has a local notification `review-<decisionId>` scheduled at its `blind_review.scheduled_for` (commitment + 30 days in fixed ms). Committing schedules it; recording the Actual Outcome cancels it; tapping it opens `/blind-review/[id]`. Everything goes through `src/notifications` with a content-free i18n template, and "Borrar todos mis datos" (Delete all my data) cancels it (`cancelAll` already does; a test is added). No migration, no new screens.
 
 ## Non-Goals
 
-- Push remoto, tokens o red.
-- Repetir el aviso si se ignora o avisar de Revisiones ya vencidas al sincronizar (ver D3).
-- Aviso de "notificaciones desactivadas" en la pestaña Revisión (la lista ya muestra Disponibles, ver D6).
-- Cambiar el calendario de la Revisión (`scheduled_for`), `promoteDueReviews`, el registro o el revelado.
-- Recordatorios de Check-in (`checkin-reminders`): solo se toca su hook de navegación (D5) sin cambiar su comportamiento.
-- Hora del día configurable u horas de silencio; reprogramar en caliente al cambiar idioma (se corrige en la siguiente sincronización).
-- Archivar Decisiones, Calibración (`overconfidence-index`).
+- Remote push, tokens or network.
+- Repeating the notification if ignored, or notifying about already-due Reviews on sync (see D3).
+- "Notifications disabled" notice in the Review tab (the list already shows Available ones, see D6).
+- Changing the Review schedule (`scheduled_for`), `promoteDueReviews`, recording or reveal.
+- Check-in reminders (`checkin-reminders`): only its navigation hook is touched (D5), without changing its behavior.
+- Configurable time of day or quiet hours; live rescheduling on language change (it is corrected on the next sync).
+- Archiving Decisions, Calibration (`overconfidence-index`).
 
 ## Job Story
 
-Cuando han pasado 30 días desde que comprometí una decisión y ya no me acuerdo de ella,
-quiero que el móvil me avise, sin revelar de qué trata, de que toca la Revisión a Ciegas,
-para registrar qué ocurrió antes de ver lo que pensaba y no saltarme la medición.
+When 30 days have passed since I committed a decision and I no longer remember it,
+I want my phone to notify me, without revealing what it is about, that the Blind Review is due,
+so I record what happened before seeing what I thought and do not skip the measurement.
 
 ## Users And Permissions
 
-- Usuario único local con el aviso aceptado. Permiso del sistema: se pide (si `undetermined`) solo cuando hay al menos una Revisión **futura** que programar; denegado nunca bloquea nada.
+- Single local user with the disclaimer accepted. System permission: requested (if `undetermined`) only when there is at least one **future** Review to schedule; denied never blocks anything.
 
-## Decisiones del planner (revisión humana)
+## Planner decisions (human review)
 
-Sesión no interactiva: se toma la opción recomendada; las marcadas **[revisión humana]** conviene confirmarlas en la PR.
+Non-interactive session: the recommended option is taken; those marked **[human review]** should be confirmed in the PR.
 
-- **D1 — Identidad y contenido.** Id `review-<decisionId>` (prefijo `review-`, ya usado como id ajeno en `deleteAllData.test.ts` y `reminders.test.ts`). `data` = `{ kind: 'review', decisionId }`. Título/cuerpo de plantilla i18n sin texto del Dilema, Opción ni clase (pantalla de bloqueo). Canal Android `review` con nombre i18n.
-- **D2 [revisión humana] — Instante de disparo = `scheduled_for` exacto.** Misma frontera que `isReviewAvailable` (nunca avisa antes de que la Revisión esté disponible). Consecuencia: suena a la misma hora del día en que se comprometió (p. ej. 01:30 si se comprometió de madrugada). Alternativa descartada por ahora: desplazar a una hora local fija (exige zona horaria del dispositivo, y adelantarlo abriría una Revisión aún no disponible).
-- **D3 [revisión humana] — Elegibles y Revisiones vencidas.** Elegible ⇔ `blind_review.recorded_at IS NULL` y `decision.status ∈ REVIEWABLE_STATUSES` (incluye Revertidas). Se **programa** solo si `scheduled_for > now`. Una elegible ya vencida (`now ≥ scheduled_for`) **no se reprograma** (no se insiste) pero su id **se conserva** si sigue programado (Android entrega con retraso inexacto; una sincronización justo después del día 30 no debe borrar el aviso aún no entregado). Se cancelan solo los `review-*` de Decisiones no elegibles o inexistentes.
-- **D4 — Servicio `syncReviewReminders(db, clock, scheduler?)`** en `src/review/reminders.ts`, calcado de `syncCheckinReminders`: idempotente, serializado con su propia cola, nunca lanza (devuelve permiso o `null`, en `__DEV__` solo `'[review] reminder_sync_failed'`), nunca toca ids sin prefijo `review-`. Sin elegibles futuras no pide permiso. Con permiso no `granted` cancela los `review-*`. Puntos de llamada: arranque (`app/_layout.tsx`, encadenado **después** de `promoteDueReviews` y `syncCheckinReminders`), tras comprometer (`CommitCanicaScreen`, encadenado tras `syncCheckinReminders` para no pedir el permiso dos veces a la vez), tras registrar (`BlindReviewScreen`) y al enfocar la pestaña Revisión (tras `promoteDueReviews`).
-- **D5 [revisión humana] — Navegación unificada.** `getLastResponseData()` se consume una sola vez, así que dos hooks independientes se pisarían en arranque en frío. Se sustituye `useCheckinReminderNavigation` por `useReminderNavigation(enabled)` en `src/navigation/useReminderNavigation.ts`, que despacha por `kind`: `parseCheckinReminderData` → `/checkin/[id]`, `parseReviewReminderData` → `/revisar/[id]`; datos inválidos se ignoran. `src/navigation` pasa a importar `@/tracking` y `@/review` (solo esos dos parsers). Se elimina `src/tracking/useCheckinReminderNavigation.ts` y su export.
-- **D6 — Sin aviso de permiso denegado en Revisión.** El dominio ("Notificaciones denegadas: el dashboard muestra … Revisiones pendientes") ya se cumple con la sección Disponibles de la pestaña Revisión.
-- **D7 [revisión humana] — Dependencia nueva `src/decision/components → @/review`** solo para `syncReviewReminders` (igual que hoy hacia `@/tracking`). `src/tracking` sigue sin importar `src/review`; `src/review` no importa `src/decision`.
+- **D1 — Identity and content.** Id `review-<decisionId>` (prefix `review-`, already used as a foreign id in `deleteAllData.test.ts` and `reminders.test.ts`). `data` = `{ kind: 'review', decisionId }`. i18n template title/body without Dilemma, Option or class text (lock screen). Android channel `review` with an i18n name.
+- **D2 [human review] — Fire time = exact `scheduled_for`.** Same boundary as `isReviewAvailable` (it never notifies before the Review is available). Consequence: it rings at the same time of day the commitment was made (e.g. 01:30 if committed in the early hours). Alternative discarded for now: shifting to a fixed local time (it requires the device time zone, and bringing it forward would open a Review not yet available).
+- **D3 [human review] — Eligible and due Reviews.** Eligible ⇔ `blind_review.recorded_at IS NULL` and `decision.status ∈ REVIEWABLE_STATUSES` (includes Reverted). It is **scheduled** only if `scheduled_for > now`. An eligible one already due (`now ≥ scheduled_for`) is **not rescheduled** (no insisting) but its id **is kept** if still scheduled (Android delivers with inexact delay; a sync right after day 30 must not delete the not-yet-delivered notification). Only `review-*` ids of non-eligible or non-existent Decisions are canceled.
+- **D4 — Service `syncReviewReminders(db, clock, scheduler?)`** in `src/review/reminders.ts`, modeled on `syncCheckinReminders`: idempotent, serialized with its own queue, never throws (returns the permission or `null`, in `__DEV__` only `'[review] reminder_sync_failed'`), never touches ids without the `review-` prefix. Without future eligible ones it does not request permission. With a non-`granted` permission it cancels the `review-*` ones. Call sites: startup (`app/_layout.tsx`, chained **after** `promoteDueReviews` and `syncCheckinReminders`), after committing (`CommitCanicaScreen`, chained after `syncCheckinReminders` so as not to request permission twice at once), after recording (`BlindReviewScreen`) and when focusing the Review tab (after `promoteDueReviews`).
+- **D5 [human review] — Unified navigation.** `getLastResponseData()` is consumed only once, so two independent hooks would clash on a cold start. `useCheckinReminderNavigation` is replaced by `useReminderNavigation(enabled)` in `src/navigation/useReminderNavigation.ts`, which dispatches by `kind`: `parseCheckinReminderData` → `/checkin/[id]`, `parseReviewReminderData` → `/blind-review/[id]`; invalid data is ignored. `src/navigation` now imports `@/tracking` and `@/review` (only those two parsers). `src/tracking/useCheckinReminderNavigation.ts` and its export are removed.
+- **D6 — No denied-permission notice in Review.** The domain ("Notifications denied: the dashboard shows … pending Reviews") is already satisfied by the Available section of the Review tab.
+- **D7 [human review] — New dependency `src/decision/components → @/review`** only for `syncReviewReminders` (same as today towards `@/tracking`). `src/tracking` still does not import `src/review`; `src/review` does not import `src/decision`.
 
 ## Acceptance Scenarios
 
-### Scenario 1: comprometer programa el día 30 (reloj simulado)
-Given una Decisión comprometida en `T` con `scheduled_for = T + 30·DAY_MS` y permiso `granted`
-When `syncReviewReminders` corre con el reloj fijo en `T`, `T + 29 d` y `T + 30 d − 1 ms`
-Then hay una petición `review-<id>` con `fireAt = T + 30·DAY_MS`, `data = { kind: 'review', decisionId }` y canal `review`.
+### Scenario 1: committing schedules day 30 (simulated clock)
+Given a Decision committed at `T` with `scheduled_for = T + 30·DAY_MS` and `granted` permission
+When `syncReviewReminders` runs with the fixed clock at `T`, `T + 29 d` and `T + 30 d − 1 ms`
+Then there is a request `review-<id>` with `fireAt = T + 30·DAY_MS`, `data = { kind: 'review', decisionId }` and channel `review`.
 
-### Scenario 2: frontera del día 30 y vencidas
-Given la misma Decisión, reloj en `T + 30 d` (o `+31 d`)
-When se sincroniza sin un `review-<id>` programado
-Then no se programa nada; si ya estaba programado, se conserva (D3).
+### Scenario 2: day-30 boundary and due ones
+Given the same Decision, clock at `T + 30 d` (or `+31 d`)
+When syncing without a scheduled `review-<id>`
+Then nothing is scheduled; if it was already scheduled, it is kept (D3).
 
-### Scenario 3: registrar cancela
-Given una Revisión registrada (`recorded_at` no nulo; Decisión `reviewed` o `reverted`)
-When se sincroniza
-Then `review-<id>` desaparece; los `checkin-*` y otros ids ajenos siguen.
+### Scenario 3: recording cancels
+Given a recorded Review (non-null `recorded_at`; Decision `reviewed` or `reverted`)
+When syncing
+Then `review-<id>` disappears; `checkin-*` and other foreign ids remain.
 
-### Scenario 4: Revertida sigue avisando
-Given una Decisión `reverted` sin Resultado Real con `scheduled_for` futuro
-Then tiene `review-<id>`.
+### Scenario 4: Reverted still notifies
+Given a `reverted` Decision without an Actual Outcome with a future `scheduled_for`
+Then it has `review-<id>`.
 
-### Scenario 5: permiso
-Given ninguna elegible futura → no se pide permiso. Given `undetermined` con una elegible futura → se pide una vez; si `denied` → no se programa y se cancelan los `review-*`.
+### Scenario 5: permission
+Given no future eligible one → permission is not requested. Given `undetermined` with a future eligible one → requested once; if `denied` → nothing is scheduled and the `review-*` ones are canceled.
 
-### Scenario 6: privacidad
-Given textos centinela en Dilema, Opción, Criterio y Supuestos
-Then título, cuerpo y `data` de la notificación (ES y EN) no contienen ninguno; `data` solo tiene `kind` y `decisionId`.
+### Scenario 6: privacy
+Given sentinel texts in the Dilemma, Option, Criterion and Assumptions
+Then the notification title, body and `data` (ES and EN) contain none of them; `data` only has `kind` and `decisionId`.
 
-### Scenario 7: tocar abre la Revisión (caliente y frío)
-Given la app abierta, When `emitResponse({ kind: 'review', decisionId })` Then pathname `/revisar/<id>`. Given `setLastResponse(...)` antes de montar Then abre `/revisar/<id>`. Datos inválidos (`kind` desconocido, id no entero, ≤ 0, texto) no navegan. Los flujos de Check-in (`kind: 'checkin'`) siguen abriendo `/checkin/<id>`.
+### Scenario 7: tapping opens the Review (warm and cold)
+Given the app open, When `emitResponse({ kind: 'review', decisionId })` Then pathname `/blind-review/<id>`. Given `setLastResponse(...)` before mounting Then it opens `/blind-review/<id>`. Invalid data (unknown `kind`, non-integer id, ≤ 0, text) does not navigate. Check-in flows (`kind: 'checkin'`) still open `/checkin/<id>`.
 
-### Scenario 8: flujo completo y borrado
-Given comprometer una Canica desde la UI → existen `checkin-<id>` y `review-<id>`. When se registra la Revisión desde `/revisar/[id]` (reloj del sistema simulado +30 d) Then `review-<id>` cancelado. When "Borrar todos mis datos" Then no queda ningún id programado.
+### Scenario 8: full flow and deletion
+Given committing a Canica from the UI → `checkin-<id>` and `review-<id>` exist. When the Review is recorded from `/blind-review/[id]` (system clock simulated +30 d) Then `review-<id>` is canceled. When "Delete all my data" Then no scheduled id remains.
 
 ## Repository Research
 
 ### Files Inspected
 
-- `src/notifications/{scheduler,index,expoNotificationScheduler}.ts`, `testing/fakeNotificationScheduler.ts`, `__tests__/notifications-boundaries.test.ts` — interfaz `scheduleAt`/`cancel`/`listScheduledIds`, canal genérico (`ensureChannel` sirve para `review` sin cambios), fake con `requests()`, `emitResponse`, `setLastResponse`.
-- `src/tracking/reminders.ts`, `useCheckinReminderNavigation.ts`, `__tests__/reminders.test.ts` — patrón a calcar (cola, permisos, prefijo, parser).
-- `src/review/{schedule,blindReview,index}.ts` — `isReviewAvailable`, `REVIEWABLE_STATUSES`, `promoteDueReviews`, `loadBlindReview` (estados `scheduled`/`recorded`/`not_found` ya resuelven aperturas tardías).
-- `src/review/components/{BlindReviewScreen,BlindReviewListScreen}.tsx`, `src/decision/components/CommitCanicaScreen.tsx`, `app/_layout.tsx` — puntos de sincronización actuales.
-- `src/privacy/__tests__/deleteAllData.test.ts`, `src/__tests__/checkin-reminders.test.tsx` — patrones de test y prefijo `review-` ya previsto.
-- `src/i18n/locales/{es,en}.ts` (`reminders.*`), `ARCHITECTURE.md`, `CONSTRAINTS.md`, `docs/domain-model.md`, `docs/risks-and-open-questions.md`, `PROGRESS.md` (obligación de `review-reminder`).
-- No inspeccionado en detalle: `docs/architecture/modules.md` (solo se actualizan las secciones `src/review` y `src/notifications`), `DESIGN.md` (sin UI nueva).
+- `src/notifications/{scheduler,index,expoNotificationScheduler}.ts`, `testing/fakeNotificationScheduler.ts`, `__tests__/notifications-boundaries.test.ts` — `scheduleAt`/`cancel`/`listScheduledIds` interface, generic channel (`ensureChannel` works for `review` without changes), fake with `requests()`, `emitResponse`, `setLastResponse`.
+- `src/tracking/reminders.ts`, `useCheckinReminderNavigation.ts`, `__tests__/reminders.test.ts` — pattern to copy (queue, permissions, prefix, parser).
+- `src/review/{schedule,blindReview,index}.ts` — `isReviewAvailable`, `REVIEWABLE_STATUSES`, `promoteDueReviews`, `loadBlindReview` (states `scheduled`/`recorded`/`not_found` already handle late opens).
+- `src/review/components/{BlindReviewScreen,BlindReviewListScreen}.tsx`, `src/decision/components/CommitCanicaScreen.tsx`, `app/_layout.tsx` — current sync points.
+- `src/privacy/__tests__/deleteAllData.test.ts`, `src/__tests__/checkin-reminders.test.tsx` — test patterns and the already-anticipated `review-` prefix.
+- `src/i18n/locales/{es,en}.ts` (`reminders.*`), `ARCHITECTURE.md`, `CONSTRAINTS.md`, `docs/domain-model.md`, `docs/risks-and-open-questions.md`, `PROGRESS.md` (`review-reminder` obligation).
+- Not inspected in detail: `docs/architecture/modules.md` (only the `src/review` and `src/notifications` sections are updated), `DESIGN.md` (no new UI).
 
 ### Existing Patterns To Follow
 
-- Servicio sin React con `db`, `Clock` y `scheduler` inyectables; `READ_ONLY_CLOCK` para repositorios de solo lectura; ms fijos con `DAY_MS`.
-- Tests de unidad con `createFixedClock` + `advanceBy` y `createFakeNotificationScheduler`; flujos con `renderRouter('./app')`.
+- React-free service with injectable `db`, `Clock` and `scheduler`; `READ_ONLY_CLOCK` for read-only repositories; fixed ms with `DAY_MS`.
+- Unit tests with `createFixedClock` + `advanceBy` and `createFakeNotificationScheduler`; flows with `renderRouter('./app')`.
 
 ### Current Gaps
 
-- No hay ningún `review-*` programado; `blindReviewRepository` no tiene listado de Revisiones sin registrar con su Decisión: usar `decisionRepository.listByStatus(REVIEWABLE_STATUSES)` + `blindReviewRepository.getByDecision` (como `isReminderEligible`), sin SQL nuevo salvo que haga falta.
+- No `review-*` is scheduled; `blindReviewRepository` has no listing of unrecorded Reviews with their Decision: use `decisionRepository.listByStatus(REVIEWABLE_STATUSES)` + `blindReviewRepository.getByDecision` (like `isReminderEligible`), without new SQL unless needed.
 
 ## Technical Approach
 
-`src/review/reminders.ts` exporta `REVIEW_REMINDER_PREFIX = 'review-'`, `REVIEW_CHANNEL_ID = 'review'`, `reviewReminderId`, `buildReviewReminder(decisionId, fireAt)` (plantilla `reminders.review.title`/`body` con `{{days}} = 30`, canal `reminders.channel.review`), `parseReviewReminderData` (solo `kind === 'review'` e id entero seguro > 0) y `syncReviewReminders` (D3/D4): leer elegibles; `future = elegibles con scheduledFor > now`; si `future` vacío → cancelar `review-*` que no estén en `keep = ids de elegibles` y devolver `getPermission()` sin pedir; si no, pedir permiso si `undetermined`; sin `granted` cancelar todos los `review-*`; con `granted` `scheduleAt` cada `future` y cancelar los `review-*` fuera de `keep`. Exportar desde `src/review/index.ts`. Cableado según D4/D5. El cálculo de `fireAt` es `review.scheduledFor` (ya sellado), sin recalcular desde `committed_at`.
+`src/review/reminders.ts` exports `REVIEW_REMINDER_PREFIX = 'review-'`, `REVIEW_CHANNEL_ID = 'review'`, `reviewReminderId`, `buildReviewReminder(decisionId, fireAt)` (template `reminders.review.title`/`body` with `{{days}} = 30`, channel `reminders.channel.review`), `parseReviewReminderData` (only `kind === 'review'` and a safe integer id > 0) and `syncReviewReminders` (D3/D4): read eligible ones; `future = eligible ones with scheduledFor > now`; if `future` is empty → cancel `review-*` not in `keep = ids of eligible ones` and return `getPermission()` without requesting; otherwise, request permission if `undetermined`; without `granted` cancel all `review-*`; with `granted` `scheduleAt` each `future` one and cancel the `review-*` outside `keep`. Export from `src/review/index.ts`. Wiring per D4/D5. The `fireAt` computation is `review.scheduledFor` (already sealed), without recomputing from `committed_at`.
 
 ## Expected File Changes
 
-- `src/review/reminders.ts` — crear.
-- `src/review/index.ts` — exportar API nueva.
-- `src/review/__tests__/reminders.test.ts` — crear (escenarios 1–6, reloj simulado).
-- `src/navigation/useReminderNavigation.ts` — crear (D5).
-- `src/tracking/useCheckinReminderNavigation.ts` — borrar; `src/tracking/index.ts` — quitar export.
-- `app/_layout.tsx` — encadenar `syncReviewReminders`; usar `useReminderNavigation`.
-- `src/decision/components/CommitCanicaScreen.tsx` — encadenar tras `syncCheckinReminders`.
-- `src/review/components/BlindReviewScreen.tsx` — sincronizar tras registrar.
-- `src/review/components/BlindReviewListScreen.tsx` — sincronizar al enfocar tras `promoteDueReviews`.
-- `src/i18n/locales/{es,en}.ts` — claves nuevas.
-- `src/__tests__/review-reminder.test.tsx` — crear (escenarios 7–8).
-- `src/privacy/__tests__/deleteAllData.test.ts` — caso nuevo con `syncReviewReminders`.
-- Docs: ver abajo. Sin migración ni dependencias nuevas.
+- `src/review/reminders.ts` — create.
+- `src/review/index.ts` — export the new API.
+- `src/review/__tests__/reminders.test.ts` — create (scenarios 1–6, simulated clock).
+- `src/navigation/useReminderNavigation.ts` — create (D5).
+- `src/tracking/useCheckinReminderNavigation.ts` — delete; `src/tracking/index.ts` — remove export.
+- `app/_layout.tsx` — chain `syncReviewReminders`; use `useReminderNavigation`.
+- `src/decision/components/CommitCanicaScreen.tsx` — chain after `syncCheckinReminders`.
+- `src/review/components/BlindReviewScreen.tsx` — sync after recording.
+- `src/review/components/BlindReviewListScreen.tsx` — sync on focus after `promoteDueReviews`.
+- `src/i18n/locales/{es,en}.ts` — new keys.
+- `src/__tests__/review-reminder.test.tsx` — create (scenarios 7–8).
+- `src/privacy/__tests__/deleteAllData.test.ts` — new case with `syncReviewReminders`.
+- Docs: see below. No migration or new dependencies.
 
 ## Visual Design Impact
 
-- UI involved: solo el texto de la notificación del sistema (sin pantallas ni estilos nuevos). `DESIGN.md` no aplica.
+- UI involved: only the text of the system notification (no new screens or styles). `DESIGN.md` does not apply.
 
 ## Durable Documentation Impact
 
-- `ARCHITECTURE.md`: update — `_layout` (sync de Revisión, `useReminderNavigation`), dependencias (`src/decision/components → @/review`, `src/navigation → @/tracking, @/review`), `src/review` programa por `src/notifications`, inventario de notificaciones (`review-<decisionId>`), canal `review`.
-- `CONSTRAINTS.md`: update **antes del código** — la regla de notificaciones (línea "MUST programar y cancelar notificaciones locales…"): los recordatorios de Revisión se programan solo con `syncReviewReminders` con ids `review-<decisionId>` en `scheduled_for`, sin contenido, y **MUST NOT** tocar ids de otro prefijo; vigilado por `src/review/__tests__/reminders.test.ts`.
+- `ARCHITECTURE.md`: update — `_layout` (Review sync, `useReminderNavigation`), dependencies (`src/decision/components → @/review`, `src/navigation → @/tracking, @/review`), `src/review` schedules through `src/notifications`, notification inventory (`review-<decisionId>`), `review` channel.
+- `CONSTRAINTS.md`: update **before the code** — the notifications rule (line "MUST schedule and cancel local notifications…"): Review reminders are scheduled only with `syncReviewReminders` with ids `review-<decisionId>` at `scheduled_for`, without content, and **MUST NOT** touch ids with another prefix; guarded by `src/review/__tests__/reminders.test.ts`.
 - `AGENTS.md`: not needed.
-- `docs/architecture/modules.md`: update secciones `src/review`, `src/notifications`, `src/navigation`.
-- `docs/domain-model.md`: update línea de la máquina de estados (día 30: notificación en `scheduled_for`, sin repetir; también Revertidas).
-- `docs/risks-and-open-questions.md`: D1–D7 en Decided; ampliar el riesgo "apertura al tocar" a la Revisión; cerrar la fila "`review-reminder` debe programar por la misma puerta".
-- `PROGRESS.md`: borrar la obligación `review-reminder` de Pendientes al terminar.
+- `docs/architecture/modules.md`: update sections `src/review`, `src/notifications`, `src/navigation`.
+- `docs/domain-model.md`: update the state machine line (day 30: notification at `scheduled_for`, no repeat; Reverted too).
+- `docs/risks-and-open-questions.md`: D1–D7 in Decided; extend the "open on tap" risk to the Review; close the row "`review-reminder` must schedule through the same gateway".
+- `PROGRESS.md`: remove the `review-reminder` obligation from Open items and risks when done.
 
 ## Product Rules Impact
 
-- Motor determinista / LLM no clasifica: n.a. (no se usa Motor ni LLM).
-- Ventana sin Pre-mortem/Contención/L_max: n.a.
-- Razonamiento Sellado oculto: **aplica** — la notificación no muestra nada sellado ni del Dilema (escenario 6); abre `/revisar/[id]`, que ya respeta el escudo.
-- Sin probabilidades inventadas: aplica débilmente — el cuerpo no lleva `%` ni cifras salvo los 30 días (test de catálogo).
-- Contenido del Dilema no sale del dispositivo: **aplica** — plantilla sin contenido, `data` solo `kind`/id, sin `console` con contenido, sin red (`notifications-boundaries`).
-- Señales de crisis: n.a. (no se analiza texto nuevo).
-- i18n ES/EN: **aplica** — claves nuevas `reminders.review.title`, `reminders.review.body`, `reminders.channel.review` (ES: "Revisión a Ciegas" / "Han pasado {{days}} días: registra qué ocurrió antes de ver lo que pensabas." / "Recordatorios de Revisión"; EN equivalentes con el término de la app para la Revisión a Ciegas). Guarda `catalogs`.
+- Deterministic Engine / LLM does not classify: n/a (neither Engine nor LLM is used).
+- Ventana without Pre-mortem/Containment/L_max: n/a.
+- Hidden Sealed Reasoning: **applies** — the notification shows nothing sealed nor from the Dilemma (scenario 6); it opens `/blind-review/[id]`, which already respects the shield.
+- No invented probabilities: applies weakly — the body carries no `%` or figures except the 30 days (catalog test).
+- Dilemma content does not leave the device: **applies** — content-free template, `data` only `kind`/id, no `console` with content, no network (`notifications-boundaries`).
+- Crisis signals: n/a (no new text is analyzed).
+- i18n ES/EN: **applies** — new keys `reminders.review.title`, `reminders.review.body`, `reminders.channel.review` (ES: "Revisión a Ciegas" / "Han pasado {{days}} días: registra qué ocurrió antes de ver lo que pensabas." / "Recordatorios de Revisión"; EN equivalents with the app's term for the Blind Review). `catalogs` guard.
 
-`CONSTRAINTS.md` tocadas: `Clock` inyectado (sin `Date.now()`/`new Date()`), notificaciones solo por `src/notifications` con prefijo propio, `deleteAllData` cubre todo almacén, contenido fuera de `antifragile.db` prohibido (logs/`data`), disponibilidad derivada de `scheduled_for` (no de `decision.status`), parámetros de ruta solo ids.
+`CONSTRAINTS.md` rules touched: injected `Clock` (no `Date.now()`/`new Date()`), notifications only through `src/notifications` with their own prefix, `deleteAllData` covers every store, content outside `antifragile.db` forbidden (logs/`data`), availability derived from `scheduled_for` (not from `decision.status`), route parameters only ids.
 
 ## Implementation Plan
 
-1. Actualizar `CONSTRAINTS.md` (regla de notificaciones).
-2. `src/review/reminders.ts` + tests de unidad con reloj simulado.
-3. `useReminderNavigation` y retirada del hook de Check-in; `_layout` cableado.
-4. Puntos de llamada (compromiso, registro, foco de Revisión).
-5. i18n ES/EN; test de flujo y de `deleteAllData`.
-6. Docs durables, negativas, emulador, `feature_list.json`/`PROGRESS.md`.
+1. Update `CONSTRAINTS.md` (notifications rule).
+2. `src/review/reminders.ts` + unit tests with a simulated clock.
+3. `useReminderNavigation` and removal of the Check-in hook; `_layout` wired.
+4. Call sites (commitment, recording, Review focus).
+5. ES/EN i18n; flow test and `deleteAllData` test.
+6. Durable docs, negatives, emulator, `feature_list.json`/`PROGRESS.md`.
 
 ## Implementation Tasks
 
-- [ ] `CONSTRAINTS.md` actualizado.
-- [ ] `reminders.ts` (prefijo, builder, parser, sync serializado) y export.
-- [ ] `reminders.test.ts`: escenarios 1–6, concurrencia (dos syncs no se intercalan), fallo del scheduler → `null` sin lanzar, ES/EN.
-- [ ] `useReminderNavigation` + `_layout`; checkin-reminders.test.tsx sigue verde sin cambios de aserción.
-- [ ] Llamadas en `CommitCanicaScreen`, `BlindReviewScreen`, `BlindReviewListScreen`.
-- [ ] Claves i18n.
-- [ ] `review-reminder.test.tsx` y caso en `deleteAllData.test.ts`.
+- [ ] `CONSTRAINTS.md` updated.
+- [ ] `reminders.ts` (prefix, builder, parser, serialized sync) and export.
+- [ ] `reminders.test.ts`: scenarios 1–6, concurrency (two syncs do not interleave), scheduler failure → `null` without throwing, ES/EN.
+- [ ] `useReminderNavigation` + `_layout`; checkin-reminders.test.tsx stays green without assertion changes.
+- [ ] Calls in `CommitCanicaScreen`, `BlindReviewScreen`, `BlindReviewListScreen`.
+- [ ] i18n keys.
+- [ ] `review-reminder.test.tsx` and case in `deleteAllData.test.ts`.
 - [ ] Docs.
 
 ## Verification Plan
 
-- Focalizados: `npx jest src/review/__tests__/reminders.test.ts src/__tests__/review-reminder.test.tsx src/__tests__/checkin-reminders.test.tsx src/privacy src/notifications`.
-- **Reloj simulado (verificación exigida)**: `reminders.test.ts` con `createFixedClock(T)` + `advanceBy` en `T`, `T+29 d`, `T+30 d − 1 ms`, `T+30 d`, `T+31 d`, comprobando `fireAt` exacto y la conservación/no programación tras el día 30.
-- Flujo `renderRouter` (`src/__tests__/review-reminder.test.tsx`): (a) comprometer Canica por la UI → `review-<id>` con `fireAt = scheduled_for` leído de la base; (b) `emitResponse` y `setLastResponse` → `/revisar/<id>`; inválidos no navegan; (c) registrar la Revisión con la Decisión sembrada a −31 d → `review-<id>` cancelado, `checkin-*` ajenos intactos; (d) EN: cuerpo en inglés.
-- Greps: `rg "expo-notifications" app src` → solo el adaptador; `rg "Date.now|new Date\(\)" src/review src/navigation` → nada nuevo.
-- Gate estándar: `./init.sh` exit 0.
-- **Evidencia de emulador: requerida (ligera).** Android + Expo Go (`npx expo start --android`), ES: comprometer una Canica de prueba → permiso concedido → `adb shell dumpsys alarm | grep -i exponent` (o `dumpsys notification`) muestra la alarma; adelantar el reloj del sistema (`adb shell settings put global auto_time 0` + `adb shell cmd alarm set-time <scheduled_for + 1 min>`), ver la notificación en la bandeja con la plantilla sin contenido y captura; restaurar `auto_time 1`. Repetir el aviso en EN con otra Decisión (idioma cambiado en Ajustes antes de comprometer). Capturas en `docs/evidence/review-reminder/` (`es-01-notificacion.png`, `en-01-notificacion.png`, salida de `dumpsys` en `evidence.md`). **Tocar** la notificación no es verificable en Expo Go (cierra la app, límite conocido de `checkin-reminders`): queda cubierto por `renderRouter` y pendiente de development build. Si el emulador no está disponible, registrarlo como bloqueo de evidencia (no se acepta sin justificación del validator). iOS sin verificar (sin macOS).
+- Focused: `npx jest src/review/__tests__/reminders.test.ts src/__tests__/review-reminder.test.tsx src/__tests__/checkin-reminders.test.tsx src/privacy src/notifications`.
+- **Simulated clock (required verification)**: `reminders.test.ts` with `createFixedClock(T)` + `advanceBy` at `T`, `T+29 d`, `T+30 d − 1 ms`, `T+30 d`, `T+31 d`, checking the exact `fireAt` and the keep/no-scheduling after day 30.
+- `renderRouter` flow (`src/__tests__/review-reminder.test.tsx`): (a) commit a Canica via the UI → `review-<id>` with `fireAt = scheduled_for` read from the database; (b) `emitResponse` and `setLastResponse` → `/blind-review/<id>`; invalid ones do not navigate; (c) record the Review with the Decision seeded at −31 d → `review-<id>` canceled, foreign `checkin-*` intact; (d) EN: body in English.
+- Greps: `rg "expo-notifications" app src` → only the adapter; `rg "Date.now|new Date\(\)" src/review src/navigation` → nothing new.
+- Standard gate: `./init.sh` exit 0.
+- **Emulator evidence: required (light).** Android + Expo Go (`npx expo start --android`), ES: commit a test Canica → permission granted → `adb shell dumpsys alarm | grep -i exponent` (or `dumpsys notification`) shows the alarm; move the system clock forward (`adb shell settings put global auto_time 0` + `adb shell cmd alarm set-time <scheduled_for + 1 min>`), see the notification in the tray with the content-free template and take a screenshot; restore `auto_time 1`. Repeat the notification in EN with another Decision (language changed in Settings before committing). Screenshots in `docs/evidence/review-reminder/` (`es-01-notificacion.png`, `en-01-notificacion.png`, `dumpsys` output in `evidence.md`). **Tapping** the notification is not verifiable in Expo Go (it closes the app, a known limitation from `checkin-reminders`): it is covered by `renderRouter` and pending a development build. If the emulator is not available, record it as an evidence blocker (not accepted without the validator's justification). iOS unverified (no macOS).
 
 ### Negative Checks
 
-1. `fireAt` = `scheduledFor − 1` (o `committedAt + 29 d`) → falla escenario 1.
-2. Programar también las vencidas (quitar `scheduledFor > now`) → falla escenario 2.
-3. Cancelar `review-*` de elegibles vencidas (keep = solo futuras) → falla escenario 2 (conservación).
-4. Excluir `reverted` de los elegibles → falla escenario 4.
-5. Cancelar ids sin prefijo `review-` → falla escenario 3 (`checkin-*` ajenos).
-6. Incluir `dilemmaText` en el cuerpo → falla escenario 6.
-7. `parseReviewReminderData` acepta id no entero → falla flujo (b) inválido.
-8. Volver a dos hooks independientes (o no despachar `review`) → falla flujo (b) en frío.
-9. Quitar la llamada tras comprometer en `CommitCanicaScreen` → falla flujo (a).
+1. `fireAt` = `scheduledFor − 1` (or `committedAt + 29 d`) → scenario 1 fails.
+2. Also schedule the due ones (remove `scheduledFor > now`) → scenario 2 fails.
+3. Cancel `review-*` of due eligible ones (keep = only future ones) → scenario 2 fails (keeping).
+4. Exclude `reverted` from the eligible ones → scenario 4 fails.
+5. Cancel ids without the `review-` prefix → scenario 3 fails (foreign `checkin-*`).
+6. Include `dilemmaText` in the body → scenario 6 fails.
+7. `parseReviewReminderData` accepts a non-integer id → flow (b) invalid fails.
+8. Go back to two independent hooks (or do not dispatch `review`) → flow (b) cold fails.
+9. Remove the call after committing in `CommitCanicaScreen` → flow (a) fails.
 
-Anotar el número de fallos de cada una y revertir con árbol idéntico (hash).
+Note the number of failures for each one and revert to an identical tree (hash).
 
 ## Evidence To Capture
 
-- Salida de `./init.sh` (suites/tests), focalizados, negativas con nº de fallos, greps, capturas y `dumpsys` del emulador; en `feature_list.json` y, al aceptar, `docs/evidence/review-reminder/evidence.md`.
+- Output of `./init.sh` (suites/tests), focused tests, negatives with number of failures, greps, screenshots and emulator `dumpsys`; in `feature_list.json` and, on acceptance, `docs/evidence/review-reminder/evidence.md`.
 
 ## Validator Checklist
 
-- [ ] Alcance: sin migración, sin pantallas nuevas, sin cambios en registro/revelado ni en el calendario de Check-in.
-- [ ] Escenarios 1–8 cubiertos por tests nombrados; reloj simulado en la programación.
-- [ ] Solo `src/notifications`; prefijo `review-`; nunca toca otros prefijos.
-- [ ] Notificación sin contenido (ES/EN); `data` solo `kind` + id.
-- [ ] `checkin-reminders.test.tsx` verde sin relajar aserciones.
-- [ ] `CONSTRAINTS.md` y `ARCHITECTURE.md` actualizados (dependencias D5/D7).
-- [ ] Guardas (`no-hardcoded-colors`, `no-hardcoded-ui-strings`, `catalogs`, `purity`, `no-db-time-defaults`, `notifications-boundaries`) intactas.
-- [ ] Evidencia de emulador o bloqueo justificado.
-- [ ] `feature_list.json` y `PROGRESS.md` actualizados; D1–D7 registradas.
+- [ ] Scope: no migration, no new screens, no changes in recording/reveal nor in the Check-in schedule.
+- [ ] Scenarios 1–8 covered by named tests; simulated clock in the scheduling.
+- [ ] Only `src/notifications`; `review-` prefix; never touches other prefixes.
+- [ ] Content-free notification (ES/EN); `data` only `kind` + id.
+- [ ] `checkin-reminders.test.tsx` green without relaxing assertions.
+- [ ] `CONSTRAINTS.md` and `ARCHITECTURE.md` updated (dependencies D5/D7).
+- [ ] Guards (`no-hardcoded-colors`, `no-hardcoded-ui-strings`, `catalogs`, `purity`, `no-db-time-defaults`, `notifications-boundaries`) intact.
+- [ ] Emulator evidence or justified blocker.
+- [ ] `feature_list.json` and `PROGRESS.md` updated; D1–D7 recorded.

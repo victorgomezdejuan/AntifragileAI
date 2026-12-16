@@ -13,7 +13,7 @@ const OPTIONS = [
 
 const INDICATOR_SIZE = 20;
 
-/** Selector de idioma: Sistema / Español / English. Selección marcada con forma, no solo color. */
+/** Language selector: System / Español / English. Selection marked with shape, not only color. */
 export function LanguageSelector() {
   const { t } = useTranslation();
   const { preference, setPreference } = useLanguagePreference();

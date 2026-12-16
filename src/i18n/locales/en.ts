@@ -3,9 +3,9 @@ import type { Catalog } from './es';
 export const en: Catalog = {
   tabs: {
     index: 'Intake',
-    activas: 'Active',
-    revision: 'Review',
-    calibracion: 'Calibration',
+    active: 'Active',
+    review: 'Review',
+    calibration: 'Calibration',
   },
   intake: {
     intro: 'Write down the decision on your mind and your alternatives. It is stored only on this device.',
@@ -475,7 +475,7 @@ export const en: Catalog = {
       back: 'Back',
     },
   },
-  activas: {
+  activeDecisions: {
     validity: {
       fresh: 'FRESH',
       aging: 'AGING',

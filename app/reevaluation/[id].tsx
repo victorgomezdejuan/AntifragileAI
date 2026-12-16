@@ -1,8 +1,8 @@
 import { useLocalSearchParams } from 'expo-router';
 
-import { BlindReviewScreen } from '@/review/components/BlindReviewScreen';
+import { ReevaluationScreen } from '@/tracking/components/ReevaluationScreen';
 
-// El parámetro de ruta es solo el id numérico de la Decisión (nunca su contenido).
+// The route parameter is only the numeric id of the Decision (never its content).
 const parseId = (raw: string | string[] | undefined): number | null => {
   const value = Array.isArray(raw) ? raw[0] : raw;
   if (!value || !/^\d+$/.test(value)) return null;
@@ -10,7 +10,7 @@ const parseId = (raw: string | string[] | undefined): number | null => {
   return Number.isSafeInteger(id) && id > 0 ? id : null;
 };
 
-export default function BlindReviewRoute() {
+export default function ReevaluationRoute() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  return <BlindReviewScreen decisionId={parseId(id)} />;
+  return <ReevaluationScreen decisionId={parseId(id)} />;
 }

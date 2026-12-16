@@ -1,7 +1,7 @@
 /**
- * Servicio de Borradores (sin React): crea, edita, carga y lista Dilemas en estado `draft` con sus
- * Opciones. El contenido solo se escribe en `antifragile.db`; nunca se registra ni se incluye en
- * errores.
+ * Draft service (no React): creates, edits, loads and lists Dilemmas in `draft` status with their
+ * Options. Content is only written to `antifragile.db`; it is never logged or included in
+ * errors.
  */
 import { createDilemmaRepository, createOptionRepository, withTransaction } from '@/db';
 import type { DilemmaRecord, Language, OptionRecord, SqlDatabase } from '@/db';
@@ -10,26 +10,26 @@ import type { Clock } from '@/lib/clock';
 import { isArchetype } from './archetypes';
 import { DraftNotEditableError, DraftValidationError, type DraftValidationCode } from './errors';
 
-/** Límites de un Borrador (fuente de verdad para la UI y el servicio). Longitudes tras `trim`. */
+/** Draft limits (source of truth for the UI and the service). Lengths after `trim`. */
 export const DRAFT_LIMITS = {
   textMax: 2000,
   optionMax: 200,
   userOptionsMax: 5,
 } as const;
 
-/** Opción propia ya guardada (conserva su id y sus Hechos al guardar). */
+/** Already-saved user Option (keeps its id and its Facts on save). */
 export interface ExistingOptionInput {
   id: number;
   description: string;
 }
 
-/** Una Opción propia de la entrada: texto = Opción nueva; `{ id, description }` = Opción guardada. */
+/** One user Option of the input: text = new Option; `{ id, description }` = saved Option. */
 export type DraftOptionInput = string | ExistingOptionInput;
 
 export interface DraftInput {
   text: string;
   archetype: string | null;
-  /** Opciones propias en orden; las vacías se descartan al normalizar (vaciar una fila la quita). */
+  /** User Options in order; empty ones are dropped on normalization (clearing a row removes it). */
   options: readonly DraftOptionInput[];
 }
 
@@ -41,14 +41,14 @@ export interface NormalizedDraftInput {
 
 export interface NewDraftInput extends DraftInput {
   language: Language;
-  /** Texto del statu quo en el idioma del Dilema (se guarda como dato). */
+  /** Status quo text in the Dilemma's language (stored as data). */
   statusQuoLabel: string;
 }
 
 export interface LoadedDraft {
   dilemma: DilemmaRecord;
   statusQuo: OptionRecord | null;
-  /** Opciones propias por `position`. */
+  /** User Options by `position`. */
   options: OptionRecord[];
 }
 
@@ -58,17 +58,17 @@ export interface DraftSummary {
   archetype: string | null;
   userOptionCount: number;
   updatedAt: number;
-  /** Los Hechos del Borrador están confirmados (y no se ha editado después). */
+  /** The Draft's Facts are confirmed (and it has not been edited since). */
   factsConfirmed: boolean;
 }
 
-// Las lecturas no usan el reloj; los repositorios lo piden en su constructor.
+// Reads do not use the clock; the repositories require one in their constructor.
 const READ_ONLY_CLOCK: Clock = { now: () => new Date(0) };
 
 export const optionDescription = (option: DraftOptionInput): string =>
   typeof option === 'string' ? option : option.description;
 
-/** Recorta texto y Opciones (conservando el id de las guardadas) y descarta las Opciones vacías. */
+/** Trims text and Options (keeping the id of saved ones) and drops empty Options. */
 export function normalizeDraftInput(input: DraftInput): NormalizedDraftInput {
   return {
     text: input.text.trim(),
@@ -83,7 +83,7 @@ export function normalizeDraftInput(input: DraftInput): NormalizedDraftInput {
 
 const comparable = (value: string) => value.trim().toLowerCase();
 
-/** Valida un Borrador (normaliza antes). Devuelve el primer código de error o `null`. Pura. */
+/** Validates a Draft (normalizing first). Returns the first error code or `null`. Pure. */
 export function validateDraftInput(input: DraftInput, statusQuoLabel: string): DraftValidationCode | null {
   const normalized = normalizeDraftInput(input);
   const { text, archetype } = normalized;
@@ -109,8 +109,8 @@ function assertValid(input: DraftInput, statusQuoLabel: string): NormalizedDraft
 }
 
 /**
- * Crea un Borrador: Dilema `draft` + Opción de statu quo (`position 0`, visible) + Opciones propias
- * (`position 1..n`), en una transacción. Devuelve el id del Dilema.
+ * Creates a Draft: `draft` Dilemma + status quo Option (`position 0`, visible) + user Options
+ * (`position 1..n`), in one transaction. Returns the Dilemma id.
  */
 export async function createDraft(db: SqlDatabase, clock: Clock, input: NewDraftInput): Promise<number> {
   const draft = assertValid(input, input.statusQuoLabel);
@@ -143,13 +143,13 @@ export async function createDraft(db: SqlDatabase, clock: Clock, input: NewDraft
 }
 
 /**
- * Guarda un Borrador existente, en una transacción: actualiza texto, arquetipo y `updated_at` (solo
- * si sigue en `draft`) y anula la confirmación de los Hechos; después actualiza **en sitio** las
- * Opciones propias que conserva (mismo id y Hechos; descripción y posición nuevas), borra las
- * quitadas (sus Hechos caen en cascada) e inserta las nuevas. El statu quo conserva su id (Q8).
- * Lanza `DraftNotEditableError` si no existe o no está en `draft`, y `DraftValidationError` si la
- * entrada no es válida (incluido `unknown_option`: un id que no es una Opción propia de este
- * Dilema, o repetido); en ambos casos no escribe nada.
+ * Saves an existing Draft, in one transaction: updates text, archetype and `updated_at` (only if
+ * still `draft`) and clears the Facts confirmation; then updates **in place** the user Options it
+ * keeps (same id and Facts; new description and position), deletes the removed ones (their Facts
+ * cascade) and inserts the new ones. The status quo keeps its id (Q8).
+ * Throws `DraftNotEditableError` if it does not exist or is not `draft`, and `DraftValidationError`
+ * if the input is invalid (including `unknown_option`: an id that is not a user Option of this
+ * Dilemma, or a repeated one); in both cases it writes nothing.
  */
 export async function saveDraft(db: SqlDatabase, clock: Clock, id: number, input: DraftInput): Promise<void> {
   const current = await loadDraft(db, id);
@@ -170,7 +170,7 @@ export async function saveDraft(db: SqlDatabase, clock: Clock, id: number, input
     const updated = await dilemmas.updateDraftContent(id, { text: draft.text, archetype: draft.archetype });
     if (!updated) throw new DraftNotEditableError(id);
     await optionsRepo.deleteUserOptionsExcept(id, keptIds);
-    // Posiciones temporales negativas para no chocar con `UNIQUE (dilemma_id, position)` al reordenar.
+    // Temporary negative positions to avoid clashing with `UNIQUE (dilemma_id, position)` when reordering.
     const kept = draft.options
       .map((option, index) => ({ option, position: index + 1 }))
       .filter((entry): entry is { option: ExistingOptionInput; position: number } => typeof entry.option !== 'string');
@@ -187,7 +187,7 @@ export async function saveDraft(db: SqlDatabase, clock: Clock, id: number, input
   });
 }
 
-/** Carga un Borrador con su statu quo y sus Opciones propias; `null` si no existe o no es `draft`. */
+/** Loads a Draft with its status quo and its user Options; `null` if it does not exist or is not `draft`. */
 export async function loadDraft(db: SqlDatabase, id: number): Promise<LoadedDraft | null> {
   const dilemma = await createDilemmaRepository(db, READ_ONLY_CLOCK).getById(id);
   if (!dilemma || dilemma.status !== 'draft') return null;
@@ -199,7 +199,7 @@ export async function loadDraft(db: SqlDatabase, id: number): Promise<LoadedDraf
   };
 }
 
-/** Borradores del modificado más recientemente al más antiguo, con su número de Opciones propias. */
+/** Drafts from most recently modified to oldest, with their user Option count. */
 export async function listDrafts(db: SqlDatabase): Promise<DraftSummary[]> {
   const optionsRepo = createOptionRepository(db, READ_ONLY_CLOCK);
   const drafts = await createDilemmaRepository(db, READ_ONLY_CLOCK).listByStatus('draft');

@@ -50,22 +50,22 @@ const toChangeRecord = (row: AssumptionChangeRow): AssumptionChangeRecord => ({
   changedAt: row.changed_at,
 });
 
-/** Cambio de estado de un Supuesto (`assumption-checkin`, D4): estado anterior esperado y nuevo. */
+/** State change of an Assumption (`assumption-checkin`, D4): expected previous state and new one. */
 export interface AssumptionStateChange {
   assumptionId: number;
   decisionId: number;
   from: AssumptionState;
   to: AssumptionState;
   source: AssumptionChangeSource;
-  /** Instante del cambio (ms), del `Clock` del llamante; el mismo para todo un Check-in. */
+  /** Instant of the change (ms), from the caller's `Clock`; the same for a whole Check-in. */
   changedAt: number;
 }
 
 /**
- * Supuestos de una Decisión. Texto y peso son sellados (trigger `assumption_sealed`). El estado
- * solo cambia con `changeState` (`assumption-checkin`): `UPDATE` guardado por el estado anterior,
- * la Decisión en curso y sin Resultado Real, más su fila de historial (`assumption_change`,
- * append-only). El llamante lo envuelve en `withTransaction` (`saveCheckin`).
+ * Assumptions of a Decision. Text and weight are sealed (trigger `assumption_sealed`). The state
+ * only changes through `changeState` (`assumption-checkin`): an `UPDATE` guarded by the previous state,
+ * the Decision being in progress and without an Actual Outcome, plus its history row (`assumption_change`,
+ * append-only). The caller wraps it in `withTransaction` (`saveCheckin`).
  */
 export function createAssumptionRepository(db: SqlDatabase, clock: Clock) {
   const getById = async (id: number): Promise<AssumptionRecord | null> => {
@@ -91,7 +91,7 @@ export function createAssumptionRepository(db: SqlDatabase, clock: Clock) {
       );
       return rows.map(toRecord);
     },
-    /** Historial de cambios de estado de un Supuesto, en orden cronológico. */
+    /** State change history of an Assumption, in chronological order. */
     async listChangesByAssumption(assumptionId: number): Promise<AssumptionChangeRecord[]> {
       const rows = await db.getAll<AssumptionChangeRow>(
         'SELECT * FROM assumption_change WHERE assumption_id = ? ORDER BY changed_at, id',
@@ -100,10 +100,10 @@ export function createAssumptionRepository(db: SqlDatabase, clock: Clock) {
       return rows.map(toChangeRecord);
     },
     /**
-     * Cambia el estado de un Supuesto si sigue en `from`, pertenece a `decisionId` y la Decisión está
-     * en curso (`active`/`pending_review`) sin Resultado Real registrado; solo entonces añade la fila
-     * de historial. Devuelve `false` (sin escribir nada) si alguna guarda no se cumple. No valida la
-     * transición: eso es de `isAllowedTransition` en `src/tracking`.
+     * Changes an Assumption's state if it is still `from`, belongs to `decisionId` and the Decision is
+     * in progress (`active`/`pending_review`) with no Actual Outcome recorded; only then does it add the
+     * history row. Returns `false` (writing nothing) if any guard fails. It does not validate the
+     * transition: that belongs to `isAllowedTransition` in `src/tracking`.
      */
     async changeState(change: AssumptionStateChange): Promise<boolean> {
       const { changes } = await db.run(

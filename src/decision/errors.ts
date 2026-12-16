@@ -1,6 +1,6 @@
 /**
- * Errores del compromiso de Decisiones. Llevan solo códigos e ids numéricos: el mensaje nunca
- * contiene el Criterio de Éxito, los Supuestos ni el texto del Dilema (contenido del usuario).
+ * Decision commit errors. They carry only codes and numeric ids: the message never contains the
+ * Success Criterion, the Assumptions or the Dilemma text (user content).
  */
 export type CommitValidationCode =
   | 'option_missing'
@@ -13,7 +13,7 @@ export type CommitValidationCode =
   | 'assumption_empty'
   | 'assumption_too_long'
   | 'assumption_key_missing'
-  // Gate Ventana (`commit-ventana-gate`).
+  // Ventana gate (`commit-ventana-gate`).
   | 'l_max_not_bounded'
   | 'l_max_unknown'
   | 'l_max_empty'
@@ -22,7 +22,7 @@ export type CommitValidationCode =
   | 'pre_mortem_too_long'
   | 'containment_empty'
   | 'containment_too_long'
-  // Estructura Barbell opcional (`decision-barbell-structure`).
+  // Optional Barbell structure (`decision-barbell-structure`).
   | 'barbell_incomplete'
   | 'barbell_safe_too_long'
   | 'barbell_bet_too_long'
@@ -30,7 +30,7 @@ export type CommitValidationCode =
 
 export class CommitValidationError extends Error {
   readonly code: CommitValidationCode;
-  /** Posición (0..n-1) del Supuesto afectado, si aplica. */
+  /** Position (0..n-1) of the affected Assumption, if applicable. */
   readonly index: number | null;
 
   constructor(code: CommitValidationCode, index?: number) {
@@ -42,9 +42,9 @@ export class CommitValidationError extends Error {
 }
 
 /**
- * El Dilema no se puede comprometer por esta vía: no existe, no está `evaluated` o sus Hechos
- * cambiaron (`not_evaluated`), o la Evaluación recalculada no es de la clase de la vía
- * (`not_canica` en `commitCanicaDecision`, `not_ventana` en `commitVentanaDecision`).
+ * The Dilemma cannot be committed through this path: it does not exist, is not `evaluated` or its
+ * Facts changed (`not_evaluated`), or the recalculated Evaluation is not of the path's class
+ * (`not_canica` in `commitCanicaDecision`, `not_ventana` in `commitVentanaDecision`).
  */
 export type DecisionNotCommittableReason = 'not_evaluated' | 'not_canica' | 'not_ventana';
 

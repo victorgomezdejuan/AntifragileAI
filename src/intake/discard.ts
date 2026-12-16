@@ -1,7 +1,7 @@
 /**
- * Descarte y borrado de Dilemas (sin React). Máquina de estados: `draft`/`evaluated` -> `discarded`
- * (terminal); solo un `discarded` se puede borrar (borrado físico con cascada a Opciones y Hechos).
- * Un `committed` nunca se descarta ni se borra por esta vía. Los errores llevan solo código e id.
+ * Discarding and deleting Dilemmas (no React). State machine: `draft`/`evaluated` -> `discarded`
+ * (terminal); only a `discarded` one can be deleted (hard delete cascading to Options and Facts).
+ * A `committed` one is never discarded or deleted this way. Errors carry only a code and an id.
  */
 import { createDilemmaRepository } from '@/db';
 import type { SqlDatabase } from '@/db';
@@ -15,22 +15,22 @@ export interface DiscardedSummary {
   updatedAt: number;
 }
 
-// Las lecturas no usan el reloj; el repositorio lo pide en su constructor.
+// Reads do not use the clock; the repository requires one in its constructor.
 const READ_ONLY_CLOCK: Clock = { now: () => new Date(0) };
 
-/** Pasa un Dilema `draft` o `evaluated` a `discarded`; si no, lanza `DilemmaNotDiscardableError`. */
+/** Moves a `draft` or `evaluated` Dilemma to `discarded`; otherwise throws `DilemmaNotDiscardableError`. */
 export async function discardDilemma(db: SqlDatabase, clock: Clock, id: number): Promise<void> {
   const discarded = await createDilemmaRepository(db, clock).discard(id);
   if (!discarded) throw new DilemmaNotDiscardableError(id);
 }
 
-/** Borra un Dilema `discarded` con sus Opciones y Hechos; si no, lanza `DilemmaNotDeletableError`. */
+/** Deletes a `discarded` Dilemma with its Options and Facts; otherwise throws `DilemmaNotDeletableError`. */
 export async function deleteDiscardedDilemma(db: SqlDatabase, clock: Clock, id: number): Promise<void> {
   const deleted = await createDilemmaRepository(db, clock).deleteDiscarded(id);
   if (!deleted) throw new DilemmaNotDeletableError(id);
 }
 
-/** Dilemas descartados, del descartado más recientemente al más antiguo. */
+/** Discarded Dilemmas, from most recently discarded to oldest. */
 export async function listDiscarded(db: SqlDatabase): Promise<DiscardedSummary[]> {
   const discarded = await createDilemmaRepository(db, READ_ONLY_CLOCK).listByStatus('discarded');
   return discarded.map((dilemma) => ({ id: dilemma.id, text: dilemma.text, updatedAt: dilemma.updatedAt }));

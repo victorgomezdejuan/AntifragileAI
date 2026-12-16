@@ -1,14 +1,15 @@
 /**
- * Prompt de redacción de explicaciones por idioma (ES/EN, `llm-explanations`). El Motor
- * Heurístico ya ha decidido clase, perfil, Avisos y Señales: el prompt pide explicar en lenguaje
- * llano y adaptado al Dilema cada conclusión dada, sin cuestionarla ni contradecirla; para las
- * conclusiones por duda, decir qué hechos faltan en vez de afirmarlos; y prohíbe clasificar,
- * recomendar, probabilidades, porcentajes y cualquier cifra. El texto del usuario va en el mensaje
- * `user` entre delimitadores y se trata como datos. No es copy de UI: no pasa por i18n.
+ * Explanation-writing prompt per language (ES/EN, `llm-explanations`). The Heuristic Engine has
+ * already decided class, profile, Warnings and Signals: the prompt asks to explain each given
+ * conclusion in plain language adapted to the Dilemma, without questioning or contradicting it; for
+ * by-doubt conclusions, to say which facts are missing instead of asserting them; and it forbids
+ * classifying, recommending, probabilities, percentages and any number. The user's text goes in the
+ * `user` message between delimiters and is treated as data. Not UI copy: it does not go through
+ * i18n. The Spanish prompt is intentionally kept in Spanish (the model must answer in Spanish).
  */
 import type { ExplanationItem, ExplanationLanguage, ExplanationRequest } from '../src/llm/explanation/contract';
 
-/** Sube al cambiar el contenido del prompt (permite comparar fixtures y métricas). */
+/** Bump when the prompt content changes (lets fixtures and metrics be compared). */
 export const EXPLANATION_PROMPT_VERSION = 1;
 
 const SYSTEM_PROMPT_ES = `Eres el redactor de explicaciones de una app de decisiones. Un sistema determinista (el Motor Heurístico) ya ha evaluado el Dilema de la persona usuaria: ha decidido la clase de cada Opción (Ventana o Canica), su perfil de asimetría (convexo, lineal o cóncavo) y qué Avisos y Señales Heurísticas aplican. Tu único trabajo es explicar, con la herramienta record_explanations, cada conclusión que se te pide, en lenguaje llano y adaptado a la situación concreta de la persona.
@@ -70,8 +71,8 @@ const LABELS: Readonly<Record<ExplanationLanguage, { statusQuo: string; firm: st
   en: { statusQuo: 'status quo', firm: 'firm', doubt: 'by doubt (byDoubt)' },
 };
 
-// El contenido no puede cerrar los delimitadores: se neutralizan las etiquetas reservadas y los
-// saltos de línea de las Opciones (una Opción por línea).
+// Content cannot close the delimiters: reserved tags and line breaks inside Options are
+// neutralized (one Option per line).
 const RESERVED_TAG = /<\s*\/?\s*(dilemma_text|options|items)\s*>/gi;
 const neutralize = (value: string): string => value.replace(RESERVED_TAG, ' ');
 const singleLine = (value: string): string => neutralize(value).replace(/\s*[\r\n]+\s*/g, ' ');
@@ -79,7 +80,7 @@ const singleLine = (value: string): string => neutralize(value).replace(/\s*[\r\
 const itemLine = (item: ExplanationItem, language: ExplanationLanguage): string =>
   `- id=${item.id} | ${item.kind} ${item.code} | option=${item.option} | ${item.byDoubt ? LABELS[language].doubt : LABELS[language].firm}`;
 
-/** Mensaje `user` con el texto, las Opciones (con sus conclusiones) y los huecos entre delimitadores. */
+/** `user` message with the text, the Options (with their conclusions) and the slots between delimiters. */
 export function buildExplanationUserMessage(request: ExplanationRequest): string {
   const labels = LABELS[request.language];
   const options = request.options

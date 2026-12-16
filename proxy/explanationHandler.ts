@@ -1,13 +1,13 @@
 /**
- * Handler del proxy de explicaciones LLM (`llm-explanations`), independiente de plataforma:
- * `ProxyRequest` -> `ProxyResponse`. Mismo orden y códigos de error que el de extracción:
- * método -> token -> tamaño -> JSON/validación -> rate limit -> config -> upstream (timeout) ->
- * validación contra los huecos pedidos -> 200 `{ result }`.
+ * Platform-independent LLM explanations proxy handler (`llm-explanations`):
+ * `ProxyRequest` -> `ProxyResponse`. Same order and error codes as the extraction one:
+ * method -> token -> size -> JSON/validation -> rate limit -> config -> upstream (timeout) ->
+ * validation against the requested slots -> 200 `{ result }`.
  *
- * El LLM recibe las conclusiones del Motor como datos y solo devuelve texto para huecos pedidos;
- * un `id` no pedido, una clave extra o un texto con cifras es `invalid_upstream_response` (nunca se
- * repara). Cada petición emite exactamente un `ProxyLogEvent` (`event: 'explanation'`) sin
- * contenido. No persiste nada.
+ * The LLM receives the Engine's conclusions as data and only returns text for requested slots;
+ * an unrequested `id`, an extra key or a text with numbers is `invalid_upstream_response` (it is
+ * never repaired). Each request emits exactly one content-free `ProxyLogEvent`
+ * (`event: 'explanation'`). Nothing is persisted.
  */
 import { EXPLANATION_LIMITS, type ExplanationResult } from '../src/llm/explanation/contract';
 import { parseExplanationRequest, parseExplanationResult } from '../src/llm/explanation/validate';
@@ -29,10 +29,10 @@ import { callAnthropic, UpstreamFailure } from './upstream';
 export interface ExplanationHandlerDeps {
   readonly env: ProxyEnv;
   readonly fetchFn: ProxyFetch;
-  /** Epoch ms actual (el proxy no lee el reloj directamente). */
+  /** Current epoch ms (the proxy does not read the clock directly). */
   readonly now: () => number;
   readonly logger?: ProxyLogger;
-  /** Por defecto, limitadores propios en memoria (no compartidos con la extracción). */
+  /** Defaults to its own in-memory limiters (not shared with extraction). */
   readonly tokenLimiter?: RateLimiter;
   readonly ipLimiter?: RateLimiter;
   readonly timeoutMs?: number;
@@ -162,7 +162,7 @@ export function createExplanationHandler(
           ...(outputTokens !== undefined ? { outputTokens } : {}),
         });
       } catch {
-        // Un fallo del logger no cambia la respuesta ni expone contenido.
+        // A logger failure neither changes the response nor exposes content.
       }
     }
   };

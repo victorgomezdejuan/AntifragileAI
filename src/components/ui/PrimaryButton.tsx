@@ -7,12 +7,12 @@ type Props = {
   onPress: () => void;
   disabled?: boolean;
   accessibilityHint?: string;
-  /** Nombre accesible si el texto visible no basta (p. ej. varias filas con el mismo botón). */
+  /** Accessible name if the visible text is not enough (e.g. several rows with the same button). */
   accessibilityLabel?: string;
   testID?: string;
 };
 
-/** Botón de acción principal: fondo `primary`, texto `on-primary`, radio 8, alto >= 44. */
+/** Primary action button: `primary` background, `on-primary` text, radius 8, height >= 44. */
 export function PrimaryButton({
   label,
   onPress,

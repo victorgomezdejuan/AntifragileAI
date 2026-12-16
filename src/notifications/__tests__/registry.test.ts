@@ -3,13 +3,13 @@ import { createFakeNotificationScheduler } from '../testing/fakeNotificationSche
 
 afterEach(() => setNotificationScheduler(noopNotificationScheduler));
 
-describe('registro de NotificationScheduler', () => {
-  it('por defecto usa el adaptador sin efecto, que cancela sin fallar', async () => {
+describe('NotificationScheduler registry', () => {
+  it('by default uses the no-op adapter, which cancels without failing', async () => {
     expect(getNotificationScheduler()).toBe(noopNotificationScheduler);
     await expect(getNotificationScheduler().cancelAll()).resolves.toBeUndefined();
   });
 
-  it('el adaptador sin efecto: permiso undetermined (también al pedirlo), nada programado y sin respuestas', async () => {
+  it('the no-op adapter: undetermined permission (also when requested), nothing scheduled and no responses', async () => {
     const noop = noopNotificationScheduler;
     await expect(noop.getPermission()).resolves.toBe('undetermined');
     await expect(noop.requestPermission()).resolves.toBe('undetermined');
@@ -21,7 +21,7 @@ describe('registro de NotificationScheduler', () => {
     expect(() => unsubscribe()).not.toThrow();
   });
 
-  it('setNotificationScheduler sustituye el planificador activo', async () => {
+  it('setNotificationScheduler replaces the active scheduler', async () => {
     const fake = createFakeNotificationScheduler();
     fake.schedule('checkin-14');
     setNotificationScheduler(fake);
@@ -30,7 +30,7 @@ describe('registro de NotificationScheduler', () => {
     expect(fake.scheduled()).toEqual([]);
   });
 
-  it('el falso: scheduleAt sustituye por id, cancel quita uno, respuestas a oyentes y última respuesta una vez', async () => {
+  it('the fake: scheduleAt replaces by id, cancel removes one, responses go to listeners and the last response is returned once', async () => {
     const fake = createFakeNotificationScheduler('undetermined');
     const base = { title: 't', body: 'b', data: { kind: 'checkin', decisionId: 1 }, channel: { id: 'c', name: 'n' } };
     await fake.scheduleAt({ ...base, id: 'checkin-1', fireAt: 10 });

@@ -4,15 +4,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DisclaimerContent } from '@/components/DisclaimerContent';
 import { colors, spacing } from '@/theme';
 
-/** Aviso y privacidad en modo lectura (desde Ajustes), sin botón de aceptar. */
-export default function AvisoScreen() {
-  // El header ya cubre el borde superior; abajo se respeta la barra de gestos.
+/** Read-only disclaimer and privacy (from Settings), without an accept button. */
+export default function DisclaimerScreen() {
+  // The header already covers the top edge; at the bottom the gesture bar is respected.
   const { bottom } = useSafeAreaInsets();
   return (
     <ScrollView
       style={styles.container}
       contentContainerStyle={[styles.content, { paddingBottom: spacing.screenMargin + bottom }]}
-      testID="aviso-screen"
+      testID="disclaimer-screen"
     >
       <DisclaimerContent />
     </ScrollView>

@@ -1,6 +1,6 @@
-// commit-canica-decision: desde la Evaluación de una Canica, el usuario compromete la Decisión
-// (Opción, Criterio de Éxito, Confianza Inicial y 2–4 Supuestos); el Razonamiento queda sellado y
-// oculto. Una Ventana no se compromete por esta vía. Sin red.
+// commit-canica-decision: from a Canica Evaluation, the user commits the Decision
+// (Option, Success Criterion, Initial Confidence and 2–4 Assumptions); the Reasoning is sealed and
+// hidden. A Ventana is not committed through this path. No network.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { router } from 'expo-router';
@@ -33,7 +33,7 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   await saveDisclaimerAcceptance(0);
   await i18n.changeLanguage('es');
-  // Cobertura automática del modo sin conexión: ningún paso del flujo usa la red.
+  // Automatic offline-mode coverage: no step of the flow uses the network.
   fetchMock = jest.fn(() => Promise.reject(new Error('offline')));
   global.fetch = fetchMock;
 });
@@ -47,10 +47,10 @@ afterEach(() => {
 const db = () => getDatabase();
 const flatten = (children: unknown): string =>
   Array.isArray(children) ? children.map(flatten).join('') : typeof children === 'string' || typeof children === 'number' ? String(children) : '';
-/** Todo el texto visible de la pantalla. */
+/** All visible text on the screen. */
 const allText = () =>
   screen.container.queryAll((node) => node.type === 'Text').map((node) => flatten(node.props.children));
-/** Todos los valores de campos de texto montados. */
+/** All mounted text field values. */
 const allInputValues = () =>
   screen.container
     .queryAll((node) => node.type === 'TextInput')
@@ -91,14 +91,14 @@ async function start() {
 }
 
 async function openEvaluation(id: number) {
-  await act(async () => router.push({ pathname: '/evaluacion/[id]', params: { id: String(id) } }));
+  await act(async () => router.push({ pathname: '/evaluation/[id]', params: { id: String(id) } }));
   await screen.findByTestId('evaluation-screen');
 }
 
 async function openCommit(id: number) {
   await openEvaluation(id);
   await fireEvent.press(screen.getByRole('button', { name: 'Comprometer Decisión' }));
-  await waitFor(() => expect(screen).toHavePathname(`/compromiso/${id}`));
+  await waitFor(() => expect(screen).toHavePathname(`/commit/${id}`));
   await screen.findByTestId('commit-screen');
 }
 
@@ -119,14 +119,14 @@ async function fillValidForm(own: number) {
   await fireEvent.changeText(screen.getByTestId('commit-assumption-1-text'), SECONDARY_ASSUMPTION);
 }
 
-describe('comprometer una Canica', () => {
-  it('escenario 1: compromiso feliz desde la Evaluación; se sella, se oculta y vuelve a Intake', async () => {
+describe('committing a Canica', () => {
+  it('scenario 1: happy commit from the Evaluation; it is sealed, hidden and returns to Intake', async () => {
     await start();
     const { id, own } = await seedEvaluated();
     await openCommit(id);
     expect(stackTitles()).toContain('Comprometer Decisión');
 
-    // Formulario: Opciones (incluido el statu quo), Confianza vacía, 2 Supuestos Secundarios, 30 DÍAS.
+    // Form: Options (status quo included), empty Confidence, 2 Secondary Assumptions, 30 DÍAS.
     expect(screen.getByTestId('commit-dilemma').props.children).toBe('¿Pruebo un curso de cerámica?');
     expect(screen.getAllByRole('radio', { checked: true }).map((node) => node.props.testID)).toEqual([
       'commit-assumption-0-secondary',
@@ -143,9 +143,9 @@ describe('comprometer una Canica', () => {
 
     expect(await screen.findByTestId('commit-done')).toBeTruthy();
     expect(screen.getByRole('header', { name: 'Decisión comprometida' })).toBeTruthy();
-    expect(screen).toHavePathname(`/compromiso/${id}`);
+    expect(screen).toHavePathname(`/commit/${id}`);
 
-    // Base: Dilema committed, Decisión sellada, 2 Supuestos intact en orden, Revisión al día 30.
+    // Database: Dilemma committed, Decision sealed, 2 intact Assumptions in order, Review on day 30.
     expect(await dilemmaStatus(id)).toBe('committed');
     const decision = await db().getFirst<{
       id: number;
@@ -179,12 +179,12 @@ describe('comprometer una Canica', () => {
       ]))?.scheduled_for,
     ).toBe(decision!.committed_at + 30 * DAY_MS);
 
-    // Escenario 7: el estado final no muestra nada de lo sellado.
+    // Scenario 7: the final state shows nothing of what was sealed.
     const sealed = [CRITERION, KEY_ASSUMPTION, SECONDARY_ASSUMPTION, '70'];
     expect(allText().filter((text) => sealed.some((value) => text.includes(value)))).toEqual([]);
     expect(allInputValues()).toEqual([]);
 
-    // "Volver a Intake": el Dilema ya no está en Borradores, Evaluados ni Descartados.
+    // "Volver a Intake": the Dilemma is no longer in Drafts, Evaluated or Discarded.
     await fireEvent.press(screen.getByRole('button', { name: 'Volver a Intake' }));
     await waitFor(() => expect(screen).toHavePathname('/'));
     await screen.findByTestId('drafts-empty');
@@ -194,7 +194,7 @@ describe('comprometer una Canica', () => {
     expect(allText().filter((text) => sealed.some((value) => text.includes(value)))).toEqual([]);
   });
 
-  it('escenario 1 (D8): "Atrás" desde el estado comprometido también vuelve a Intake', async () => {
+  it('scenario 1 (D8): "Back" from the committed state also returns to Intake', async () => {
     await start();
     const { id, own } = await seedEvaluated();
     await openCommit(id);
@@ -207,7 +207,7 @@ describe('comprometer una Canica', () => {
     expect(screen.queryByTestId('evaluation-unavailable')).toBeNull();
   });
 
-  it('escenario 3: con el formulario incompleto muestra el error del primer código y no compromete', async () => {
+  it('scenario 3: with an incomplete form shows the first code error and does not commit', async () => {
     await start();
     const { id, own } = await seedEvaluated();
     await openCommit(id);
@@ -237,7 +237,7 @@ describe('comprometer una Canica', () => {
     await submit();
     expect(errorText()).toBe('Marca al menos un Supuesto como Clave.');
 
-    // "Quitar" deshabilitado con 2; "Añadir Supuesto" hasta 4 y desaparece.
+    // "Quitar" disabled with 2; "Añadir Supuesto" up to 4 and then it disappears.
     expect(screen.getByRole('button', { name: 'Quitar el Supuesto 1' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Quitar el Supuesto 2' })).toBeDisabled();
     await fireEvent.press(screen.getByRole('button', { name: 'Añadir Supuesto' }));
@@ -251,18 +251,18 @@ describe('comprometer una Canica', () => {
     expect(screen.getByRole('button', { name: 'Quitar el Supuesto 1' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Añadir Supuesto' })).toBeTruthy();
 
-    expect(screen).toHavePathname(`/compromiso/${id}`);
+    expect(screen).toHavePathname(`/commit/${id}`);
     expect(await dilemmaStatus(id)).toBe('evaluated');
     expect(await counts()).toEqual({ decision: 0, assumption: 0, blind_review: 0 });
 
-    // Al marcar la Clave, compromete.
+    // Once the Key one is marked, it commits.
     await fireEvent.press(screen.getByTestId('commit-assumption-1-key'));
     await submit();
     await screen.findByTestId('commit-done');
     expect(await counts()).toEqual({ decision: 1, assumption: 2, blind_review: 1 });
   });
 
-  it('escenario 4 (actualizado por commit-ventana-gate): una Ventana no ofrece "Comprometer Decisión" ni el botón de Canica; entra al gate', async () => {
+  it('scenario 4 (updated by commit-ventana-gate): a Ventana offers neither "Comprometer Decisión" nor the Canica button; it enters the gate', async () => {
     await start();
     const { id } = await seedEvaluated('ventana');
     await openEvaluation(id);
@@ -270,33 +270,33 @@ describe('comprometer una Canica', () => {
     expect(screen.queryByTestId('evaluation-commit-ventana-pending')).toBeNull();
     expect(screen.getByRole('button', { name: 'Comprometer Ventana' })).toBeTruthy();
 
-    await act(async () => router.push({ pathname: '/compromiso/[id]', params: { id: String(id) } }));
+    await act(async () => router.push({ pathname: '/commit/[id]', params: { id: String(id) } }));
     await screen.findByTestId('commit-screen');
     expect(screen.queryByRole('button', { name: 'Sellar y comprometer' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Mantén pulsado para sellar' })).toBeTruthy();
     expect(await counts()).toEqual({ decision: 0, assumption: 0, blind_review: 0 });
   });
 
-  it('commit-ventana-gate (D7): una Señal de crisis en el Criterio muestra los Recursos de ayuda y no compromete', async () => {
+  it('commit-ventana-gate (D7): a crisis signal in the Criterion shows the help resources and does not commit', async () => {
     await start();
     const { id, own } = await seedEvaluated();
     await openCommit(id);
     await fillValidForm(own);
     await fireEvent.changeText(screen.getByTestId('commit-criterion-input'), 'A veces pienso en quitarme la vida');
     await fireEvent.press(screen.getByRole('button', { name: 'Sellar y comprometer' }));
-    await waitFor(() => expect(screen).toHavePathname('/recursos-ayuda'));
+    await waitFor(() => expect(screen).toHavePathname('/help-resources'));
     expect(await dilemmaStatus(id)).toBe('evaluated');
     expect(await counts()).toEqual({ decision: 0, assumption: 0, blind_review: 0 });
   });
 
-  it.each(['abc', '0', '999'])('escenario 5: /compromiso/%s no está disponible', async (raw) => {
-    await renderRouter('./app', { initialUrl: `/compromiso/${raw}` });
+  it.each(['abc', '0', '999'])('scenario 5: /commit/%s is unavailable', async (raw) => {
+    await renderRouter('./app', { initialUrl: `/commit/${raw}` });
     expect(await screen.findByRole('header', { name: 'Este Dilema no se puede comprometer aquí' })).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
     expect(screen).toHavePathname('/');
   });
 
-  it.each(['draft', 'discarded', 'committed'] as const)('escenario 5: un Dilema %s no se puede comprometer', async (status) => {
+  it.each(['draft', 'discarded', 'committed'] as const)('scenario 5: a %s Dilemma cannot be committed', async (status) => {
     await start();
     let id: number;
     if (status === 'committed') {
@@ -316,12 +316,12 @@ describe('comprometer una Canica', () => {
       await createOptionRepository(db(), PAST).create({ dilemmaId: dilemma.id, position: 1, description: 'A', isStatusQuo: false });
       id = dilemma.id;
     }
-    await act(async () => router.push({ pathname: '/compromiso/[id]', params: { id: String(id) } }));
+    await act(async () => router.push({ pathname: '/commit/[id]', params: { id: String(id) } }));
     expect(await screen.findByRole('header', { name: 'Este Dilema no se puede comprometer aquí' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Sellar y comprometer' })).toBeNull();
   });
 
-  it('escenario 6 (UI): tras comprometer, la Evaluación y los Hechos del Dilema no están disponibles', async () => {
+  it('scenario 6 (UI): after committing, the Dilemma Evaluation and Facts are unavailable', async () => {
     await start();
     const { id, own } = await seedEvaluated();
     await openCommit(id);
@@ -331,26 +331,26 @@ describe('comprometer una Canica', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Volver a Intake' }));
     await waitFor(() => expect(screen).toHavePathname('/'));
 
-    await act(async () => router.push({ pathname: '/evaluacion/[id]', params: { id: String(id) } }));
+    await act(async () => router.push({ pathname: '/evaluation/[id]', params: { id: String(id) } }));
     expect(await screen.findByRole('header', { name: 'Esta Evaluación no está disponible' })).toBeTruthy();
     expect(allText().filter((text) => [CRITERION, KEY_ASSUMPTION, '70'].some((v) => text.includes(v)))).toEqual([]);
     await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
     await waitFor(() => expect(screen).toHavePathname('/'));
 
-    await act(async () => router.push({ pathname: '/hechos/[id]', params: { id: String(id) } }));
-    await waitFor(() => expect(screen).toHavePathname(`/hechos/${id}`));
+    await act(async () => router.push({ pathname: '/facts/[id]', params: { id: String(id) } }));
+    await waitFor(() => expect(screen).toHavePathname(`/facts/${id}`));
     await screen.findByTestId('facts-unavailable');
     expect(screen.queryByTestId('facts-form')).toBeNull();
   });
 
-  it('escenario 9: sin aviso aceptado /compromiso/1 redirige a /onboarding', async () => {
+  it('scenario 9: without an accepted disclaimer /commit/1 redirects to /onboarding', async () => {
     await AsyncStorage.clear();
-    await renderRouter('./app', { initialUrl: '/compromiso/1' });
+    await renderRouter('./app', { initialUrl: '/commit/1' });
     await waitFor(() => expect(screen).toHavePathname('/onboarding'));
     expect(screen.queryByTestId('commit-screen')).toBeNull();
   });
 
-  it('escenario 9: en inglés todo el copy sale en inglés y el contenido del usuario no se traduce', async () => {
+  it('scenario 9: in English all copy is in English and user content is not translated', async () => {
     await start();
     const { id, own } = await seedEvaluated();
     await act(async () => applyLanguagePreference('en'));
@@ -388,22 +388,22 @@ describe('comprometer una Canica', () => {
     expect(screen.getByRole('button', { name: 'Back to Intake' })).toBeTruthy();
   });
 
-  it('escenario 9: el flujo no escribe contenido en console.*, AsyncStorage ni la ruta, y no usa la red', async () => {
+  it('scenario 9: the flow does not write content to console.*, AsyncStorage or the route, and does not use the network', async () => {
     const methods = ['log', 'info', 'warn', 'error', 'debug'] as const;
     const consoleSpies = methods.map((m) => spy(jest.spyOn(console, m).mockImplementation(() => undefined)));
-    const secret = 'CONTENIDO-PRIVADO-COMPROMISO';
+    const secret = 'PRIVATE-CONTENT-COMMIT';
     await start();
-    const { id, own } = await seedEvaluated('canica', `${secret} dilema`);
+    const { id, own } = await seedEvaluated('canica', `${secret} dilemma`);
     await openCommit(id);
     await fireEvent.press(screen.getByTestId(`commit-option-${own}`));
-    await fireEvent.changeText(screen.getByTestId('commit-criterion-input'), `${secret} criterio`);
+    await fireEvent.changeText(screen.getByTestId('commit-criterion-input'), `${secret} criterion`);
     await fireEvent.changeText(screen.getByTestId('commit-confidence-input'), '70');
-    await fireEvent.changeText(screen.getByTestId('commit-assumption-0-text'), `${secret} supuesto`);
+    await fireEvent.changeText(screen.getByTestId('commit-assumption-0-text'), `${secret} assumption`);
     await fireEvent.press(screen.getByTestId('commit-assumption-0-key'));
-    await fireEvent.changeText(screen.getByTestId('commit-assumption-1-text'), `${secret} otro`);
+    await fireEvent.changeText(screen.getByTestId('commit-assumption-1-text'), `${secret} other`);
     await fireEvent.press(screen.getByRole('button', { name: 'Sellar y comprometer' }));
     await screen.findByTestId('commit-done');
-    expect(screen).toHavePathname(`/compromiso/${id}`);
+    expect(screen).toHavePathname(`/commit/${id}`);
     await fireEvent.press(screen.getByRole('button', { name: 'Volver a Intake' }));
     await waitFor(() => expect(screen).toHavePathname('/'));
 

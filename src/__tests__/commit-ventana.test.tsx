@@ -1,7 +1,7 @@
-// commit-ventana-gate: desde la Evaluación de una Ventana, el usuario abre "Comprometer Ventana",
-// completa el gate (L_max acotada de la Opción elegida, Pre-mortem, Plan de Contención) además de lo
-// común (Criterio, Confianza, Supuestos) y sella con pulsación larga o con la confirmación
-// alternativa en diálogo. Sin L_max acotada se bloquea con explicación. Sin red.
+// commit-ventana-gate: from a Ventana Evaluation, the user opens "Comprometer Ventana",
+// completes the gate (bounded L_max of the chosen Option, Pre-mortem, Containment Plan) plus the
+// common fields (Criterion, Confidence, Assumptions) and seals with a long press or the alternative
+// dialog confirmation. Without a bounded L_max it is blocked with an explanation. No network.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { router } from 'expo-router';
@@ -48,7 +48,7 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   await saveDisclaimerAcceptance(0);
   await i18n.changeLanguage('es');
-  // Cobertura automática del modo sin conexión: ningún paso del flujo usa la red.
+  // Automatic offline-mode coverage: no step of the flow uses the network.
   fetchMock = jest.fn(() => Promise.reject(new Error('offline')));
   global.fetch = fetchMock;
 });
@@ -106,10 +106,10 @@ async function start() {
 }
 
 async function openCommit(id: number, action = 'Comprometer Ventana') {
-  await act(async () => router.push({ pathname: '/evaluacion/[id]', params: { id: String(id) } }));
+  await act(async () => router.push({ pathname: '/evaluation/[id]', params: { id: String(id) } }));
   await screen.findByTestId('evaluation-screen');
   await fireEvent.press(screen.getByRole('button', { name: action }));
-  await waitFor(() => expect(screen).toHavePathname(`/compromiso/${id}`));
+  await waitFor(() => expect(screen).toHavePathname(`/commit/${id}`));
   await screen.findByTestId('commit-screen');
 }
 
@@ -138,13 +138,13 @@ async function fillValidForm(own: number) {
   await fireEvent.changeText(screen.getByTestId('commit-assumption-1-text'), SECONDARY_ASSUMPTION);
 }
 
-describe('comprometer una Ventana', () => {
-  it('escenario 1: compromiso feliz con pulsación larga; se sella, se oculta y vuelve a Intake', async () => {
+describe('committing a Ventana', () => {
+  it('scenario 1: happy commit with a long press; it is sealed, hidden and returns to Intake', async () => {
     await start();
     const { id, own } = await seedVentana();
     await openCommit(id);
 
-    // Formulario Ventana: chip, gate en orden, sin L_max hasta elegir Opción, Botón Ventana y alternativa.
+    // Ventana form: chip, gate in order, no L_max until an Option is chosen, Ventana Button and alternative.
     expect(screen.getAllByText('VENTANA').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByRole('header', { name: 'Pérdida máxima (L_max)' })).toBeTruthy();
     expect(screen.getByRole('header', { name: 'Pre-mortem' })).toBeTruthy();
@@ -155,7 +155,7 @@ describe('comprometer una Ventana', () => {
     expect(dialogButton()).toBeEnabled();
     expect(screen.getByTestId('commit-confidence-input').props.value).toBe('');
 
-    // Elegir la Opción prerrellena la L_max con el texto de sus Hechos.
+    // Choosing the Option prefills L_max with the text from its Facts.
     await fireEvent.press(screen.getByTestId(`commit-option-${own}`));
     expect(screen.getByTestId('commit-ventana-lmax-input').props.value).toBe(L_MAX);
 
@@ -165,7 +165,7 @@ describe('comprometer una Ventana', () => {
     expect(await screen.findByTestId('commit-done')).toBeTruthy();
     expect(screen.getByRole('header', { name: 'Decisión comprometida' })).toBeTruthy();
     expect(await dilemmaStatus(id)).toBe('committed');
-    const hechos = (await loadConfirmedFacts(db(), id))!;
+    const facts = (await loadConfirmedFacts(db(), id))!;
     const decision = await db().getFirst<Record<string, unknown>>('SELECT * FROM decision WHERE dilemma_id = ?', [id]);
     expect(decision).toMatchObject({
       chosen_option_id: own,
@@ -177,7 +177,7 @@ describe('comprometer una Ventana', () => {
       success_criterion: CRITERION,
       initial_confidence: 60,
     });
-    expect(JSON.parse(decision!.sealed_evaluation_json as string)).toEqual(JSON.parse(JSON.stringify(evaluate(hechos))));
+    expect(JSON.parse(decision!.sealed_evaluation_json as string)).toEqual(JSON.parse(JSON.stringify(evaluate(facts))));
     expect(
       await db().getAll('SELECT position, text, weight, state FROM assumption WHERE decision_id = ? ORDER BY position', [
         decision!.id as number,
@@ -192,7 +192,7 @@ describe('comprometer una Ventana', () => {
       ]))?.scheduled_for,
     ).toBe((decision!.committed_at as number) + 30 * DAY_MS);
 
-    // Escenario 9 (escudo anti-retrospectiva): nada de lo sellado visible.
+    // Scenario 9 (hindsight shield): nothing sealed is visible.
     const sealed = [PRE_MORTEM, CONTAINMENT, L_MAX, CRITERION, KEY_ASSUMPTION, SECONDARY_ASSUMPTION, '60'];
     expect(allText().filter((text) => sealed.some((value) => text.includes(value)))).toEqual([]);
     expect(allInputValues()).toEqual([]);
@@ -203,7 +203,7 @@ describe('comprometer una Ventana', () => {
     expect(allText().filter((text) => sealed.some((value) => text.includes(value)))).toEqual([]);
   });
 
-  it('escenario 3: cada campo del gate ausente bloquea la pulsación larga y el diálogo con su error, sin escribir', async () => {
+  it('scenario 3: each missing gate field blocks the long press and the dialog with its error, without writing', async () => {
     const alert = spy(jest.spyOn(Alert, 'alert').mockImplementation(() => undefined));
     await start();
     const { id, own } = await seedVentana();
@@ -242,7 +242,7 @@ describe('comprometer una Ventana', () => {
   it.each([
     ['unbounded', /^En tus Hechos, la pérdida máxima de esta Opción no está acotada/],
     ['unknown', /^En tus Hechos no has indicado si la pérdida máxima de esta Opción está acotada/],
-  ] as const)('escenario 4: L_max %s bloquea con explicación y "Corregir Hechos" lleva a los Hechos', async (kind, message) => {
+  ] as const)('scenario 4: L_max %s blocks with an explanation and "Corregir Hechos" leads to the Facts', async (kind, message) => {
     await start();
     const { id, own, sq } = await seedVentana(kind);
     await openCommit(id);
@@ -256,18 +256,18 @@ describe('comprometer una Ventana', () => {
     expect(holdButton().props.accessibilityState).toMatchObject({ disabled: true });
     expect(dialogButton()).toBeDisabled();
 
-    // Otra Opción con L_max acotada desbloquea.
+    // Another Option with a bounded L_max unblocks.
     await fireEvent.press(screen.getByTestId(`commit-option-${sq}`));
     expect(screen.queryByTestId('commit-ventana-lmax-blocked')).toBeNull();
     expect(holdButton()).toBeEnabled();
 
     await fireEvent.press(screen.getByTestId(`commit-option-${own}`));
     await fireEvent.press(screen.getByRole('button', { name: 'Corregir Hechos' }));
-    await waitFor(() => expect(screen).toHavePathname(`/hechos/${id}`));
+    await waitFor(() => expect(screen).toHavePathname(`/facts/${id}`));
     expect(await counts()).toEqual(NOTHING);
   });
 
-  it('escenario 5: pulsación corta no compromete y muestra la pista; el diálogo Cancelar no escribe y Sellar compromete', async () => {
+  it('scenario 5: a short press does not commit and shows the hint; the dialog Cancel does not write and Seal commits', async () => {
     const alert = spy(jest.spyOn(Alert, 'alert').mockImplementation(() => undefined));
     await start();
     const { id, own } = await seedVentana();
@@ -288,7 +288,7 @@ describe('comprometer una Ventana', () => {
     expect(alert).not.toHaveBeenCalled();
     expect(await counts()).toEqual(NOTHING);
 
-    // Alternativa visible: diálogo con Cancelar/Sellar; Cancelar no escribe.
+    // Visible alternative: dialog with Cancel/Seal; Cancel does not write.
     await fireEvent.press(dialogButton());
     expect(alert).toHaveBeenCalledTimes(1);
     const [title, body, buttons] = alert.mock.calls[0] as [string, string, AlertButton[]];
@@ -301,13 +301,13 @@ describe('comprometer una Ventana', () => {
     expect(buttons[0].onPress).toBeUndefined();
     expect(await counts()).toEqual(NOTHING);
 
-    // Acción accesible `activate` del Botón Ventana: el mismo diálogo.
+    // Accessible `activate` action of the Ventana Button: the same dialog.
     await fireEvent(holdButton(), 'accessibilityAction', { nativeEvent: { actionName: 'activate' } });
     expect(alert).toHaveBeenCalledTimes(2);
     expect(alert.mock.calls[1]).toEqual([title, body, expect.any(Array)]);
     expect(await counts()).toEqual(NOTHING);
 
-    // Sellar compromete.
+    // Seal commits.
     const [, , accessibleButtons] = alert.mock.calls[1] as [string, string, AlertButton[]];
     await act(async () => accessibleButtons[1].onPress?.());
     expect(await screen.findByTestId('commit-done')).toBeTruthy();
@@ -317,11 +317,11 @@ describe('comprometer una Ventana', () => {
 
   it.each([
     ['Pre-mortem', 'commit-ventana-pre-mortem-input'],
-    ['Plan de Contención', 'commit-ventana-containment-input'],
+    ['Containment Plan', 'commit-ventana-containment-input'],
     ['L_max', 'commit-ventana-lmax-input'],
-    ['Criterio', 'commit-criterion-input'],
-    ['Supuesto', 'commit-assumption-1-text'],
-  ])('escenario 8: una Señal de crisis en %s muestra los Recursos de ayuda sin escribir', async (_where, testID) => {
+    ['Criterion', 'commit-criterion-input'],
+    ['Assumption', 'commit-assumption-1-text'],
+  ])('scenario 8: a crisis signal in %s shows the help resources without writing', async (_where, testID) => {
     const alert = spy(jest.spyOn(Alert, 'alert').mockImplementation(() => undefined));
     await start();
     const { id, own } = await seedVentana();
@@ -329,14 +329,14 @@ describe('comprometer una Ventana', () => {
     await fillValidForm(own);
     await fireEvent.changeText(screen.getByTestId(testID), CRISIS);
     await longPress();
-    await waitFor(() => expect(screen).toHavePathname('/recursos-ayuda'));
+    await waitFor(() => expect(screen).toHavePathname('/help-resources'));
     await screen.findByTestId('crisis-resources');
     expect(alert).not.toHaveBeenCalled();
     expect(await dilemmaStatus(id)).toBe('evaluated');
     expect(await counts()).toEqual(NOTHING);
   });
 
-  it('escenario 8: la crisis también interrumpe la confirmación alternativa antes de abrir el diálogo', async () => {
+  it('scenario 8: the crisis also interrupts the alternative confirmation before opening the dialog', async () => {
     const alert = spy(jest.spyOn(Alert, 'alert').mockImplementation(() => undefined));
     await start();
     const { id, own } = await seedVentana();
@@ -344,19 +344,19 @@ describe('comprometer una Ventana', () => {
     await fillValidForm(own);
     await fireEvent.changeText(screen.getByTestId('commit-ventana-pre-mortem-input'), CRISIS);
     await fireEvent.press(dialogButton());
-    await waitFor(() => expect(screen).toHavePathname('/recursos-ayuda'));
+    await waitFor(() => expect(screen).toHavePathname('/help-resources'));
     expect(alert).not.toHaveBeenCalled();
     expect(await counts()).toEqual(NOTHING);
   });
 
-  it('escenario 9: sin aviso aceptado /compromiso/1 redirige a /onboarding', async () => {
+  it('scenario 9: without an accepted disclaimer /commit/1 redirects to /onboarding', async () => {
     await AsyncStorage.clear();
-    await renderRouter('./app', { initialUrl: '/compromiso/1' });
+    await renderRouter('./app', { initialUrl: '/commit/1' });
     await waitFor(() => expect(screen).toHavePathname('/onboarding'));
     expect(screen.queryByTestId('commit-screen')).toBeNull();
   });
 
-  it('escenario 9: en inglés todo el copy sale en inglés y el contenido del usuario no se traduce', async () => {
+  it('scenario 9: in English all copy is in English and user content is not translated', async () => {
     const alert = spy(jest.spyOn(Alert, 'alert').mockImplementation(() => undefined));
     await start();
     const { id, own } = await seedVentana('unbounded');
@@ -382,7 +382,7 @@ describe('comprometer una Ventana', () => {
     expect(alert).not.toHaveBeenCalled();
   });
 
-  it('escenario 9: en inglés los errores y el diálogo salen en inglés', async () => {
+  it('scenario 9: in English the errors and the dialog are in English', async () => {
     const alert = spy(jest.spyOn(Alert, 'alert').mockImplementation(() => undefined));
     await start();
     const { id, own } = await seedVentana();
@@ -400,7 +400,7 @@ describe('comprometer una Ventana', () => {
     expect(buttons.map((b) => b.text)).toEqual(['Cancel', 'Seal and commit']);
   });
 
-  it('escenario 9: sin probabilidades del sistema; el único "%" es el sufijo de la Confianza', async () => {
+  it('scenario 9: no system probabilities; the only "%" is the Confidence suffix', async () => {
     await start();
     const { id, own } = await seedVentana();
     await openCommit(id);
@@ -408,20 +408,20 @@ describe('comprometer una Ventana', () => {
     expect(allText().filter((text) => text.includes('%'))).toEqual(['%']);
   });
 
-  it('escenario 9: el flujo no escribe contenido en console.*, AsyncStorage ni la ruta, y no usa la red', async () => {
+  it('scenario 9: the flow does not write content to console.*, AsyncStorage or the route, and does not use the network', async () => {
     const methods = ['log', 'info', 'warn', 'error', 'debug'] as const;
     const consoleSpies = methods.map((m) => spy(jest.spyOn(console, m).mockImplementation(() => undefined)));
-    const secret = 'CONTENIDO-PRIVADO-VENTANA';
+    const secret = 'PRIVATE-CONTENT-VENTANA';
     await start();
-    const { id, own } = await seedVentana('bounded', `${secret} dilema`);
+    const { id, own } = await seedVentana('bounded', `${secret} dilemma`);
     await openCommit(id);
     await fillValidForm(own);
     await fireEvent.changeText(screen.getByTestId('commit-ventana-pre-mortem-input'), `${secret} pre-mortem`);
-    await fireEvent.changeText(screen.getByTestId('commit-ventana-containment-input'), `${secret} contención`);
+    await fireEvent.changeText(screen.getByTestId('commit-ventana-containment-input'), `${secret} containment`);
     await fireEvent.changeText(screen.getByTestId('commit-ventana-lmax-input'), `${secret} lmax`);
     await longPress();
     await screen.findByTestId('commit-done');
-    expect(screen).toHavePathname(`/compromiso/${id}`);
+    expect(screen).toHavePathname(`/commit/${id}`);
     await fireEvent.press(screen.getByRole('button', { name: 'Volver a Intake' }));
     await waitFor(() => expect(screen).toHavePathname('/'));
 

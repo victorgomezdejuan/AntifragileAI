@@ -1,100 +1,100 @@
-# Feature Implementation Spec: El usuario descarta o borra un Dilema
+# Feature Implementation Spec: The user discards or deletes a Dilemma
 
 ## Source Feature
 
 - `id`: dilemma-discard
 - `area`: intake
 - `depends_on`: [`dilemma-draft-capture`] (`accepted`; HEAD 9f394d2)
-- `status`: not_started (al planificar, 2026-12-08; issue GitHub #11, rama `feature/dilemma-discard`, worktree propio)
-- `source`: `feature_list.json` (verificación: "Test de máquina de estados: Borrador/Evaluado → Descartado; Comprometido no puede descartarse")
+- `status`: not_started (at planning time, 2026-12-08; GitHub issue #11, branch `feature/dilemma-discard`, own worktree)
+- `source`: `feature_list.json` (verification: "State machine test: Draft/Evaluated → Discarded; Committed cannot be discarded")
 
 ## Goal
 
-El usuario puede **descartar** un Dilema que está en Borrador (`draft`) o Evaluado (`evaluated`): pasa al estado terminal `discarded`, sale de la lista de Borradores y ya no se puede editar. Después puede **borrarlo**: se elimina de `antifragile.db` junto con sus Opciones y Hechos y desaparece de Intake. Un Dilema Comprometido (`committed`) nunca puede descartarse ni borrarse por esta vía. Todo es local y offline.
+The user can **discard** a Dilemma that is in Draft (`draft`) or Evaluated (`evaluated`): it moves to the terminal state `discarded`, leaves the Drafts list and can no longer be edited. Afterwards they can **delete** it: it is removed from `antifragile.db` together with its Options and Facts and disappears from Intake. A Committed Dilemma (`committed`) can never be discarded or deleted this way. Everything is local and offline.
 
-## Decisiones (sesión no interactiva: se toma la opción recomendada y se registra el motivo)
+## Decisions (non-interactive session: the recommended option is taken and the reason is recorded)
 
-Cada decisión la debe registrar también el implementer en `docs/risks-and-open-questions.md`, sección "Decided", con el formato de las entradas existentes (`dilemma-discard`, fecha, "decisión del planner en sesión no interactiva siguiendo la opción recomendada").
+The implementer must also record each decision in `docs/risks-and-open-questions.md`, section "Decided", with the format of the existing entries (`dilemma-discard`, date, "planner decision in a non-interactive session following the recommended option").
 
-- **D1 — Sin migración**: el esquema v1 ya admite `status = 'discarded'` (CHECK) y el trigger `dilemma_status_final` hace terminales `committed` y `discarded`; las FK `ON DELETE CASCADE` (`option`, `option_facts`, `decision`) y `PRAGMA foreign_keys = ON` cubren el borrado. **Motivo**: no tocar `src/db/migrations.ts` (fichero compartido con features paralelas) ni el número de versión. Descartada: columna `discarded_at` (no la pide nada; `updated_at` basta para ordenar).
-- **D2 — Dos pasos, como dice `docs/domain-model.md`** ("`Descartado` (terminal, borrable)"): descartar no borra; borrar solo se ofrece para Dilemas `discarded`. No hay "restaurar" (el trigger lo impide y el dominio lo define terminal). **Motivo**: fidelidad a la máquina de estados y a la verificación de la feature. Descartadas: borrar directamente desde el Borrador (salta el estado) y "papelera" restaurable (contradice el dominio).
-- **D3 — Dónde se descarta**: en el editor de un Borrador existente (`/dilema/[id]`), tarjeta al final del formulario con `GhostButton` "Descartar Dilema" y confirmación `Alert` ("Cancelar" / "Descartar", estilo `destructive`). Si hay cambios sin guardar, el cuerpo del diálogo avisa de que se pierden y, tras descartar, se sale sin el diálogo "¿Salir sin guardar?". Los Dilemas `evaluated` aún no tienen pantalla (la crea `evaluation-screen`): el **servicio** los acepta y se prueba; el punto de entrada en la UI para `evaluated` queda como obligación de `evaluation-screen` (registrar en `PROGRESS.md`).
-- **D4 — Dónde se borra**: Intake añade, debajo de "Borradores", una sección "Descartados" (componente nuevo `DiscardedList`) que **solo se renderiza si hay al menos uno**; cada fila muestra el texto (2 líneas), chip neutro `DESCARTADO` y un `GhostButton` "Borrar" con confirmación `Alert` ("Cancelar" / "Borrar", `destructive`). La fila no navega (un descartado no es editable). Tras borrar, la lista se recarga: el Dilema desaparece de Intake. **Motivo**: es el único sitio de la app donde viven los Dilemas no comprometidos; no crea rutas nuevas ni toca `DraftList` (menos conflictos con `evaluation-screen`, que ampliará la lista de Intake). Descartada: pantalla/ruta "Descartados" aparte (más superficie, otra ruta protegida).
-- **D5 — Reglas de escritura en la cláusula `WHERE`** (igual que `updateDraftContent`): descartar = `UPDATE dilemma SET status = 'discarded', updated_at = ? WHERE id = ? AND status IN ('draft', 'evaluated')`; borrar = `DELETE FROM dilemma WHERE id = ? AND status = 'discarded'`. Si no cambia ninguna fila, el servicio lanza un error con código e id y no toca nada. Cada operación es una sola sentencia (atómica, cascada incluida): **sin `withTransaction`** (evita el riesgo abierto de transacciones concurrentes). `facts_confirmed_at` no se toca.
-- **D6 — Errores**: `DilemmaNotDiscardableError` (`code = 'dilemma_not_discardable'`, `dilemmaId`) y `DilemmaNotDeletableError` (`code = 'dilemma_not_deletable'`, `dilemmaId`) en `src/intake/errors.ts`; sin contenido. Descartar uno ya `discarded`, `committed` o inexistente lanza el primero; borrar uno no `discarded` o inexistente, el segundo.
-- **D7 — Sin coral**: los botones son `GhostButton` neutros; el énfasis destructivo lo da el `Alert` nativo. **Motivo**: `CONSTRAINTS.md` reserva el coral; aunque permite "acciones irreversibles", no hay primitiva destructiva en `src/components/ui` y crearla excede el alcance.
-- **D8 — Accesibilidad del botón "Borrar"**: varias filas tendrían el mismo nombre accesible; se añade a `GhostButton` una prop **opcional** `accessibilityLabel` (cambio compatible) y cada fila usa `intake.discarded.deleteLabel` ("Borrar Dilema descartado: {{preview}}").
+- **D1 — No migration**: schema v1 already allows `status = 'discarded'` (CHECK) and the `dilemma_status_final` trigger makes `committed` and `discarded` terminal; the `ON DELETE CASCADE` FKs (`option`, `option_facts`, `decision`) and `PRAGMA foreign_keys = ON` cover the deletion. **Reason**: do not touch `src/db/migrations.ts` (a file shared with parallel features) or the version number. Discarded: a `discarded_at` column (nothing asks for it; `updated_at` is enough for ordering).
+- **D2 — Two steps, as `docs/domain-model.md` says** ("`Discarded` (terminal, deletable)"): discarding does not delete; deleting is only offered for `discarded` Dilemmas. There is no "restore" (the trigger prevents it and the domain defines it as terminal). **Reason**: fidelity to the state machine and to the feature's verification. Discarded: deleting directly from the Draft (skips the state) and a restorable "trash" (contradicts the domain).
+- **D3 — Where to discard**: in the editor of an existing Draft (`/dilemma/[id]`), a card at the end of the form with `GhostButton` "Descartar Dilema" and an `Alert` confirmation ("Cancelar" / "Descartar", `destructive` style). If there are unsaved changes, the dialog body warns that they are lost and, after discarding, it leaves without the "¿Salir sin guardar?" dialog. `evaluated` Dilemmas do not have a screen yet (`evaluation-screen` creates it): the **service** accepts them and it is tested; the UI entry point for `evaluated` remains an obligation of `evaluation-screen` (record it in `PROGRESS.md`).
+- **D4 — Where to delete**: Intake adds, below "Borradores", a "Descartados" section (new component `DiscardedList`) that **only renders if there is at least one**; each row shows the text (2 lines), a neutral chip `DESCARTADO` and a `GhostButton` "Borrar" with `Alert` confirmation ("Cancelar" / "Borrar", `destructive`). The row does not navigate (a discarded one is not editable). After deleting, the list reloads: the Dilemma disappears from Intake. **Reason**: it is the only place in the app where non-committed Dilemmas live; it creates no new routes and does not touch `DraftList` (fewer conflicts with `evaluation-screen`, which will extend the Intake list). Discarded: a separate "Discarded" screen/route (more surface, another protected route).
+- **D5 — Write rules in the `WHERE` clause** (same as `updateDraftContent`): discard = `UPDATE dilemma SET status = 'discarded', updated_at = ? WHERE id = ? AND status IN ('draft', 'evaluated')`; delete = `DELETE FROM dilemma WHERE id = ? AND status = 'discarded'`. If no row changes, the service throws an error with code and id and touches nothing. Each operation is a single statement (atomic, cascade included): **no `withTransaction`** (avoids the open risk of concurrent transactions). `facts_confirmed_at` is not touched.
+- **D6 — Errors**: `DilemmaNotDiscardableError` (`code = 'dilemma_not_discardable'`, `dilemmaId`) and `DilemmaNotDeletableError` (`code = 'dilemma_not_deletable'`, `dilemmaId`) in `src/intake/errors.ts`; without content. Discarding one that is already `discarded`, `committed` or nonexistent throws the first; deleting one that is not `discarded` or nonexistent, the second.
+- **D7 — No coral**: the buttons are neutral `GhostButton`s; the destructive emphasis comes from the native `Alert`. **Reason**: `CONSTRAINTS.md` reserves coral; although it allows "irreversible actions", there is no destructive primitive in `src/components/ui` and creating one exceeds the scope.
+- **D8 — Accessibility of the "Borrar" button**: several rows would have the same accessible name; an **optional** `accessibilityLabel` prop is added to `GhostButton` (compatible change) and each row uses `intake.discarded.deleteLabel` ("Borrar Dilema descartado: {{preview}}").
 
 ## Non-Goals
 
-- Pantalla de Evaluación o cualquier UI para Dilemas `evaluated` (`evaluation-screen`); pasar a `evaluated`.
-- Borrar Decisiones o Dilemas `committed` (feature futura; riesgo "Borrar una Decisión…" sigue abierto); borrar todos los datos (`delete-all-data`).
-- Restaurar un descartado, papelera, deshacer, borrado múltiple, migraciones nuevas, cambios en `src/engine/`.
+- Evaluation screen or any UI for `evaluated` Dilemmas (`evaluation-screen`); moving to `evaluated`.
+- Deleting Decisions or `committed` Dilemmas (future feature; the "Deleting a Decision…" risk stays open); deleting all data (`delete-all-data`).
+- Restoring a discarded one, trash, undo, multiple deletion, new migrations, changes in `src/engine/`.
 
 ## Job Story
 
-Cuando un Dilema que planteé ya no me importa o lo resolví por otra vía,
-quiero descartarlo y, si quiero, borrarlo de mi dispositivo,
-para que Intake solo muestre lo que sigo pensando y no quede rastro de lo que no quiero guardar.
+When a Dilemma I raised no longer matters to me or I resolved it another way,
+I want to discard it and, if I want, delete it from my device,
+so that Intake only shows what I am still thinking about and no trace remains of what I do not want to keep.
 
 ## Users And Permissions
 
-- Usuario con el aviso aceptado: descarta sus Borradores (UI) y Evaluados (servicio); borra solo descartados. Sin aviso aceptado no llega a Intake (gate existente).
+- User with the disclaimer accepted: discards their Drafts (UI) and Evaluated ones (service); deletes only discarded ones. Without the disclaimer accepted they do not reach Intake (existing gate).
 
 ## Acceptance Scenarios
 
-1. **Descartar un Borrador (máquina de estados)**: Given un Borrador guardado. When en su editor pulsa "Descartar Dilema" y confirma "Descartar". Then vuelve a Intake; el Dilema no está en "Borradores" y aparece en "Descartados" con chip `DESCARTADO`; en la base `status = 'discarded'`, `updated_at` del Clock, texto, Opciones y `option_facts` intactos.
-2. **Cancelar**: When pulsa "Descartar Dilema" y elige "Cancelar". Then sigue en el editor y la base no cambia.
-3. **Evaluado → Descartado** (servicio): Given un Dilema sembrado `evaluated`. When `discardDilemma`. Then pasa a `discarded`.
-4. **Comprometido no puede descartarse**: Given un Dilema `committed` (con o sin Decisión sembrada). When `discardDilemma`. Then `DilemmaNotDiscardableError` y estado, texto, Opciones y Decisión sin cambios. Igual para un `discarded` (no se re-descarta) y un id inexistente.
-5. **Descartar con cambios sin guardar**: Given el editor con texto modificado sin guardar. When descarta y confirma. Then un único `Alert` (el de descartar; nunca "¿Salir sin guardar?"), vuelve a Intake y el texto sin guardar no se persiste.
-6. **Borrar un descartado**: Given un descartado con Hechos confirmados. When en Intake pulsa "Borrar" en su fila y confirma "Borrar". Then la fila desaparece y, si era el único, la sección "Descartados" ya no se muestra; en la base 0 filas de ese Dilema en `dilemma`, `option` y `option_facts`; los demás Dilemas siguen intactos. "Cancelar" no borra nada.
-7. **Solo se borran descartados**: `deleteDiscardedDilemma` sobre `draft`, `evaluated`, `committed` o inexistente → `DilemmaNotDeletableError` sin borrar nada.
-8. **No editable tras descartar**: `/dilema/<id>` y `/hechos/<id>` de un descartado muestran el estado "no disponible" (comportamiento existente; se comprueba en el flujo).
-9. **Bilingüe y privacidad**: en EN todos los textos nuevos salen en inglés y el texto del Dilema no se traduce; en todo el flujo `fetch` no se llama y ningún `console.*` ni mensaje de error contiene texto del Dilema u Opciones.
+1. **Discard a Draft (state machine)**: Given a saved Draft. When in its editor they press "Descartar Dilema" and confirm "Descartar". Then they return to Intake; the Dilemma is not in "Borradores" and appears in "Descartados" with chip `DESCARTADO`; in the database `status = 'discarded'`, `updated_at` from the Clock, text, Options and `option_facts` intact.
+2. **Cancel**: When they press "Descartar Dilema" and choose "Cancelar". Then they stay in the editor and the database does not change.
+3. **Evaluated → Discarded** (service): Given a seeded `evaluated` Dilemma. When `discardDilemma`. Then it moves to `discarded`.
+4. **Committed cannot be discarded**: Given a `committed` Dilemma (with or without a seeded Decision). When `discardDilemma`. Then `DilemmaNotDiscardableError` and state, text, Options and Decision unchanged. Same for a `discarded` one (it is not re-discarded) and a nonexistent id.
+5. **Discard with unsaved changes**: Given the editor with modified, unsaved text. When they discard and confirm. Then a single `Alert` (the discard one; never "¿Salir sin guardar?"), they return to Intake and the unsaved text is not persisted.
+6. **Delete a discarded one**: Given a discarded one with confirmed Facts. When in Intake they press "Borrar" on its row and confirm "Borrar". Then the row disappears and, if it was the only one, the "Descartados" section is no longer shown; in the database 0 rows of that Dilemma in `dilemma`, `option` and `option_facts`; other Dilemmas stay intact. "Cancelar" deletes nothing.
+7. **Only discarded ones are deleted**: `deleteDiscardedDilemma` on `draft`, `evaluated`, `committed` or nonexistent → `DilemmaNotDeletableError` without deleting anything.
+8. **Not editable after discarding**: `/dilemma/<id>` and `/facts/<id>` of a discarded one show the "unavailable" state (existing behavior; checked in the flow).
+9. **Bilingual and privacy**: in EN all new texts appear in English and the Dilemma text is not translated; throughout the flow `fetch` is not called and no `console.*` or error message contains Dilemma or Option text.
 
 ## Repository Research
 
 ### Files Inspected
 
-- `AGENTS.md`, `PROGRESS.md`, `CONSTRAINTS.md`, `ARCHITECTURE.md`, `CONTEXT.md` (Dilema "puede … descartarse"), `docs/domain-model.md` (estados del Dilema, casos límite "Borrado"), `docs/risks-and-open-questions.md` (Q6 "Intake lista solo Borradores… `dilemma-discard` la ampliará"), `docs/architecture/modules.md` (intake), `DESIGN.md` (coral), `docs/specs/facts-manual-form.md`, `.claude/skills/feature-spec/references/spec-template.md`. Mockups de Stitch: ninguno muestra descartar/borrar (grep).
-- `src/db/migrations.ts` (CHECK de `status`, `dilemma_status_final`, cascadas, `option_facts_sealed_*` solo en `committed`), `src/db/dilemmaRepository.ts` (`delete` sin filtro de estado, `listByStatus`), `src/db/connection.ts` (`foreign_keys = ON`), `src/db/records.ts`, `src/db/transaction.ts`.
-- `src/intake/drafts.ts`, `errors.ts`, `index.ts`, `components/DilemmaDraftEditor.tsx` (`usePreventRemove`, `leaving`/`disablePrevention`, estado `unavailable`), `components/DraftList.tsx` (`useFocusEffect`), `src/components/ui/GhostButton.tsx`, `app/(tabs)/index.tsx`, `app/dilema/[id].tsx`, `src/i18n/locales/es.ts` (bloque `intake`).
-- Tests: `src/__tests__/dilemma-draft.test.tsx` (escenario 8 `Alert` espiado, escenario 9 descartado no editable), `src/db/__tests__/repositories.test.ts` (l. 222: lista exacta de funciones de `repos.dilemmas`), `sealed-immutability.test.ts` (l. 63–78), `src/intake/__tests__/drafts.test.ts` (privacidad `console.*`).
+- `AGENTS.md`, `PROGRESS.md`, `CONSTRAINTS.md`, `ARCHITECTURE.md`, `CONTEXT.md` (Dilemma "can … be discarded"), `docs/domain-model.md` (Dilemma states, "Deletion" edge cases), `docs/risks-and-open-questions.md` (Q6 "Intake only lists Drafts… `dilemma-discard` will extend it"), `docs/architecture/modules.md` (intake), `DESIGN.md` (coral), `docs/specs/facts-manual-form.md`, `.claude/skills/feature-spec/references/spec-template.md`. Stitch mockups: none shows discarding/deleting (grep).
+- `src/db/migrations.ts` (`status` CHECK, `dilemma_status_final`, cascades, `option_facts_sealed_*` only on `committed`), `src/db/dilemmaRepository.ts` (`delete` without a state filter, `listByStatus`), `src/db/connection.ts` (`foreign_keys = ON`), `src/db/records.ts`, `src/db/transaction.ts`.
+- `src/intake/drafts.ts`, `errors.ts`, `index.ts`, `components/DilemmaDraftEditor.tsx` (`usePreventRemove`, `leaving`/`disablePrevention`, `unavailable` state), `components/DraftList.tsx` (`useFocusEffect`), `src/components/ui/GhostButton.tsx`, `app/(tabs)/index.tsx`, `app/dilemma/[id].tsx`, `src/i18n/locales/es.ts` (`intake` block).
+- Tests: `src/__tests__/dilemma-draft.test.tsx` (scenario 8 spied `Alert`, scenario 9 discarded not editable), `src/db/__tests__/repositories.test.ts` (l. 222: exact list of `repos.dilemmas` functions), `sealed-immutability.test.ts` (l. 63–78), `src/intake/__tests__/drafts.test.ts` (`console.*` privacy).
 
 ### Existing Patterns To Follow
 
-- Servicio sin React `(db, clock, …)` con errores de código + id; repositorio con estado en el `WHERE` y retorno `boolean` por `changes`; componentes en `src/intake/components/` con `getDatabase()` + `systemClock` y recarga con `useFocusEffect`; errores de carga silenciosos (sin registrar).
-- Tests de flujo: `renderRouter('./app', { initialUrl: '/' })`, `saveDisclaimerAcceptance(0)`, `resetDatabaseForTests()`, sembrar con `createDraft`/`confirmFacts`/`createDilemmaRepository(...).create({ status })`, `jest.spyOn(Alert, 'alert')` y pulsar `buttons[i].onPress`, spies restaurados uno a uno.
+- React-free service `(db, clock, …)` with code + id errors; repository with the state in the `WHERE` and a `boolean` return based on `changes`; components in `src/intake/components/` with `getDatabase()` + `systemClock` and reload with `useFocusEffect`; silent loading errors (not logged).
+- Flow tests: `renderRouter('./app', { initialUrl: '/' })`, `saveDisclaimerAcceptance(0)`, `resetDatabaseForTests()`, seed with `createDraft`/`confirmFacts`/`createDilemmaRepository(...).create({ status })`, `jest.spyOn(Alert, 'alert')` and press `buttons[i].onPress`, spies restored one by one.
 
 ### Current Gaps
 
-- No hay servicio ni UI para descartar o borrar; `listDrafts` ya excluye descartados; `repos.dilemmas.delete` borra cualquier estado (no se usa desde la UI y no se toca).
+- There is no service or UI to discard or delete; `listDrafts` already excludes discarded ones; `repos.dilemmas.delete` deletes any state (not used from the UI and not touched).
 
 ## Technical Approach
 
-1. **Repositorio** (`dilemmaRepository.ts`): `discard(id): Promise<boolean>` y `deleteDiscarded(id): Promise<boolean>` con las sentencias de D5 (parámetros `?`, `updated_at` de `clock.now().getTime()`).
-2. **Servicio** `src/intake/discard.ts` (sin React): `discardDilemma(db, clock, id)` (lanza `DilemmaNotDiscardableError` si `false`), `deleteDiscardedDilemma(db, clock, id)` (lanza `DilemmaNotDeletableError` si `false`), `listDiscarded(db): Promise<DiscardedSummary[]>` (`{ id, text, updatedAt }`, vía `listByStatus('discarded')`, `updated_at` desc). Reexportar en `src/intake/index.ts`.
-3. **Editor**: si `!isNew`, tarjeta final (`testID="draft-discard"`) con `GhostButton` "Descartar Dilema" (`testID="discard-dilemma"`, deshabilitado mientras guarda o descarta). Al confirmar: `discardDilemma`; si va bien, `setLeaving(true)`, `disablePrevention()`, `goBack()`; `DilemmaNotDiscardableError` → `setStatus('unavailable')`; otro error → mensaje `intake.discard.failed` en el área de error del footer.
-4. **Intake**: `DiscardedList` (`testID="discarded-list"`, filas `discarded-row-<id>`, botón `discarded-delete-<id>`) renderizado en `app/(tabs)/index.tsx` tras `DraftList`; devuelve `null` mientras carga o sin descartados. Tras borrar, recarga; error → texto `intake.discarded.failed` con `accessibilityRole="alert"`. Estilos de fila iguales a `DraftList` con tokens de `@/theme`.
-5. **`GhostButton`**: prop opcional `accessibilityLabel` (D8).
+1. **Repository** (`dilemmaRepository.ts`): `discard(id): Promise<boolean>` and `deleteDiscarded(id): Promise<boolean>` with the D5 statements (`?` parameters, `updated_at` from `clock.now().getTime()`).
+2. **Service** `src/intake/discard.ts` (no React): `discardDilemma(db, clock, id)` (throws `DilemmaNotDiscardableError` if `false`), `deleteDiscardedDilemma(db, clock, id)` (throws `DilemmaNotDeletableError` if `false`), `listDiscarded(db): Promise<DiscardedSummary[]>` (`{ id, text, updatedAt }`, via `listByStatus('discarded')`, `updated_at` desc). Re-export in `src/intake/index.ts`.
+3. **Editor**: if `!isNew`, final card (`testID="draft-discard"`) with `GhostButton` "Descartar Dilema" (`testID="discard-dilemma"`, disabled while saving or discarding). On confirm: `discardDilemma`; if it goes well, `setLeaving(true)`, `disablePrevention()`, `goBack()`; `DilemmaNotDiscardableError` → `setStatus('unavailable')`; other error → message `intake.discard.failed` in the footer's error area.
+4. **Intake**: `DiscardedList` (`testID="discarded-list"`, rows `discarded-row-<id>`, button `discarded-delete-<id>`) rendered in `app/(tabs)/index.tsx` after `DraftList`; returns `null` while loading or with no discarded ones. After deleting, it reloads; error → text `intake.discarded.failed` with `accessibilityRole="alert"`. Row styles equal to `DraftList` with `@/theme` tokens.
+5. **`GhostButton`**: optional `accessibilityLabel` prop (D8).
 
 ## Expected File Changes
 
 - `src/db/dilemmaRepository.ts` — modify (`discard`, `deleteDiscarded`).
 - `src/intake/discard.ts` — create; `src/intake/errors.ts`, `src/intake/index.ts` — modify.
-- `src/intake/components/DiscardedList.tsx` — create; `src/intake/components/DilemmaDraftEditor.tsx` — modify; `src/components/ui/GhostButton.tsx` — modify (prop opcional).
-- `app/(tabs)/index.tsx` — modify (una línea + import).
-- `src/i18n/locales/es.ts`, `en.ts` — modify: **un solo bloque contiguo** al final de `intake` (tras `factsConfirmedChip`).
-- Tests: `src/intake/__tests__/discard.test.ts` (create), `src/__tests__/dilemma-discard.test.tsx` (create), `src/db/__tests__/repositories.test.ts` (añadir `discard`/`deleteDiscarded` a la lista exacta de l. 222 y tests de repositorio).
-- Docs: ver "Durable Documentation Impact". **No** tocar `src/db/migrations.ts`, `DraftList.tsx`, `src/engine/`.
+- `src/intake/components/DiscardedList.tsx` — create; `src/intake/components/DilemmaDraftEditor.tsx` — modify; `src/components/ui/GhostButton.tsx` — modify (optional prop).
+- `app/(tabs)/index.tsx` — modify (one line + import).
+- `src/i18n/locales/es.ts`, `en.ts` — modify: **a single contiguous block** at the end of `intake` (after `factsConfirmedChip`).
+- Tests: `src/intake/__tests__/discard.test.ts` (create), `src/__tests__/dilemma-discard.test.tsx` (create), `src/db/__tests__/repositories.test.ts` (add `discard`/`deleteDiscarded` to the exact list at l. 222 and repository tests).
+- Docs: see "Durable Documentation Impact". Do **not** touch `src/db/migrations.ts`, `DraftList.tsx`, `src/engine/`.
 
 ## Visual Design Impact
 
-- UI: sí. Fuente: `DESIGN.md` (Card, ghost button, chip neutro, 44 pt, sin coral; D7). Sin mockup específico; no hace falta artefacto nuevo.
-- Estados: editor con tarjeta "Descartar Dilema"; diálogos de descartar y borrar; Intake con y sin sección "Descartados"; error de borrado/descartado.
+- UI: yes. Source: `DESIGN.md` (Card, ghost button, neutral chip, 44 pt, no coral; D7). No specific mockup; no new artifact needed.
+- States: editor with the "Descartar Dilema" card; discard and delete dialogs; Intake with and without the "Descartados" section; delete/discard error.
 
-## i18n Impact (ES / EN, bloque `intake`)
+## i18n Impact (ES / EN, `intake` block)
 
 - `discard.action`: "Descartar Dilema" / "Discard Dilemma"
 - `discard.confirmTitle`: "¿Descartar este Dilema?" / "Discard this Dilemma?"
@@ -106,82 +106,82 @@ para que Intake solo muestre lo que sigo pensando y no quede rastro de lo que no
 - `discarded.confirmTitle`: "¿Borrar este Dilema?" / "Delete this Dilemma?"
 - `discarded.confirmBody`: "Se borrará de este dispositivo con sus Opciones y Hechos. No se puede deshacer." / "It will be deleted from this device with its Options and Facts. This cannot be undone."
 - `discarded.failed`: "No se pudo borrar el Dilema. Inténtalo de nuevo." / "The Dilemma could not be deleted. Try again."
-- El "Cancelar" del diálogo de borrar reutiliza `discard.cancel`.
+- The "Cancelar" of the delete dialog reuses `discard.cancel`.
 
 ## Durable Documentation Impact
 
-- `ARCHITECTURE.md`: update mínimo — línea de `src/intake/` ("… descarte y borrado de Dilemas (`discard.ts`)") y línea de estado.
-- `CONSTRAINTS.md`: update — nueva regla: "**MUST** descartar solo con `status IN ('draft', 'evaluated')` en el `WHERE` del propio `UPDATE` (`dilemmaRepository.discard`) y borrar desde la UI solo Dilemas `discarded` con `status = 'discarded'` en el `WHERE` del `DELETE` (`deleteDiscarded`); **MUST NOT** ofrecer en la UI el borrado de Dilemas en otro estado. Motivo: Comprometido es terminal y su Razonamiento Sellado no se pierde por un borrado accidental; descartar primero es la máquina de estados del dominio."
-- `AGENTS.md`: not needed (no cambia el flujo de agentes).
-- `docs/architecture/modules.md`: update (intake: `discard.ts`, `DiscardedList`, tarjeta del editor; Intake en `app/(tabs)/index.tsx`).
-- `docs/domain-model.md`: update breve en "Estados → Dilema": descartar desde el editor (Borrador) o la Evaluación (Evaluado, cuando exista); borrar solo descartados, borrado físico con cascada; sin restaurar.
-- `docs/risks-and-open-questions.md`: D1–D8 en "Decided"; anotar en Q6 que Intake ya lista Descartados.
-- `PROGRESS.md`: entrada de sesión breve; en "Obligaciones de features futuras" añadir a `evaluation-screen`: "ofrecer 'Descartar Dilema' para Dilemas `evaluated` usando `discardDilemma`". `feature_list.json`: solo esta entrada.
+- `ARCHITECTURE.md`: minimal update — `src/intake/` line ("… discarding and deleting Dilemmas (`discard.ts`)") and status line.
+- `CONSTRAINTS.md`: update — new rule: "**MUST** discard only with `status IN ('draft', 'evaluated')` in the `WHERE` of the `UPDATE` itself (`dilemmaRepository.discard`) and delete from the UI only `discarded` Dilemmas with `status = 'discarded'` in the `WHERE` of the `DELETE` (`deleteDiscarded`); **MUST NOT** offer in the UI the deletion of Dilemmas in any other state. Reason: Committed is terminal and its Sealed Reasoning is not lost through an accidental deletion; discarding first is the domain's state machine."
+- `AGENTS.md`: not needed (the agent workflow does not change).
+- `docs/architecture/modules.md`: update (intake: `discard.ts`, `DiscardedList`, editor card; Intake in `app/(tabs)/index.tsx`).
+- `docs/domain-model.md`: brief update in "States → Dilemma": discard from the editor (Draft) or the Evaluation (Evaluated, once it exists); delete only discarded ones, physical deletion with cascade; no restore.
+- `docs/risks-and-open-questions.md`: D1–D8 in "Decided"; note in Q6 that Intake now lists Discarded ones.
+- `PROGRESS.md`: short session entry; in "Obligations for future features" add to `evaluation-screen`: "offer 'Descartar Dilema' for `evaluated` Dilemmas using `discardDilemma`". `feature_list.json`: this entry only.
 
 ## Product Rules Impact
 
-- Motor determinista / LLM no clasifica: no aplica (no toca `src/engine/`).
-- Ventana sin Pre-mortem/Plan/L_max: no aplica.
-- Razonamiento Sellado inmutable: **aplica** — `committed` no se descarta ni se borra (WHERE + trigger `dilemma_status_final`); escenarios 4 y 7.
-- Sin probabilidades inventadas: no aplica (no hay cifras).
-- Contenido del Dilema en el dispositivo: **aplica** — sin red, sin `console.*`, errores solo con código e id, rutas solo con id; el borrado elimina realmente el contenido local. Tests de privacidad y `fetch` en `discard.test.ts` y el flujo.
-- Crisis: no aplica.
-- i18n ES/EN: **aplica** — claves de la sección anterior; guardas `catalogs`, `no-hardcoded-ui-strings`, typecheck.
-- `CONSTRAINTS.md` afectadas: `Clock` (`updated_at`), SQL con `?`, migraciones publicadas intactas (sin v3), triggers de sellado no relajados, sin contenido fuera de `antifragile.db`, estado en el `WHERE` (regla análoga a `updateDraftContent`), tokens de `@/theme`/sin literales de color/coral reservado, `await` con `renderRouter`/`fireEvent`, tests fuera de `app/`, ninguna ruta nueva.
+- Deterministic engine / LLM does not classify: n/a (does not touch `src/engine/`).
+- Ventana without Pre-mortem/Plan/L_max: n/a.
+- Immutable Sealed Reasoning: **applies** — `committed` is neither discarded nor deleted (WHERE + `dilemma_status_final` trigger); scenarios 4 and 7.
+- No invented probabilities: n/a (no figures).
+- Dilemma content on the device: **applies** — no network, no `console.*`, errors only with code and id, routes only with id; the deletion really removes the local content. Privacy and `fetch` tests in `discard.test.ts` and the flow.
+- Crisis: n/a.
+- i18n ES/EN: **applies** — keys from the previous section; guards `catalogs`, `no-hardcoded-ui-strings`, typecheck.
+- `CONSTRAINTS.md` rules affected: `Clock` (`updated_at`), SQL with `?`, published migrations intact (no v3), sealing triggers not relaxed, no content outside `antifragile.db`, state in the `WHERE` (rule analogous to `updateDraftContent`), `@/theme` tokens/no color literals/coral reserved, `await` with `renderRouter`/`fireEvent`, tests outside `app/`, no new route.
 
 ## Implementation Plan
 
-1. Repositorio + errores + servicio + `discard.test.ts` (máquina de estados en rojo → verde).
-2. i18n (bloque contiguo ES/EN) y `GhostButton.accessibilityLabel`.
-3. Tarjeta de descartar en el editor; `DiscardedList` en Intake.
-4. `dilemma-discard.test.tsx`; ajustar `repositories.test.ts`.
-5. Negativas, smoke en emulador, docs, `PROGRESS.md`, `feature_list.json`.
+1. Repository + errors + service + `discard.test.ts` (state machine red → green).
+2. i18n (contiguous ES/EN block) and `GhostButton.accessibilityLabel`.
+3. Discard card in the editor; `DiscardedList` in Intake.
+4. `dilemma-discard.test.tsx`; adjust `repositories.test.ts`.
+5. Negatives, emulator smoke, docs, `PROGRESS.md`, `feature_list.json`.
 
 ## Implementation Tasks
 
-- [ ] `discard`/`deleteDiscarded` en `dilemmaRepository.ts` y su test de repositorio; actualizar la lista exacta de funciones.
+- [ ] `discard`/`deleteDiscarded` in `dilemmaRepository.ts` and their repository test; update the exact list of functions.
 - [ ] `DilemmaNotDiscardableError`/`DilemmaNotDeletableError`; `src/intake/discard.ts`; exports.
-- [ ] `src/intake/__tests__/discard.test.ts` con `describe('máquina de estados del Dilema: descarte')`: `draft`→`discarded`, `evaluated`→`discarded`, `committed` (con Decisión sembrada) / `discarded` / inexistente → error sin cambios; borrar con cascada (`option`, `option_facts`) sin tocar otros Dilemas; borrar no-descartados → error; `listDiscarded` orden; `console.*` espiado sin contenido.
-- [ ] Claves i18n ES/EN; prop opcional en `GhostButton`.
-- [ ] Tarjeta y diálogo en `DilemmaDraftEditor`; `DiscardedList`; montarla en `app/(tabs)/index.tsx`.
-- [ ] `src/__tests__/dilemma-discard.test.tsx`: escenarios 1, 2, 5, 6, 8, 9 (EN incluido; `global.fetch = jest.fn()` y `expect(fetch).not.toHaveBeenCalled()`).
-- [ ] Docs y registros de "Durable Documentation Impact".
+- [ ] `src/intake/__tests__/discard.test.ts` with `describe('Dilemma state machine: discard')`: `draft`→`discarded`, `evaluated`→`discarded`, `committed` (with seeded Decision) / `discarded` / nonexistent → error without changes; delete with cascade (`option`, `option_facts`) without touching other Dilemmas; deleting non-discarded → error; `listDiscarded` order; spied `console.*` without content.
+- [ ] ES/EN i18n keys; optional prop in `GhostButton`.
+- [ ] Card and dialog in `DilemmaDraftEditor`; `DiscardedList`; mount it in `app/(tabs)/index.tsx`.
+- [ ] `src/__tests__/dilemma-discard.test.tsx`: scenarios 1, 2, 5, 6, 8, 9 (EN included; `global.fetch = jest.fn()` and `expect(fetch).not.toHaveBeenCalled()`).
+- [ ] Docs and records from "Durable Documentation Impact".
 
 ## Verification Plan
 
-- Gate: `./init.sh` → exit 0 (lista + typecheck + lint + todas las suites; los 692 tests previos verdes salvo el ajuste explícito de `repositories.test.ts`).
-- Unidad: `npx jest src/intake/__tests__/discard.test.ts src/db/__tests__/repositories.test.ts` (cubre la verificación de la lista: Borrador/Evaluado → Descartado; Comprometido no puede descartarse).
-- Flujo: `npx jest src/__tests__/dilemma-discard.test.tsx src/__tests__/dilemma-draft.test.tsx src/__tests__/facts-form.test.tsx`.
-- Smoke en emulador Android + Expo Go (iOS no verificable): `npx expo start --android --port 8083`. El emulador puede estar compartido: **no** borrar datos de la app (`pm clear`, desinstalar) ni Dilemas que no haya creado la prueba. Crear un Borrador propio con texto "Prueba descarte <hora>" y 1 Opción → abrirlo → "Descartar Dilema" → captura del diálogo → confirmar → captura de Intake con "Descartados" → "Borrar" → captura del diálogo → confirmar → captura sin el Dilema. Cambiar a EN en Ajustes, repetir rápido con otro Borrador propio hasta la sección "Descartados" (captura) y borrarlo; volver al idioma previo. Detener Metro al terminar (Ctrl+C / matar el proceso del puerto 8083).
+- Gate: `./init.sh` → exit 0 (list + typecheck + lint + all suites; the 692 previous tests green except the explicit adjustment of `repositories.test.ts`).
+- Unit: `npx jest src/intake/__tests__/discard.test.ts src/db/__tests__/repositories.test.ts` (covers the list's verification: Draft/Evaluated → Discarded; Committed cannot be discarded).
+- Flow: `npx jest src/__tests__/dilemma-discard.test.tsx src/__tests__/dilemma-draft.test.tsx src/__tests__/facts-form.test.tsx`.
+- Smoke on Android emulator + Expo Go (iOS not verifiable): `npx expo start --android --port 8083`. The emulator may be shared: do **not** delete app data (`pm clear`, uninstall) or Dilemmas not created by the test. Create your own Draft with text "Prueba descarte <time>" and 1 Option → open it → "Descartar Dilema" → screenshot of the dialog → confirm → screenshot of Intake with "Descartados" → "Borrar" → screenshot of the dialog → confirm → screenshot without the Dilemma. Switch to EN in Settings, quickly repeat with another Draft of your own up to the "Discarded" section (screenshot) and delete it; return to the previous language. Stop Metro when done (Ctrl+C / kill the process on port 8083).
 
 ### Negative Checks
 
-Aplicar, ejecutar, ver fallar (anotar nº de tests) y revertir; árbol idéntico al final.
+Apply, run, see it fail (note the number of tests) and revert; identical tree at the end.
 
-1. En `discard`, quitar `AND status IN ('draft', 'evaluated')` → fallan los tests de `committed` (error SQLite en lugar de `DilemmaNotDiscardableError`) y de re-descartar `discarded`.
-2. Dejar solo `status = 'draft'` en `discard` → falla `evaluated → discarded`.
-3. Quitar `AND status = 'discarded'` de `deleteDiscarded` → falla "borrar no-descartados".
-4. Llamar a `discardDilemma` sin `Alert` de confirmación en el editor → fallan los escenarios 1/2 del flujo.
-5. No recargar `DiscardedList` tras borrar → falla el escenario 6.
-6. `console.log(text)` en `listDiscarded` o `fetch('https://example.com')` en `DiscardedList` → fallan privacidad / `fetch`.
-7. Literal `'Descartar Dilema'` en el editor → falla `no-hardcoded-ui-strings`; borrar `discarded.chip` de `en.ts` → fallan `catalogs` y typecheck.
+1. In `discard`, remove `AND status IN ('draft', 'evaluated')` → the `committed` tests fail (SQLite error instead of `DilemmaNotDiscardableError`) and so does re-discarding `discarded`.
+2. Leave only `status = 'draft'` in `discard` → `evaluated → discarded` fails.
+3. Remove `AND status = 'discarded'` from `deleteDiscarded` → "delete non-discarded" fails.
+4. Call `discardDilemma` without a confirmation `Alert` in the editor → flow scenarios 1/2 fail.
+5. Do not reload `DiscardedList` after deleting → scenario 6 fails.
+6. `console.log(text)` in `listDiscarded` or `fetch('https://example.com')` in `DiscardedList` → privacy / `fetch` fail.
+7. Literal `'Descartar Dilema'` in the editor → `no-hardcoded-ui-strings` fails; remove `discarded.chip` from `en.ts` → `catalogs` and typecheck fail.
 
 ## Evidence To Capture
 
-- Salida de `./init.sh` (suites/tests) y resultado de cada negativa.
-- Capturas en `docs/evidence/dilemma-discard/`: `editor-discard-card-es.png`, `discard-confirm-es.png`, `intake-discarded-es.png`, `delete-confirm-es.png`, `intake-after-delete-es.png`, `intake-discarded-en.png`.
-- `feature_list.json` (evidencia de esta entrada) y sesión en `PROGRESS.md`.
+- `./init.sh` output (suites/tests) and the result of each negative.
+- Screenshots in `docs/evidence/dilemma-discard/`: `editor-discard-card-es.png`, `discard-confirm-es.png`, `intake-discarded-es.png`, `delete-confirm-es.png`, `intake-after-delete-es.png`, `intake-discarded-en.png`.
+- `feature_list.json` (evidence for this entry) and session in `PROGRESS.md`.
 
 ## Validator Checklist
 
-- [ ] Sin migración nueva, sin cambios en `src/engine/` ni en `DraftList.tsx`; ningún borrado de Dilemas no descartados desde la UI.
-- [ ] Estado en el `WHERE` de ambas sentencias; `updated_at` del Clock; SQL parametrizado; errores con código e id.
-- [ ] Escenarios 1–9 cubiertos; test de máquina de estados nombrado; flujo `renderRouter` nuevo.
-- [ ] Sin contenido en logs/red/errores; ES/EN; tokens; 44 pt; sin coral.
-- [ ] Negativas ejecutadas y revertidas; capturas presentes; decisiones D1–D8 en `docs/risks-and-open-questions.md`; `CONSTRAINTS.md`, `modules.md`, `domain-model.md`, `PROGRESS.md` y `feature_list.json` (solo esta entrada) actualizados.
+- [ ] No new migration, no changes in `src/engine/` or in `DraftList.tsx`; no deletion of non-discarded Dilemmas from the UI.
+- [ ] State in the `WHERE` of both statements; `updated_at` from the Clock; parameterized SQL; errors with code and id.
+- [ ] Scenarios 1–9 covered; named state machine test; new `renderRouter` flow.
+- [ ] No content in logs/network/errors; ES/EN; tokens; 44 pt; no coral.
+- [ ] Negatives run and reverted; screenshots present; decisions D1–D8 in `docs/risks-and-open-questions.md`; `CONSTRAINTS.md`, `modules.md`, `domain-model.md`, `PROGRESS.md` and `feature_list.json` (this entry only) updated.
 
-## Riesgos
+## Risks
 
-- Conflictos de merge con features paralelas en `es.ts`/`en.ts`, `PROGRESS.md`, `modules.md` y `app/(tabs)/index.tsx`: mitigado con bloques contiguos y cambios mínimos; `evaluation-screen` tocará Intake/`DraftList` (aquí no se toca).
-- Dilemas `evaluated` sin entrada de UI para descartar hasta `evaluation-screen` (obligación registrada).
-- `repos.dilemmas.delete` sigue borrando cualquier estado (lo usará `delete-all-data`); la regla nueva de `CONSTRAINTS.md` limita su uso desde la UI.
+- Merge conflicts with parallel features in `es.ts`/`en.ts`, `PROGRESS.md`, `modules.md` and `app/(tabs)/index.tsx`: mitigated with contiguous blocks and minimal changes; `evaluation-screen` will touch Intake/`DraftList` (not touched here).
+- `evaluated` Dilemmas without a UI entry to discard them until `evaluation-screen` (obligation recorded).
+- `repos.dilemmas.delete` keeps deleting any state (`delete-all-data` will use it); the new `CONSTRAINTS.md` rule limits its use from the UI.

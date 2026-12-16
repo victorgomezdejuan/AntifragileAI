@@ -1,5 +1,5 @@
-// facts-manual-form: el usuario rellena y confirma los Hechos Extraídos en un formulario (sin red).
-// evaluation-screen: confirmar evalúa el Dilema y abre su Evaluación (Intake -> Evaluación).
+// facts-manual-form: the user fills in and confirms the Extracted Facts in a form (no network).
+// evaluation-screen: confirming evaluates the Dilemma and opens its Evaluation (Intake -> Evaluation).
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { router } from 'expo-router';
@@ -28,13 +28,13 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   await saveDisclaimerAcceptance(0);
   await i18n.changeLanguage('es');
-  // Cobertura automática del modo sin conexión: ningún paso del flujo usa la red.
+  // Automatic coverage of offline mode: no step of the flow uses the network.
   fetchMock = jest.fn(() => Promise.reject(new Error('offline')));
   global.fetch = fetchMock;
 });
 
 afterEach(() => {
-  // Sin `jest.restoreAllMocks()`: también vaciaría el mock global de `openExpoSqliteDatabase`.
+  // No `jest.restoreAllMocks()`: it would also clear the global `openExpoSqliteDatabase` mock.
   spies.splice(0).forEach((instance) => instance.mockRestore());
   expect(fetchMock).not.toHaveBeenCalled();
   global.fetch = realFetch;
@@ -54,7 +54,7 @@ const pick = (optionId: number, field: string, key: string) => screen.getByTestI
 const answer = (optionId: number, field: string, key: string) => fireEvent.press(pick(optionId, field, key));
 const confirmButton = () => screen.getByRole('button', { name: 'Confirmar Hechos' });
 
-/** Las 8 preguntas base con respuestas que no abren condicionales (alguna con "No lo sé"). */
+/** The 8 base questions with answers that do not open conditionals (some with "No lo sé"). */
 const BASE: [string, string][] = [
   ['reversibility', 'no'],
   ['ruinRisk', 'no'],
@@ -90,21 +90,21 @@ async function start() {
 }
 
 async function openEditor(id: number) {
-  await act(async () => router.push({ pathname: '/dilema/[id]', params: { id: String(id) } }));
+  await act(async () => router.push({ pathname: '/dilemma/[id]', params: { id: String(id) } }));
   await screen.findByTestId('draft-editor');
 }
 
 async function openFactsFromEditor(id: number, label = 'Completar Hechos') {
   await openEditor(id);
   await fireEvent.press(screen.getByRole('button', { name: label }));
-  expect(screen).toHavePathname(`/hechos/${id}`);
+  expect(screen).toHavePathname(`/facts/${id}`);
   await screen.findByTestId('facts-form');
 }
 
 /**
- * Borrador con Hechos confirmados y `status = 'draft'`: desde `evaluation-screen` confirmar pasa a
- * `evaluated`, así que este estado solo existe en datos heredados (D9); se simula devolviendo el
- * Dilema a `draft` tras confirmar.
+ * Draft with confirmed Facts and `status = 'draft'`: since `evaluation-screen`, confirming moves to
+ * `evaluated`, so this state only exists in legacy data (D9); it is simulated by returning the
+ * Dilemma to `draft` after confirming.
  */
 async function legacyConfirmed(id: number, answers: Record<number, OptionFactsAnswers>) {
   await confirmFacts(db(), PAST, id, answers);
@@ -124,18 +124,18 @@ const full = (overrides: Partial<OptionFactsAnswers> = {}): OptionFactsAnswers =
   ...overrides,
 });
 
-describe('formulario de Hechos', () => {
-  it('escenario 1: completa y confirma los Hechos; abre la Evaluación y el Dilema aparece en "Evaluados"', async () => {
+describe('Facts form', () => {
+  it('scenario 1: completes and confirms the Facts; opens the Evaluation and the Dilemma appears under "Evaluados"', async () => {
     await start();
     const { id, own, sq } = await seed();
     await openEditor(id);
     expect(screen.getByText('Pendientes de confirmar')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Completar Hechos' }));
-    expect(screen).toHavePathname(`/hechos/${id}`);
+    expect(screen).toHavePathname(`/facts/${id}`);
     await screen.findByTestId('facts-form');
     expect(stackTitles()).toContain('Hechos');
 
-    // Una tarjeta por Opción: la propia primero y el statu quo al final, con su chip.
+    // One card per Option: the user's own first and the status quo last, with its chip.
     expect(screen.getByRole('header', { name: 'Mudarme a Lisboa' })).toBeTruthy();
     expect(screen.getByRole('header', { name: SQ_ES })).toBeTruthy();
     expect(screen.getByText('STATU QUO')).toBeTruthy();
@@ -149,7 +149,7 @@ describe('formulario de Hechos', () => {
 
     const before = Date.now();
     await fireEvent.press(confirmButton());
-    await waitFor(() => expect(screen).toHavePathname(`/evaluacion/${id}`));
+    await waitFor(() => expect(screen).toHavePathname(`/evaluation/${id}`));
     const after = Date.now();
     expect(await screen.findByTestId('evaluation-screen')).toBeTruthy();
 
@@ -163,13 +163,13 @@ describe('formulario de Hechos', () => {
     expect(dilemma?.facts_confirmed_at).toBeLessThanOrEqual(after);
     expect(dilemma?.updated_at).toBe(dilemma?.facts_confirmed_at);
 
-    const hechos = await loadConfirmedFacts(db(), id);
-    expect(hechos?.confirmedByUser).toBe(true);
-    expect(hechos?.options.map((o) => [o.optionId, o.isStatusQuo, o.upside.shape, o.affectsOthers])).toEqual([
+    const facts = await loadConfirmedFacts(db(), id);
+    expect(facts?.confirmedByUser).toBe(true);
+    expect(facts?.options.map((o) => [o.optionId, o.isStatusQuo, o.upside.shape, o.affectsOthers])).toEqual([
       [own[0], false, null, null],
       [sq, true, null, null],
     ]);
-    expect(hechos?.options[0].lMax.text).toBe('Perder la plaza actual');
+    expect(facts?.options[0].lMax.text).toBe('Perder la plaza actual');
 
     await act(async () => router.back());
     await waitFor(() => expect(screen).toHavePathname('/'));
@@ -177,12 +177,12 @@ describe('formulario de Hechos', () => {
     expect(screen.queryByTestId(`draft-row-${id}`)).toBeNull();
   });
 
-  it('no se puede confirmar con campos obligatorios vacíos (escenario 2, test de componente de la verificación)', async () => {
+  it('cannot confirm with empty required fields (scenario 2, component test from the verification)', async () => {
     await start();
     const { id, own, sq } = await seed();
     await openFactsFromEditor(id);
 
-    // Todo vacío: error resumen accesible, cada pregunta pendiente marcada y nada escrito.
+    // Everything empty: accessible summary error, every pending question marked and nothing written.
     await fireEvent.press(confirmButton());
     const error = screen.getByTestId('facts-error');
     expect(error.props.children).toBe('Faltan 16 respuestas. Responde las preguntas marcadas (puedes elegir "No lo sé").');
@@ -194,11 +194,11 @@ describe('formulario de Hechos', () => {
       }
     }
     expect(screen.getAllByText('Responde esta pregunta.')).toHaveLength(16);
-    expect(screen).toHavePathname(`/hechos/${id}`);
+    expect(screen).toHavePathname(`/facts/${id}`);
     expect(await count('option_facts')).toBe(0);
     expect(await confirmedAt(id)).toBeNull();
 
-    // Todo salvo una pregunta: sigue bloqueando y solo esa queda marcada.
+    // All but one question: still blocks and only that one stays marked.
     await answerBase(own[0]);
     await answerBase(sq, ['affectsOthers']);
     await fireEvent.press(confirmButton());
@@ -210,16 +210,16 @@ describe('formulario de Hechos', () => {
     expect(await count('option_facts')).toBe(0);
     expect(await confirmedAt(id)).toBeNull();
 
-    // Responder la última confirma.
+    // Answering the last one confirms.
     await answer(sq, 'affectsOthers', 'unknown');
     expect(screen.queryByTestId('facts-error')).toBeNull();
     await fireEvent.press(confirmButton());
-    await waitFor(() => expect(screen).toHavePathname(`/evaluacion/${id}`));
+    await waitFor(() => expect(screen).toHavePathname(`/evaluation/${id}`));
     expect(await count('option_facts')).toBe(2);
     expect(await confirmedAt(id)).not.toBeNull();
   });
 
-  it('escenario 3: las preguntas condicionales aparecen solo cuando aplican; las ocultas no bloquean y se guardan NULL', async () => {
+  it('scenario 3: conditional questions appear only when they apply; hidden ones do not block and are saved as NULL', async () => {
     await start();
     const { id, own, sq } = await seed();
     await openFactsFromEditor(id);
@@ -262,7 +262,7 @@ describe('formulario de Hechos', () => {
     await answerBase(o, ['reversibility', 'ruinRisk', 'lMaxBoundedness', 'addsComplexity', 'reliesOnUntestedNovelty']);
     await answerBase(sq);
     await fireEvent.press(confirmButton());
-    await waitFor(() => expect(screen).toHavePathname(`/evaluacion/${id}`));
+    await waitFor(() => expect(screen).toHavePathname(`/evaluation/${id}`));
 
     expect(
       await db().getFirst(
@@ -285,13 +285,13 @@ describe('formulario de Hechos', () => {
     });
   });
 
-  it('escenario 4: reabrir muestra las respuestas (incluido "No lo sé") y cambiar una la actualiza', async () => {
+  it('scenario 4: reopening shows the answers (including "No lo sé") and changing one updates it', async () => {
     await start();
     const { id, own, sq } = await seed();
     await confirmFacts(db(), PAST, id, { [own[0]]: full({ affectsOthers: 'unknown' }), [sq]: full() });
 
-    // Un Dilema evaluado reabre sus Hechos directamente (desde "Corregir Hechos").
-    await act(async () => router.push({ pathname: '/hechos/[id]', params: { id: String(id) } }));
+    // An evaluated Dilemma reopens its Facts directly (from "Corregir Hechos").
+    await act(async () => router.push({ pathname: '/facts/[id]', params: { id: String(id) } }));
     await screen.findByTestId('facts-form');
     expect(pick(own[0], 'affectsOthers', 'unknown')).toBeChecked();
     expect(pick(own[0], 'reversibility', 'no')).toBeChecked();
@@ -300,13 +300,13 @@ describe('formulario de Hechos', () => {
 
     await answer(own[0], 'affectsOthers', 'yes');
     await fireEvent.press(confirmButton());
-    await waitFor(() => expect(screen).toHavePathname(`/evaluacion/${id}`));
+    await waitFor(() => expect(screen).toHavePathname(`/evaluation/${id}`));
     expect(await db().getFirst('SELECT affects_others FROM option_facts WHERE option_id = ?', [own[0]])).toEqual({
       affects_others: 1,
     });
   });
 
-  it('escenario 5 (Q8): renombrar una Opción conserva sus Hechos pero obliga a reconfirmar; con cambios sin guardar no se abren los Hechos', async () => {
+  it('scenario 5 (Q8): renaming an Option keeps its Facts but forces reconfirmation; with unsaved changes the Facts do not open', async () => {
     await start();
     const { id, own, sq } = await seed();
     await legacyConfirmed(id, { [own[0]]: full({ affectsOthers: true }), [sq]: full() });
@@ -314,7 +314,7 @@ describe('formulario de Hechos', () => {
     await openEditor(id);
     expect(screen.getByText('Hechos confirmados')).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText('Opción 1'), 'Mudarme a Oporto');
-    // Con cambios sin guardar el botón de Hechos se deshabilita y explica por qué.
+    // With unsaved changes the Facts button is disabled and explains why.
     expect(screen.getByRole('button', { name: 'Revisar Hechos' })).toBeDisabled();
     expect(screen.getByText('Guarda el borrador antes de completar los Hechos.')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Guardar borrador' }));
@@ -333,11 +333,11 @@ describe('formulario de Hechos', () => {
     expect(screen.getByRole('header', { name: 'Mudarme a Oporto' })).toBeTruthy();
     expect(pick(own[0], 'affectsOthers', 'yes')).toBeChecked();
     await fireEvent.press(confirmButton());
-    await waitFor(() => expect(screen).toHavePathname(`/evaluacion/${id}`));
+    await waitFor(() => expect(screen).toHavePathname(`/evaluation/${id}`));
     expect(await confirmedAt(id)).not.toBeNull();
   });
 
-  it('escenario 6 (Q8): quitar una Opción borra sus Hechos; la nueva aparece sin responder y bloquea', async () => {
+  it('scenario 6 (Q8): removing an Option deletes its Facts; the new one appears unanswered and blocks', async () => {
     await start();
     const { id, own, sq } = await seed(['A', 'B']);
     await legacyConfirmed(id, { [own[0]]: full(), [own[1]]: full({ affectsOthers: true }), [sq]: full() });
@@ -367,16 +367,16 @@ describe('formulario de Hechos', () => {
 
     await answerBase(added);
     await fireEvent.press(confirmButton());
-    await waitFor(() => expect(screen).toHavePathname(`/evaluacion/${id}`));
+    await waitFor(() => expect(screen).toHavePathname(`/evaluation/${id}`));
     expect(await count('option_facts')).toBe(3);
   });
 
-  it('escenario 7: sin Opciones propias muestra el aviso y "Volver al borrador"; no se puede confirmar', async () => {
+  it('scenario 7: without own Options shows the notice and "Volver al borrador"; cannot confirm', async () => {
     await start();
     const { id } = await seed([]);
     await openEditor(id);
     await fireEvent.press(screen.getByRole('button', { name: 'Completar Hechos' }));
-    expect(screen).toHavePathname(`/hechos/${id}`);
+    expect(screen).toHavePathname(`/facts/${id}`);
     expect(await screen.findByTestId('facts-needs-options')).toBeTruthy();
     expect(
       screen.getByText(
@@ -385,18 +385,18 @@ describe('formulario de Hechos', () => {
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Confirmar Hechos' })).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Volver al borrador' }));
-    expect(screen).toHavePathname(`/dilema/${id}`);
+    expect(screen).toHavePathname(`/dilemma/${id}`);
     expect(await count('option_facts')).toBe(0);
   });
 
   it.each(['discarded', 'committed'] as const)(
-    'escenario 8: un Dilema %s no permite editar Hechos (estado no disponible)',
+    'scenario 8: a %s Dilemma does not allow editing Facts (unavailable state)',
     async (status) => {
       await start();
       const dilemma = await createDilemmaRepository(db(), PAST).create({ text: 'x', language: 'es', status });
       await createOptionRepository(db(), PAST).create({ dilemmaId: dilemma.id, position: 1, description: 'A', isStatusQuo: false });
 
-      await act(async () => router.push({ pathname: '/hechos/[id]', params: { id: String(dilemma.id) } }));
+      await act(async () => router.push({ pathname: '/facts/[id]', params: { id: String(dilemma.id) } }));
       expect(await screen.findByRole('header', { name: 'Los Hechos de este Dilema no se pueden editar' })).toBeTruthy();
       expect(screen.queryByRole('button', { name: 'Confirmar Hechos' })).toBeNull();
       await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
@@ -405,20 +405,20 @@ describe('formulario de Hechos', () => {
     },
   );
 
-  it.each(['abc', '0', '-1', '999'])('una ruta /hechos/%s muestra el estado no disponible', async (id) => {
-    await renderRouter('./app', { initialUrl: `/hechos/${id}` });
+  it.each(['abc', '0', '-1', '999'])('a /facts/%s route shows the unavailable state', async (id) => {
+    await renderRouter('./app', { initialUrl: `/facts/${id}` });
     expect(await screen.findByRole('header', { name: 'Los Hechos de este Dilema no se pueden editar' })).toBeTruthy();
   });
 
-  it('escenario 9: salir con respuestas sin confirmar pide confirmación; "Salir" no escribe nada', async () => {
+  it('scenario 9: leaving with unconfirmed answers asks for confirmation; "Salir" writes nothing', async () => {
     const alert = spy(jest.spyOn(Alert, 'alert').mockImplementation(() => undefined));
     await start();
     const { id, own } = await seed();
     await openFactsFromEditor(id);
 
-    // Sin cambios se sale sin diálogo.
+    // Without changes it leaves without a dialog.
     await act(async () => router.back());
-    expect(screen).toHavePathname(`/dilema/${id}`);
+    expect(screen).toHavePathname(`/dilemma/${id}`);
     expect(alert).not.toHaveBeenCalled();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Completar Hechos' }));
@@ -428,25 +428,25 @@ describe('formulario de Hechos', () => {
     expect(alert).toHaveBeenCalledTimes(1);
     const [title, , buttons] = alert.mock.calls[0] as [string, string, AlertButton[]];
     expect(title).toBe('¿Salir sin guardar?');
-    expect(screen).toHavePathname(`/hechos/${id}`);
+    expect(screen).toHavePathname(`/facts/${id}`);
     await act(async () => buttons[1].onPress?.());
-    await waitFor(() => expect(screen).toHavePathname(`/dilema/${id}`));
+    await waitFor(() => expect(screen).toHavePathname(`/dilemma/${id}`));
     expect(await count('option_facts')).toBe(0);
     expect(await confirmedAt(id)).toBeNull();
   });
 
-  it('escenario 10: sin aviso aceptado /hechos/1 redirige a /onboarding', async () => {
+  it('scenario 10: without an accepted disclaimer /facts/1 redirects to /onboarding', async () => {
     await AsyncStorage.clear();
-    await renderRouter('./app', { initialUrl: '/hechos/1' });
+    await renderRouter('./app', { initialUrl: '/facts/1' });
     await waitFor(() => expect(screen).toHavePathname('/onboarding'));
     expect(screen.queryByTestId('facts-form')).toBeNull();
   });
 
-  it('escenario 10: en inglés todos los textos del formulario salen en inglés y las Opciones no se traducen', async () => {
+  it('scenario 10: in English all form texts are in English and the Options are not translated', async () => {
     await start();
     const { id, own } = await seed();
     await act(async () => applyLanguagePreference('en'));
-    await act(async () => router.push({ pathname: '/hechos/[id]', params: { id: String(id) } }));
+    await act(async () => router.push({ pathname: '/facts/[id]', params: { id: String(id) } }));
     await screen.findByTestId('facts-form');
 
     expect(stackTitles()).toContain('Facts');
@@ -465,18 +465,18 @@ describe('formulario de Hechos', () => {
     expect(screen.getAllByText('Partly').length).toBe(2);
   });
 
-  it('privacidad: el flujo no escribe contenido en console.*, AsyncStorage ni la ruta, y no usa la red', async () => {
+  it('privacy: the flow writes no content to console.*, AsyncStorage or the route, and does not use the network', async () => {
     const methods = ['log', 'info', 'warn', 'error', 'debug'] as const;
     const consoleSpies = methods.map((m) => spy(jest.spyOn(console, m).mockImplementation(() => undefined)));
-    const secret = 'CONTENIDO-PRIVADO-456';
+    const secret = 'PRIVATE-CONTENT-456';
     await start();
-    const { id, own, sq } = await seed([`${secret} opción`]);
+    const { id, own, sq } = await seed([`${secret} option`]);
     await openFactsFromEditor(id);
     await fireEvent.changeText(screen.getByTestId(`fact-${own[0]}-upsideText`), `${secret} upside`);
     await answerBase(own[0]);
     await answerBase(sq);
     await fireEvent.press(confirmButton());
-    await waitFor(() => expect(screen).toHavePathname(`/evaluacion/${id}`));
+    await waitFor(() => expect(screen).toHavePathname(`/evaluation/${id}`));
 
     const logged = consoleSpies.flatMap((s) => s.mock.calls).map((args) => JSON.stringify(args));
     expect(logged.filter((line) => line.includes(secret))).toEqual([]);

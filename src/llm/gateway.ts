@@ -1,9 +1,9 @@
 /**
- * Puerta única de la app al proxy de extracción (D9 de `llm-facts-prefill`), con el patrón de
- * `setNotificationScheduler`: la UI y los servicios piden `getExtractDilemma()`; los tests la
- * sustituyen por un proxy simulado con `setExtractDilemma`. El valor por defecto compone la URL de
- * `app.json`, el token anónimo de instalación, `platformFetch` y `requestExtraction` (el único que
- * envía contenido fuera del dispositivo). Nunca lanza ni registra nada: errores con código.
+ * The app's single gateway to the extraction proxy (D9 of `llm-facts-prefill`), following the
+ * `setNotificationScheduler` pattern: the UI and services call `getExtractDilemma()`; tests replace
+ * it with a simulated proxy via `setExtractDilemma`. The default value composes the `app.json` URL,
+ * the anonymous installation token, `platformFetch` and `requestExtraction` (the only one that
+ * sends content off the device). It never throws or logs anything: errors are codes.
  */
 import {
   platformFetch,
@@ -31,7 +31,7 @@ export interface ExtractDilemmaDeps {
   timeoutMs?: number;
 }
 
-/** Compone config + token + `fetch` + cliente. Sin endpoint no genera token ni llama a `fetch`. */
+/** Composes config + token + `fetch` + client. Without an endpoint it neither generates a token nor calls `fetch`. */
 export function createExtractDilemma({
   getEndpoint = () => getExtractionEndpoint(),
   generateToken = randomInstallationToken,
@@ -54,12 +54,12 @@ export function createExtractDilemma({
 const defaultExtractDilemma: ExtractDilemma = createExtractDilemma();
 let current: ExtractDilemma = defaultExtractDilemma;
 
-/** La extracción activa (por defecto, la real a través del proxy). */
+/** The active extraction (by default, the real one through the proxy). */
 export function getExtractDilemma(): ExtractDilemma {
   return current;
 }
 
-/** Sustituye la extracción activa (proxy simulado en tests); sin argumento, restaura la real. */
+/** Replaces the active extraction (simulated proxy in tests); without an argument, restores the real one. */
 export function setExtractDilemma(extract: ExtractDilemma = defaultExtractDilemma): void {
   current = extract;
 }

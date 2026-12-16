@@ -17,7 +17,7 @@ import { colors, fontMap, navigationTheme } from '@/theme';
 import { syncCheckinReminders } from '@/tracking';
 
 export {
-  // Captura errores lanzados en el árbol de navegación.
+  // Catches errors thrown in the navigation tree.
   ErrorBoundary,
 } from 'expo-router';
 
@@ -25,8 +25,8 @@ export const unstable_settings = {
   anchor: '(tabs)',
 };
 
-// Mantener el splash hasta que las fuentes, la preferencia de idioma, la aceptación del aviso y la
-// base local estén listas (o fallen).
+// Keep the splash until the fonts, the language preference, the disclaimer acceptance and the
+// local database are ready (or fail).
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
@@ -42,13 +42,13 @@ export default function RootLayout() {
   const remindersEnabled = ready && dbState === 'ready' && accepted;
 
   useEffect(() => {
-    // Adaptador real de notificaciones locales (`checkin-reminders`, D10); en Jest es un mock.
+    // Real local-notifications adapter (`checkin-reminders`, D10); in Jest it is a mock.
     registerExpoNotificationScheduler();
-    // `restoreLanguagePreference` nunca lanza: si falla la lectura sigue el idioma del sistema.
+    // `restoreLanguagePreference` never throws: if the read fails it follows the system language.
     restoreLanguagePreference().finally(() => setPrefsLoaded(true));
-    // `restoreDisclaimerAcceptance` nunca lanza: si falla la lectura se muestra el onboarding.
+    // `restoreDisclaimerAcceptance` never throws: if the read fails onboarding is shown.
     restoreDisclaimerAcceptance().finally(() => setDisclaimerLoaded(true));
-    // La base se abre y migra en paralelo. Si falla, se muestra la pantalla de error (sin reintento).
+    // The database is opened and migrated in parallel. If it fails, the error screen is shown (no retry).
     initDatabase().then(
       () => setDbState('ready'),
       (error: unknown) => {
@@ -66,9 +66,9 @@ export default function RootLayout() {
     }
   }, [ready]);
 
-  // Al arrancar con la base lista y el aviso aceptado: `pending_review` de las Revisiones vencidas
-  // (`blind-review-record`, D4; nunca lanza), después los recordatorios de Check-in (D6) y por último
-  // los de Revisión (`review-reminder`, D4); encadenados para no pedir el permiso dos veces a la vez.
+  // On startup with the database ready and the disclaimer accepted: `pending_review` for due Reviews
+  // (`blind-review-record`, D4; never throws), then the Check-in reminders (D6) and finally the
+  // Review reminders (`review-reminder`, D4); chained so the permission is never requested twice at once.
   useEffect(() => {
     if (remindersEnabled) {
       void promoteDueReviews(getDatabase(), systemClock)
@@ -76,10 +76,10 @@ export default function RootLayout() {
         .then(() => syncReviewReminders(getDatabase(), systemClock));
     }
   }, [remindersEnabled]);
-  // Tocar un recordatorio abre su Check-in o su Revisión (`review-reminder`, D5).
+  // Tapping a reminder opens its Check-in or its Review (`review-reminder`, D5).
   useReminderNavigation(remindersEnabled);
 
-  // Si las fuentes fallan se sigue con las del sistema: nunca quedarse en blanco.
+  // If the fonts fail, the system fonts are used: never stay blank.
   if (!ready) {
     return null;
   }
@@ -97,22 +97,22 @@ export default function RootLayout() {
     <ThemeProvider value={navigationTheme}>
       <StatusBar style="light" />
       <Stack screenOptions={{ ...headerOptions, contentStyle: { backgroundColor: colors.background } }}>
-        {/* Sin aceptación vigente del aviso ninguna ruta (ni deep link) llega a la app. Toda ruta
-            nueva va dentro de este grupo. */}
+        {/* Without a current disclaimer acceptance no route (not even a deep link) reaches the app.
+            Every new route goes inside this group. */}
         <Stack.Protected guard={accepted} redirectTo="/onboarding">
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="ajustes" options={{ title: t('settings.title') }} />
-          <Stack.Screen name="aviso" options={{ title: t('disclaimer.screenTitle') }} />
-          <Stack.Screen name="dilema/nuevo" options={{ title: t('intake.newTitle') }} />
-          <Stack.Screen name="dilema/[id]" options={{ title: t('intake.editTitle') }} />
-          <Stack.Screen name="hechos/[id]" options={{ title: t('facts.title') }} />
-          <Stack.Screen name="evaluacion/[id]" options={{ title: t('evaluation.title') }} />
-          <Stack.Screen name="compromiso/[id]" options={{ title: t('commit.title') }} />
+          <Stack.Screen name="settings" options={{ title: t('settings.title') }} />
+          <Stack.Screen name="disclaimer" options={{ title: t('disclaimer.screenTitle') }} />
+          <Stack.Screen name="dilemma/new" options={{ title: t('intake.newTitle') }} />
+          <Stack.Screen name="dilemma/[id]" options={{ title: t('intake.editTitle') }} />
+          <Stack.Screen name="facts/[id]" options={{ title: t('facts.title') }} />
+          <Stack.Screen name="evaluation/[id]" options={{ title: t('evaluation.title') }} />
+          <Stack.Screen name="commit/[id]" options={{ title: t('commit.title') }} />
           <Stack.Screen name="checkin/[id]" options={{ title: t('checkin.title') }} />
-          <Stack.Screen name="reevaluacion/[id]" options={{ title: t('reevaluation.title') }} />
-          <Stack.Screen name="revisar/[id]" options={{ title: t('review.form.title') }} />
-          <Stack.Screen name="borrar-datos" options={{ title: t('deleteData.title') }} />
-          <Stack.Screen name="recursos-ayuda" options={{ title: t('crisis.title') }} />
+          <Stack.Screen name="reevaluation/[id]" options={{ title: t('reevaluation.title') }} />
+          <Stack.Screen name="blind-review/[id]" options={{ title: t('review.form.title') }} />
+          <Stack.Screen name="delete-data" options={{ title: t('deleteData.title') }} />
+          <Stack.Screen name="help-resources" options={{ title: t('crisis.title') }} />
         </Stack.Protected>
         <Stack.Protected guard={!accepted} redirectTo="/">
           <Stack.Screen name="onboarding" options={{ headerShown: false }} />

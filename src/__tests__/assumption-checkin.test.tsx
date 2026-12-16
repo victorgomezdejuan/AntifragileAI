@@ -1,7 +1,7 @@
-// assumption-checkin: desde Activas, pulsar una Tarjeta de Decisión abre su Check-in de Supuestos;
-// el usuario marca cada Supuesto Intacto/Debilitado/Roto, ve la Validez derivada en vivo (nunca
-// editable) y guarda en una transacción con historial. Roto es terminal. Nunca muestra Razonamiento
-// Sellado salvo texto/peso/estado de los Supuestos (D3), ni `%`. Sin red ni consola.
+// assumption-checkin: from Active, pressing a Decision Card opens its Assumption Check-in;
+// the user marks each Assumption Intact/Weakened/Broken, sees the derived Validity live (never
+// editable) and saves in a transaction with history. Broken is terminal. Never shows Sealed
+// Reasoning except the Assumptions' text/weight/state (D3), nor `%`. No network or console.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 import { router } from 'expo-router';
@@ -23,12 +23,12 @@ import { semantic } from '@/theme';
 
 const SQ_ES = 'No actuar / mantener la situación actual';
 const SEALED_SENTINELS = [
-  'CENTINELA-CRITERIO',
-  'CENTINELA-LMAX',
-  'CENTINELA-PREMORTEM',
-  'CENTINELA-CONTENCION',
-  'CENTINELA-SEGURA',
-  'CENTINELA-APUESTA',
+  'SENTINEL-CRITERION',
+  'SENTINEL-LMAX',
+  'SENTINEL-PREMORTEM',
+  'SENTINEL-CONTAINMENT',
+  'SENTINEL-SAFE',
+  'SENTINEL-BET',
 ];
 
 const realFetch = global.fetch;
@@ -66,7 +66,7 @@ type SeedOptions = {
   recorded?: boolean;
 };
 
-/** Decisión con Razonamiento Sellado centinela, Supuestos con estado y Revisión programada. */
+/** Decision with sentinel Sealed Reasoning, Assumptions with state and a scheduled Review. */
 async function seedDecision(opts: SeedOptions = {}) {
   const repos = repositories(db(), clock);
   const dilemma = await repos.dilemmas.create({ text: 'Mi Dilema', language: 'es', status: 'committed' });
@@ -76,13 +76,13 @@ async function seedDecision(opts: SeedOptions = {}) {
   const decision = await repos.decisions.create({
     ...canicaDecision(dilemma.id, own.id),
     reversibilityClass: opts.klass ?? 'canica',
-    successCriterion: 'CENTINELA-CRITERIO',
+    successCriterion: 'SENTINEL-CRITERION',
     initialConfidence: 73,
-    lMax: 'CENTINELA-LMAX',
-    preMortem: ventana ? 'CENTINELA-PREMORTEM' : null,
-    containmentPlan: ventana ? 'CENTINELA-CONTENCION' : null,
-    barbellSafe: 'CENTINELA-SEGURA',
-    barbellBet: 'CENTINELA-APUESTA',
+    lMax: 'SENTINEL-LMAX',
+    preMortem: ventana ? 'SENTINEL-PREMORTEM' : null,
+    containmentPlan: ventana ? 'SENTINEL-CONTAINMENT' : null,
+    barbellSafe: 'SENTINEL-SAFE',
+    barbellBet: 'SENTINEL-BET',
     status: opts.status ?? 'active',
   });
   const specs = opts.assumptions ?? [
@@ -115,21 +115,21 @@ async function start() {
   await screen.findByTestId('drafts-empty');
 }
 
-async function openActivas(title = 'Activas') {
+async function openActive(title = 'Activas') {
   await fireEvent.press(tabButton(title));
-  await waitFor(() => expect(screen).toHavePathname('/activas'));
-  await screen.findByTestId('activas-screen');
+  await waitFor(() => expect(screen).toHavePathname('/active'));
+  await screen.findByTestId('active-decisions-screen');
 }
 
 async function openCheckin(decisionId: number) {
   await act(async () => router.push({ pathname: '/checkin/[id]', params: { id: String(decisionId) } }));
 }
 
-describe('Check-in de Supuestos (assumption-checkin)', () => {
-  it('escenario 2: Activas -> tarjeta -> marcar Clave Roto (STALE en vivo) -> guardar -> nota Stale -> volver: tarjeta STALE', async () => {
+describe('Assumption Check-in (assumption-checkin)', () => {
+  it('scenario 2: Active -> card -> mark Key Broken (live STALE) -> save -> Stale note -> back: STALE card', async () => {
     await start();
     const { decisionId, ids } = await seedDecision();
-    await openActivas();
+    await openActive();
     await screen.findByTestId(`active-decision-${decisionId}`);
     expect(chipText(`active-decision-validity-${decisionId}`)).toBe('FRESH');
 
@@ -170,7 +170,7 @@ describe('Check-in de Supuestos (assumption-checkin)', () => {
     const staleNote = screen.getByTestId('checkin-stale-note');
     expect(StyleSheet.flatten(staleNote.props.style).color).toBe(semantic.ruin);
     expect(chipText('checkin-validity')).toBe('STALE');
-    // Tras recargar, el Supuesto Roto queda bloqueado.
+    // After reloading, the Broken Assumption is locked.
     expect(screen.getByTestId(`checkin-assumption-${ids[0]}-final`)).toBeTruthy();
     expect(radio(ids[0], 'intact')).toBeDisabled();
 
@@ -180,11 +180,11 @@ describe('Check-in de Supuestos (assumption-checkin)', () => {
     expect(rows).toEqual([{ assumption_id: ids[0], from_state: 'intact', to_state: 'broken', source: 'checkin' }]);
 
     await fireEvent.press(screen.getByRole('button', { name: 'Volver a Activas' }));
-    await waitFor(() => expect(screen).toHavePathname('/activas'));
+    await waitFor(() => expect(screen).toHavePathname('/active'));
     await waitFor(() => expect(chipText(`active-decision-validity-${decisionId}`)).toBe('STALE'));
   });
 
-  it('escenario 1: la Validez en vivo sigue la tabla (deriveValidity), incluido Secundario Roto -> AGING', async () => {
+  it('scenario 1: live Validity follows the table (deriveValidity), including Secondary Broken -> AGING', async () => {
     await start();
     const { decisionId, ids } = await seedDecision();
     await openCheckin(decisionId);
@@ -204,11 +204,11 @@ describe('Check-in de Supuestos (assumption-checkin)', () => {
       await fireEvent.press(radio(b, bState));
       expect(chipText('checkin-validity')).toBe(expected);
     }
-    // Volver al estado guardado deja el botón deshabilitado otra vez.
+    // Returning to the saved state disables the button again.
     expect(screen.getByTestId('checkin-save')).toBeDisabled();
   });
 
-  it('escenario 3: varios cambios se guardan juntos; AGING tras guardar y sin nota Stale', async () => {
+  it('scenario 3: several changes are saved together; AGING after saving and no Stale note', async () => {
     await start();
     const { decisionId, ids } = await seedDecision({
       assumptions: [
@@ -232,7 +232,7 @@ describe('Check-in de Supuestos (assumption-checkin)', () => {
     expect(new Set(rows.map((r) => r.changed_at)).size).toBe(1);
   });
 
-  it('escenario 4: un Supuesto Roto tiene el selector entero deshabilitado y la nota de definitivo', async () => {
+  it('scenario 4: a Broken Assumption has the whole selector disabled and the final note', async () => {
     await start();
     const { decisionId, ids } = await seedDecision({ assumptions: [['key', 'broken'], ['secondary', 'weakened']] });
     await openCheckin(decisionId);
@@ -243,7 +243,7 @@ describe('Check-in de Supuestos (assumption-checkin)', () => {
     }
     expect(radio(ids[0], 'broken')).toBeChecked();
     expect(screen.getByText('Este Supuesto está Roto: es definitivo y ya no se puede cambiar.')).toBeTruthy();
-    // El Debilitado admite volver a Intacto o pasar a Roto.
+    // The Weakened one can go back to Intact or move to Broken.
     for (const state of ['intact', 'weakened', 'broken'] as const) {
       expect(radio(ids[1], state)).toBeEnabled();
     }
@@ -257,7 +257,7 @@ describe('Check-in de Supuestos (assumption-checkin)', () => {
     ['archived', false],
     ['reverted', false],
     ['pending_review', true],
-  ] as const)('escenario 6: una Decisión %s (Resultado Real: %s) no admite Check-in', async (status, recorded) => {
+  ] as const)('scenario 6: a %s Decision (Actual Outcome: %s) does not allow a Check-in', async (status, recorded) => {
     await start();
     const { decisionId } = await seedDecision({ status, recorded });
     await openCheckin(decisionId);
@@ -269,7 +269,7 @@ describe('Check-in de Supuestos (assumption-checkin)', () => {
     expect(allText().join('\n')).not.toContain('Supuesto del usuario');
   });
 
-  it('escenario 6: un id inexistente o no numérico no está disponible', async () => {
+  it('scenario 6: a missing or non-numeric id is unavailable', async () => {
     await start();
     await openCheckin(999);
     expect(await screen.findByTestId('checkin-unavailable')).toBeTruthy();
@@ -277,7 +277,7 @@ describe('Check-in de Supuestos (assumption-checkin)', () => {
     await waitFor(() => expect(screen.getAllByTestId('checkin-unavailable').length).toBeGreaterThan(0));
   });
 
-  it('escenarios 8 y 9: el chip de Validez no es un control; ningún texto sellado, Confianza ni %', async () => {
+  it('scenarios 8 and 9: the Validity chip is not a control; no sealed text, Confidence or %', async () => {
     await start();
     const { decisionId } = await seedDecision({ klass: 'ventana' });
     await openCheckin(decisionId);
@@ -288,7 +288,7 @@ describe('Check-in de Supuestos (assumption-checkin)', () => {
     expect(chip.props.onPress).toBeUndefined();
     expect(within(chip).queryAllByRole('button')).toHaveLength(0);
     expect(within(chip).queryAllByRole('radio')).toHaveLength(0);
-    // Los únicos controles: 3 radios por Supuesto, Guardar y Volver.
+    // The only controls: 3 radios per Assumption, Save and Back.
     expect(screen.getAllByRole('radio')).toHaveLength(6);
 
     const texts = allText().join('\n');
@@ -297,13 +297,13 @@ describe('Check-in de Supuestos (assumption-checkin)', () => {
     expect(texts).not.toContain('73');
   });
 
-  it('un error de guardado muestra el mensaje del código, sin escribir ni registrar en consola', async () => {
+  it('a save error shows the code message, without writing or logging to the console', async () => {
     await start();
     const { decisionId, ids } = await seedDecision();
     await openCheckin(decisionId);
     await screen.findByTestId('checkin-screen');
     await fireEvent.press(radio(ids[1], 'weakened'));
-    // Otra vía cierra la Decisión entre la carga y el guardado.
+    // Another path closes the Decision between load and save.
     await db().run("UPDATE decision SET status = 'archived' WHERE id = ?", [decisionId]);
     const consoleSpies = (['log', 'info', 'warn', 'error'] as const).map((level) => jest.spyOn(console, level));
     try {
@@ -318,10 +318,10 @@ describe('Check-in de Supuestos (assumption-checkin)', () => {
     expect(await db().getAll('SELECT * FROM assumption_change')).toEqual([]);
   });
 
-  it('un error de carga muestra un aviso sin selectores ni registro en consola', async () => {
+  it('a load error shows a warning with no selectors and no console logging', async () => {
     await start();
     const { decisionId } = await seedDecision();
-    const getFirst = jest.spyOn(db(), 'getFirst').mockRejectedValueOnce(new Error('CENTINELA-ERROR'));
+    const getFirst = jest.spyOn(db(), 'getFirst').mockRejectedValueOnce(new Error('SENTINEL-ERROR'));
     const consoleSpies = (['log', 'info', 'warn', 'error'] as const).map((level) => jest.spyOn(console, level));
     try {
       await openCheckin(decisionId);
@@ -336,11 +336,11 @@ describe('Check-in de Supuestos (assumption-checkin)', () => {
     }
   });
 
-  it('escenario 10: en inglés títulos, estados, botones y notas salen del catálogo EN; el texto del usuario no se traduce', async () => {
+  it('scenario 10: in English, titles, states, buttons and notes come from the EN catalog; user text is not translated', async () => {
     await start();
     await act(async () => applyLanguagePreference('en'));
     const { decisionId, ids } = await seedDecision();
-    await openActivas('Active');
+    await openActive('Active');
     await screen.findByTestId(`active-decision-${decisionId}`);
     await fireEvent.press(screen.getByRole('button', { name: 'Open the Assumption Check-in for Mi Opción' }));
     await screen.findByTestId('checkin-screen');

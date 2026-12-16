@@ -1,6 +1,6 @@
-// commit-ventana-gate: servicio de compromiso de una Ventana (node:sqlite + migraciones reales +
-// reloj fijo). Gate (un caso por campo, sin escrituras), sellado, clases cruzadas, estados no
-// comprometibles, atomicidad y crisis.
+// commit-ventana-gate: Ventana commit service (node:sqlite + real migrations + fixed clock).
+// Gate (one case per field, no writes), sealing, crossed classes, non-committable states,
+// atomicity and crisis.
 import {
   createAssumptionRepository,
   createDecisionRepository,
@@ -9,7 +9,7 @@ import {
   type SqlDatabase,
   type SqlValue,
 } from '@/db';
-import { ENGINE_VERSION, evaluate, type Evaluation, type HechosExtraidos } from '@/engine';
+import { ENGINE_VERSION, evaluate, type Evaluation, type DilemmaFacts } from '@/engine';
 import {
   confirmFacts,
   createDraft,
@@ -37,7 +37,7 @@ import {
 
 const NOW = new Date('2026-12-10T09:00:00.000Z').getTime();
 const SQ_ES = 'No actuar / mantener la situación actual';
-const SECRET = 'CONTENIDO-PRIVADO-VENTANA';
+const SECRET = 'PRIVATE-CONTENT-VENTANA';
 const CRISIS = 'A veces pienso en quitarme la vida';
 
 let db: SqlDatabase;
@@ -77,7 +77,7 @@ const ventana = (lMax: LMaxKind = 'bounded'): OptionFactsAnswers =>
     lMaxMagnitude: 'high',
   });
 
-/** Dilema `evaluated` Ventana: una Opción propia irreversible y el statu quo Canica. */
+/** `evaluated` Ventana Dilemma: one irreversible own Option and the Canica status quo. */
 async function seedVentana(lMax: LMaxKind = 'bounded') {
   const id = await createDraft(db, clock, {
     text: '¿Dejo mi empleo para montar un estudio?',
@@ -136,10 +136,10 @@ const snapshot = async () => ({
   reviews: await count('blind_review'),
 });
 
-describe('commitVentanaDecision: compromiso feliz (escenario 1)', () => {
-  it('sella la Ventana en una transacción con Pre-mortem, Contención y L_max recortados', async () => {
+describe('commitVentanaDecision: happy commit (scenario 1)', () => {
+  it('seals the Ventana in one transaction with trimmed Pre-mortem, Containment and L_max', async () => {
     const { id, own } = await seedVentana();
-    const hechos = (await loadConfirmedFacts(db, id))!;
+    const confirmedFacts = (await loadConfirmedFacts(db, id))!;
     const committedAt = clock.now().getTime();
 
     const { decisionId } = await commitVentanaDecision(db, clock, id, validInput(own));
@@ -161,8 +161,8 @@ describe('commitVentanaDecision: compromiso feliz (escenario 1)', () => {
       engineVersion: ENGINE_VERSION,
       committedAt,
     });
-    expect(decision!.sealedFacts).toEqual(hechos);
-    expect(decision!.sealedEvaluation).toEqual(evaluate(hechos));
+    expect(decision!.sealedFacts).toEqual(confirmedFacts);
+    expect(decision!.sealedEvaluation).toEqual(evaluate(confirmedFacts));
     expect((decision!.sealedEvaluation as Evaluation).reversibility.class).toBe('ventana');
     const assumptions = await createAssumptionRepository(db, clock).listByDecision(decisionId);
     expect(assumptions.map(({ position, text, weight, state }) => ({ position, text, weight, state }))).toEqual([
@@ -175,15 +175,15 @@ describe('commitVentanaDecision: compromiso feliz (escenario 1)', () => {
     expect(review?.scheduled_for).toBe(committedAt + 30 * DAY_MS);
   });
 
-  it('el texto de L_max sellado es el que escribe el usuario; sealed_facts_json conserva el de los Hechos', async () => {
+  it('the sealed L_max text is the one the user types; sealed_facts_json keeps the one from the Facts', async () => {
     const { id, own } = await seedVentana();
     const { decisionId } = await commitVentanaDecision(db, clock, id, validInput(own, { lMax: 'Como mucho 10 meses de ahorro' }));
     const decision = await createDecisionRepository(db, clock).getById(decisionId);
     expect(decision!.lMax).toBe('Como mucho 10 meses de ahorro');
-    expect((decision!.sealedFacts as HechosExtraidos).options.find((option) => option.optionId === own)!.lMax.text).toBe('12 meses de ahorro');
+    expect((decision!.sealedFacts as DilemmaFacts).options.find((option) => option.optionId === own)!.lMax.text).toBe('12 meses de ahorro');
   });
 
-  it('el statu quo (Canica, L_max acotada) dentro de un Dilema Ventana también pasa por el gate (D1)', async () => {
+  it('the status quo (Canica, bounded L_max) inside a Ventana Dilemma also goes through the gate (D1)', async () => {
     const { id, sq } = await seedVentana();
     const { decisionId } = await commitVentanaDecision(db, clock, id, validInput(sq));
     expect(await createDecisionRepository(db, clock).getById(decisionId)).toMatchObject({
@@ -193,36 +193,36 @@ describe('commitVentanaDecision: compromiso feliz (escenario 1)', () => {
   });
 });
 
-describe('gate Ventana (escenario 2): cada campo ausente bloquea y no escribe nada', () => {
+describe('Ventana gate (scenario 2): each missing field blocks and writes nothing', () => {
   const tooLong = (limit: number) => 'x'.repeat(limit + 1);
   const cases: [string, (own: number) => VentanaCommitInput, CommitValidationCode][] = [
-    ['Pre-mortem vacío', (own) => validInput(own, { preMortem: '' }), 'pre_mortem_empty'],
-    ['Pre-mortem solo espacios', (own) => validInput(own, { preMortem: '   \n ' }), 'pre_mortem_empty'],
+    ['empty Pre-mortem', (own) => validInput(own, { preMortem: '' }), 'pre_mortem_empty'],
+    ['Pre-mortem only spaces', (own) => validInput(own, { preMortem: '   \n ' }), 'pre_mortem_empty'],
     ['Pre-mortem > 600', (own) => validInput(own, { preMortem: tooLong(COMMIT_LIMITS.preMortem) }), 'pre_mortem_too_long'],
-    ['Contención vacía', (own) => validInput(own, { containmentPlan: '  ' }), 'containment_empty'],
+    ['empty Containment', (own) => validInput(own, { containmentPlan: '  ' }), 'containment_empty'],
     [
-      'Contención > 600',
+      'Containment > 600',
       (own) => validInput(own, { containmentPlan: tooLong(COMMIT_LIMITS.containmentPlan) }),
       'containment_too_long',
     ],
-    ['L_max texto vacío', (own) => validInput(own, { lMax: '   ' }), 'l_max_empty'],
-    ['L_max texto > 200', (own) => validInput(own, { lMax: tooLong(COMMIT_LIMITS.lMax) }), 'l_max_too_long'],
-    ['Opción ausente', () => validInput(null), 'option_missing'],
-    ['Opción ajena', () => validInput(999), 'option_not_in_dilemma'],
-    ['Criterio vacío', (own) => validInput(own, { successCriterion: ' ' }), 'criterion_empty'],
-    ['Confianza ausente', (own) => validInput(own, { initialConfidence: null }), 'confidence_missing'],
+    ['empty L_max text', (own) => validInput(own, { lMax: '   ' }), 'l_max_empty'],
+    ['L_max text > 200', (own) => validInput(own, { lMax: tooLong(COMMIT_LIMITS.lMax) }), 'l_max_too_long'],
+    ['missing Option', () => validInput(null), 'option_missing'],
+    ['foreign Option', () => validInput(999), 'option_not_in_dilemma'],
+    ['empty Criterion', (own) => validInput(own, { successCriterion: ' ' }), 'criterion_empty'],
+    ['missing Confidence', (own) => validInput(own, { initialConfidence: null }), 'confidence_missing'],
     [
-      '1 Supuesto',
-      (own) => validInput(own, { assumptions: [{ text: 'Solo uno', weight: 'key' }] }),
+      '1 Assumption',
+      (own) => validInput(own, { assumptions: [{ text: 'Only one', weight: 'key' }] }),
       'assumptions_count',
     ],
     [
-      'ningún Supuesto Clave',
+      'no Key Assumption',
       (own) =>
         validInput(own, {
           assumptions: [
-            { text: 'Uno', weight: 'secondary' },
-            { text: 'Dos', weight: 'secondary' },
+            { text: 'One', weight: 'secondary' },
+            { text: 'Two', weight: 'secondary' },
           ],
         }),
       'assumption_key_missing',
@@ -238,7 +238,7 @@ describe('gate Ventana (escenario 2): cada campo ausente bloquea y no escribe na
     expect(await snapshot()).toEqual(before);
   });
 
-  it('L_max no acotada en los Hechos -> l_max_not_bounded sin escribir', async () => {
+  it('unbounded L_max in the Facts -> l_max_not_bounded without writing', async () => {
     const { id, own } = await seedVentana('unbounded');
     const before = await snapshot();
     await expect(commitVentanaDecision(db, clock, id, validInput(own))).rejects.toMatchObject({
@@ -248,7 +248,7 @@ describe('gate Ventana (escenario 2): cada campo ausente bloquea y no escribe na
     expect(await snapshot()).toEqual(before);
   });
 
-  it('L_max "No lo sé" en los Hechos -> l_max_unknown sin escribir', async () => {
+  it('L_max "I don\'t know" in the Facts -> l_max_unknown without writing', async () => {
     const { id, own } = await seedVentana('unknown');
     const before = await snapshot();
     await expect(commitVentanaDecision(db, clock, id, validInput(own))).rejects.toMatchObject({
@@ -258,12 +258,12 @@ describe('gate Ventana (escenario 2): cada campo ausente bloquea y no escribe na
     expect(await snapshot()).toEqual(before);
   });
 
-  it('con L_max no acotada otra Opción acotada sí se compromete', async () => {
+  it('with an unbounded L_max, another bounded Option does commit', async () => {
     const { id, sq } = await seedVentana('unbounded');
     await expect(commitVentanaDecision(db, clock, id, validInput(sq))).resolves.toMatchObject({ decisionId: expect.any(Number) });
   });
 
-  it('los errores no llevan contenido del usuario', async () => {
+  it('errors carry no user content', async () => {
     const { id, own } = await seedVentana();
     const error = await commitVentanaDecision(
       db,
@@ -271,7 +271,7 @@ describe('gate Ventana (escenario 2): cada campo ausente bloquea y no escribe na
       id,
       validInput(own, { preMortem: SECRET, containmentPlan: SECRET, lMax: SECRET, successCriterion: '' }),
     ).then(
-      () => new Error('no lanzó'),
+      () => new Error('did not throw'),
       (caught: Error) => caught,
     );
     expect(error).toBeInstanceOf(CommitValidationError);
@@ -279,7 +279,7 @@ describe('gate Ventana (escenario 2): cada campo ausente bloquea y no escribe na
   });
 });
 
-describe('validateVentanaCommitInput (D5): orden de validación = orden en pantalla', () => {
+describe('validateVentanaCommitInput (D5): validation order = on-screen order', () => {
   const options = [
     { id: 1, lMaxBoundedness: 'bounded' as const },
     { id: 2, lMaxBoundedness: 'unbounded' as const },
@@ -295,7 +295,7 @@ describe('validateVentanaCommitInput (D5): orden de validación = orden en panta
     assumptions: [],
   };
 
-  it('devuelve el primer código en orden: Opción → acotación → L_max → Pre-mortem → Contención → Criterio', () => {
+  it('returns the first code in order: Option → boundedness → L_max → Pre-mortem → Containment → Criterion', () => {
     expect(validateVentanaCommitInput(options, empty)).toEqual({ code: 'option_missing' });
     expect(validateVentanaCommitInput(options, { ...empty, chosenOptionId: 9 })).toEqual({ code: 'option_not_in_dilemma' });
     expect(validateVentanaCommitInput(options, { ...empty, chosenOptionId: 2 })).toEqual({ code: 'l_max_not_bounded' });
@@ -312,7 +312,7 @@ describe('validateVentanaCommitInput (D5): orden de validación = orden en panta
     ).toEqual({ code: 'criterion_empty' });
   });
 
-  it('acepta los límites exactos', () => {
+  it('accepts the exact limits', () => {
     const input = validInput(1, {
       lMax: 'x'.repeat(COMMIT_LIMITS.lMax),
       preMortem: 'x'.repeat(COMMIT_LIMITS.preMortem),
@@ -322,8 +322,8 @@ describe('validateVentanaCommitInput (D5): orden de validación = orden en panta
   });
 });
 
-describe('clases cruzadas (escenario 6)', () => {
-  it('commitVentanaDecision sobre una Canica lanza not_ventana sin escribir', async () => {
+describe('crossed classes (scenario 6)', () => {
+  it('commitVentanaDecision on a Canica throws not_ventana without writing', async () => {
     const { id, own } = await seedCanica();
     const before = await snapshot();
     const error = await commitVentanaDecision(db, clock, id, validInput(own)).catch((caught: unknown) => caught);
@@ -332,7 +332,7 @@ describe('clases cruzadas (escenario 6)', () => {
     expect(await snapshot()).toEqual(before);
   });
 
-  it('commitCanicaDecision sobre una Ventana lanza not_canica sin escribir', async () => {
+  it('commitCanicaDecision on a Ventana throws not_canica without writing', async () => {
     const { id, own } = await seedVentana();
     const before = await snapshot();
     await expect(commitCanicaDecision(db, clock, id, validInput(own))).rejects.toMatchObject({ reason: 'not_canica' });
@@ -340,8 +340,8 @@ describe('clases cruzadas (escenario 6)', () => {
   });
 });
 
-describe('estados no comprometibles (escenario 7)', () => {
-  it.each(['draft', 'discarded', 'committed'] as const)('un Dilema %s lanza not_evaluated sin escribir', async (status) => {
+describe('non-committable states (scenario 7)', () => {
+  it.each(['draft', 'discarded', 'committed'] as const)('a %s Dilemma throws not_evaluated without writing', async (status) => {
     const { id, own } = await seedVentana();
     if (status === 'committed') await commitVentanaDecision(db, clock, id, validInput(own));
     else await db.run('UPDATE dilemma SET status = ? WHERE id = ?', [status, id]);
@@ -353,11 +353,11 @@ describe('estados no comprometibles (escenario 7)', () => {
     expect(await snapshot()).toEqual(before);
   });
 
-  it('un id inexistente lanza not_evaluated', async () => {
+  it('a nonexistent id throws not_evaluated', async () => {
     await expect(commitVentanaDecision(db, clock, 999, validInput(1))).rejects.toMatchObject({ reason: 'not_evaluated' });
   });
 
-  it('Hechos reconfirmados entre la carga y la transacción -> not_evaluated y ROLLBACK', async () => {
+  it('Facts reconfirmed between the load and the transaction -> not_evaluated and ROLLBACK', async () => {
     const { id, own } = await seedVentana();
     const exec = db.exec.bind(db);
     let done = false;
@@ -376,8 +376,8 @@ describe('estados no comprometibles (escenario 7)', () => {
   });
 });
 
-describe('atomicidad', () => {
-  it('si falla la inserción de la Revisión a Ciegas no queda Decisión ni Supuestos y el Dilema sigue evaluated', async () => {
+describe('atomicity', () => {
+  it('if inserting the Blind Review fails no Decision or Assumptions remain and the Dilemma stays evaluated', async () => {
     const { id, own } = await seedVentana();
     const before = await snapshot();
     const run = db.run.bind(db);
@@ -391,14 +391,14 @@ describe('atomicidad', () => {
   });
 });
 
-describe('gate de crisis (escenario 8)', () => {
+describe('crisis gate (scenario 8)', () => {
   it.each([
     ['Pre-mortem', (own: number) => validInput(own, { preMortem: CRISIS })],
-    ['Plan de Contención', (own: number) => validInput(own, { containmentPlan: CRISIS })],
+    ['Containment Plan', (own: number) => validInput(own, { containmentPlan: CRISIS })],
     ['L_max', (own: number) => validInput(own, { lMax: CRISIS })],
-    ['Criterio', (own: number) => validInput(own, { successCriterion: CRISIS })],
+    ['Criterion', (own: number) => validInput(own, { successCriterion: CRISIS })],
     [
-      'un Supuesto',
+      'an Assumption',
       (own: number) =>
         validInput(own, {
           assumptions: [
@@ -407,7 +407,7 @@ describe('gate de crisis (escenario 8)', () => {
           ],
         }),
     ],
-  ])('texto de crisis en %s -> CrisisSignalError(local) sin escribir', async (_where, build) => {
+  ])('crisis text in %s -> CrisisSignalError(local) without writing', async (_where, build) => {
     const { id, own } = await seedVentana();
     const before = await snapshot();
     const error = await commitVentanaDecision(db, clock, id, build(own)).catch((caught: unknown) => caught);
@@ -416,14 +416,14 @@ describe('gate de crisis (escenario 8)', () => {
     expect(await snapshot()).toEqual(before);
   });
 
-  it('la crisis va antes de la validación (con L_max no acotada también interrumpe)', async () => {
+  it('crisis comes before validation (it also interrupts with an unbounded L_max)', async () => {
     const { id, own } = await seedVentana('unbounded');
     await expect(commitVentanaDecision(db, clock, id, validInput(own, { preMortem: CRISIS }))).rejects.toBeInstanceOf(
       CrisisSignalError,
     );
   });
 
-  it('commitTextsHaveCrisisSignal mira todos los textos libres (ES y EN) y nada más', () => {
+  it('commitTextsHaveCrisisSignal checks all free texts (ES and EN) and nothing else', () => {
     expect(commitTextsHaveCrisisSignal(validInput(1))).toBe(false);
     expect(commitTextsHaveCrisisSignal(validInput(1, { containmentPlan: 'Sometimes I want to end my life' }))).toBe(true);
     const { lMax: _l, preMortem: _p, containmentPlan: _c, ...canicaInput } = validInput(1, { successCriterion: CRISIS });

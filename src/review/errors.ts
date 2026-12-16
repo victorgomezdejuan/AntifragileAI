@@ -1,18 +1,18 @@
 /**
- * Errores del registro (`blind-review-record`, D6) y del revelado (`blind-review-reveal`, D1) de la
- * Revisión a Ciegas. Solo código e id numérico de la Decisión: nunca el Resultado Real, los shocks
- * ni el texto del Dilema u Opción.
+ * Errors of the Blind Review recording (`blind-review-record`, D6) and reveal (`blind-review-reveal`, D1).
+ * Only the code and numeric id of the Decision: never the Actual Outcome, the shocks, or the
+ * Dilemma or Option text.
  *
- * - `not_found`: la Decisión no existe.
- * - `invalid_outcome`: Resultado Real vacío o de más de 1000 caracteres tras `trim`.
- * - `invalid_fulfillment`: Cumplimiento ausente o desconocido.
- * - `too_many_shocks`: más de 3 shocks no vacíos.
- * - `shock_too_long`: un shock de más de 160 caracteres tras `trim`.
- * - `already_recorded`: el Resultado Real ya estaba registrado.
- * - `not_available`: la Revisión aún no está disponible (antes del día 30).
- * - `not_eligible`: la Decisión no está `active`/`pending_review`/`reverted` o no tiene Revisión.
- * - `state_conflict`: el estado de la Decisión cambió entre la lectura y la escritura.
- * - `not_recorded` (`blind-review-reveal`): se intentó revelar sin Resultado Real registrado.
+ * - `not_found`: the Decision does not exist.
+ * - `invalid_outcome`: Actual Outcome empty or longer than 1000 characters after `trim`.
+ * - `invalid_fulfillment`: Fulfillment missing or unknown.
+ * - `too_many_shocks`: more than 3 non-empty shocks.
+ * - `shock_too_long`: a shock longer than 160 characters after `trim`.
+ * - `already_recorded`: the Actual Outcome was already recorded.
+ * - `not_available`: the Review is not available yet (before day 30).
+ * - `not_eligible`: the Decision is not `active`/`pending_review`/`reverted` or has no Review.
+ * - `state_conflict`: the Decision status changed between the read and the write.
+ * - `not_recorded` (`blind-review-reveal`): a reveal was attempted without a recorded Actual Outcome.
  */
 export type BlindReviewErrorCode =
   | 'not_found'

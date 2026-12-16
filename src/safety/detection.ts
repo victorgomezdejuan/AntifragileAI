@@ -1,13 +1,13 @@
 /**
- * Detección local de Señales de crisis (D1, D7, D8 de `crisis-signal-interruption`). Pura,
- * determinista y sin red: funciona sin conexión. Devuelve solo códigos de categoría o un booleano,
- * nunca el fragmento detectado; no registra nada.
+ * Local crisis signal detection (D1, D7, D8 of `crisis-signal-interruption`). Pure, deterministic
+ * and network-free: it works offline. It only returns category codes or a boolean, never the
+ * detected fragment; it logs nothing.
  */
 import { CRISIS_CATEGORIES, CRISIS_PATTERN_SETS, type CrisisCategory } from './crisisPatterns';
 
 /**
- * Texto comparable: minúsculas, sin diacríticos (NFD), todo lo que no es letra -> espacio y espacios
- * colapsados. "¡Quitarme LA VIDA!" -> "quitarme la vida"; "can't" -> "can t".
+ * Comparable text: lowercase, no diacritics (NFD), everything that is not a letter -> space, and
+ * collapsed spaces. "¡Quitarme LA VIDA!" -> "quitarme la vida"; "can't" -> "can t".
  */
 export function normalizeForDetection(value: string): string {
   return value
@@ -18,7 +18,7 @@ export function normalizeForDetection(value: string): string {
     .trim();
 }
 
-/** Categorías detectadas en cualquiera de los textos (orden de `CRISIS_CATEGORIES`, sin repetir). */
+/** Categories detected in any of the texts (`CRISIS_CATEGORIES` order, no repeats). */
 export function detectCrisisCategories(texts: readonly string[]): CrisisCategory[] {
   const normalized = texts.map(normalizeForDetection).filter((text) => text.length > 0);
   if (normalized.length === 0) return [];
@@ -27,7 +27,7 @@ export function detectCrisisCategories(texts: readonly string[]): CrisisCategory
   );
 }
 
-/** `true` si algún texto contiene una Señal de crisis (patrones ES y EN, siempre ambos). */
+/** `true` if any text contains a crisis signal (ES and EN patterns, always both). */
 export function hasCrisisSignal(texts: readonly string[]): boolean {
   return detectCrisisCategories(texts).length > 0;
 }

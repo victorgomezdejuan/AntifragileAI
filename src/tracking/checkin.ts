@@ -1,11 +1,11 @@
 /**
- * Check-in de Supuestos (`assumption-checkin`, sin React). El usuario marca cada Supuesto de una
- * Decisión en curso como Intacto, Debilitado o Roto; la Validez se deriva siempre con
- * `deriveValidity` (nunca se guarda). `loadCheckin` devuelve un DTO cerrado (D3, escudo
- * anti-retrospectiva) y `saveCheckin` escribe en **una** transacción el nuevo estado de cada
- * Supuesto cambiado y su fila de historial (`source = 'checkin'`), más la fila del registro de
- * Check-ins (`checkin`, `checkin-reminders` D1); `recordUnchangedCheckin` registra un Check-in "Todo
- * sigue igual". Sin texto libre (D6): no aplica el gate de crisis. Nunca registra contenido del usuario.
+ * Assumption Check-in (`assumption-checkin`, no React). The user marks each Assumption of an
+ * in-progress Decision as Intact, Weakened or Broken; Validity is always derived with
+ * `deriveValidity` (never stored). `loadCheckin` returns a closed DTO (D3, anti-hindsight shield)
+ * and `saveCheckin` writes in **one** transaction the new state of each changed Assumption and its
+ * history row (`source = 'checkin'`), plus the Check-in log row (`checkin`, `checkin-reminders`
+ * D1); `recordUnchangedCheckin` records a "Nothing has changed" Check-in. No free text (D6): the
+ * crisis gate does not apply. Never logs user content.
  */
 import {
   createAssumptionRepository,
@@ -26,20 +26,20 @@ import type { Clock } from '@/lib/clock';
 import { ACTIVE_DECISION_STATUSES } from './activeDecisions';
 import { CheckinError } from './errors';
 
-/** Estados de un Supuesto, en el orden del selector. */
+/** States of an Assumption, in selector order. */
 export const ASSUMPTION_STATES = ['intact', 'weakened', 'broken'] as const satisfies readonly AssumptionState[];
 
 /**
- * Transiciones permitidas (D1, `docs/domain-model.md`: `Intacto ⇄ Debilitado → Roto`):
- * intact → weakened, weakened → intact, intact → broken, weakened → broken. Roto es terminal.
- * Mismo estado = sin cambio (`false`: no es una transición). Pura.
+ * Allowed transitions (D1, `docs/domain-model.md`: `Intact ⇄ Weakened → Broken`):
+ * intact → weakened, weakened → intact, intact → broken, weakened → broken. Broken is terminal.
+ * Same state = no change (`false`: not a transition). Pure.
  */
 export function isAllowedTransition(from: AssumptionState, to: AssumptionState): boolean {
   if (from === to || from === 'broken') return false;
   return ASSUMPTION_STATES.includes(to);
 }
 
-/** Supuesto en el Check-in: solo lo necesario para marcar su estado (D3). */
+/** Assumption in the Check-in: only what is needed to mark its state (D3). */
 export interface CheckinAssumption {
   id: number;
   position: number;
@@ -49,9 +49,9 @@ export interface CheckinAssumption {
 }
 
 /**
- * Vista cerrada del Check-in (D3): lo de Activas (sin Validez ni Barbell) más texto, peso y estado
- * de los Supuestos. Nunca Criterio, Confianza, L_max, Pre-mortem, Contención, Barbell, Hechos o
- * Evaluación sellados ni fechas.
+ * Closed Check-in view (D3): the Active data (without Validity or Barbell) plus text, weight and
+ * state of the Assumptions. Never Criterion, Confidence, L_max, Pre-mortem, Containment, Barbell,
+ * sealed Facts or Evaluation, or dates.
  */
 export interface CheckinView {
   decisionId: number;
@@ -66,26 +66,26 @@ export type CheckinLoadResult =
   | { status: 'unavailable' }
   | { status: 'not_found' };
 
-/** Cambio pedido por la UI: solo id y estado nuevo (nunca Validez). */
+/** Change requested by the UI: only id and new state (never Validity). */
 export interface CheckinChange {
   assumptionId: number;
   state: AssumptionState;
 }
 
-// Las lecturas no usan el reloj; los repositorios lo piden en su constructor.
+// Reads do not use the clock; the repositories require it in their constructor.
 const READ_ONLY_CLOCK: Clock = { now: () => new Date(0) };
 
 const isInProgressStatus = (decision: DecisionRecord): boolean =>
   (ACTIVE_DECISION_STATUSES as readonly string[]).includes(decision.status);
 
-/** D2: en curso y sin Resultado Real registrado. */
+/** D2: in progress and without a recorded Actual Outcome. */
 async function admitsCheckin(db: SqlDatabase, decision: DecisionRecord): Promise<boolean> {
   if (!isInProgressStatus(decision)) return false;
   const review = await createBlindReviewRepository(db, READ_ONLY_CLOCK).getByDecision(decision.id);
   return !review || review.recordedAt === null;
 }
 
-/** Carga el Check-in de una Decisión: `not_found`, `unavailable` (D2, sin datos) o la vista cerrada. */
+/** Loads the Check-in of a Decision: `not_found`, `unavailable` (D2, no data), or the closed view. */
 export async function loadCheckin(db: SqlDatabase, decisionId: number): Promise<CheckinLoadResult> {
   const decision = await createDecisionRepository(db, READ_ONLY_CLOCK).getById(decisionId);
   if (!decision) return { status: 'not_found' };
@@ -110,13 +110,13 @@ const isState = (value: unknown): value is AssumptionState =>
   typeof value === 'string' && (ASSUMPTION_STATES as readonly string[]).includes(value);
 
 /**
- * Guarda un Check-in (D4). Valida fuera de la transacción (lista no vacía, ids únicos, estados
- * conocidos) y, en **una** transacción: Decisión existente (`not_found`) y en curso sin Resultado
- * Real (`not_in_progress`), Supuestos de esa Decisión (`invalid_input`), descarta cambios a mismo
- * estado (`empty` si no queda ninguno), transiciones permitidas (`invalid_transition`) y, por cada
- * cambio, `changeState` guardado (`state_conflict` si no escribe: ROLLBACK de todo), y la fila del
- * registro `checkin` con el número de cambios (`state_conflict` si no escribe). Todo lleva el mismo
- * `changedAt` (`clock`). Devuelve cuántos Supuestos cambiaron.
+ * Saves a Check-in (D4). Validates outside the transaction (non-empty list, unique ids, known
+ * states) and, in **one** transaction: existing Decision (`not_found`) in progress without an Actual
+ * Outcome (`not_in_progress`), Assumptions of that Decision (`invalid_input`), discards same-state
+ * changes (`empty` if none remain), allowed transitions (`invalid_transition`) and, for each change,
+ * a guarded `changeState` (`state_conflict` if it does not write: ROLLBACK of everything), and the
+ * `checkin` log row with the number of changes (`state_conflict` if it does not write). Everything
+ * carries the same `changedAt` (`clock`). Returns how many Assumptions changed.
  */
 export async function saveCheckin(
   db: SqlDatabase,
@@ -164,10 +164,10 @@ export async function saveCheckin(
 }
 
 /**
- * Registra un Check-in sin cambios ("Todo sigue igual", `checkin-reminders` D8): en una transacción,
- * Decisión existente (`not_found`) y en curso sin Resultado Real (`not_in_progress`) e inserta la
- * fila `checkin` con `changedCount = 0` (`state_conflict` si la guarda del `INSERT` no escribe).
- * No toca ningún Supuesto. Devuelve el instante registrado.
+ * Records a Check-in without changes ("Nothing has changed", `checkin-reminders` D8): in one
+ * transaction, existing Decision (`not_found`) in progress without an Actual Outcome
+ * (`not_in_progress`), and inserts the `checkin` row with `changedCount = 0` (`state_conflict` if
+ * the `INSERT` guard does not write). Touches no Assumption. Returns the recorded instant.
  */
 export async function recordUnchangedCheckin(
   db: SqlDatabase,

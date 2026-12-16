@@ -1,25 +1,25 @@
 /**
- * Regla 5 del Motor Heurístico (Lindy): Señal Lindy por Opción cuando la Opción se apoya en una
- * novedad sin historial (`reliesOnUntestedNovelty`) y existe una práctica longeva equivalente
- * (`longStandingAlternativeExists`), que se declara en la propia Opción. Una novedad sin
- * equivalente longevo no recibe Señal. El Motor no mira otras Opciones ni lee `isStatusQuo`, nunca
- * calcula ni emite edades, años o duraciones, y nunca nombra ni redacta la práctica longeva (eso es
- * texto del usuario/LLM y de la UI).
- * Ante la duda (`null`) se emite la Señal si alguna forma de completar los hechos desconocidos la
- * dispararía (nunca se pierde un aviso de prudencia por duda).
- * Pura y determinista: no muta la entrada, sin reloj, azar ni IO. Independiente de R1–R4.
+ * Heuristic Engine rule 5 (Lindy): Lindy Signal per Option when the Option relies on an untested
+ * novelty (`reliesOnUntestedNovelty`) and there is an equivalent long-standing practice
+ * (`longStandingAlternativeExists`), declared on the Option itself. A novelty without a
+ * long-standing equivalent gets no Signal. The Engine does not look at other Options or read
+ * `isStatusQuo`, never computes or emits ages, years or durations, and never names or writes the
+ * long-standing practice (that is user/LLM and UI text).
+ * When in doubt (`null`) the Signal is emitted if some way of completing the unknown facts would
+ * trigger it (a prudence warning is never lost to doubt).
+ * Pure and deterministic: does not mutate the input, no clock, randomness or IO. Independent of R1–R4.
  */
 import { EngineInputError } from './errors';
-import type { HechosExtraidos, OptionFacts } from './facts';
+import type { DilemmaFacts, OptionFacts } from './facts';
 import { createDuplicateGuard, validateEnvelope, validateOptionBase } from './validation';
 import { ENGINE_VERSION } from './version';
 
 export type LindyReason =
-  // novedad sin historial
+  // untested novelty
   | 'relies_on_novelty'
   | 'no_novelty_reliance'
   | 'relies_on_novelty_unknown'
-  // práctica longeva equivalente
+  // equivalent long-standing practice
   | 'long_standing_alternative'
   | 'no_long_standing_alternative'
   | 'long_standing_alternative_unknown';
@@ -27,9 +27,9 @@ export type LindyReason =
 export interface OptionLindy {
   readonly optionId: number;
   readonly signal: boolean;
-  /** Señal emitida solo porque algún hecho es desconocido. Siempre false si no hay Señal. */
+  /** Signal emitted only because some fact is unknown. Always false if there is no Signal. */
   readonly byDoubt: boolean;
-  /** Orden canónico (novedad, práctica longeva), sin duplicados, nunca vacío. */
+  /** Canonical order (novelty, long-standing practice), no duplicates, never empty. */
   readonly reasons: readonly LindyReason[];
 }
 
@@ -41,13 +41,13 @@ export interface LindySignal {
 
 export interface LindyEvaluation {
   readonly engineVersion: string;
-  /** Mismo orden que la entrada. */
+  /** Same order as the input. */
   readonly options: readonly OptionLindy[];
-  /** Una Señal por cada Opción con `signal`, en el orden de entrada. */
+  /** One Signal per Option with `signal`, in input order. */
   readonly signals: readonly LindySignal[];
 }
 
-/** Valida en tiempo de ejecución los campos que usa la regla 5 (la entrada puede venir de JSON). */
+/** Validates at runtime the fields used by rule 5 (the input may come from JSON). */
 function validateLindyOption(facts: unknown): asserts facts is OptionFacts {
   const { reliesOnUntestedNovelty, longStandingAlternativeExists } = validateOptionBase(facts);
   if (reliesOnUntestedNovelty !== null && typeof reliesOnUntestedNovelty !== 'boolean') {
@@ -58,12 +58,12 @@ function validateLindyOption(facts: unknown): asserts facts is OptionFacts {
   }
 }
 
-/** Señal Lindy de una Opción según la regla 5. Lanza `EngineInputError` si no es válida. */
+/** Lindy Signal of one Option per rule 5. Throws `EngineInputError` if it is invalid. */
 export function classifyOptionLindy(facts: OptionFacts): OptionLindy {
   validateLindyOption(facts);
   const { optionId, reliesOnUntestedNovelty, longStandingAlternativeExists } = facts;
 
-  // Hechos declarados que excluyen la Señal.
+  // Declared facts that exclude the Signal.
   const excluding: LindyReason[] = [];
   if (reliesOnUntestedNovelty === false) excluding.push('no_novelty_reliance');
   if (longStandingAlternativeExists === false) excluding.push('no_long_standing_alternative');
@@ -72,7 +72,7 @@ export function classifyOptionLindy(facts: OptionFacts): OptionLindy {
     return { optionId, signal: false, byDoubt: false, reasons: excluding };
   }
 
-  // Ningún hecho declarado la excluye: Señal, por duda si algún hecho es desconocido.
+  // No declared fact excludes it: Signal, by doubt if some fact is unknown.
   const reasons: LindyReason[] = [
     reliesOnUntestedNovelty === true ? 'relies_on_novelty' : 'relies_on_novelty_unknown',
     longStandingAlternativeExists === true
@@ -84,16 +84,16 @@ export function classifyOptionLindy(facts: OptionFacts): OptionLindy {
 }
 
 /**
- * Señal Lindy de cada Opción recibida (incluido el statu quo, sin caso especial) y la lista de
- * Señales en el orden de entrada. Solo evalúa Hechos confirmados por el usuario. Sin agregación al
- * Dilema ni referencias entre Opciones.
+ * Lindy Signal of each received Option (including the status quo, with no special case) and the
+ * list of Signals in input order. Only evaluates Facts confirmed by the user. No aggregation to the
+ * Dilemma and no references between Options.
  */
-export function classifyLindy(hechos: HechosExtraidos): LindyEvaluation {
-  validateEnvelope(hechos);
+export function classifyLindy(facts: DilemmaFacts): LindyEvaluation {
+  validateEnvelope(facts);
 
   const checkDuplicate = createDuplicateGuard();
-  const options = hechos.options.map((facts) => {
-    const result = classifyOptionLindy(facts);
+  const options = facts.options.map((option) => {
+    const result = classifyOptionLindy(option);
     checkDuplicate(result.optionId);
     return result;
   });

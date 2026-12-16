@@ -25,23 +25,24 @@ import { deriveValidity } from '../validity';
 import { CLASS_TONES, VALIDITY_TONES } from './ActiveDecisionCard';
 
 type Props = {
-  /** `null` = id inválido (no disponible). */
+  /** `null` = invalid id (not available). */
   decisionId: number | null;
 };
 
 type LoadState = { kind: 'loading' } | { kind: 'error' } | { kind: 'unavailable' } | { kind: 'ready'; view: CheckinView };
 
-/** Opción del selector habilitada: la actual (salvo Roto, terminal) o una transición permitida (D1). */
+/** Enabled selector option: the current one (except Broken, terminal) or an allowed transition (D1). */
 const isSelectable = (assumption: CheckinAssumption, state: AssumptionState): boolean =>
   assumption.state !== 'broken' && (state === assumption.state || isAllowedTransition(assumption.state, state));
 
 /**
- * Check-in de Supuestos (`assumption-checkin`, D7). Muestra solo lo del `CheckinView` cerrado; la
- * Validez se deriva en memoria con `deriveValidity` sobre los estados seleccionados y no es un
- * control. Guardar escribe en una transacción (`saveCheckin`) y recarga desde la base. Sin cambios,
- * "Todo sigue igual" registra el Check-in (`recordUnchangedCheckin`, `checkin-reminders` D8). Tras
- * guardar, con o sin cambios, se reprograma el recordatorio (`syncCheckinReminders`). Si lo guardado
- * es Stale, ofrece abrir la Reevaluación (`checkin-reevaluate`, `stale-reevaluation` D9).
+ * Assumption Check-in (`assumption-checkin`, D7). Only shows the closed `CheckinView` data;
+ * Validity is derived in memory with `deriveValidity` over the selected states and is not a
+ * control. Saving writes in one transaction (`saveCheckin`) and reloads from the database. Without
+ * changes, "Nothing has changed" records the Check-in (`recordUnchangedCheckin`, `checkin-reminders`
+ * D8). After saving, with or without changes, the reminder is rescheduled (`syncCheckinReminders`).
+ * If what was saved is Stale, it offers to open the Reevaluation (`checkin-reevaluate`,
+ * `stale-reevaluation` D9).
  */
 export function CheckinScreen({ decisionId }: Props) {
   const { t } = useTranslation();
@@ -59,7 +60,7 @@ export function CheckinScreen({ decisionId }: Props) {
       const result = await loadCheckin(getDatabase(), decisionId);
       return result.status === 'ready' ? { kind: 'ready', view: result.view } : { kind: 'unavailable' };
     } catch {
-      // Sin registrar el error: podría contener contenido del usuario.
+      // Do not log the error: it could contain user content.
       return { kind: 'error' };
     }
   }, [decisionId]);
@@ -86,9 +87,9 @@ export function CheckinScreen({ decisionId }: Props) {
         .map((assumption) => ({ assumptionId: assumption.id, state: selected(assumption) })),
     [view, selected],
   );
-  // Validez siempre derivada (nunca guardada ni editable): de lo seleccionado mientras se marca.
+  // Validity always derived (never stored or editable): from the selection while marking.
   const validity = deriveValidity((view?.assumptions ?? []).map((a) => ({ weight: a.weight, state: selected(a) })));
-  // Validez de lo guardado (no de la selección): la Alerta de Reevaluación solo con Stale guardado.
+  // Validity of what was saved (not of the selection): the Reevaluation Alert only with a saved Stale.
   const savedValidity = deriveValidity((view?.assumptions ?? []).map((a) => ({ weight: a.weight, state: a.state })));
 
   const choose = (assumption: CheckinAssumption, next: AssumptionState) => {
@@ -105,16 +106,16 @@ export function CheckinScreen({ decisionId }: Props) {
     setSaveError(null);
     try {
       await saveCheckin(getDatabase(), systemClock, view.decisionId, pending);
-      // Evento anónimo de la beta (`beta-anonymous-events`, D6): sin await, nunca lanza.
+      // Anonymous beta event (`beta-anonymous-events`, D6): no await, never throws.
       void trackBetaEvent({ name: 'checkin_completado' });
-      // Nunca lanza: un fallo al reprogramar no invalida el Check-in guardado.
+      // Never throws: a rescheduling failure does not invalidate the saved Check-in.
       await syncCheckinReminders(getDatabase(), systemClock);
       const next = await load();
       setState(next);
       setSelection({});
       setSaved(next.kind === 'ready');
     } catch (error) {
-      // Solo el código: nunca contenido del usuario ni registro en consola.
+      // Code only: never user content or console logging.
       setSaveError(error instanceof CheckinError ? error.code : 'state_conflict');
     } finally {
       setSaving(false);
@@ -132,7 +133,7 @@ export function CheckinScreen({ decisionId }: Props) {
       setSaved(false);
       setSavedUnchanged(true);
     } catch (error) {
-      // Solo el código: nunca contenido del usuario ni registro en consola.
+      // Code only: never user content or console logging.
       setSaveError(error instanceof CheckinError ? error.code : 'state_conflict');
     } finally {
       setSaving(false);
@@ -168,7 +169,7 @@ export function CheckinScreen({ decisionId }: Props) {
           <Chip label={t(`evaluation.class.${view.reversibilityClass}.chip`)} tone={CLASS_TONES[view.reversibilityClass]} />
           {view.chosenOption.isStatusQuo ? <Chip label={t('intake.statusQuoChip')} tone="neutral" /> : null}
         </View>
-        {/* Opción elegida y Dilema: contenido del usuario, no pasa por i18n. */}
+        {/* Chosen Option and Dilemma: user content, not routed through i18n. */}
         <Text style={styles.option} accessibilityRole="header" testID="checkin-option">
           {view.chosenOption.description}
         </Text>
@@ -178,8 +179,8 @@ export function CheckinScreen({ decisionId }: Props) {
 
         <View style={styles.validityRow}>
           <Text style={styles.label}>{t('checkin.validityLabel')}</Text>
-          {/* Solo lectura: la Validez no es un control. */}
-          <Chip label={t(`activas.validity.${validity}`)} tone={VALIDITY_TONES[validity]} testID="checkin-validity" />
+          {/* Read-only: Validity is not a control. */}
+          <Chip label={t(`activeDecisions.validity.${validity}`)} tone={VALIDITY_TONES[validity]} testID="checkin-validity" />
         </View>
         <Text style={styles.note}>{t('checkin.intro')}</Text>
 
@@ -193,7 +194,7 @@ export function CheckinScreen({ decisionId }: Props) {
                 label={assumption.weight === 'key' ? t('commit.assumptions.weightKey') : t('commit.assumptions.weightSecondary')}
                 tone="neutral"
               />
-              {/* Texto del Supuesto: contenido del usuario, no pasa por i18n ni se trunca. */}
+              {/* Assumption text: user content, not routed through i18n or truncated. */}
               <Text style={styles.body}>{assumption.text}</Text>
               <View
                 accessibilityRole="radiogroup"
@@ -255,12 +256,12 @@ export function CheckinScreen({ decisionId }: Props) {
             {t('checkin.staleNote')}
           </Text>
         ) : null}
-        {/* Alerta de Reevaluación (`stale-reevaluation`, D9): solo si lo guardado ya es Stale. */}
+        {/* Reevaluation Alert (`stale-reevaluation`, D9): only if what was saved is already Stale. */}
         {savedValidity === 'stale' ? (
           <PrimaryButton
             label={t('checkin.reevaluate')}
             onPress={() =>
-              router.push({ pathname: '/reevaluacion/[id]', params: { id: String(view.decisionId) } })
+              router.push({ pathname: '/reevaluation/[id]', params: { id: String(view.decisionId) } })
             }
             testID="checkin-reevaluate"
           />
@@ -344,7 +345,7 @@ const styles = StyleSheet.create({
     ...typography.bodyMd,
     color: colors.onSurfaceVariant,
   },
-  // Coral permitido: nota de Stale (D9).
+  // Coral allowed: Stale note (D9).
   stale: {
     ...typography.bodyMd,
     color: semantic.ruin,
@@ -369,7 +370,7 @@ const styles = StyleSheet.create({
     borderColor: colors.outlineVariant,
     backgroundColor: colors.surfaceContainerLow,
   },
-  // Selección en neutros (no esmeralda ni coral): el color de riesgo lo lleva el chip de Validez.
+  // Selection in neutrals (neither emerald nor coral): the risk color is carried by the Validity chip.
   selected: {
     borderColor: colors.onSurface,
     backgroundColor: colors.surfaceContainerHighest,

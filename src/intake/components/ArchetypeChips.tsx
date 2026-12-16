@@ -7,13 +7,13 @@ import { ARCHETYPES, type Archetype } from '../archetypes';
 
 type Props = {
   value: Archetype | null;
-  /** Recibe el arquetipo pulsado, o `null` si se pulsa el ya seleccionado (lo deselecciona). */
+  /** Receives the pressed archetype, or `null` if the already selected one is pressed (deselects it). */
   onChange: (value: Archetype | null) => void;
 };
 
 const INDICATOR_SIZE = 14;
 
-/** Grupo de radio horizontal (uno o ninguno). La selección se marca con forma (punto), no solo color. */
+/** Horizontal radio group (one or none). Selection is marked by shape (dot), not only by color. */
 export function ArchetypeChips({ value, onChange }: Props) {
   const { t } = useTranslation();
   return (

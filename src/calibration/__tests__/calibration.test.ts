@@ -1,6 +1,6 @@
-// overconfidence-index: `loadCalibration` sobre `node:sqlite` — solo cuentan las Revisiones
-// reveladas (Revertidas incluidas), borrar una Decisión la excluye, nada se cachea y el DTO es
-// cerrado (claves exactas, sin ids ni textos).
+// overconfidence-index: `loadCalibration` over `node:sqlite` — only revealed Reviews count
+// (Reverted included), deleting a Decision excludes it, nothing is cached and the DTO is
+// closed (exact keys, no ids or texts).
 import type { DecisionStatus, Fulfillment, SqlDatabase } from '@/db';
 import { canicaDecision, migratedDatabase, repositories } from '@/db/testing/fixtures';
 import { DAY_MS, type FixedClock } from '@/lib/clock';
@@ -21,7 +21,7 @@ afterEach(async () => {
   await db.close();
 });
 
-const DILEMMA = 'CENTINELA-DILEMA ¿Me mudo?';
+const DILEMMA = 'SENTINEL-DILEMMA Should I move?';
 
 type Seed = {
   confidence: number;
@@ -33,17 +33,17 @@ type Seed = {
 
 async function seed({ confidence, status = 'reviewed', scheduledInDays = -1, recorded, revealed = false }: Seed) {
   const dilemma = await repos.dilemmas.create({ text: DILEMMA, language: 'es', status: 'committed' });
-  const option = await repos.options.create({ dilemmaId: dilemma.id, position: 0, description: 'CENTINELA-OPCION', isStatusQuo: false });
+  const option = await repos.options.create({ dilemmaId: dilemma.id, position: 0, description: 'SENTINEL-OPTION', isStatusQuo: false });
   const decision = await repos.decisions.create({
     ...canicaDecision(dilemma.id, option.id),
-    successCriterion: 'CENTINELA-CRITERIO',
+    successCriterion: 'SENTINEL-CRITERION',
     initialConfidence: confidence,
     status,
   });
   const review = await repos.reviews.create({ decisionId: decision.id, scheduledFor: T + scheduledInDays * DAY_MS });
   if (recorded) {
     await db.run(
-      "UPDATE blind_review SET recorded_at = ?, actual_outcome = 'CENTINELA-RESULTADO', fulfillment = ?, unforeseen_shocks_json = '[]' WHERE id = ?",
+      "UPDATE blind_review SET recorded_at = ?, actual_outcome = 'SENTINEL-OUTCOME', fulfillment = ?, unforeseen_shocks_json = '[]' WHERE id = ?",
       [T, recorded, review.id],
     );
     if (revealed) await db.run('UPDATE blind_review SET revealed_at = ? WHERE id = ?', [T + 1, review.id]);
@@ -52,14 +52,14 @@ async function seed({ confidence, status = 'reviewed', scheduledInDays = -1, rec
 }
 
 describe('loadCalibration', () => {
-  it('sin Revisiones reveladas -> empty', async () => {
+  it('no revealed Reviews -> empty', async () => {
     await expect(loadCalibration(db)).resolves.toEqual({ status: 'empty' });
   });
 
-  it('escenario 3: solo cuentan las reveladas; la Revertida cuenta', async () => {
-    await seed({ confidence: 99, status: 'active', scheduledInDays: 10 }); // programada
-    await seed({ confidence: 99, status: 'pending_review' }); // disponible
-    await seed({ confidence: 99, recorded: 'not_met' }); // registrada sin revelar
+  it('scenario 3: only revealed ones count; the Reverted one counts', async () => {
+    await seed({ confidence: 99, status: 'active', scheduledInDays: 10 }); // scheduled
+    await seed({ confidence: 99, status: 'pending_review' }); // available
+    await seed({ confidence: 99, recorded: 'not_met' }); // recorded, not revealed
     await seed({ confidence: 80, recorded: 'met', revealed: true });
     await seed({ confidence: 60, status: 'reverted', recorded: 'partial', revealed: true });
 
@@ -75,7 +75,7 @@ describe('loadCalibration', () => {
     });
   });
 
-  it('escenario 4: borrar una Decisión revelada la excluye del cálculo (nada se cachea)', async () => {
+  it('scenario 4: deleting a revealed Decision excludes it from the computation (nothing is cached)', async () => {
     const first = await seed({ confidence: 80, recorded: 'met', revealed: true });
     const second = await seed({ confidence: 40, recorded: 'not_met', revealed: true });
     await expect(loadCalibration(db)).resolves.toMatchObject({ reviewCount: 2, confidencePoints: 60, fulfillmentPoints: 50 });
@@ -95,12 +95,12 @@ describe('loadCalibration', () => {
     await expect(loadCalibration(db)).resolves.toEqual({ status: 'empty' });
   });
 
-  it('5 reveladas -> no provisional', async () => {
+  it('5 revealed -> not provisional', async () => {
     for (let i = 0; i < 5; i += 1) await seed({ confidence: 50, recorded: 'partial', revealed: true });
     await expect(loadCalibration(db)).resolves.toMatchObject({ reviewCount: 5, provisional: false, indexPoints: 0, direction: 'none' });
   });
 
-  it('DTO cerrado: claves exactas, sin ids, textos ni fechas; no escribe', async () => {
+  it('closed DTO: exact keys, no ids, texts or dates; does not write', async () => {
     await seed({ confidence: 80, recorded: 'met', revealed: true });
     const before = await db.getAll('SELECT * FROM blind_review');
     const decisionsBefore = await db.getAll('SELECT * FROM decision');
@@ -114,7 +114,7 @@ describe('loadCalibration', () => {
       'reviewCount',
       'status',
     ]);
-    expect(JSON.stringify(view)).not.toMatch(/CENTINELA|decisionId|\d{6,}/);
+    expect(JSON.stringify(view)).not.toMatch(/SENTINEL|decisionId|\d{6,}/);
     expect(Object.keys(await loadCalibration(await emptyDb())).sort()).toEqual(['status']);
     expect(await db.getAll('SELECT * FROM blind_review')).toEqual(before);
     expect(await db.getAll('SELECT * FROM decision')).toEqual(decisionsBefore);

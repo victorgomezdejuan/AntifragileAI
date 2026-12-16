@@ -17,7 +17,7 @@ type Props = {
   testID?: string;
 };
 
-/** Chip en píldora, monoespaciado (label-md); relleno al 12 % y borde al 25 % del tono. */
+/** Pill-shaped chip, monospaced (label-md); fill at 12 % and border at 25 % of the tone. */
 export function Chip({ label, tone = 'neutral', testID }: Props) {
   const toneColor = TONE_COLORS[tone];
   return (

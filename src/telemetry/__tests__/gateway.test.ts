@@ -1,4 +1,4 @@
-// beta-anonymous-events (D5; escenarios 1, 4 y 7): orden de la puerta, códigos y envío.
+// beta-anonymous-events (D5; scenarios 1, 4 and 7): gateway order, codes and sending.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import type { ClientFetch } from '@/llm/client';
@@ -45,7 +45,7 @@ afterEach(() => {
 const grant = () => grantBetaEventsConsent(createFixedClock(new Date('2026-12-15T10:00:00.000Z')));
 
 describe('createRecordBetaEvent', () => {
-  it.each(EVENTS)('escenario 1: sin consentimiento → no_consent sin leer endpoint, id ni red (%o)', async (event) => {
+  it.each(EVENTS)('scenario 1: no consent → no_consent without reading endpoint, id or network (%o)', async (event) => {
     const getEndpoint = jest.fn(() => ENDPOINT);
     const getId = jest.fn(async () => '3b241101-e2bb-4255-8caf-4136c566a962');
     const fetchFn = okFetch();
@@ -58,14 +58,14 @@ describe('createRecordBetaEvent', () => {
     expect(await AsyncStorage.getItem(BETA_EVENTS_ID_KEY)).toBeNull();
   });
 
-  it('consentimiento que lanza = no_consent', async () => {
+  it('consent that throws = no_consent', async () => {
     const fetchFn = okFetch();
     const record = createRecordBetaEvent({ loadConsent: async () => Promise.reject(new Error('x')), getEndpoint: () => ENDPOINT, fetchFn });
     await expect(record({ name: 'dilema_evaluado' })).resolves.toEqual({ ok: false, code: 'no_consent' });
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
-  it('escenario 4: sin endpoint → not_configured sin generar id ni red', async () => {
+  it('scenario 4: no endpoint → not_configured without generating an id or network', async () => {
     await grant();
     await AsyncStorage.removeItem(BETA_EVENTS_ID_KEY);
     const getId = jest.fn(async () => '3b241101-e2bb-4255-8caf-4136c566a962');
@@ -77,14 +77,14 @@ describe('createRecordBetaEvent', () => {
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
-  it('el endpoint real de app.json no está fijado (y se lee de expo.extra)', () => {
+  it('the real app.json endpoint is not set (and is read from expo.extra)', () => {
     expect(getBetaEventsEndpoint()).toBeNull();
     expect(getBetaEventsEndpoint({ betaEventsEndpoint: `  ${ENDPOINT} ` })).toBe(ENDPOINT);
     expect(getBetaEventsEndpoint({ betaEventsEndpoint: '' })).toBeNull();
     expect(getBetaEventsEndpoint(undefined)).toBeNull();
   });
 
-  it('escenario 2: con consentimiento y endpoint envía un POST con el payload exacto y solo content-type', async () => {
+  it('scenario 2: with consent and endpoint sends a POST with the exact payload and only content-type', async () => {
     await grant();
     const betaId = await AsyncStorage.getItem(BETA_EVENTS_ID_KEY);
     const fetchFn = okFetch(200);
@@ -108,7 +108,7 @@ describe('createRecordBetaEvent', () => {
     ]);
   });
 
-  it('consentimiento activo sin id guardado: lo regenera antes de enviar', async () => {
+  it('active consent without a stored id: regenerates it before sending', async () => {
     await grant();
     await AsyncStorage.removeItem(BETA_EVENTS_ID_KEY);
     const fetchFn = okFetch();
@@ -120,7 +120,7 @@ describe('createRecordBetaEvent', () => {
     expect(JSON.parse(fetchFn.mock.calls[0][1].body)).toMatchObject({ betaId: id });
   });
 
-  it('id_unavailable si no se puede obtener el id; invalid si el payload no valida', async () => {
+  it('id_unavailable if the id cannot be obtained; invalid if the payload does not validate', async () => {
     await grant();
     const fetchFn = okFetch();
     const failing = createRecordBetaEvent({ getEndpoint: () => ENDPOINT, getOrCreateBetaId: async () => Promise.reject(new Error('x')), fetchFn });
@@ -136,17 +136,17 @@ describe('createRecordBetaEvent', () => {
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
-  describe('escenario 7: fallos controlados', () => {
+  describe('scenario 7: controlled failures', () => {
     beforeEach(grant);
 
-    it('http:// → insecure_endpoint sin red', async () => {
+    it('http:// → insecure_endpoint without network', async () => {
       const fetchFn = okFetch();
       const record = createRecordBetaEvent({ getEndpoint: () => 'http://events.test/beta', fetchFn });
       await expect(record({ name: 'dilema_evaluado' })).resolves.toEqual({ ok: false, code: 'insecure_endpoint' });
       expect(fetchFn).not.toHaveBeenCalled();
     });
 
-    it('fetch que lanza → network', async () => {
+    it('fetch that throws → network', async () => {
       const fetchFn: ClientFetch = async () => Promise.reject(new Error('offline'));
       await expect(createRecordBetaEvent({ getEndpoint: () => ENDPOINT, fetchFn })({ name: 'dilema_evaluado' })).resolves.toEqual({
         ok: false,
@@ -154,7 +154,7 @@ describe('createRecordBetaEvent', () => {
       });
     });
 
-    it('fetch que no responde → timeout (y aborta la señal)', async () => {
+    it('fetch that does not respond → timeout (and aborts the signal)', async () => {
       let signal: AbortSignal | undefined;
       const fetchFn: ClientFetch = (_url, init) => {
         signal = init.signal;
@@ -166,14 +166,14 @@ describe('createRecordBetaEvent', () => {
       expect(signal?.aborted).toBe(true);
     });
 
-    it.each([500, 404, 302])('respuesta %i → server_error', async (status) => {
+    it.each([500, 404, 302])('response %i → server_error', async (status) => {
       await expect(
         createRecordBetaEvent({ getEndpoint: () => ENDPOINT, fetchFn: okFetch(status) })({ name: 'dilema_evaluado' }),
       ).resolves.toEqual({ ok: false, code: 'server_error' });
     });
   });
 
-  it('revocar vuelve a no_consent', async () => {
+  it('revoking returns to no_consent', async () => {
     await grant();
     await revokeBetaEventsConsent();
     const fetchFn = okFetch();
@@ -185,8 +185,8 @@ describe('createRecordBetaEvent', () => {
   });
 });
 
-describe('trackBetaEvent y la puerta', () => {
-  it('usa la puerta activa y la restaura; nunca lanza', async () => {
+describe('trackBetaEvent and the gateway', () => {
+  it('uses the active gateway and restores it; never throws', async () => {
     const original = getRecordBetaEvent();
     const fake = jest.fn(async () => ({ ok: true, code: 'sent' }) as const);
     setRecordBetaEvent(fake);
@@ -200,11 +200,11 @@ describe('trackBetaEvent y la puerta', () => {
     expect(getRecordBetaEvent()).toBe(original);
   });
 
-  it('la puerta por defecto, sin consentimiento, devuelve no_consent', async () => {
+  it('the default gateway, without consent, returns no_consent', async () => {
     await expect(trackBetaEvent({ name: 'dilema_evaluado' })).resolves.toEqual({ ok: false, code: 'no_consent' });
   });
 
-  it('la puerta por defecto con consentimiento pero sin endpoint en app.json → not_configured sin id', async () => {
+  it('the default gateway with consent but without an endpoint in app.json → not_configured without id', async () => {
     await grant();
     await AsyncStorage.removeItem(BETA_EVENTS_ID_KEY);
     await expect(trackBetaEvent({ name: 'dilema_evaluado' })).resolves.toEqual({ ok: false, code: 'not_configured' });

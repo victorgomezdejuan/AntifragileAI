@@ -1,14 +1,14 @@
-# Sesión archivada 036
+# Archived session 036
 
-Texto literal movido desde `PROGRESS.md` el 2026-12-15 (sesión 041).
+Verbatim text moved from `PROGRESS.md` on 2026-12-15 (session 041).
 
-### Sesión 036
+### Session 036
 
-- Fecha: 2026-12-14
-- Objetivo: `blind-review-reveal` (implementer; spec `docs/specs/blind-review-reveal.md`, D1–D9; rama `feature/blind-review-reveal`, worktree de `github-flow`).
-- Completado: `CONSTRAINTS.md` antes del código (escudo con `BlindReviewRevealView` y la sección `revealed`, regla nueva del escritor de `revealed_at`, Evaluación sellada solo como chips vía `summarizeSealedEvaluation`) y `docs/domain-model.md`; `blindReviewRepository.markRevealed` (guardado); `src/review/sealedEvaluation.ts` (puro, defensivo, solo `import type` de `@/engine`), `src/review/reveal.ts` (`revealBlindReview`, `loadRevealedReview`), código `not_recorded`, `'revealed'` en `listBlindReviews` y `loadBlindReview`; UI `BlindReviewReveal`, botón Revelar en `BlindReviewScreen`, sección Reveladas en la lista; i18n `review.reveal.*`, `review.form.reveal*`, `review.list.revealedNote`/`sections.revealed`, `review.errors.not_recorded` ES/EN (y `review.list.recordedNote` reescrito: ya se puede revelar). Docs: `ARCHITECTURE.md`, `docs/architecture/modules.md`, `docs/risks-and-open-questions.md` (D1–D9 en Decided). Sesión 031 archivada en `docs/progress/sessions-031.md`. Sin migración.
-- Verificación ejecutada: `./init.sh` exit 0 (95 suites / 1821 tests, +40); negativas N1–N7 y una de frontera ejecutadas y revertidas (sha256 idéntico). Detalle en `feature_list.json`.
-- Reparación (validator `revise`): recorrido en emulador Android ES/EN hecho con datos de prueba (Canica y Ventana: Registrada -> Revelar -> comparación -> Reveladas; EN) y 13 capturas en `docs/evidence/blind-review-reveal/`; `SEALED_SIGNAL_SOURCES` con `satisfies` contra los tipos de Señal del Motor (negativa con tsc); `review.form.recorded` ES/EN sin "más adelante"/"later". `./init.sh` exit 0 (95 / 1821).
-- Riesgos sin resolver: D2, D4, D6 y D7 pendientes de revisión humana en la PR; iOS sin verificar; "evaluación no disponible" solo por tests; la spec cita `decision.confidence.suffix`, la clave real es `commit.confidence.suffix` (N5 usó esta).
-- Validación: 2026-12-14 validator (independiente) `accept` en la 2.ª pasada (la 1.ª fue `revise` por faltar el recorrido en dispositivo): `./init.sh` 95 / 1821, negativas re-ejecutadas, `satisfies` comprobado; detalle en `docs/evidence/blind-review-reveal/evidence.md`.
-- Siguiente paso: push de `feature/blind-review-reveal` y PR cuando Victor lo apruebe; después, `review-reminder`.
+- Date: 2026-12-14
+- Goal: `blind-review-reveal` (implementer; spec `docs/specs/blind-review-reveal.md`, D1–D9; branch `feature/blind-review-reveal`, `github-flow` worktree).
+- Done: `CONSTRAINTS.md` before the code (shield with `BlindReviewRevealView` and the `revealed` section, new rule for the writer of `revealed_at`, sealed Evaluation only as chips via `summarizeSealedEvaluation`) and `docs/domain-model.md`; `blindReviewRepository.markRevealed` (guarded); `src/review/sealedEvaluation.ts` (pure, defensive, only `import type` from `@/engine`), `src/review/reveal.ts` (`revealBlindReview`, `loadRevealedReview`), code `not_recorded`, `'revealed'` in `listBlindReviews` and `loadBlindReview`; UI `BlindReviewReveal`, Reveal button in `BlindReviewScreen`, Revealed section in the list; i18n `review.reveal.*`, `review.form.reveal*`, `review.list.revealedNote`/`sections.revealed`, `review.errors.not_recorded` ES/EN (and `review.list.recordedNote` rewritten: revealing is now possible). Docs: `ARCHITECTURE.md`, `docs/architecture/modules.md`, `docs/risks-and-open-questions.md` (D1–D9 in Decided). Session 031 archived in `docs/progress/sessions-031.md`. No migration.
+- Verification run: `./init.sh` exit 0 (95 suites / 1821 tests, +40); negative checks N1–N7 and one boundary check run and reverted (identical sha256). Details in `feature_list.json`.
+- Repair (validator `revise`): walkthrough on the Android emulator ES/EN done with test data (Canica and Ventana: Recorded -> Reveal -> comparison -> Revealed; EN) and 13 screenshots in `docs/evidence/blind-review-reveal/`; `SEALED_SIGNAL_SOURCES` with `satisfies` against the Engine's Signal types (negative check with tsc); `review.form.recorded` ES/EN without "más adelante"/"later". `./init.sh` exit 0 (95 / 1821).
+- Unresolved risks: D2, D4, D6 and D7 pending human review in the PR; iOS unverified; "evaluación no disponible" only by tests; the spec cites `decision.confidence.suffix`, the real key is `commit.confidence.suffix` (N5 used the latter).
+- Validation: 2026-12-14 validator (independent) `accept` on the 2nd pass (the 1st was `revise` because the on-device walkthrough was missing): `./init.sh` 95 / 1821, negative checks re-run, `satisfies` checked; details in `docs/evidence/blind-review-reveal/evidence.md`.
+- Next step: push `feature/blind-review-reveal` and open the PR once Victor approves it; then `review-reminder`.

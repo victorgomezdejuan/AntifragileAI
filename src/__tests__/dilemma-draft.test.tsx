@@ -1,4 +1,4 @@
-// dilemma-draft-capture: el usuario plantea un Dilema y se guarda como Borrador.
+// dilemma-draft-capture: the user raises a Dilemma and it is saved as a Draft.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { router } from 'expo-router';
@@ -36,7 +36,7 @@ const spy = <T extends jest.SpyInstance>(instance: T): T => {
 };
 
 afterEach(() => {
-  // Sin `jest.restoreAllMocks()`: también vaciaría el mock global de `openExpoSqliteDatabase`.
+  // No `jest.restoreAllMocks()`: it would also clear the global `openExpoSqliteDatabase` mock.
   spies.splice(0).forEach((instance) => instance.mockRestore());
   if (tmpDir) {
     fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -50,7 +50,7 @@ const count = async (table: string) =>
 const dilemmaInput = () => screen.getByLabelText('Tu Dilema');
 const optionInput = (n: number) => screen.getByLabelText(`Opción ${n}`);
 const saveButton = () => screen.getByRole('button', { name: 'Guardar borrador' });
-// Título del header nativo del Stack (se renderiza como prop `title` de la configuración del header).
+// Title of the native Stack header (rendered as the `title` prop of the header config).
 const stackTitles = () =>
   screen.container
     .queryAll((node) => typeof node.props.title === 'string' && node.type === 'RNSScreenStackHeaderConfig')
@@ -60,11 +60,11 @@ async function openNewEditor() {
   await renderRouter('./app', { initialUrl: '/' });
   expect(await screen.findByText('Aún no tienes borradores. Plantea tu primer Dilema.')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Plantear un Dilema' }));
-  expect(screen).toHavePathname('/dilema/nuevo');
+  expect(screen).toHavePathname('/dilemma/new');
   expect(stackTitles()).toContain('Nuevo Dilema');
 }
 
-/** Rellena y guarda un Borrador con arquetipo `career` y 2 Opciones (escenario 1). */
+/** Fills in and saves a Draft with the `career` archetype and 2 Options (scenario 1). */
 async function createDraftThroughUi(text = '¿Acepto la oferta de Lisboa?') {
   await fireEvent.changeText(dilemmaInput(), text);
   await fireEvent.press(screen.getByRole('radio', { name: 'Carrera' }));
@@ -74,14 +74,14 @@ async function createDraftThroughUi(text = '¿Acepto la oferta de Lisboa?') {
   await waitFor(() => expect(screen).toHavePathname('/'));
 }
 
-/** Navega dentro de la app ya renderizada (los parámetros de ruta son solo el id numérico). */
+/** Navigates inside the already rendered app (route params are just the numeric id). */
 async function openDraft(id: number) {
-  await act(async () => router.push({ pathname: '/dilema/[id]', params: { id: String(id) } }));
+  await act(async () => router.push({ pathname: '/dilemma/[id]', params: { id: String(id) } }));
   await screen.findByTestId('draft-editor');
 }
 
-describe('captura de Borradores', () => {
-  it('escenario 1: crea un Borrador con arquetipo y 2 Opciones y vuelve a Intake', async () => {
+describe('Draft capture', () => {
+  it('scenario 1: creates a Draft with an archetype and 2 Options and returns to Intake', async () => {
     const before = Date.now();
     await openNewEditor();
     await createDraftThroughUi();
@@ -114,12 +114,12 @@ describe('captura de Borradores', () => {
     ]);
   });
 
-  it('escenario 2: el statu quo aparece siempre, con chip y sin botón de quitar, aunque no haya Opciones propias', async () => {
+  it('scenario 2: the status quo always appears, with a chip and no remove button, even with no own Options', async () => {
     await openNewEditor();
 
     expect(screen.getByText(SQ_ES)).toBeTruthy();
     expect(screen.getByText('STATU QUO')).toBeTruthy();
-    // Dos filas de Opción vacías invitan a escribir; solo ellas tienen botón de quitar.
+    // Two empty Option rows invite typing; only they have a remove button.
     expect(screen.getAllByRole('button', { name: /^Quitar Opción/ })).toHaveLength(2);
     await fireEvent.press(screen.getByRole('button', { name: 'Quitar Opción 2' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Quitar Opción 1' }));
@@ -127,7 +127,7 @@ describe('captura de Borradores', () => {
     expect(screen.getByText(SQ_ES)).toBeTruthy();
     expect(screen.getByTestId('status-quo-row')).toBeTruthy();
 
-    // Se puede guardar con 0 Opciones propias (Q5): solo el statu quo.
+    // It can be saved with 0 own Options (Q5): only the status quo.
     await fireEvent.changeText(dilemmaInput(), 'Dilema sin Opciones');
     await fireEvent.press(saveButton());
     await waitFor(() => expect(screen).toHavePathname('/'));
@@ -135,7 +135,7 @@ describe('captura de Borradores', () => {
     expect(await count('option')).toBe(1);
   });
 
-  it('escenario 3: el Borrador persiste tras cerrar y reabrir la app (base en fichero, migraciones reales)', async () => {
+  it('scenario 3: the Draft persists after closing and reopening the app (file database, real migrations)', async () => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'antifragile-draft-'));
     const file = path.join(tmpDir, 'antifragile.db');
     jest.mocked(openExpoSqliteDatabase).mockImplementationOnce(() => createNodeSqliteDatabase(file));
@@ -148,8 +148,8 @@ describe('captura de Borradores', () => {
 
     const draftId = (await getDatabase().getFirst<{ id: number }>('SELECT id FROM dilemma'))!.id;
 
-    // "Cerrar la app": desmontar, cerrar la conexión y olvidar la memoizada; "reabrir": montar de nuevo
-    // sobre el mismo fichero (initDatabase vuelve a abrir y migrar v1 -> v1).
+    // "Close the app": unmount, close the connection and forget the memoized one; "reopen": mount again
+    // on the same file (initDatabase reopens and migrates v1 -> v1).
     const restartApp = async (initialUrl: string) => {
       await screen.unmount();
       await getDatabase().close();
@@ -158,16 +158,16 @@ describe('captura de Borradores', () => {
       await renderRouter('./app', { initialUrl });
     };
 
-    // Tras reabrir, Intake lista el Borrador.
+    // After reopening, Intake lists the Draft.
     await restartApp('/');
     expect(await screen.findByRole('button', { name: 'Abrir borrador: ¿Acepto la oferta de Lisboa?' })).toBeTruthy();
     expect(info).toHaveBeenCalledWith('[db] schema v5 -> v5');
     expect(screen.getByText('2 Opciones + statu quo')).toBeTruthy();
 
-    // Tras reabrir otra vez, el editor del Borrador muestra todo su contenido. Se abre por URL: tras
-    // desmontar y volver a montar dentro del mismo test, el router de pruebas de expo-router no aplica
-    // `push` (abrir pulsando la fila se prueba en el escenario 4 y en el de privacidad).
-    await restartApp(`/dilema/${draftId}`);
+    // After reopening again, the Draft editor shows all its content. It is opened by URL: after
+    // unmounting and remounting within the same test, the expo-router test router does not apply
+    // `push` (opening by pressing the row is tested in scenario 4 and in the privacy one).
+    await restartApp(`/dilemma/${draftId}`);
     await screen.findByTestId('draft-editor');
     expect(stackTitles()).toContain('Borrador');
     expect(dilemmaInput().props.value).toBe('¿Acepto la oferta de Lisboa?');
@@ -180,7 +180,7 @@ describe('captura de Borradores', () => {
     await getDatabase().close();
   });
 
-  it('escenario 4: editar cambia el contenido, avanza updated_at, conserva el statu quo y sube el Borrador al primer puesto', async () => {
+  it('scenario 4: editing changes the content, advances updated_at, keeps the status quo and moves the Draft to the top', async () => {
     await renderRouter('./app', { initialUrl: '/' });
     await screen.findByTestId('drafts-empty');
     const db = getDatabase();
@@ -227,21 +227,21 @@ describe('captura de Borradores', () => {
   });
 
   it.each([
-    ['texto vacío', '', [], 'Escribe el Dilema antes de guardar.'],
-    ['solo espacios', '   \n  ', [], 'Escribe el Dilema antes de guardar.'],
+    ['empty text', '', [], 'Escribe el Dilema antes de guardar.'],
+    ['whitespace only', '   \n  ', [], 'Escribe el Dilema antes de guardar.'],
     [
-      'dos Opciones iguales',
+      'two identical Options',
       'Dilema',
       ['Mudarme', ' mudarme '],
       'Hay dos Opciones iguales (o una igual al statu quo). Cambia una de ellas.',
     ],
     [
-      'una Opción igual al statu quo',
+      'an Option equal to the status quo',
       'Dilema',
       ['no actuar / mantener la situación actual'],
       'Hay dos Opciones iguales (o una igual al statu quo). Cambia una de ellas.',
     ],
-  ])('escenario 5: con %s muestra un error inline accesible y no escribe nada', async (_name, text, options, message) => {
+  ])('scenario 5: with %s shows an accessible inline error and writes nothing', async (_name, text, options, message) => {
     await openNewEditor();
     await fireEvent.changeText(dilemmaInput(), text);
     for (const [i, value] of options.entries()) {
@@ -253,16 +253,16 @@ describe('captura de Borradores', () => {
     expect(error.props.children).toBe(message);
     expect(error.props.accessibilityLiveRegion).toBe('polite');
     expect(error.props.accessibilityRole).toBe('alert');
-    expect(screen).toHavePathname('/dilema/nuevo');
+    expect(screen).toHavePathname('/dilemma/new');
     expect(await count('dilemma')).toBe(0);
     expect(await count('option')).toBe(0);
 
-    // Editar limpia el error.
+    // Editing clears the error.
     await fireEvent.changeText(dilemmaInput(), 'Otro texto');
     expect(screen.queryByTestId('draft-error')).toBeNull();
   });
 
-  it('escenario 6: con 5 Opciones propias "Añadir Opción" está deshabilitado; los campos tienen maxLength', async () => {
+  it('scenario 6: with 5 own Options "Añadir Opción" is disabled; the fields have maxLength', async () => {
     await openNewEditor();
     const add = () => screen.getByRole('button', { name: 'Añadir Opción' });
     expect(add()).toBeEnabled();
@@ -282,7 +282,7 @@ describe('captura de Borradores', () => {
     expect(screen.getByText('4/2000')).toBeTruthy();
   });
 
-  it('escenario 7: el arquetipo inserta su plantilla solo con el texto vacío; pulsarlo de nuevo lo deselecciona', async () => {
+  it('scenario 7: the archetype inserts its template only when the text is empty; pressing it again deselects it', async () => {
     await openNewEditor();
     const template = i18n.t('intake.archetypes.money.template');
     expect(screen.getAllByRole('radio')).toHaveLength(5);
@@ -304,11 +304,11 @@ describe('captura de Borradores', () => {
     expect(screen.getAllByRole('radio').every((radio) => radio.props.accessibilityState?.checked === false)).toBe(true);
   });
 
-  it('escenario 8: salir con cambios pide confirmación; "Seguir editando" se queda y "Salir" vuelve sin escribir', async () => {
+  it('scenario 8: leaving with changes asks for confirmation; "Seguir editando" stays and "Salir" goes back without writing', async () => {
     const alert = spy(jest.spyOn(Alert, 'alert').mockImplementation(() => undefined));
     await openNewEditor();
 
-    // Sin cambios se sale sin diálogo.
+    // Without changes it leaves without a dialog.
     await act(async () => router.back());
     expect(screen).toHavePathname('/');
     expect(alert).not.toHaveBeenCalled();
@@ -321,9 +321,9 @@ describe('captura de Borradores', () => {
     expect(title).toBe('¿Salir sin guardar?');
     expect(body).toBe('Los cambios que no has guardado se perderán.');
     expect(buttons.map((b) => b.text)).toEqual(['Seguir editando', 'Salir']);
-    expect(screen).toHavePathname('/dilema/nuevo');
+    expect(screen).toHavePathname('/dilemma/new');
 
-    // "Seguir editando" (cancel) no hace nada: el editor sigue con el texto.
+    // "Seguir editando" (cancel) does nothing: the editor keeps the text.
     expect(buttons[0].onPress).toBeUndefined();
     expect(dilemmaInput().props.value).toBe('Texto sin guardar');
 
@@ -333,7 +333,7 @@ describe('captura de Borradores', () => {
     expect(await screen.findByTestId('drafts-empty')).toBeTruthy();
   });
 
-  it('escenario 9: un Dilema discarded no es editable: estado no disponible y saveDraft no cambia nada', async () => {
+  it('scenario 9: a discarded Dilemma is not editable: unavailable state and saveDraft changes nothing', async () => {
     await renderRouter('./app', { initialUrl: '/' });
     await screen.findByTestId('drafts-empty');
     const discarded = await createDilemmaRepository(getDatabase(), PAST).create({
@@ -342,35 +342,35 @@ describe('captura de Borradores', () => {
       status: 'discarded',
     });
 
-    await act(async () => router.push({ pathname: '/dilema/[id]', params: { id: String(discarded.id) } }));
+    await act(async () => router.push({ pathname: '/dilemma/[id]', params: { id: String(discarded.id) } }));
     expect(await screen.findByRole('header', { name: 'Este Dilema ya no está disponible' })).toBeTruthy();
     expect(screen.queryByTestId('draft-editor')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Guardar borrador' })).toBeNull();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Volver a Intake' }));
     expect(screen).toHavePathname('/');
-    // No aparece en Intake (solo se listan `draft`).
+    // It does not appear in Intake (only `draft` ones are listed).
     expect(screen.queryByRole('button', { name: /^Abrir borrador:/ })).toBeNull();
   });
 
-  it.each(['abc', '0', '-1', '1.5', '999'])('una ruta /dilema/%s no editable muestra el estado no disponible', async (id) => {
-    await renderRouter('./app', { initialUrl: `/dilema/${id}` });
+  it.each(['abc', '0', '-1', '1.5', '999'])('a non-editable /dilemma/%s route shows the unavailable state', async (id) => {
+    await renderRouter('./app', { initialUrl: `/dilemma/${id}` });
     expect(await screen.findByRole('header', { name: 'Este Dilema ya no está disponible' })).toBeTruthy();
   });
 
-  it('escenario 10: sin aviso aceptado, /dilema/nuevo y /dilema/1 redirigen a /onboarding', async () => {
+  it('scenario 10: without an accepted disclaimer, /dilemma/new and /dilemma/1 redirect to /onboarding', async () => {
     await AsyncStorage.clear();
-    await renderRouter('./app', { initialUrl: '/dilema/nuevo' });
+    await renderRouter('./app', { initialUrl: '/dilemma/new' });
     await waitFor(() => expect(screen).toHavePathname('/onboarding'));
     expect(screen.queryByTestId('draft-editor')).toBeNull();
 
     await screen.unmount();
     resetDatabaseForTests();
-    await renderRouter('./app', { initialUrl: '/dilema/1' });
+    await renderRouter('./app', { initialUrl: '/dilemma/1' });
     await waitFor(() => expect(screen).toHavePathname('/onboarding'));
   });
 
-  it('escenario 11: en inglés la UI sale en inglés y el contenido guardado no se traduce', async () => {
+  it('scenario 11: in English the UI is in English and saved content is not translated', async () => {
     await renderRouter('./app', { initialUrl: '/' });
     await screen.findByTestId('drafts-empty');
     const id = await createDraft(getDatabase(), PAST, {
@@ -383,8 +383,8 @@ describe('captura de Borradores', () => {
     await act(async () => applyLanguagePreference('en'));
     expect(await AsyncStorage.getItem(LANGUAGE_PREFERENCE_KEY)).toBe('en');
 
-    // Volver a enfocar Intake (cambiando de pestaña) refresca la lista con el Borrador sembrado.
-    await act(async () => router.navigate('/activas'));
+    // Refocusing Intake (switching tabs) refreshes the list with the seeded Draft.
+    await act(async () => router.navigate('/active'));
     await act(async () => router.navigate('/'));
     expect(await screen.findByRole('header', { name: 'Drafts' })).toBeTruthy();
     expect(await screen.findByText('1 Option + status quo')).toBeTruthy();
@@ -400,14 +400,14 @@ describe('captura de Borradores', () => {
     expect(screen.getByRole('button', { name: 'Save draft' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Remove Option 1' })).toBeTruthy();
     expect(screen.getByText('STATUS QUO')).toBeTruthy();
-    // Contenido del usuario y statu quo guardado: tal cual, en español.
+    // User content and saved status quo: as is, in Spanish.
     expect(screen.getByLabelText('Your Dilemma').props.value).toBe('Texto en español');
     expect(screen.getByText(SQ_ES)).toBeTruthy();
     expect(screen.queryByText(SQ_EN)).toBeNull();
 
   });
 
-  it('escenario 11 (bis): un Dilema nuevo creado con la UI en inglés guarda idioma y statu quo en inglés', async () => {
+  it('scenario 11 (bis): a new Dilemma created with the UI in English saves language and status quo in English', async () => {
     await AsyncStorage.setItem(LANGUAGE_PREFERENCE_KEY, 'en');
     await renderRouter('./app', { initialUrl: '/' });
     expect(await screen.findByText('You have no drafts yet. Raise your first Dilemma.')).toBeTruthy();
@@ -428,17 +428,17 @@ describe('captura de Borradores', () => {
     });
   });
 
-  it('privacidad: crear y editar por la UI no escribe contenido en console.* ni en AsyncStorage', async () => {
+  it('privacy: creating and editing through the UI writes no content to console.* or AsyncStorage', async () => {
     const methods = ['log', 'info', 'warn', 'error', 'debug'] as const;
     const consoleSpies = methods.map((m) => spy(jest.spyOn(console, m).mockImplementation(() => undefined)));
-    const secret = 'CONTENIDO-PRIVADO-123';
+    const secret = 'PRIVATE-CONTENT-123';
 
     await openNewEditor();
     await createDraftThroughUi(secret);
     await fireEvent.press(await screen.findByRole('button', { name: `Abrir borrador: ${secret}` }));
     await screen.findByTestId('draft-editor');
-    expect(screen).toHavePathname(expect.stringMatching(/^\/dilema\/\d+$/));
-    await fireEvent.changeText(dilemmaInput(), `${secret} editado`);
+    expect(screen).toHavePathname(expect.stringMatching(/^\/dilemma\/\d+$/));
+    await fireEvent.changeText(dilemmaInput(), `${secret} edited`);
     await fireEvent.press(saveButton());
     await waitFor(() => expect(screen).toHavePathname('/'));
 

@@ -1,13 +1,13 @@
 /**
- * Índice de Sobreconfianza (`overconfidence-index`, D3). TypeScript puro: sin `@/db`, sin Clock,
- * sin `Date`, sin React. I_s = media(Confianza Inicial / 100) − media(Cumplimiento), sobre las
- * Revisiones a Ciegas reveladas (`docs/domain-model.md`). Aritmética entera en las sumas.
+ * Overconfidence Index (`overconfidence-index`, D3). Pure TypeScript: no `@/db`, no Clock,
+ * no `Date`, no React. I_s = mean(Initial Confidence / 100) − mean(Fulfillment), over the
+ * revealed Blind Reviews (`docs/domain-model.md`). Integer arithmetic in the sums.
  */
 
-/** Cumplimiento registrado (mismos valores que `Fulfillment` de `@/db`). */
+/** Recorded Fulfillment (same values as `Fulfillment` in `@/db`). */
 export type CalibrationFulfillment = 'met' | 'partial' | 'not_met';
 
-/** Una Revisión revelada: solo la Confianza Inicial (0–100, entera) y el Cumplimiento. */
+/** A revealed Review: only the Initial Confidence (0–100, integer) and the Fulfillment. */
 export interface CalibrationSample {
   initialConfidence: number;
   fulfillment: CalibrationFulfillment;
@@ -15,35 +15,35 @@ export interface CalibrationSample {
 
 export interface OverconfidenceIndex {
   reviewCount: number;
-  /** Media de Confianza Inicial / 100, en [0, 1]. */
+  /** Mean of Initial Confidence / 100, in [0, 1]. */
   meanConfidence: number;
-  /** Media de Cumplimiento (1 / 0,5 / 0), en [0, 1]. */
+  /** Mean Fulfillment (1 / 0.5 / 0), in [0, 1]. */
   meanFulfillment: number;
-  /** meanConfidence − meanFulfillment, en [−1, 1]. */
+  /** meanConfidence − meanFulfillment, in [−1, 1]. */
   index: number;
   /** `reviewCount < PROVISIONAL_THRESHOLD`. */
   provisional: boolean;
 }
 
-/** Peso de cada Cumplimiento: cumplido = 1, parcial = 0,5, no cumplido = 0. */
+/** Weight of each Fulfillment: met = 1, partial = 0.5, not met = 0. */
 export const FULFILLMENT_SCORE = {
   met: 1,
   partial: 0.5,
   not_met: 0,
 } as const satisfies Record<CalibrationFulfillment, number>;
 
-/** Con menos revisiones que esto el índice es "provisional". */
+/** With fewer reviews than this the index is "provisional". */
 export const PROVISIONAL_THRESHOLD = 5;
 
-/** Mismo peso ×100 (entero: 100 / 50 / 0) para sumar sin error de coma flotante. */
+/** Same weight ×100 (integer: 100 / 50 / 0) to sum without floating-point error. */
 const scoreX100 = (fulfillment: CalibrationFulfillment): number => Math.round(FULFILLMENT_SCORE[fulfillment] * 100);
 
 const isKnownFulfillment = (value: unknown): value is CalibrationFulfillment =>
   typeof value === 'string' && Object.prototype.hasOwnProperty.call(FULFILLMENT_SCORE, value);
 
 /**
- * Calcula I_s. `null` si no hay muestras. Una muestra inválida (Confianza no entera o fuera de
- * 0–100, Cumplimiento desconocido) lanza `RangeError` sin contenido: la base ya lo impide con CHECK.
+ * Computes I_s. `null` if there are no samples. An invalid sample (non-integer Confidence or outside
+ * 0–100, unknown Fulfillment) throws a content-free `RangeError`: the database already prevents it with CHECK.
  */
 export function computeOverconfidenceIndex(samples: readonly CalibrationSample[]): OverconfidenceIndex | null {
   const n = samples.length;

@@ -1,34 +1,34 @@
-# Feature Implementation Spec: El Motor emite la Señal Lindy
+# Feature Implementation Spec: The Engine emits the Lindy Signal
 
 ## Source Feature
 
 - `id`: engine-lindy-signal
 - `area`: engine
 - `depends_on`: [`engine-reversibility-rule`] (`accepted`)
-- `status`: not_started (al planificar, 2026-11-24; HEAD 8e3cf33, árbol limpio, `ENGINE_VERSION = '0.4.0'`)
-- `source`: `feature_list.json` (verificación: "Tests unitarios de la regla 5 de docs/domain-model.md"; `notes` vacío)
-- Consumidores posteriores: `evaluation-screen` (muestra la Señal en ámbar con texto de plantilla i18n) y `llm-proxy-extraction`/`facts-manual-form` (rellenan los dos hechos). Esta feature **solo** produce la Señal.
+- `status`: not_started (at planning time, 2026-11-24; HEAD 8e3cf33, clean tree, `ENGINE_VERSION = '0.4.0'`)
+- `source`: `feature_list.json` (verification: "Unit tests for rule 5 of docs/domain-model.md"; empty `notes`)
+- Later consumers: `evaluation-screen` (shows the Signal in amber with i18n template text) and `llm-proxy-extraction`/`facts-manual-form` (fill in the two facts). This feature **only** produces the Signal.
 
 ## Goal
 
-Implementar la **regla 5 (Lindy)** de `docs/domain-model.md` en `src/engine/`: para cada Opción, emitir una **Señal Lindy** cuando la Opción se apoya en una novedad sin historial y existe una práctica longeva equivalente. La Señal es un código con motivos legibles por máquina. El Motor **nunca** calcula ni emite edades, años o duraciones, ni nombra o redacta la práctica longeva (texto del usuario/LLM y plantilla de la UI).
+Implement **rule 5 (Lindy)** of `docs/domain-model.md` in `src/engine/`: for each Option, emit a **Lindy Signal** when the Option relies on a novelty with no track record and an equivalent long-standing practice exists. The Signal is a code with machine-readable reasons. The Engine **never** computes or emits ages, years or durations, nor names or words the long-standing practice (user/LLM text and UI template).
 
-## Decisiones
+## Decisions
 
-- **Hechos que lee R5** (y solo estos; pasan de provisionales a **estables**, conservando sus nombres actuales para no tocar los helpers `option()` de los tests previos): `reliesOnUntestedNovelty: boolean | null` y `longStandingAlternativeExists: boolean | null`, ambos **por Opción**. Semántica (para docs y para `facts-manual-form`/prompt del LLM):
-  - `reliesOnUntestedNovelty`: el resultado de la Opción depende de algo nuevo (herramienta, método, proveedor, idea, producto) **sin historial de supervivencia** en usos comparables (`true`), no depende de nada así (`false`), no declarado (`null`).
-  - `longStandingAlternativeExists`: existe una **práctica longeva equivalente** (persigue el mismo objetivo y ha sobrevivido largo tiempo en uso) que la Opción desplaza o podría sustituir (`true`/`false`/`null`). Se declara en la Opción que se apoya en la novedad; el Motor no mira otras Opciones (mismo criterio que R4/Q1-A).
-  - Ambos son cualitativos: no hay campo de antigüedad, años ni fecha (Q2).
-- **Predicado firme**: `fires = reliesOnUntestedNovelty === true && longStandingAlternativeExists === true` (letra de la regla: novedad **frente a** una práctica longeva equivalente; una novedad sin equivalente longevo no recibe Señal, ver Q1).
-- **Duda (`null`)**, nunca por defecto, igual que R3/R4 (`CONSTRAINTS.md`): Señal si **alguna** completación de los `null` la dispararía; `byDoubt = true` si hay algún `null` y hay Señal. Un hecho declarado `false` la excluye aunque el otro sea `null`. `byDoubt ⇒ signal`. El dominio no dice lo contrario (ver Q3 sobre el ruido).
-- **Statu quo**: sin caso especial; R5 no lee `isStatusQuo`. La presencia de la Opción de statu quo **no** cuenta como práctica longeva equivalente para otra Opción.
-- **Independiente de R1–R4**: no llama a sus funciones ni consume su salida; no lee `reversibility`, `reversalCost`, `ruinRisk`, `ruinDomains`, `lMax`, `upside`, `addsComplexity`, `subtractiveAlternativeExists`, `affectsOthers`, `reliesOnAdviceWithoutSkin`, textos ni `candidateAssumptions`. Puede coexistir con cualquier otra salida; la composición y la prioridad de presentación quedan para `evaluation-screen`.
-- **Todas las Opciones recibidas**, en orden de entrada; sin agregación al Dilema.
-- **Errores**: sin códigos nuevos; nuevos nombres de campo `reliesOnUntestedNovelty` y `longStandingAlternativeExists` en `invalid_fact_value` (mensaje sin el valor). `validation.ts` sin cambios.
-- **Versión**: `ENGINE_VERSION` `0.4.0` → **`0.5.0`** (minor: se añade una regla). R1–R4 no cambian salvo `engineVersion`.
-- El código de Señal `'lindy'` coincide con el que ya usan `src/db/testing/fixtures.ts` y `src/db/__tests__/repositories.test.ts` (sin cambios en `src/db/`).
+- **Facts R5 reads** (and only these; they move from provisional to **stable**, keeping their current names so the `option()` helpers of previous tests are not touched): `reliesOnUntestedNovelty: boolean | null` and `longStandingAlternativeExists: boolean | null`, both **per Option**. Semantics (for docs and for `facts-manual-form`/the LLM prompt):
+  - `reliesOnUntestedNovelty`: the Option's outcome depends on something new (tool, method, provider, idea, product) **without a survival track record** in comparable uses (`true`), does not depend on anything like that (`false`), not declared (`null`).
+  - `longStandingAlternativeExists`: there is an **equivalent long-standing practice** (pursues the same goal and has survived a long time in use) that the Option displaces or could replace (`true`/`false`/`null`). It is declared on the Option that relies on the novelty; the Engine does not look at other Options (same criterion as R4/Q1-A).
+  - Both are qualitative: there is no age, years or date field (Q2).
+- **Firm predicate**: `fires = reliesOnUntestedNovelty === true && longStandingAlternativeExists === true` (letter of the rule: novelty **versus** an equivalent long-standing practice; a novelty without a long-standing equivalent gets no Signal, see Q1).
+- **Doubt (`null`)**, never a default, same as R3/R4 (`CONSTRAINTS.md`): Signal if **any** completion of the `null`s would fire it; `byDoubt = true` if there is some `null` and there is a Signal. A fact declared `false` excludes it even if the other is `null`. `byDoubt ⇒ signal`. The domain does not say otherwise (see Q3 on noise).
+- **Status quo**: no special case; R5 does not read `isStatusQuo`. The presence of the status quo Option does **not** count as an equivalent long-standing practice for another Option.
+- **Independent of R1–R4**: does not call their functions or consume their output; does not read `reversibility`, `reversalCost`, `ruinRisk`, `ruinDomains`, `lMax`, `upside`, `addsComplexity`, `subtractiveAlternativeExists`, `affectsOthers`, `reliesOnAdviceWithoutSkin`, texts or `candidateAssumptions`. It can coexist with any other output; composition and presentation priority are left to `evaluation-screen`.
+- **All received Options**, in input order; no aggregation to the Dilemma.
+- **Errors**: no new codes; new field names `reliesOnUntestedNovelty` and `longStandingAlternativeExists` in `invalid_fact_value` (message without the value). `validation.ts` unchanged.
+- **Version**: `ENGINE_VERSION` `0.4.0` → **`0.5.0`** (minor: a rule is added). R1–R4 do not change except for `engineVersion`.
+- The Signal code `'lindy'` matches the one already used by `src/db/testing/fixtures.ts` and `src/db/__tests__/repositories.test.ts` (no changes in `src/db/`).
 
-### Salida (`src/engine/lindy.ts`)
+### Output (`src/engine/lindy.ts`)
 
 ```ts
 export type LindyReason =
@@ -38,30 +38,30 @@ export type LindyReason =
 export interface OptionLindy {
   readonly optionId: number;
   readonly signal: boolean;
-  /** Señal emitida solo porque algún hecho es desconocido. Siempre false si no hay Señal. */
+  /** Signal emitted only because some fact is unknown. Always false if there is no Signal. */
   readonly byDoubt: boolean;
-  /** Orden canónico (novedad, práctica longeva), sin duplicados, nunca vacío. */
+  /** Canonical order (novelty, long-standing practice), no duplicates, never empty. */
   readonly reasons: readonly LindyReason[];
 }
 export interface LindySignal { readonly code: 'lindy'; readonly optionId: number; readonly byDoubt: boolean; }
 export interface LindyEvaluation {
   readonly engineVersion: string;
-  readonly options: readonly OptionLindy[]; // mismo orden que la entrada
-  readonly signals: readonly LindySignal[]; // una por Opción con signal, mismo orden
+  readonly options: readonly OptionLindy[]; // same order as the input
+  readonly signals: readonly LindySignal[]; // one per Option with signal, same order
 }
 export function classifyOptionLindy(facts: OptionFacts): OptionLindy;
-export function classifyLindy(hechos: HechosExtraidos): LindyEvaluation;
+export function classifyLindy(facts: DilemmaFacts): LindyEvaluation;
 ```
 
-Exactamente esas claves (test con `Object.keys`). Sin números (salvo `optionId` y `engineVersion`), años, edades, porcentajes, prosa, nombre de la práctica longeva ni referencia a otra Opción.
+Exactly those keys (test with `Object.keys`). No numbers (except `optionId` and `engineVersion`), years, ages, percentages, prose, name of the long-standing practice or reference to another Option.
 
-### Algoritmo por Opción
+### Per-Option algorithm
 
-1. Validar (ver Validación).
-2. Excluyentes en orden canónico: `reliesOnUntestedNovelty === false` → `no_novelty_reliance`; `longStandingAlternativeExists === false` → `no_long_standing_alternative`. Si hay alguno: `signal false`, `byDoubt false`, `reasons` = excluyentes.
-3. Si no: `signal true`; `reasons` = exactamente 2: `relies_on_novelty`|`relies_on_novelty_unknown`, `long_standing_alternative`|`long_standing_alternative_unknown`; `byDoubt` = alguno es `*_unknown`.
+1. Validate (see Validation).
+2. Excluding facts in canonical order: `reliesOnUntestedNovelty === false` → `no_novelty_reliance`; `longStandingAlternativeExists === false` → `no_long_standing_alternative`. If there is any: `signal false`, `byDoubt false`, `reasons` = excluding ones.
+3. Otherwise: `signal true`; `reasons` = exactly 2: `relies_on_novelty`|`relies_on_novelty_unknown`, `long_standing_alternative`|`long_standing_alternative_unknown`; `byDoubt` = some is `*_unknown`.
 
-### Tabla de decisión completa (9 filas = 3 × 3)
+### Full decision table (9 rows = 3 × 3)
 
 | reliesOnUntestedNovelty | longStandingAlternativeExists | signal | byDoubt | reasons |
 | --- | --- | --- | --- | --- |
@@ -75,87 +75,87 @@ Exactamente esas claves (test con `Object.keys`). Sin números (salvo `optionId`
 | null | false | false | false | no_long_standing_alternative |
 | false | false | false | false | no_novelty_reliance, no_long_standing_alternative |
 
-Recuento: 4 con Señal (1 firme + 3 por duda), 5 sin Señal.
+Count: 4 with Signal (1 firm + 3 by doubt), 5 without Signal.
 
-### Validación
+### Validation
 
-- Sobre y base con `validation.ts` (`validateEnvelope`, `validateOptionBase`, `createDuplicateGuard`), sin modificarlo.
-- R5 por Opción, en este orden: base → `reliesOnUntestedNovelty` ∈ {`true`, `false`, `null`} → `longStandingAlternativeExists` ∈ {`true`, `false`, `null`}. `undefined`, `'true'`, `0`/`1` → `invalid_fact_value: <campo>`. Patrón `!== null && typeof !== 'boolean'` duplicado en `lindy.ts` como en `viaNegativa.ts`.
-- R5 **no** valida campos de R1–R4 ni R6. R1–R4 **no** pasan a validar los campos R5.
+- Envelope and base with `validation.ts` (`validateEnvelope`, `validateOptionBase`, `createDuplicateGuard`), without modifying it.
+- R5 per Option, in this order: base → `reliesOnUntestedNovelty` ∈ {`true`, `false`, `null`} → `longStandingAlternativeExists` ∈ {`true`, `false`, `null`}. `undefined`, `'true'`, `0`/`1` → `invalid_fact_value: <field>`. The `!== null && typeof !== 'boolean'` pattern duplicated in `lindy.ts` as in `viaNegativa.ts`.
+- R5 does **not** validate R1–R4 or R6 fields. R1–R4 do **not** start validating the R5 fields.
 
 ## Non-Goals
 
-- Textos de la Señal, nombre/redacción de la práctica longeva, claves i18n, UI (`evaluation-screen`).
-- Cualquier antigüedad numérica (años, edad, fecha de creación) como hecho o como salida; heurística "dura lo que ha durado".
-- Inferir la práctica longeva desde el statu quo u otras Opciones.
-- Prompt/esquema del LLM, formulario de Hechos, persistencia (`src/db/` sin cambios).
-- Regla 6; composición `evaluate()` de R1–R6; dependencias nuevas; cambios en `validation.ts`/`errors.ts`.
+- Signal texts, naming/wording of the long-standing practice, i18n keys, UI (`evaluation-screen`).
+- Any numeric age (years, age, creation date) as a fact or as output; "it lasts as long as it has lasted" heuristic.
+- Inferring the long-standing practice from the status quo or other Options.
+- LLM prompt/schema, Facts form, persistence (`src/db/` unchanged).
+- Rule 6; `evaluate()` composition of R1–R6; new dependencies; changes in `validation.ts`/`errors.ts`.
 
 ## Job Story
 
-Cuando he confirmado los Hechos y una Opción depende de algo nuevo sin historial habiendo una práctica longeva que hace lo mismo,
-quiero que el Motor me lo señale,
-para preguntarme si la novedad merece desplazar lo que ya ha sobrevivido.
+When I have confirmed the Facts and an Option depends on something new with no track record while there is a long-standing practice that does the same,
+I want the Engine to point it out to me,
+so I can ask myself whether the novelty deserves to displace what has already survived.
 
 ## Acceptance Scenarios
 
-### Scenario 1: Señal firme
-Given Hechos confirmados con Opción 2 "gestionar los ahorros con una app recién lanzada" (`reliesOnUntestedNovelty true`, `longStandingAlternativeExists true`) y statu quo 1 (`false`, `null`)
-When se llama `classifyLindy`
-Then Opción 2: `signal true`, `byDoubt false`, `['relies_on_novelty','long_standing_alternative']`; statu quo: `signal false`, `['no_novelty_reliance']`; `signals = [{ code: 'lindy', optionId: 2, byDoubt: false }]`; `engineVersion = '0.5.0'`.
+### Scenario 1: Firm Signal
+Given confirmed Facts with Option 2 "manage savings with a newly launched app" (`reliesOnUntestedNovelty true`, `longStandingAlternativeExists true`) and status quo 1 (`false`, `null`)
+When `classifyLindy` is called
+Then Option 2: `signal true`, `byDoubt false`, `['relies_on_novelty','long_standing_alternative']`; status quo: `signal false`, `['no_novelty_reliance']`; `signals = [{ code: 'lindy', optionId: 2, byDoubt: false }]`; `engineVersion = '0.5.0'`.
 
-### Scenario 2: Negativos
-Given Opciones `true/false` (novedad sin equivalente longevo), `false/true`, `false/false`
-When se clasifican
-Then ninguna tiene Señal, `reasons` según la tabla, `signals = []`.
+### Scenario 2: Negatives
+Given Options `true/false` (novelty without a long-standing equivalent), `false/true`, `false/false`
+When they are classified
+Then none has a Signal, `reasons` per the table, `signals = []`.
 
-### Scenario 3: Duda
-Given Opciones `null/null`, `true/null`, `null/false`
-When se clasifican
-Then las dos primeras tienen Señal con `byDoubt true`; la tercera no (`['no_long_standing_alternative']`).
+### Scenario 3: Doubt
+Given Options `null/null`, `true/null`, `null/false`
+When they are classified
+Then the first two have a Signal with `byDoubt true`; the third does not (`['no_long_standing_alternative']`).
 
-### Scenario 4: Entrada rechazada
-Given `confirmedByUser false`, `options` vacío, `optionId` duplicado/0/1.5/'1', `reliesOnUntestedNovelty: 'yes'`/`1`/`undefined` (cast), `longStandingAlternativeExists: 'no'`/`0`
-When se llama `classifyLindy` / `classifyOptionLindy`
-Then lanza `EngineInputError` con el código correcto y mensaje exacto `invalid_fact_value: <campo>` (novedad antes que práctica longeva); y `lMax: null`, `upside.shape: 'huge'`, `ruinRisk: 'yes'`, `addsComplexity: 'yes'` **no** lanzan en R5.
+### Scenario 4: Rejected input
+Given `confirmedByUser false`, empty `options`, `optionId` duplicate/0/1.5/'1', `reliesOnUntestedNovelty: 'yes'`/`1`/`undefined` (cast), `longStandingAlternativeExists: 'no'`/`0`
+When `classifyLindy` / `classifyOptionLindy` is called
+Then it throws `EngineInputError` with the right code and the exact message `invalid_fact_value: <field>` (novelty before long-standing practice); and `lMax: null`, `upside.shape: 'huge'`, `ruinRisk: 'yes'`, `addsComplexity: 'yes'` do **not** throw in R5.
 
-### Scenario 5: Independencia, determinismo, no regresión
-Given la misma entrada congelada en profundidad
-When se clasifica dos veces, o variando solo `isStatusQuo`, campos R1–R4, R6, textos o `candidateAssumptions`, o reordenando las Opciones
-Then la salida de cada Opción es idéntica (orden según la entrada) y la entrada no se muta; R1–R4 devuelven lo mismo salvo `engineVersion '0.5.0'` y aceptan `reliesOnUntestedNovelty: 'yes'`; `purity.test.ts` sigue verde.
+### Scenario 5: Independence, determinism, no regression
+Given the same deeply frozen input
+When it is classified twice, or varying only `isStatusQuo`, R1–R4 fields, R6, texts or `candidateAssumptions`, or reordering the Options
+Then each Option's output is identical (order per the input) and the input is not mutated; R1–R4 return the same except `engineVersion '0.5.0'` and accept `reliesOnUntestedNovelty: 'yes'`; `purity.test.ts` stays green.
 
 ## Repository Research
 
 ### Files Inspected
 
-- `AGENTS.md`, `PROGRESS.md` (9 `accepted`, 25 suites / 452 tests, motor `0.4.0`), `feature_list.json` (entrada, `evaluation-screen`).
-- `CONTEXT.md` (Lindy, Señal Heurística), `docs/domain-model.md` (regla 5, Hechos "novedad vs práctica longeva"; **sin** escenario Lindy), `docs/build-brief.md`, `docs/risks-and-open-questions.md` (Decided R1–R4), `ARCHITECTURE.md`, `CONSTRAINTS.md` (reglas del Motor 27–31), `DESIGN.md` (ámbar para Señales; solo referencia).
+- `AGENTS.md`, `PROGRESS.md` (9 `accepted`, 25 suites / 452 tests, engine `0.4.0`), `feature_list.json` (entry, `evaluation-screen`).
+- `CONTEXT.md` (Lindy, Heuristic Signal), `docs/domain-model.md` (rule 5, Facts "novelty vs long-standing practice"; **no** Lindy scenario), `docs/build-brief.md`, `docs/risks-and-open-questions.md` (Decided R1–R4), `ARCHITECTURE.md`, `CONSTRAINTS.md` (Engine rules 27–31), `DESIGN.md` (amber for Signals; reference only).
 - `docs/specs/engine-{reversibility-rule,asymmetry-profile,barbell-signal,via-negativa-signal}.md`.
-- `src/engine/{facts,validation,errors,version,index,viaNegativa}.ts`; `src/engine/__tests__/{facts,purity,viaNegativa}.test.ts`; grep de literales de versión y de campos R5 en todos los tests; `src/db/testing/fixtures.ts` (código `'lindy'`).
+- `src/engine/{facts,validation,errors,version,index,viaNegativa}.ts`; `src/engine/__tests__/{facts,purity,viaNegativa}.test.ts`; grep of version literals and R5 fields in all tests; `src/db/testing/fixtures.ts` (code `'lindy'`).
 
 ### Existing Patterns To Follow
 
-- Módulo por regla idéntico a `viaNegativa.ts`: `validateLindyOption` privada (`asserts facts is OptionFacts`), `classifyOptionLindy`, `classifyLindy` (sobre → map en orden → guarda de duplicados → `signals` filtradas). Cabecera en español; códigos en inglés minúscula.
-- Tests como `viaNegativa.test.ts`: helpers `option()`, `hechos()`, `deepFreeze()`, `facts(n, l, overrides)`; `TABLE` literal, `COMBOS`, `CANONICAL`, `EXCLUDING`, `completions()`, propiedades (a)–(f).
+- One module per rule identical to `viaNegativa.ts`: private `validateLindyOption` (`asserts facts is OptionFacts`), `classifyOptionLindy`, `classifyLindy` (envelope → map in order → duplicate guard → filtered `signals`). File header comment; lowercase English codes.
+- Tests like `viaNegativa.test.ts`: helpers `option()`, `dilemmaFacts()`, `deepFreeze()`, `facts(n, l, overrides)`; literal `TABLE`, `COMBOS`, `CANONICAL`, `EXCLUDING`, `completions()`, properties (a)–(f).
 
 ### Current Gaps
 
-- Campos R5 provisionales y sin validar. Literales `'0.4.0'` a cambiar: `facts.test.ts:40,42`, `asymmetry.test.ts:256,486`, `barbell.test.ts:289,540,542`, `viaNegativa.test.ts:225,227,535,536,537`. `reversibility.test.ts` y `purity.test.ts` no tienen literal.
+- R5 fields provisional and not validated. `'0.4.0'` literals to change: `facts.test.ts:40,42`, `asymmetry.test.ts:256,486`, `barbell.test.ts:289,540,542`, `viaNegativa.test.ts:225,227,535,536,537`. `reversibility.test.ts` and `purity.test.ts` have no literal.
 
 ## Technical Approach
 
-Nuevo módulo puro `src/engine/lindy.ts` con condiciones explícitas (sin tablas en producción), sin estado; export en `index.ts`. Única modificación en tests previos: literales `'0.4.0'` → `'0.5.0'` (y el título del test de `facts.test.ts`). Escribir ficheros con el editor (Write/Edit), no con heredocs/`sed` que puedan inyectar caracteres de control.
+New pure module `src/engine/lindy.ts` with explicit conditions (no tables in production code), stateless; export in `index.ts`. The only modification to previous tests: `'0.4.0'` literals → `'0.5.0'` (and the test title in `facts.test.ts`). Write files with the editor (Write/Edit), not with heredocs/`sed` that could inject control characters.
 
 ## Expected File Changes
 
 - `src/engine/lindy.ts` — create.
-- `src/engine/facts.ts` — modify (solo comentarios): R5 estable con la semántica de arriba; provisionales solo R6.
-- `src/engine/version.ts` — modify: `'0.5.0'`, comentario `0.5.0: + regla 5 (Lindy)`.
+- `src/engine/facts.ts` — modify (comments only): R5 stable with the semantics above; only R6 provisional.
+- `src/engine/version.ts` — modify: `'0.5.0'`, comment `0.5.0: + rule 5 (Lindy)`.
 - `src/engine/index.ts` — modify: `export * from './lindy'`.
 - `src/engine/__tests__/lindy.test.ts` — create.
-- `src/engine/__tests__/{facts,asymmetry,barbell,viaNegativa}.test.ts` — modify, solo literales de versión.
+- `src/engine/__tests__/{facts,asymmetry,barbell,viaNegativa}.test.ts` — modify, version literals only.
 - `ARCHITECTURE.md`, `CONSTRAINTS.md`, `docs/domain-model.md`, `docs/risks-and-open-questions.md` — modify.
-- `feature_list.json`, `PROGRESS.md` — modify por el implementador.
+- `feature_list.json`, `PROGRESS.md` — modified by the implementer.
 
 ## Visual Design Impact
 
@@ -163,52 +163,52 @@ Nuevo módulo puro `src/engine/lindy.ts` con condiciones explícitas (sin tablas
 
 ## Durable Documentation Impact
 
-- `ARCHITECTURE.md`: update — `lindy.ts`; `ENGINE_VERSION` `0.5.0`; campos R5 estables (provisionales solo R6); estado "reglas 1–5" y feature en la lista.
-- `CONSTRAINTS.md`: update — regla de `null`: "en la regla 5, igual: Señal Lindy por duda si alguna completación la dispararía"; regla de cifras: prohibir explícitamente edades/años/duraciones en la salida (la Señal Lindy es cualitativa).
+- `ARCHITECTURE.md`: update — `lindy.ts`; `ENGINE_VERSION` `0.5.0`; R5 fields stable (only R6 provisional); status "rules 1–5" and the feature in the list.
+- `CONSTRAINTS.md`: update — `null` rule: "in rule 5, the same: Lindy Signal by doubt if any completion would fire it"; figures rule: explicitly forbid ages/years/durations in the output (the Lindy Signal is qualitative).
 - `AGENTS.md`: not needed.
-- `docs/domain-model.md`: update regla 5 con "Concreción (`engine-lindy-signal`, motor `0.5.0`)": hechos y semántica, statu quo, duda, códigos, Señal `lindy` por Opción sin agregación, sin antigüedades numéricas; y el escenario si el usuario lo aprueba (Q4).
-- `docs/risks-and-open-questions.md`: Decided "Hechos y duda de la regla 5" + decisiones de Q1–Q4; fila de riesgo "Señales Lindy por duda ruidosas" (mitigación en `facts-manual-form`/prompt y `byDoubt` en UI, no relajar el Motor).
+- `docs/domain-model.md`: update rule 5 with "Concretization (`engine-lindy-signal`, engine `0.5.0`)": facts and semantics, status quo, doubt, codes, `lindy` Signal per Option without aggregation, no numeric ages; and the scenario if the user approves it (Q4).
+- `docs/risks-and-open-questions.md`: Decided "Facts and doubt of rule 5" + decisions on Q1–Q4; risk row "Noisy by-doubt Lindy Signals" (mitigation in `facts-manual-form`/prompt and `byDoubt` in the UI, do not relax the Engine).
 
 ## Implementation Plan
 
-1. `lindy.ts` + export + `version.ts` `0.5.0`; literales de versión; `npx jest src/engine` con todo lo previo en verde.
-2. `lindy.test.ts` completo; `./init.sh`.
-3. Negativas temporales; revertir.
-4. Docs duraderos y evidencia.
+1. `lindy.ts` + export + `version.ts` `0.5.0`; version literals; `npx jest src/engine` with everything previous green.
+2. Full `lindy.test.ts`; `./init.sh`.
+3. Temporary negatives; revert.
+4. Durable docs and evidence.
 
 ## Implementation Tasks
 
-- [ ] `classifyOptionLindy` / `classifyLindy` con validación de R5.
-- [ ] Tabla literal de **9 filas** escrita a mano + cobertura de las 9 combinaciones sin repetir + recuento 4/5.
-- [ ] Propiedades en bucle: (a) firme ⟺ `true/true`; (b) `signal` ⟺ alguna completación sin `null` es firme; (c) `byDoubt` ⟺ `signal` y no firme; (d) monotonía: cambiar un hecho conocido por `null` nunca quita la Señal; (e) `reasons` no vacío, sin duplicados, orden canónico; con Señal exactamente 2; sin Señal solo `no_*`; (f) `isStatusQuo`, R1–R4, R6 y textos no alteran la salida.
-- [ ] Dilema: escenarios 1–3, statu quo con Señal si sus hechos la disparan, la presencia de un statu quo no crea práctica longeva para otra Opción, orden de `options`/`signals`, reordenación, `Object.keys` exactos, `JSON.stringify` sin dígitos ni `%` fuera de `optionId`/`engineVersion`.
-- [ ] Escenarios 4–5 (incluida la no regresión de R1–R4 con campo R5 inválido).
-- [ ] Docs duraderos.
+- [ ] `classifyOptionLindy` / `classifyLindy` with R5 validation.
+- [ ] Literal **9-row** table written by hand + coverage of the 9 combinations without repeats + 4/5 count.
+- [ ] Looping properties: (a) firm ⟺ `true/true`; (b) `signal` ⟺ some `null`-free completion is firm; (c) `byDoubt` ⟺ `signal` and not firm; (d) monotonicity: changing a known fact to `null` never removes the Signal; (e) `reasons` non-empty, no duplicates, canonical order; with Signal exactly 2; without Signal only `no_*`; (f) `isStatusQuo`, R1–R4, R6 and texts do not alter the output.
+- [ ] Dilemma: scenarios 1–3, status quo with a Signal if its facts fire it, the presence of a status quo does not create a long-standing practice for another Option, `options`/`signals` order, reordering, exact `Object.keys`, `JSON.stringify` without digits or `%` outside `optionId`/`engineVersion`.
+- [ ] Scenarios 4–5 (including no R1–R4 regression with an invalid R5 field).
+- [ ] Durable docs.
 
 ## Verification Plan
 
-- `npx jest src/engine` — 7 suites en verde; `reversibility.test.ts` y `purity.test.ts` sin diff; los demás previos solo con el cambio de versión (`git diff`).
-- `./init.sh` exit 0: typecheck, lint (`--max-warnings=0`), 452 tests previos + nuevos (26 suites).
-- Negativas de lógica (temporales en `lindy.ts`; revertir y registrar sha256 idéntico): (1) `null` tratado como `false` → fallan las 3 filas por duda y (b)/(d); (2) ignorar `longStandingAlternativeExists` → fallan filas `*/false`, (a) y escenario 2; (3) `if (facts.isStatusQuo) signal = false` → fallan (f) y el test de statu quo con Señal.
-- Negativa de pureza: `Date.now()` en `lindy.ts` → `purity.test.ts` falla citando el fichero.
-- E2E/emulador: no aplica (sin UI ni rutas).
+- `npx jest src/engine` — 7 suites green; `reversibility.test.ts` and `purity.test.ts` without diff; the other previous ones only with the version change (`git diff`).
+- `./init.sh` exit 0: typecheck, lint (`--max-warnings=0`), 452 previous tests + new ones (26 suites).
+- Logic negatives (temporary in `lindy.ts`; revert and record identical sha256): (1) `null` treated as `false` → the 3 by-doubt rows and (b)/(d) fail; (2) ignore `longStandingAlternativeExists` → rows `*/false`, (a) and scenario 2 fail; (3) `if (facts.isStatusQuo) signal = false` → (f) and the status-quo-with-Signal test fail.
+- Purity negative: `Date.now()` in `lindy.ts` → `purity.test.ts` fails citing the file.
+- E2E/emulator: n/a (no UI or routes).
 
 ## Evidence To Capture
 
-- Recuentos de `./init.sh` y `npx jest src/engine`; resultado de las cuatro negativas con sha256; `git diff --stat` de tests previos; `ENGINE_VERSION = '0.5.0'` en `PROGRESS.md`; decisiones del usuario sobre Q1–Q4.
+- Counts from `./init.sh` and `npx jest src/engine`; result of the four negatives with sha256; `git diff --stat` of previous tests; `ENGINE_VERSION = '0.5.0'` in `PROGRESS.md`; the user's decisions on Q1–Q4.
 
 ## Validator Checklist
 
-- [ ] Cambios solo en `src/engine/`, docs duraderos, `feature_list.json`, `PROGRESS.md`; `validation.ts`, `errors.ts` y `src/db/` sin diff.
-- [ ] Tabla de 9 filas literal y coincidente; propiedad de completaciones presente.
-- [ ] Salida solo códigos: sin años/edades, nombre de práctica, prosa ni cifras; claves exactas.
-- [ ] R5 no lee `isStatusQuo` ni otras Opciones ni depende de R1–R4; R1–R4 intactos salvo versión.
-- [ ] `null` nunca descarta la Señal (negativa 1 falla); `EngineInputError` sin códigos nuevos.
-- [ ] Docs duraderos actualizados; `./init.sh` exit 0; evidencia registrada.
+- [ ] Changes only in `src/engine/`, durable docs, `feature_list.json`, `PROGRESS.md`; `validation.ts`, `errors.ts` and `src/db/` without diff.
+- [ ] Literal 9-row table matching; completion property present.
+- [ ] Output codes only: no years/ages, practice name, prose or figures; exact keys.
+- [ ] R5 does not read `isStatusQuo` or other Options nor depend on R1–R4; R1–R4 intact except for the version.
+- [ ] `null` never drops the Signal (negative 1 fails); `EngineInputError` without new codes.
+- [ ] Durable docs updated; `./init.sh` exit 0; evidence recorded.
 
-## Open Questions (para el usuario antes de implementar)
+## Open Questions (for the user before implementing)
 
-- **Q1 (posible conflicto) — ¿basta la novedad, o hace falta un equivalente longevo?** `CONTEXT.md` define Lindy como preferencia general por lo longevo frente a novedades; la regla 5 exige "novedad sin historial **frente a** una práctica longeva equivalente". **A (recomendada, la que fija esta spec)**: letra de la regla, dos hechos; una novedad sin equivalente longevo no recibe Señal. **B**: Señal con solo `reliesOnUntestedNovelty` (el segundo hecho sería informativo; Señal más frecuente). **C**: dos hechos, pero el equivalente se infiere de otra Opción (p. ej. el statu quo), con dependencia entre Opciones (contradice el precedente R4/Q1-A).
-- **Q2 (forma del hecho) — la tabla de entidades dice un hecho "novedad vs práctica longeva"; `facts.ts` tiene dos booleanos provisionales.** **A (recomendada)**: dos booleanos `reliesOnUntestedNovelty`/`longStandingAlternativeExists`, nombres actuales (renombrar obligaría a tocar los helpers de los cuatro tests previos), sin antigüedad numérica. **B**: una categoría única (p. ej. `lindyStance: 'novelty_vs_long_standing' | 'no_novelty' | 'no_equivalent'`), que exige cambiar `OptionFacts` y los tests previos. **C**: añadir una antigüedad cualitativa (`historyLength: 'none'|'short'|'long'`) — más precisión, más fricción en el formulario.
-- **Q3 (política de duda)** — esta spec fija "Señal por duda" (precedente R3/R4 y `CONSTRAINTS.md`; el dominio no dice lo contrario). Efecto: sin los dos hechos declarados, toda Opción, también el statu quo, recibe Señal Lindy `byDoubt`, y Lindy se suma a Barbell y Via Negativa por duda en la misma Opción. Alternativa: Señal solo con hechos firmes (menos ruido; `null` dejaría de ser conservador y rompería la coherencia de R3–R5). Recomendación: mantener la duda y mitigar en `facts-manual-form`/prompt y con texto `byDoubt` en la UI.
-- **Q4 (sin ejemplo en el dominio)** — `docs/domain-model.md` no tiene escenario Lindy. Recomendación: añadir uno breve y sin cifras (p. ej. "¿Gestiono mis ahorros con una app recién lanzada o con un fondo indexado clásico?" → si se declaran ambos hechos, Señal Lindy; el Motor no nombra la práctica longeva). Alternativa: dejarlo solo en la Concreción.
+- **Q1 (possible conflict) — is novelty enough, or is a long-standing equivalent needed?** `CONTEXT.md` defines Lindy as a general preference for the long-standing over novelties; rule 5 requires "novelty without a track record **versus** an equivalent long-standing practice". **A (recommended, the one this spec sets)**: letter of the rule, two facts; a novelty without a long-standing equivalent gets no Signal. **B**: Signal with only `reliesOnUntestedNovelty` (the second fact would be informational; more frequent Signal). **C**: two facts, but the equivalent is inferred from another Option (e.g. the status quo), with a dependency between Options (contradicts the R4/Q1-A precedent).
+- **Q2 (shape of the fact) — the entities table says one fact "novelty vs long-standing practice"; `facts.ts` has two provisional booleans.** **A (recommended)**: two booleans `reliesOnUntestedNovelty`/`longStandingAlternativeExists`, current names (renaming would force touching the helpers of the four previous tests), no numeric age. **B**: a single category (e.g. `lindyStance: 'novelty_vs_long_standing' | 'no_novelty' | 'no_equivalent'`), which requires changing `OptionFacts` and the previous tests. **C**: add a qualitative age (`historyLength: 'none'|'short'|'long'`) — more precision, more friction in the form.
+- **Q3 (doubt policy)** — this spec sets "Signal by doubt" (R3/R4 precedent and `CONSTRAINTS.md`; the domain does not say otherwise). Effect: without both facts declared, every Option, including the status quo, gets a `byDoubt` Lindy Signal, and Lindy adds to Barbell and Via Negativa by doubt on the same Option. Alternative: Signal only with firm facts (less noise; `null` would stop being conservative and would break R3–R5 consistency). Recommendation: keep doubt and mitigate in `facts-manual-form`/prompt and with `byDoubt` text in the UI.
+- **Q4 (no example in the domain)** — `docs/domain-model.md` has no Lindy scenario. Recommendation: add a short one without figures (e.g. "Do I manage my savings with a newly launched app or with a classic index fund?" → if both facts are declared, Lindy Signal; the Engine does not name the long-standing practice). Alternative: leave it only in the Concretization.

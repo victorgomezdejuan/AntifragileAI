@@ -1,7 +1,7 @@
 /**
- * Punto de emisión de los eventos anónimos de la beta (`beta-anonymous-events`, D6). La UI lo llama
- * con `void trackBetaEvent(...)` tras el éxito del servicio: nunca lanza ni bloquea el flujo. Toda la
- * decisión de enviar está en la puerta (`gateway.ts`).
+ * Emission point of the beta anonymous events (`beta-anonymous-events`, D6). The UI calls it with
+ * `void trackBetaEvent(...)` after the service succeeds: it never throws or blocks the flow. The
+ * whole decision to send lives in the gateway (`gateway.ts`).
  */
 import type { BetaEvent } from './events';
 import { getRecordBetaEvent, type BetaEventResult } from './gateway';

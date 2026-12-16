@@ -1,7 +1,7 @@
 /// <reference types="node" />
-// delete-all-data (D1): `wipeDatabase` borra el fichero `antifragile.db` y lo recrea vacío y migrado.
-// Usa un fichero real (adaptador `node:sqlite`) y un `deleteExpoSqliteDatabase` que borra el fichero
-// y sus auxiliares, como hace `deleteDatabaseAsync` en el dispositivo.
+// delete-all-data (D1): `wipeDatabase` deletes the `antifragile.db` file and recreates it empty and migrated.
+// It uses a real file (`node:sqlite` adapter) and a `deleteExpoSqliteDatabase` that deletes the file
+// and its auxiliary files, as `deleteDatabaseAsync` does on the device.
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -22,7 +22,7 @@ let events: string[];
 const openConnections: SqlDatabase[] = [];
 let info: jest.SpyInstance;
 
-/** Abre el fichero real y anota cuándo se cierra cada conexión. */
+/** Opens the real file and records when each connection is closed. */
 async function openTracked(): Promise<SqlDatabase> {
   const db = await createNodeSqliteDatabase(file);
   const close = db.close.bind(db);
@@ -49,7 +49,7 @@ function removeDatabaseFiles() {
   }
 }
 
-/** Tablas de usuario (sin las internas de SQLite) con alguna fila. */
+/** User tables (excluding SQLite's internal ones) with any row. */
 async function nonEmptyTables(db: SqlDatabase): Promise<string[]> {
   const tables = await db.getAll<{ name: string }>(
     "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
@@ -78,14 +78,14 @@ afterEach(async () => {
   }
   resetDatabaseForTests();
   info.mockRestore();
-  // Restaura los mocks globales de `jest.setup.ts` (memoria y borrado sin efecto).
+  // Restores the global mocks from `jest.setup.ts` (in-memory and no-op deletion).
   jest.mocked(openExpoSqliteDatabase).mockImplementation(() => createNodeSqliteDatabase(':memory:'));
   jest.mocked(deleteExpoSqliteDatabase).mockImplementation(async () => undefined);
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
 describe('wipeDatabase', () => {
-  it('borra el fichero y deja una base nueva vacía en la última versión, como conexión activa', async () => {
+  it('deletes the file and leaves a new empty database at the latest version as the active connection', async () => {
     const before = await initDatabase();
     await createDilemmaRepository(before, createFixedClock(FIXED_NOW)).create({ text: 'Secreto del usuario', language: 'es' });
     expect(await nonEmptyTables(before)).toEqual(['dilemma']);
@@ -98,19 +98,19 @@ describe('wipeDatabase', () => {
     expect(getDatabase()).toBe(after);
     expect(await nonEmptyTables(after)).toEqual([]);
     expect(await after.getFirst('PRAGMA user_version')).toEqual({ user_version: LATEST_VERSION });
-    // El fichero recreado no contiene el texto borrado.
+    // The recreated file does not contain the deleted text.
     await after.close();
     expect(fs.readFileSync(file).includes(Buffer.from('Secreto del usuario'))).toBe(false);
   });
 
-  it('espera a una inicialización en curso antes de cerrar', async () => {
+  it('waits for an in-progress initialisation before closing', async () => {
     void initDatabase();
     await wipeDatabase();
     expect(events).toEqual(['open', 'close', 'delete', 'open']);
     expect(await nonEmptyTables(getDatabase())).toEqual([]);
   });
 
-  it('si el borrado falla, relanza y la base sigue usable con sus datos', async () => {
+  it('if the deletion fails, it rethrows and the database stays usable with its data', async () => {
     const before = await initDatabase();
     await createDilemmaRepository(before, createFixedClock(FIXED_NOW)).create({ text: 'Borrador', language: 'es' });
     jest.mocked(deleteExpoSqliteDatabase).mockRejectedValueOnce(new Error('delete failed'));
@@ -121,7 +121,7 @@ describe('wipeDatabase', () => {
     expect(reopened).not.toBe(before);
     expect(await reopened.getFirst('SELECT COUNT(*) AS n FROM dilemma')).toEqual({ n: 1 });
 
-    // Reintentar con éxito completa el borrado.
+    // A successful retry completes the deletion.
     const after = await wipeDatabase();
     expect(await nonEmptyTables(after)).toEqual([]);
   });

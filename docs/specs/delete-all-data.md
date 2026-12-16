@@ -1,213 +1,213 @@
-# Feature Implementation Spec: El usuario borra todos sus datos desde ajustes
+# Feature Implementation Spec: The user deletes all their data from settings
 
 ## Source Feature
 
 - `id`: delete-all-data
 - `area`: privacy
-- `depends_on`: [`local-db-schema`, `onboarding-disclaimer`] (ambas `accepted`; comprobado con `node scripts/features.mjs show delete-all-data`, HEAD 9f394d2)
-- `status`: not_started (al planificar, 2026-12-08)
-- `source`: `feature_list.json`. Verificación exigida: "Test: tras borrar, la base está vacía y no quedan notificaciones programadas".
-- Issue GitHub #13, rama `feature/delete-all-data` (worktree propio; otras features avanzan en paralelo).
+- `depends_on`: [`local-db-schema`, `onboarding-disclaimer`] (both `accepted`; checked with `node scripts/features.mjs show delete-all-data`, HEAD 9f394d2)
+- `status`: not_started (at planning time, 2026-12-08)
+- `source`: `feature_list.json`. Required verification: "Test: after deletion, the database is empty and no scheduled notifications remain".
+- GitHub issue #13, branch `feature/delete-all-data` (own worktree; other features progress in parallel).
 
 ## Goal
 
-Desde Ajustes, el usuario abre "Borrar todos mis datos", ve qué se borra y que no se puede deshacer, y confirma con un botón explícito. La app borra el fichero `antifragile.db` (todas las entidades de dominio, incluidos Borradores y Hechos, y su WAL) y lo recrea vacío y migrado, cancela todas las notificaciones locales programadas y borra todas las claves de AsyncStorage `antifragile.*` (idioma y aceptación del aviso). Después la app queda como en el primer arranque: onboarding en el idioma del sistema; al aceptar, Intake vacío.
+From Settings, the user opens "Borrar todos mis datos" ("Delete all my data"), sees what is deleted and that it cannot be undone, and confirms with an explicit button. The app deletes the `antifragile.db` file (all domain entities, including Drafts and Facts, and its WAL) and recreates it empty and migrated, cancels all scheduled local notifications and deletes all `antifragile.*` AsyncStorage keys (language and disclaimer acceptance). Afterwards the app is as on first launch: onboarding in the system language; on accepting, an empty Intake.
 
-## Decisiones (tomadas en sesión no interactiva; registradas también en `docs/risks-and-open-questions.md`, "Decided")
+## Decisions (made in a non-interactive session; also recorded in `docs/risks-and-open-questions.md`, "Decided")
 
-- **D1. Borrar el fichero, no las filas.** `wipeDatabase()` cierra la conexión, borra `antifragile.db` con `deleteDatabaseAsync` de `expo-sqlite` (en Android borra también `-wal`, `-shm`, `-journal`; exige la conexión cerrada) y vuelve a llamar a `initDatabase()` (base nueva v2 vacía). Motivo: `DELETE FROM` choca con los triggers de sellado (`option_facts_sealed_delete` aborta en Dilemas `committed`; los triggers son intocables por `CONSTRAINTS.md`) y dejaría contenido en páginas libres/WAL. Descartado: `DELETE` + `VACUUM` y `PRAGMA secure_delete`.
-- **D2. Notificaciones detrás de una abstracción, sin instalar `expo-notifications`.** Hoy ninguna feature programa notificaciones y la dependencia no está instalada. Se crea `src/notifications/` con la interfaz `NotificationScheduler { cancelAll(): Promise<void> }`, un adaptador por defecto sin efecto (no hay nada programado) y un registro (`getNotificationScheduler`/`setNotificationScheduler`). `checkin-reminders`/`review-reminder` aportarán el adaptador real (`cancelAllScheduledNotificationsAsync`) y deben programar solo por este módulo (nueva regla en `CONSTRAINTS.md`). Motivo: no añadir una dependencia nativa sin uso ni tocar `package.json`/`package-lock.json`, compartidos con otras features en paralelo. Descartado: `npx expo install expo-notifications` ahora.
-- **D3. AsyncStorage por prefijo.** Se borran todas las claves que empiezan por `antifragile.` (`getAllKeys` + `multiRemove`), no una lista fija; las ajenas al prefijo no se tocan. Motivo: `CONSTRAINTS.md` ya obliga a prefijar y documentar las claves; el barrido cubre claves que añadan features paralelas. Las dos claves actuales se nombran en el test.
-- **D4. El idioma también vuelve a "sistema".** "Estado de primer arranque" incluye la preferencia de idioma; tras borrar, el onboarding sale en el idioma del sistema.
-- **D5. Confirmación explícita = pantalla dedicada.** Fila en Ajustes -> ruta protegida `/borrar-datos` con la lista de lo que se borra, el aviso de irreversibilidad, "Cancelar" (ghost) y "Borrar todo" (borde y texto coral, token `components.buttonVentana`, pulsación simple). Dos pasos deliberados y testeables con `renderRouter`. Descartados: `Alert.alert` (difícil de probar y sin estilo de `DESIGN.md`), escribir una palabra (fricción y problemas de i18n) y pulsación larga de 1,2 s (reservada al Botón Ventana y menos accesible).
-- **D6. Orden y fallos.** 1) base, 2) notificaciones, 3) AsyncStorage, 4) estado en memoria (`restoreLanguagePreference()` y luego `restoreDisclaimerAcceptance()`, que nunca lanzan y dejan `accepted = false`; el `Stack.Protected` redirige a `/onboarding`). Se para en el primer fallo y lanza `DeleteAllDataError` con `step` (`database` | `notifications` | `storage`), sin contenido. La base va primero porque guarda el contenido sensible; si falla, nada más cambia. La aceptación se borra la última: el usuario solo sale de la app si todo fue bien. Reintentar es idempotente. Si `wipeDatabase` falla tras cerrar, intenta `initDatabase()` para que la app siga funcionando y relanza.
+- **D1. Delete the file, not the rows.** `wipeDatabase()` closes the connection, deletes `antifragile.db` with `expo-sqlite`'s `deleteDatabaseAsync` (on Android it also deletes `-wal`, `-shm`, `-journal`; it requires the connection to be closed) and calls `initDatabase()` again (new empty v2 database). Reason: `DELETE FROM` clashes with the sealing triggers (`option_facts_sealed_delete` aborts on `committed` Dilemmas; the triggers are untouchable per `CONSTRAINTS.md`) and would leave content in free pages/WAL. Discarded: `DELETE` + `VACUUM` and `PRAGMA secure_delete`.
+- **D2. Notifications behind an abstraction, without installing `expo-notifications`.** Today no feature schedules notifications and the dependency is not installed. `src/notifications/` is created with the interface `NotificationScheduler { cancelAll(): Promise<void> }`, a default no-op adapter (nothing is scheduled) and a registry (`getNotificationScheduler`/`setNotificationScheduler`). `checkin-reminders`/`review-reminder` will provide the real adapter (`cancelAllScheduledNotificationsAsync`) and must schedule only through this module (new rule in `CONSTRAINTS.md`). Reason: do not add an unused native dependency nor touch `package.json`/`package-lock.json`, shared with other features in parallel. Discarded: `npx expo install expo-notifications` now.
+- **D3. AsyncStorage by prefix.** All keys starting with `antifragile.` are deleted (`getAllKeys` + `multiRemove`), not a fixed list; keys outside the prefix are not touched. Reason: `CONSTRAINTS.md` already requires keys to be prefixed and documented; the sweep covers keys added by parallel features. The two current keys are named in the test.
+- **D4. Language also goes back to "system".** "First-launch state" includes the language preference; after deletion, onboarding appears in the system language.
+- **D5. Explicit confirmation = dedicated screen.** Row in Settings -> protected route `/delete-data` with the list of what is deleted, the irreversibility warning, "Cancelar" (ghost) and "Borrar todo" (coral border and text, token `components.buttonVentana`, simple press). Two deliberate steps, testable with `renderRouter`. Discarded: `Alert.alert` (hard to test and without `DESIGN.md` styling), typing a word (friction and i18n problems) and a 1.2 s long press (reserved for the Ventana Button and less accessible).
+- **D6. Order and failures.** 1) database, 2) notifications, 3) AsyncStorage, 4) in-memory state (`restoreLanguagePreference()` and then `restoreDisclaimerAcceptance()`, which never throw and leave `accepted = false`; `Stack.Protected` redirects to `/onboarding`). It stops at the first failure and throws `DeleteAllDataError` with `step` (`database` | `notifications` | `storage`), without content. The database goes first because it holds the sensitive content; if it fails, nothing else changes. The acceptance is deleted last: the user only leaves the app if everything went well. Retrying is idempotent. If `wipeDatabase` fails after closing, it tries `initDatabase()` so the app keeps working, and rethrows.
 
 ## Non-Goals
 
-- Instalar `expo-notifications`, pedir permisos o programar notificaciones (`checkin-reminders`, `review-reminder`).
-- Exportación/backup de datos, borrado selectivo de un Dilema o Decisión (`dilemma-discard` u otras).
-- Borrar datos fuera del dispositivo (no existen: sin cuenta ni servidor; el proxy no guarda nada).
-- Cambiar el esquema o las migraciones, o relajar triggers de sellado.
-- Rediseñar Ajustes (solo se añade una fila).
-- Telemetría del borrado (`beta-anonymous-events`).
+- Installing `expo-notifications`, requesting permissions or scheduling notifications (`checkin-reminders`, `review-reminder`).
+- Data export/backup, selective deletion of a Dilemma or Decision (`dilemma-discard` or others).
+- Deleting data off the device (there is none: no account or server; the proxy stores nothing).
+- Changing the schema or migrations, or relaxing sealing triggers.
+- Redesigning Settings (only a row is added).
+- Deletion telemetry (`beta-anonymous-events`).
 
 ## Job Story
 
-Cuando quiero dejar de usar AntifragileAI o empezar de cero,
-quiero borrar todo lo que la app guarda sobre mí con una confirmación clara,
-para estar seguro de que no queda nada de mis Dilemas en el dispositivo.
+When I want to stop using AntifragileAI or start from scratch,
+I want to delete everything the app keeps about me with a clear confirmation,
+so I am sure nothing of my Dilemmas remains on the device.
 
 ## Users And Permissions
 
-- Usuario local único (sin cuenta). Solo con el aviso aceptado llega a Ajustes y a `/borrar-datos` (gate `Stack.Protected`).
+- Single local user (no account). Only with the disclaimer accepted can they reach Settings and `/delete-data` (`Stack.Protected` gate).
 
 ## Acceptance Scenarios
 
-### Escenario 1: borrado completo
-Given aviso aceptado, idioma `en` guardado, un Borrador con Hechos confirmados, un Dilema `committed` con Decisión, Supuesto y Revisión a Ciegas, y 2 notificaciones programadas (planificador falso)
-When abre Ajustes -> "Borrar todos mis datos" y pulsa "Borrar todo"
-Then todas las tablas de usuario de `antifragile.db` tienen 0 filas, `PRAGMA user_version` es la última de `MIGRATIONS`, no quedan notificaciones programadas, no queda ninguna clave `antifragile.*` en AsyncStorage, y la app muestra `/onboarding` en el idioma del sistema (es-ES en Jest).
+### Scenario 1: full deletion
+Given disclaimer accepted, language `en` saved, a Draft with confirmed Facts, a `committed` Dilemma with Decision, Assumption and Blind Review, and 2 scheduled notifications (fake scheduler)
+When they open Settings -> "Borrar todos mis datos" and press "Borrar todo"
+Then all user tables in `antifragile.db` have 0 rows, `PRAGMA user_version` is the latest of `MIGRATIONS`, no scheduled notifications remain, no `antifragile.*` key remains in AsyncStorage, and the app shows `/onboarding` in the system language (es-ES in Jest).
 
-### Escenario 2: tras borrar, la app vuelve a funcionar
-Given el escenario 1 terminado
-When acepta el aviso
-Then llega a `/` e Intake muestra "Aún no tienes borradores…"; crear un Borrador funciona sobre la base nueva.
+### Scenario 2: after deletion, the app works again
+Given scenario 1 finished
+When they accept the disclaimer
+Then they reach `/` and Intake shows "Aún no tienes borradores…"; creating a Draft works on the new database.
 
-### Escenario 3: cancelar no borra nada
-Given datos y claves como en el escenario 1
-When abre `/borrar-datos` y pulsa "Cancelar"
-Then vuelve a `/ajustes` y la base, las claves y las notificaciones siguen intactas.
+### Scenario 3: cancelling deletes nothing
+Given data and keys as in scenario 1
+When they open `/delete-data` and press "Cancelar"
+Then they return to `/settings` and the database, keys and notifications remain intact.
 
-### Escenario 4: fallo al borrar la base
-Given `deleteExpoSqliteDatabase` falla
-When pulsa "Borrar todo"
-Then sigue en `/borrar-datos` con el error "No se pudieron borrar todos los datos. Inténtalo de nuevo." (`accessibilityLiveRegion`), el botón se rehabilita, las claves y las notificaciones siguen intactas, la base sigue abierta y usable (el Borrador aparece en Intake) y el error no contiene texto del usuario.
+### Scenario 4: failure deleting the database
+Given `deleteExpoSqliteDatabase` fails
+When they press "Borrar todo"
+Then they stay on `/delete-data` with the error "No se pudieron borrar todos los datos. Inténtalo de nuevo." (`accessibilityLiveRegion`), the button is re-enabled, the keys and notifications remain intact, the database stays open and usable (the Draft appears in Intake) and the error contains no user text.
 
-### Escenario 5: fallo en notificaciones o AsyncStorage
-Given `cancelAll` (o `multiRemove`) falla
-When pulsa "Borrar todo"
-Then se muestra el mismo error y la app no sale al onboarding (la aceptación sigue); reintentar con éxito completa el borrado.
+### Scenario 5: failure in notifications or AsyncStorage
+Given `cancelAll` (or `multiRemove`) fails
+When they press "Borrar todo"
+Then the same error is shown and the app does not exit to onboarding (the acceptance remains); a successful retry completes the deletion.
 
-### Escenario 6: deep link sin aviso aceptado
-Given sin aceptación
-When se abre `/borrar-datos`
-Then redirige a `/onboarding`.
+### Scenario 6: deep link without accepted disclaimer
+Given no acceptance
+When `/delete-data` is opened
+Then it redirects to `/onboarding`.
 
 ## Repository Research
 
 ### Files Inspected
 
-- `app/_layout.tsx` — gate `Stack.Protected`, arranque (`initDatabase`, `restoreLanguagePreference`, `restoreDisclaimerAcceptance`).
-- `app/ajustes.tsx`, `src/components/SettingsLinkRow.tsx`, `src/components/SettingsHeaderButton.tsx` — Ajustes ya existe (idioma + "Aviso y privacidad").
-- `src/db/index.ts` (`initDatabase` memoizada, `getDatabase`, `resetDatabaseForTests`), `src/db/expoSqliteDatabase.ts` (único import de `expo-sqlite`), `src/db/connection.ts` (`DATABASE_NAME`), `src/db/migrations.ts` (triggers de sellado; `option_facts_sealed_delete`), `src/db/transaction.ts`, `src/db/testing/*`.
-- `node_modules/expo-sqlite/build/SQLiteDatabase.d.ts` (`deleteDatabaseAsync(name, directory?)`) y `android/.../SQLiteModule.kt`/`SQLiteHelpers.kt` (exige conexión cerrada: `DeleteDatabaseException`; borra `-wal/-shm/-journal`; `DatabaseNotFoundException` si no existe).
-- `src/onboarding/index.ts`, `src/onboarding/disclaimerStorage.ts`, `src/i18n/index.ts`, `src/i18n/preferenceStorage.ts` — stores de módulo y claves.
-- `jest.setup.ts` — mock de `@/db/expoSqliteDatabase` y AsyncStorage.
-- `src/__tests__/settings-language.test.tsx`, `src/__tests__/dilemma-draft.test.tsx` (patrón de base en fichero temporal y "reinicio").
-- `src/components/ui/*`, `src/theme/tokens.ts` (`components.buttonVentana`, `colors.tertiary`), `DESIGN.md` (coral = acciones irreversibles).
-- `package.json` — `expo-notifications` **no** instalado. `feature_list.json`: `checkin-reminders` y `review-reminder` programarán notificaciones.
+- `app/_layout.tsx` — `Stack.Protected` gate, startup (`initDatabase`, `restoreLanguagePreference`, `restoreDisclaimerAcceptance`).
+- `app/settings.tsx`, `src/components/SettingsLinkRow.tsx`, `src/components/SettingsHeaderButton.tsx` — Settings already exists (language + "Aviso y privacidad").
+- `src/db/index.ts` (memoized `initDatabase`, `getDatabase`, `resetDatabaseForTests`), `src/db/expoSqliteDatabase.ts` (only import of `expo-sqlite`), `src/db/connection.ts` (`DATABASE_NAME`), `src/db/migrations.ts` (sealing triggers; `option_facts_sealed_delete`), `src/db/transaction.ts`, `src/db/testing/*`.
+- `node_modules/expo-sqlite/build/SQLiteDatabase.d.ts` (`deleteDatabaseAsync(name, directory?)`) and `android/.../SQLiteModule.kt`/`SQLiteHelpers.kt` (requires a closed connection: `DeleteDatabaseException`; deletes `-wal/-shm/-journal`; `DatabaseNotFoundException` if it does not exist).
+- `src/onboarding/index.ts`, `src/onboarding/disclaimerStorage.ts`, `src/i18n/index.ts`, `src/i18n/preferenceStorage.ts` — module stores and keys.
+- `jest.setup.ts` — mock of `@/db/expoSqliteDatabase` and AsyncStorage.
+- `src/__tests__/settings-language.test.tsx`, `src/__tests__/dilemma-draft.test.tsx` (temporary-file database and "restart" pattern).
+- `src/components/ui/*`, `src/theme/tokens.ts` (`components.buttonVentana`, `colors.tertiary`), `DESIGN.md` (coral = irreversible actions).
+- `package.json` — `expo-notifications` **not** installed. `feature_list.json`: `checkin-reminders` and `review-reminder` will schedule notifications.
 - `ARCHITECTURE.md`, `CONSTRAINTS.md`, `docs/architecture/modules.md`, `docs/risks-and-open-questions.md`, `PROGRESS.md`.
 
 ### Existing Patterns To Follow
 
-- Servicio sin React en `src/<feature>/` + componente en `src/<feature>/components/` + ruta fina en `app/` (referencia `src/intake/`).
-- Errores con código y sin contenido (`DraftValidationError`).
-- Store de módulo + `useSyncExternalStore` (aviso e idioma): `restore*()` relee y notifica.
-- Tests de flujo con `await renderRouter('./app', …)` y `await fireEvent.*`.
+- React-free service in `src/<feature>/` + component in `src/<feature>/components/` + thin route in `app/` (reference `src/intake/`).
+- Errors with a code and without content (`DraftValidationError`).
+- Module store + `useSyncExternalStore` (disclaimer and language): `restore*()` rereads and notifies.
+- Flow tests with `await renderRouter('./app', …)` and `await fireEvent.*`.
 
 ### Current Gaps
 
-- No hay módulo de notificaciones ni dependencia; no hay forma de cerrar y borrar la base; `jest.setup.ts` no mockea un borrado.
+- There is no notifications module or dependency; there is no way to close and delete the database; `jest.setup.ts` does not mock a deletion.
 
 ## Technical Approach
 
 1. **`src/db/expoSqliteDatabase.ts`**: `deleteExpoSqliteDatabase(name = DATABASE_NAME)` -> `deleteDatabaseAsync(name)`.
-2. **`src/db/index.ts`**: `wipeDatabase(): Promise<SqlDatabase>`: espera `initPromise` si existe; si hay base, `PRAGMA wal_checkpoint(TRUNCATE)` (best effort), pone `database = null` e `initPromise = null` **antes** de `close()` (nadie usa la conexión cerrada), `close()`, `deleteExpoSqliteDatabase(DATABASE_NAME)`, `return initDatabase()`. Si `close`/borrado falla: `await initDatabase().catch(() => undefined)` y relanza el error original.
-3. **`src/notifications/`**: `scheduler.ts` (interfaz + `noopNotificationScheduler`), `index.ts` (registro `getNotificationScheduler`, `setNotificationScheduler`), `testing/fakeNotificationScheduler.ts` (`createFakeNotificationScheduler()` con `schedule(id)`, `scheduled()`, `cancelAll()`; solo tests). Sin React.
-4. **`src/privacy/deleteAllData.ts`**: `deleteAllData(): Promise<void>` con el orden de D6; `src/privacy/errors.ts`: `DeleteAllDataError` (`code: 'delete_failed'`, `step`); el mensaje solo nombra el paso. `APP_STORAGE_PREFIX = 'antifragile.'`. `console.warn` solo en `__DEV__` y solo con el paso.
-5. **`src/privacy/components/DeleteAllDataScreen.tsx`**: `ScrollView` con intro, lista de 3 elementos, aviso de irreversibilidad (coral solo en el botón), footer fijo con `GhostButton` "Cancelar" (`router.back()`) y botón destructivo "Borrar todo" (`accessibilityRole="button"`, `accessibilityHint`, alto >= 44, `components.buttonVentana`). Estado `idle | deleting | error`; durante el borrado el botón se deshabilita y dice "Borrando…". En éxito no navega: lo hace el guard (contingencia solo si `renderRouter` no redirige: `router.replace('/onboarding')`, documentar en `PROGRESS.md`).
-6. **Rutas**: `app/borrar-datos.tsx` fina; declarada en `app/_layout.tsx` dentro de `Stack.Protected guard={accepted}` con `title: t('deleteData.title')`. `app/ajustes.tsx`: `SettingsLinkRow` `settings.deleteDataLink` -> `/borrar-datos`, `testID="settings-delete-data-link"`, debajo de "Aviso y privacidad".
-7. **`jest.setup.ts`**: añadir `deleteExpoSqliteDatabase: jest.fn(async () => undefined)` al mock existente (una línea; con `:memory:` reabrir ya da una base nueva).
+2. **`src/db/index.ts`**: `wipeDatabase(): Promise<SqlDatabase>`: awaits `initPromise` if it exists; if there is a database, `PRAGMA wal_checkpoint(TRUNCATE)` (best effort), sets `database = null` and `initPromise = null` **before** `close()` (nobody uses the closed connection), `close()`, `deleteExpoSqliteDatabase(DATABASE_NAME)`, `return initDatabase()`. If `close`/deletion fails: `await initDatabase().catch(() => undefined)` and rethrows the original error.
+3. **`src/notifications/`**: `scheduler.ts` (interface + `noopNotificationScheduler`), `index.ts` (registry `getNotificationScheduler`, `setNotificationScheduler`), `testing/fakeNotificationScheduler.ts` (`createFakeNotificationScheduler()` with `schedule(id)`, `scheduled()`, `cancelAll()`; tests only). No React.
+4. **`src/privacy/deleteAllData.ts`**: `deleteAllData(): Promise<void>` with the D6 order; `src/privacy/errors.ts`: `DeleteAllDataError` (`code: 'delete_failed'`, `step`); the message only names the step. `APP_STORAGE_PREFIX = 'antifragile.'`. `console.warn` only in `__DEV__` and only with the step.
+5. **`src/privacy/components/DeleteAllDataScreen.tsx`**: `ScrollView` with intro, 3-item list, irreversibility warning (coral only on the button), fixed footer with `GhostButton` "Cancelar" (`router.back()`) and destructive button "Borrar todo" (`accessibilityRole="button"`, `accessibilityHint`, height >= 44, `components.buttonVentana`). State `idle | deleting | error`; during deletion the button is disabled and says "Borrando…". On success it does not navigate: the guard does (fallback only if `renderRouter` does not redirect: `router.replace('/onboarding')`, document in `PROGRESS.md`).
+6. **Routes**: thin `app/delete-data.tsx`; declared in `app/_layout.tsx` inside `Stack.Protected guard={accepted}` with `title: t('deleteData.title')`. `app/settings.tsx`: `SettingsLinkRow` `settings.deleteDataLink` -> `/delete-data`, `testID="settings-delete-data-link"`, below "Aviso y privacidad".
+7. **`jest.setup.ts`**: add `deleteExpoSqliteDatabase: jest.fn(async () => undefined)` to the existing mock (one line; with `:memory:`, reopening already yields a new database).
 
 ## Expected File Changes
 
-- `src/db/expoSqliteDatabase.ts`, `src/db/index.ts` — modify (borrado y `wipeDatabase`).
+- `src/db/expoSqliteDatabase.ts`, `src/db/index.ts` — modify (deletion and `wipeDatabase`).
 - `src/notifications/scheduler.ts`, `src/notifications/index.ts`, `src/notifications/testing/fakeNotificationScheduler.ts` — create.
 - `src/privacy/deleteAllData.ts`, `src/privacy/errors.ts`, `src/privacy/index.ts`, `src/privacy/components/DeleteAllDataScreen.tsx` — create.
-- `app/borrar-datos.tsx` — create; `app/ajustes.tsx`, `app/_layout.tsx` — modify.
-- `src/i18n/locales/es.ts`, `src/i18n/locales/en.ts` — modify (solo claves nuevas).
-- `jest.setup.ts` — modify (una línea en el mock).
+- `app/delete-data.tsx` — create; `app/settings.tsx`, `app/_layout.tsx` — modify.
+- `src/i18n/locales/es.ts`, `src/i18n/locales/en.ts` — modify (new keys only).
+- `jest.setup.ts` — modify (one line in the mock).
 - Tests: `src/db/__tests__/wipe-database.test.ts`, `src/privacy/__tests__/deleteAllData.test.ts`, `src/__tests__/delete-all-data.test.tsx` — create.
-- Docs: ver "Durable Documentation Impact"; `feature_list.json` (solo esta entrada) y `PROGRESS.md`.
-- **No** cambian: `package.json`, `package-lock.json`, `src/db/migrations.ts`.
+- Docs: see "Durable Documentation Impact"; `feature_list.json` (this entry only) and `PROGRESS.md`.
+- **Not** changed: `package.json`, `package-lock.json`, `src/db/migrations.ts`.
 
 ## Visual Design Impact
 
-- UI: sí. Fuente: `DESIGN.md` (coral `tertiary` = acciones irreversibles; botones 8 px; acción principal abajo; mínimo 44 pt; texto >= 11 px). Sin mockup Stitch específico; no hace falta artefacto nuevo.
-- Estados: Ajustes con fila nueva; `/borrar-datos` en reposo, borrando y error. Colores solo de `@/theme`.
+- UI: yes. Source: `DESIGN.md` (coral `tertiary` = irreversible actions; 8 px buttons; primary action at the bottom; minimum 44 pt; text >= 11 px). No specific Stitch mockup; no new artifact needed.
+- States: Settings with a new row; `/delete-data` idle, deleting and error. Colors only from `@/theme`.
 
 ## Durable Documentation Impact
 
-- `ARCHITECTURE.md`: update — línea de estado; `src/privacy/` y `src/notifications/` en capas; inventario de datos locales: borrado por prefijo, notificaciones vía `NotificationScheduler`.
-- `CONSTRAINTS.md`: update — (a) **MUST** programar y cancelar notificaciones locales solo a través de `src/notifications` (`NotificationScheduler`); `expo-notifications` se importará solo en su adaptador; (b) **MUST** que todo almacén local nuevo (clave, fichero, base, SecureStore) quede cubierto por `deleteAllData` y su test; ajustar la regla de AsyncStorage para decir que `delete-all-data` borra todas las `antifragile.*`.
-- `AGENTS.md`: not needed (no cambia el flujo de agentes).
-- `docs/architecture/modules.md`: update — rutas `ajustes`/`borrar-datos`, `src/privacy/`, `src/notifications/`, `wipeDatabase`/`deleteExpoSqliteDatabase`, mock en "Configuración de tests".
-- `docs/risks-and-open-questions.md`: update (hecho por el planner: D1–D6 y riesgos).
+- `ARCHITECTURE.md`: update — status line; `src/privacy/` and `src/notifications/` in layers; local data inventory: deletion by prefix, notifications via `NotificationScheduler`.
+- `CONSTRAINTS.md`: update — (a) **MUST** schedule and cancel local notifications only through `src/notifications` (`NotificationScheduler`); `expo-notifications` will be imported only in its adapter; (b) **MUST** have every new local store (key, file, database, SecureStore) covered by `deleteAllData` and its test; adjust the AsyncStorage rule to say that `delete-all-data` deletes all `antifragile.*` keys.
+- `AGENTS.md`: not needed (the agent workflow does not change).
+- `docs/architecture/modules.md`: update — routes `settings`/`delete-data`, `src/privacy/`, `src/notifications/`, `wipeDatabase`/`deleteExpoSqliteDatabase`, mock in "Test configuration".
+- `docs/risks-and-open-questions.md`: update (done by the planner: D1–D6 and risks).
 - `docs/domain-model.md`, `CONTEXT.md`, `docs/technical-discovery.md`: not needed.
 
 ## Product Rules Impact
 
-- Motor Heurístico determinista: n.a. (no se toca `src/engine/`).
-- Ventana sin Pre-mortem/Plan de Contención/L_max: n.a.
-- Razonamiento Sellado inmutable: **aplica** — no se relajan triggers ni se añade ningún `UPDATE`/`DELETE` de filas selladas; el borrado es del fichero completo (D1). Guarda: `sealed-immutability.test.ts` sigue verde sin cambios.
-- Sin probabilidades inventadas: n.a. (no se muestran cifras).
-- Contenido del Dilema solo en el dispositivo: **aplica** — el borrado elimina el fichero y su WAL; `DeleteAllDataError` y los logs llevan solo el paso. Guarda: test de que el mensaje/JSON del error no contiene el texto sembrado.
-- Crisis: n.a.
-- i18n ES/EN: **aplica** — claves nuevas: `settings.deleteDataLink`, `deleteData.title`, `deleteData.intro`, `deleteData.items.content`, `deleteData.items.preferences`, `deleteData.items.reminders`, `deleteData.irreversible`, `deleteData.confirm`, `deleteData.confirmHint`, `deleteData.deleting`, `deleteData.cancel`, `deleteData.error`. Guardas: `catalogs.test.ts`, `no-hardcoded-ui-strings.test.ts`, typecheck.
+- Deterministic Heuristic Engine: n/a (`src/engine/` is not touched).
+- Ventana without Pre-mortem/Containment Plan/L_max: n/a.
+- Immutable Sealed Reasoning: **applies** — no triggers are relaxed and no `UPDATE`/`DELETE` of sealed rows is added; the deletion is of the whole file (D1). Guard: `sealed-immutability.test.ts` stays green unchanged.
+- No invented probabilities: n/a (no figures are shown).
+- Dilemma content only on the device: **applies** — the deletion removes the file and its WAL; `DeleteAllDataError` and logs carry only the step. Guard: test that the error message/JSON does not contain the seeded text.
+- Crisis: n/a.
+- i18n ES/EN: **applies** — new keys: `settings.deleteDataLink`, `deleteData.title`, `deleteData.intro`, `deleteData.items.content`, `deleteData.items.preferences`, `deleteData.items.reminders`, `deleteData.irreversible`, `deleteData.confirm`, `deleteData.confirmHint`, `deleteData.deleting`, `deleteData.cancel`, `deleteData.error`. Guards: `catalogs.test.ts`, `no-hardcoded-ui-strings.test.ts`, typecheck.
   - ES: "Borrar todos mis datos"; "Se borrará todo lo que AntifragileAI guarda en este dispositivo:"; "Tus Dilemas, Borradores, Hechos, Decisiones, Supuestos y Revisiones."; "Tu preferencia de idioma y la aceptación del aviso."; "Los recordatorios programados."; "No se puede deshacer: no hay ninguna copia en un servidor. La app volverá a la pantalla de bienvenida."; "Borrar todo"; "Borra todos tus datos de este dispositivo para siempre"; "Borrando…"; "Cancelar"; "No se pudieron borrar todos los datos. Inténtalo de nuevo."
   - EN: "Delete all my data"; "Everything AntifragileAI keeps on this device will be deleted:"; "Your Dilemmas, Drafts, Facts, Decisions, Assumptions and Reviews."; "Your language preference and the acceptance of the notice."; "Scheduled reminders."; "This can't be undone: there is no copy on any server. The app will go back to the welcome screen."; "Delete everything"; "Permanently deletes all your data from this device"; "Deleting…"; "Cancel"; "Not all data could be deleted. Try again."
 
-Reglas de `CONSTRAINTS.md` tocadas: `expo-sqlite` solo en `expoSqliteDatabase.ts`; no importar `src/db/testing/` desde la app (el planificador falso vive en `src/notifications/testing/`, misma regla); triggers de sellado intactos; migraciones publicadas intactas; AsyncStorage con prefijo `antifragile.`; toda ruta nueva dentro de `Stack.Protected guard={accepted}`; colores de `@/theme` y coral solo en la acción irreversible; sin `fontWeight` con Inter; texto >= 11 px; todo texto por `t()`; contenido del Dilema fuera de logs/errores; `await` con `renderRouter`/`fireEvent`; dependencias con `npx expo install` (no se añade ninguna).
+`CONSTRAINTS.md` rules touched: `expo-sqlite` only in `expoSqliteDatabase.ts`; do not import `src/db/testing/` from the app (the fake scheduler lives in `src/notifications/testing/`, same rule); sealing triggers intact; published migrations intact; AsyncStorage with `antifragile.` prefix; every new route inside `Stack.Protected guard={accepted}`; colors from `@/theme` and coral only on the irreversible action; no `fontWeight` with Inter; text >= 11 px; all text through `t()`; Dilemma content kept out of logs/errors; `await` with `renderRouter`/`fireEvent`; dependencies with `npx expo install` (none is added).
 
 ## Implementation Plan
 
-1. Base: `deleteExpoSqliteDatabase` + `wipeDatabase` + mock en `jest.setup.ts` + `wipe-database.test.ts`.
-2. `src/notifications/` (interfaz, noop, registro, falso).
-3. `src/privacy/` servicio + error + tests unitarios.
-4. UI: claves i18n, pantalla, ruta, fila en Ajustes, `_layout.tsx`; test de flujo.
-5. Negativas, `./init.sh`, emulador, docs, `feature_list.json` (solo esta entrada) y `PROGRESS.md` (borrar la obligación `delete-all-data` de "Pendientes"; añadir la de `checkin-reminders`/`review-reminder`: adaptador `expo-notifications` de `NotificationScheduler`).
+1. Database: `deleteExpoSqliteDatabase` + `wipeDatabase` + mock in `jest.setup.ts` + `wipe-database.test.ts`.
+2. `src/notifications/` (interface, noop, registry, fake).
+3. `src/privacy/` service + error + unit tests.
+4. UI: i18n keys, screen, route, Settings row, `_layout.tsx`; flow test.
+5. Negatives, `./init.sh`, emulator, docs, `feature_list.json` (this entry only) and `PROGRESS.md` (remove the `delete-all-data` obligation from "Open items"; add the one for `checkin-reminders`/`review-reminder`: `expo-notifications` adapter for `NotificationScheduler`).
 
 ## Implementation Tasks
 
-- [ ] `deleteExpoSqliteDatabase` y `wipeDatabase` (orden: checkpoint, olvidar memo, close, delete, init; recuperación en fallo).
-- [ ] `wipe-database.test.ts`: con `openExpoSqliteDatabase` sobre un fichero temporal (patrón de `dilemma-draft.test.tsx`) y `deleteExpoSqliteDatabase` mockeado a `fs.rmSync` del fichero y sus `-wal/-shm`: tras `wipeDatabase` la base nueva está vacía y en la última versión; `close` ocurre antes del borrado; `getDatabase()` devuelve la conexión nueva; si el borrado falla, relanza y `getDatabase()` sigue usable con los datos.
-- [ ] `src/notifications/*` y test mínimo del registro (por defecto noop; `setNotificationScheduler` lo sustituye).
-- [ ] `deleteAllData` + `DeleteAllDataError`; `deleteAllData.test.ts` (escenarios 1, 4, 5 a nivel de servicio, clave ajena `third.party` intacta, ninguna tabla con filas recorriendo `sqlite_master` sin `sqlite_%`, error sin contenido sembrado, `restoreDisclaimerAcceptance()` -> `false`, idioma `system`).
-- [ ] Claves ES/EN, `DeleteAllDataScreen`, `app/borrar-datos.tsx`, fila en Ajustes, `_layout.tsx`.
-- [ ] `src/__tests__/delete-all-data.test.tsx` con escenarios 1–6 (planificador falso vía `setNotificationScheduler`, restaurado en `afterEach`).
-- [ ] Docs duraderos, evidencia, `feature_list.json`, `PROGRESS.md`.
+- [ ] `deleteExpoSqliteDatabase` and `wipeDatabase` (order: checkpoint, forget memo, close, delete, init; recovery on failure).
+- [ ] `wipe-database.test.ts`: with `openExpoSqliteDatabase` on a temporary file (`dilemma-draft.test.tsx` pattern) and `deleteExpoSqliteDatabase` mocked to `fs.rmSync` of the file and its `-wal/-shm`: after `wipeDatabase` the new database is empty and at the latest version; `close` happens before deletion; `getDatabase()` returns the new connection; if deletion fails, it rethrows and `getDatabase()` stays usable with the data.
+- [ ] `src/notifications/*` and a minimal registry test (noop by default; `setNotificationScheduler` replaces it).
+- [ ] `deleteAllData` + `DeleteAllDataError`; `deleteAllData.test.ts` (scenarios 1, 4, 5 at service level, foreign key `third.party` intact, no table with rows by walking `sqlite_master` without `sqlite_%`, error without seeded content, `restoreDisclaimerAcceptance()` -> `false`, language `system`).
+- [ ] ES/EN keys, `DeleteAllDataScreen`, `app/delete-data.tsx`, Settings row, `_layout.tsx`.
+- [ ] `src/__tests__/delete-all-data.test.tsx` with scenarios 1–6 (fake scheduler via `setNotificationScheduler`, restored in `afterEach`).
+- [ ] Durable docs, evidence, `feature_list.json`, `PROGRESS.md`.
 
 ## Verification Plan
 
-- `npx jest src/db/__tests__/wipe-database.test.ts src/privacy src/__tests__/delete-all-data.test.tsx` en verde.
-- Gate: `./init.sh` (check de `feature_list.json` + `npm run typecheck` + `npm run lint` + `npm test`); guardas `no-hardcoded-colors`, `no-hardcoded-ui-strings`, `catalogs`, `purity`, `no-db-time-defaults` y `sealed-immutability` verdes sin tocarlas.
-- Flujo: `src/__tests__/delete-all-data.test.tsx` (`renderRouter`) cubre la verificación de la feature ("tras borrar, la base está vacía y no quedan notificaciones programadas").
-- Dispositivo (Android emulator + Expo Go, `npx expo start --android`): crear un Borrador con Hechos; Ajustes -> "Borrar todos mis datos" (captura ES `01-confirm-es.png`); cambiar a EN y repetir (`02-confirm-en.png`); "Cancelar" vuelve a Ajustes; "Delete everything" -> onboarding en idioma del sistema (`03-onboarding-after-delete.png`); aceptar -> Intake vacío (`04-intake-empty.png`); cerrar Expo Go y reabrir el proyecto: sigue vacío y sin onboarding (la nueva aceptación persiste). Capturas en `docs/evidence/delete-all-data/`. iOS no verificado (sin macOS). Las notificaciones reales no se pueden verificar (no hay ninguna programada hasta `checkin-reminders`).
+- `npx jest src/db/__tests__/wipe-database.test.ts src/privacy src/__tests__/delete-all-data.test.tsx` green.
+- Gate: `./init.sh` (`feature_list.json` check + `npm run typecheck` + `npm run lint` + `npm test`); guards `no-hardcoded-colors`, `no-hardcoded-ui-strings`, `catalogs`, `purity`, `no-db-time-defaults` and `sealed-immutability` green without touching them.
+- Flow: `src/__tests__/delete-all-data.test.tsx` (`renderRouter`) covers the feature's verification ("after deletion, the database is empty and no scheduled notifications remain").
+- Device (Android emulator + Expo Go, `npx expo start --android`): create a Draft with Facts; Settings -> "Borrar todos mis datos" (ES screenshot `01-confirm-es.png`); switch to EN and repeat (`02-confirm-en.png`); "Cancelar" returns to Settings; "Delete everything" -> onboarding in the system language (`03-onboarding-after-delete.png`); accept -> empty Intake (`04-intake-empty.png`); close Expo Go and reopen the project: still empty and without onboarding (the new acceptance persists). Screenshots in `docs/evidence/delete-all-data/`. iOS not verified (no macOS). Real notifications cannot be verified (none are scheduled until `checkin-reminders`).
 
 ### Negative Checks
 
-Aplicar, ejecutar, ver fallar, revertir (anotar nº de tests que fallan) y comprobar `git diff` idéntico:
+Apply, run, see it fail, revert (note the number of failing tests) and check that `git diff` is identical:
 
-1. Quitar la llamada a `cancelAll()` en `deleteAllData` -> fallan el test de servicio y el de flujo ("no quedan notificaciones").
-2. Quitar `deleteExpoSqliteDatabase` de `wipeDatabase` -> falla `wipe-database.test.ts` (los datos siguen en el fichero).
-3. Llamar al borrado antes de `close()` -> falla el test de orden.
-4. Filtrar solo `antifragile.languagePreference` en vez del prefijo -> fallan servicio y flujo (no vuelve a `/onboarding`).
-5. Hacer el paso AsyncStorage antes que la base (con la base fallando) -> falla el escenario 4 (claves borradas).
-6. Sacar `borrar-datos` de `Stack.Protected guard={accepted}` -> falla el escenario 6.
-7. Borrar `deleteData.confirm` de `en.ts` -> fallan `catalogs.test.ts` y el typecheck.
-8. Incluir el texto del Dilema en el mensaje de `DeleteAllDataError` -> falla el test de privacidad del error.
+1. Remove the `cancelAll()` call in `deleteAllData` -> the service test and the flow test fail ("no notifications remain").
+2. Remove `deleteExpoSqliteDatabase` from `wipeDatabase` -> `wipe-database.test.ts` fails (the data remains in the file).
+3. Call the deletion before `close()` -> the order test fails.
+4. Filter only `antifragile.languagePreference` instead of the prefix -> service and flow fail (it does not return to `/onboarding`).
+5. Run the AsyncStorage step before the database (with the database failing) -> scenario 4 fails (keys deleted).
+6. Take `delete-data` out of `Stack.Protected guard={accepted}` -> scenario 6 fails.
+7. Remove `deleteData.confirm` from `en.ts` -> `catalogs.test.ts` and the typecheck fail.
+8. Include the Dilemma text in the `DeleteAllDataError` message -> the error privacy test fails.
 
-`./init.sh` sigue siendo un gate no bloqueante y no arranca Metro ni emuladores.
+`./init.sh` remains a non-blocking gate and does not start Metro or emulators.
 
 ## Evidence To Capture
 
-- Salida de `./init.sh` (suites/tests), resultados de las 8 negativas, capturas de `docs/evidence/delete-all-data/`, y en `PROGRESS.md` la sesión con el riesgo residual de notificaciones reales.
+- `./init.sh` output (suites/tests), results of the 8 negatives, screenshots in `docs/evidence/delete-all-data/`, and in `PROGRESS.md` the session with the residual risk of real notifications.
 
-## Riesgos abiertos
+## Open Risks
 
-- Sin `expo-notifications`, "cancelar notificaciones" solo se verifica contra la abstracción; si `checkin-reminders` programa sin `src/notifications`, el borrado no las cancelaría (mitigado con la regla de `CONSTRAINTS.md`).
-- iOS: `deleteDatabaseAsync` no revisado en código nativo iOS (sidecars WAL); el checkpoint `TRUNCATE` previo lo mitiga. Sin verificar por falta de macOS.
-- Borrado parcial si falla un paso intermedio (D6): mensaje de error y reintento idempotente.
-- Pantallas montadas bajo Ajustes (Intake en las pestañas) no usan la base durante el borrado: no tienen foco; al volver del onboarding se remontan. Si una feature futura escribe en segundo plano, debe tolerar `DatabaseNotReadyError` durante `wipeDatabase`.
-- Almacenes futuros fuera de AsyncStorage/SQLite (p. ej. token anónimo de `llm-proxy-extraction` en SecureStore) deben añadirse a `deleteAllData` (regla nueva en `CONSTRAINTS.md`).
+- Without `expo-notifications`, "cancel notifications" is only verified against the abstraction; if `checkin-reminders` schedules without `src/notifications`, the deletion would not cancel them (mitigated with the `CONSTRAINTS.md` rule).
+- iOS: `deleteDatabaseAsync` not reviewed in iOS native code (WAL sidecars); the prior `TRUNCATE` checkpoint mitigates it. Unverified for lack of macOS.
+- Partial deletion if an intermediate step fails (D6): error message and idempotent retry.
+- Screens mounted under Settings (Intake in the tabs) do not use the database during deletion: they have no focus; on returning from onboarding they remount. If a future feature writes in the background, it must tolerate `DatabaseNotReadyError` during `wipeDatabase`.
+- Future stores outside AsyncStorage/SQLite (e.g. the anonymous token of `llm-proxy-extraction` in SecureStore) must be added to `deleteAllData` (new rule in `CONSTRAINTS.md`).
 
 ## Validator Checklist
 
-- [ ] Solo esta feature; sin `expo-notifications` ni cambios de `package*.json`, esquema o triggers.
-- [ ] Escenarios 1–6 cubiertos por tests y en verde; `./init.sh` exit 0.
-- [ ] `wipe-database.test.ts` usa un fichero real y prueba el borrado y el orden close -> delete -> init.
-- [ ] Negativas 1–8 ejecutadas y revertidas, árbol idéntico.
-- [ ] Ruta en `Stack.Protected`, textos por `t()` ES/EN, coral solo en "Borrar todo", colores de `@/theme`.
-- [ ] Errores y logs sin contenido del usuario.
-- [ ] `ARCHITECTURE.md`, `CONSTRAINTS.md`, `docs/architecture/modules.md` actualizados; capturas en `docs/evidence/delete-all-data/`.
-- [ ] `feature_list.json` (solo esta entrada) y `PROGRESS.md` correctos; guardas sin relajar.
+- [ ] This feature only; no `expo-notifications` nor changes to `package*.json`, schema or triggers.
+- [ ] Scenarios 1–6 covered by tests and green; `./init.sh` exit 0.
+- [ ] `wipe-database.test.ts` uses a real file and tests the deletion and the close -> delete -> init order.
+- [ ] Negatives 1–8 run and reverted, identical tree.
+- [ ] Route in `Stack.Protected`, texts through `t()` ES/EN, coral only on "Borrar todo", colors from `@/theme`.
+- [ ] Errors and logs without user content.
+- [ ] `ARCHITECTURE.md`, `CONSTRAINTS.md`, `docs/architecture/modules.md` updated; screenshots in `docs/evidence/delete-all-data/`.
+- [ ] `feature_list.json` (this entry only) and `PROGRESS.md` correct; guards not relaxed.

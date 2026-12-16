@@ -1,5 +1,5 @@
-// facts-manual-form: servicio de Hechos Extraídos (node:sqlite + migraciones reales + reloj fijo).
-// evaluation-screen: confirmar ejecuta el Motor y pasa el Dilema a `evaluated` (D1).
+// facts-manual-form: Extracted Facts service (node:sqlite + real migrations + fixed clock).
+// evaluation-screen: confirming runs the Engine and moves the Dilemma to `evaluated` (D1).
 import { createDilemmaRepository, createOptionRepository, runMigrations, type SqlDatabase } from '@/db';
 import { createNodeSqliteDatabase } from '@/db/testing/nodeSqliteDatabase';
 import {
@@ -34,7 +34,7 @@ import {
   type OptionFactsAnswers,
 } from '..';
 
-// `evaluate` real (jest.mock se eleva) por defecto; un test lo hace fallar para comprobar que no se escribe nada.
+// Real `evaluate` (jest.mock is hoisted) by default; one test makes it fail to check that nothing is written.
 jest.mock('@/engine', () => {
   const actual = jest.requireActual<typeof import('@/engine')>('@/engine');
   return { ...actual, evaluate: jest.fn(actual.evaluate) };
@@ -76,7 +76,7 @@ const ALWAYS: FactField[] = [
   'reliesOnAdviceWithoutSkin',
 ];
 
-/** Respuestas completas sin condicionales visibles (todas declaradas, nada por duda). */
+/** Complete answers without visible conditional questions (all declared, nothing by doubt). */
 const full = (overrides: Partial<OptionFactsAnswers> = {}): OptionFactsAnswers => ({
   ...emptyAnswers(),
   reversibility: 'no',
@@ -90,7 +90,7 @@ const full = (overrides: Partial<OptionFactsAnswers> = {}): OptionFactsAnswers =
   ...overrides,
 });
 
-/** Todas las preguntas aplicables respondidas "No lo sé". */
+/** Every applicable question answered "I don't know". */
 const allUnknown = (): OptionFactsAnswers => ({
   ...emptyAnswers(),
   ...Object.fromEntries(FACT_FIELDS.map((field) => [field, 'unknown'])),
@@ -98,7 +98,7 @@ const allUnknown = (): OptionFactsAnswers => ({
 
 async function seedDraft(options: string[] = ['Mudarme a Lisboa']) {
   const id = await createDraft(db, clock, {
-    text: 'CONTENIDO-PRIVADO ¿Acepto la oferta?',
+    text: 'PRIVATE-CONTENT ¿Acepto la oferta?',
     archetype: null,
     options,
     language: 'es',
@@ -108,8 +108,8 @@ async function seedDraft(options: string[] = ['Mudarme a Lisboa']) {
   return { id, own: draft.options, statusQuo: draft.statusQuo! };
 }
 
-describe('aplicabilidad (D5)', () => {
-  it('las 8 preguntas base aplican siempre; sin respuestas no aparece ninguna condicional', () => {
+describe('applicability (D5)', () => {
+  it('the 8 base questions always apply; with no answers no conditional question appears', () => {
     expect(applicableFields(emptyAnswers())).toEqual(ALWAYS);
   });
 
@@ -127,11 +127,11 @@ describe('aplicabilidad (D5)', () => {
     ['novelty true', { reliesOnUntestedNovelty: true }, 'longStandingAlternativeExists', true],
     ['novelty unknown', { reliesOnUntestedNovelty: 'unknown' }, 'longStandingAlternativeExists', true],
     ['novelty false', { reliesOnUntestedNovelty: false }, 'longStandingAlternativeExists', false],
-  ])('%s -> %s aplica: %s', (_name, answers, field, applies) => {
+  ])('%s -> %s applies: %s', (_name, answers, field, applies) => {
     expect(applicableFields({ ...emptyAnswers(), ...answers }).includes(field)).toBe(applies);
   });
 
-  it('el orden de las preguntas es R1 -> R6', () => {
+  it('the question order is R1 -> R6', () => {
     expect(applicableFields(allUnknown())).toEqual([
       'reversibility',
       'ruinRisk',
@@ -149,13 +149,13 @@ describe('aplicabilidad (D5)', () => {
 });
 
 describe('missingAnswers', () => {
-  it('sin respuestas faltan las 8 base; con todo respondido no falta nada', () => {
+  it('with no answers the 8 base ones are missing; with everything answered nothing is missing', () => {
     expect(missingAnswers(emptyAnswers())).toEqual(ALWAYS);
     expect(missingAnswers(full())).toEqual([]);
     expect(missingAnswers(allUnknown())).toEqual([]);
   });
 
-  it.each(ALWAYS)('quitar %s la deja pendiente', (field) => {
+  it.each(ALWAYS)('removing %s leaves it pending', (field) => {
     const answers = full();
     delete answers[field];
     expect(missingAnswers(answers)).toEqual([field]);
@@ -166,11 +166,11 @@ describe('missingAnswers', () => {
     [{ lMaxBoundedness: 'bounded' }, 'lMaxMagnitude'],
     [{ addsComplexity: true }, 'subtractiveAlternativeExists'],
     [{ reliesOnUntestedNovelty: 'unknown' }, 'longStandingAlternativeExists'],
-  ])('una condicional visible sin responder también está pendiente (%o -> %s)', (overrides, field) => {
+  ])('an unanswered visible conditional question is also pending (%o -> %s)', (overrides, field) => {
     expect(missingAnswers(full(overrides))).toEqual([field]);
   });
 
-  it('una condicional oculta no bloquea aunque tenga un valor antiguo', () => {
+  it('a hidden conditional question does not block even if it has an old value', () => {
     expect(missingAnswers(full({ reversibility: 'no', reversalCost: undefined }))).toEqual([]);
   });
 });
@@ -182,25 +182,25 @@ describe('validateFactsInput', () => {
   ];
 
   it.each<[string, readonly { id: number; isStatusQuo: boolean }[], AnswersByOptionId, string | null]>([
-    ['válidas', opts, { 1: full(), 2: allUnknown() }, null],
-    ['sin Opciones propias', [{ id: 1, isStatusQuo: true }], { 1: full() }, 'options_required'],
-    ['falta una Opción', opts, { 1: full() }, 'option_mismatch'],
-    ['sobra una Opción', opts, { 1: full(), 2: full(), 3: full() }, 'option_mismatch'],
-    ['valor no válido', opts, { 1: full(), 2: full({ reversibility: 'maybe' as never }) }, 'invalid_answer'],
-    ['ámbito no válido', opts, { 1: full(), 2: full({ ruinDomains: ['money' as never] }) }, 'invalid_answer'],
-    ['texto largo', opts, { 1: full(), 2: full({ lMaxText: 'x'.repeat(201) }) }, 'text_too_long'],
-    ['pregunta pendiente', opts, { 1: full(), 2: emptyAnswers() }, 'answer_required'],
+    ['valid', opts, { 1: full(), 2: allUnknown() }, null],
+    ['no user Options', [{ id: 1, isStatusQuo: true }], { 1: full() }, 'options_required'],
+    ['an Option is missing', opts, { 1: full() }, 'option_mismatch'],
+    ['an extra Option', opts, { 1: full(), 2: full(), 3: full() }, 'option_mismatch'],
+    ['invalid value', opts, { 1: full(), 2: full({ reversibility: 'maybe' as never }) }, 'invalid_answer'],
+    ['invalid domain', opts, { 1: full(), 2: full({ ruinDomains: ['money' as never] }) }, 'invalid_answer'],
+    ['long text', opts, { 1: full(), 2: full({ lMaxText: 'x'.repeat(201) }) }, 'text_too_long'],
+    ['pending question', opts, { 1: full(), 2: emptyAnswers() }, 'answer_required'],
   ])('%s -> %s', (_name, options, answers, code) => {
     expect(validateFactsInput(options, answers)?.code ?? null).toBe(code);
   });
 
-  it('el texto se mide tras trim (200 con espacios alrededor es válido)', () => {
+  it('text is measured after trim (200 surrounded by spaces is valid)', () => {
     expect(validateFactsInput(opts, { 1: full(), 2: full({ upsideText: `  ${'x'.repeat(200)}  ` }) })).toBeNull();
   });
 });
 
 describe('confirmFacts', () => {
-  it('escenario 1: guarda una fila por Opción con fechas del Clock, marca la confirmación y pasa el Dilema a evaluated', async () => {
+  it('scenario 1: stores one row per Option with Clock dates, marks the confirmation and moves the Dilemma to evaluated', async () => {
     const { id, own, statusQuo } = await seedDraft();
     clock.advanceBy(5000);
 
@@ -270,7 +270,7 @@ describe('confirmFacts', () => {
     ]);
   });
 
-  it('las preguntas que no aplican se guardan como NULL aunque el estado tenga un valor antiguo; sin Ruina no se guardan ámbitos', async () => {
+  it('non-applicable questions are stored as NULL even if the state has an old value; without Ruin no domains are stored', async () => {
     const { id, own, statusQuo } = await seedDraft();
     await confirmFacts(db, clock, id, {
       [own[0].id]: full({
@@ -303,13 +303,13 @@ describe('confirmFacts', () => {
   });
 
   it.each<[string, (ids: { own: number; sq: number }) => AnswersByOptionId, string]>([
-    ['una pregunta pendiente', ({ own, sq }) => ({ [own]: full({ affectsOthers: undefined }), [sq]: full() }), 'answer_required'],
-    ['todo vacío', ({ own, sq }) => ({ [own]: emptyAnswers(), [sq]: emptyAnswers() }), 'answer_required'],
-    ['falta el statu quo', ({ own }) => ({ [own]: full() }), 'option_mismatch'],
-    ['un id ajeno', ({ own, sq }) => ({ [own]: full(), [sq]: full(), 4242: full() }), 'option_mismatch'],
-    ['un valor no válido', ({ own, sq }) => ({ [own]: full({ ruinRisk: 'yes' as never }), [sq]: full() }), 'invalid_answer'],
-    ['un texto largo', ({ own, sq }) => ({ [own]: full({ upsideText: 'x'.repeat(201) }), [sq]: full() }), 'text_too_long'],
-  ])('con %s lanza FactsValidationError y no escribe nada', async (_name, build, code) => {
+    ['a pending question', ({ own, sq }) => ({ [own]: full({ affectsOthers: undefined }), [sq]: full() }), 'answer_required'],
+    ['everything empty', ({ own, sq }) => ({ [own]: emptyAnswers(), [sq]: emptyAnswers() }), 'answer_required'],
+    ['the status quo is missing', ({ own }) => ({ [own]: full() }), 'option_mismatch'],
+    ['a foreign id', ({ own, sq }) => ({ [own]: full(), [sq]: full(), 4242: full() }), 'option_mismatch'],
+    ['an invalid value', ({ own, sq }) => ({ [own]: full({ ruinRisk: 'yes' as never }), [sq]: full() }), 'invalid_answer'],
+    ['a long text', ({ own, sq }) => ({ [own]: full({ upsideText: 'x'.repeat(201) }), [sq]: full() }), 'text_too_long'],
+  ])('with %s throws FactsValidationError and writes nothing', async (_name, build, code) => {
     const { id, own, statusQuo } = await seedDraft();
     const before = await snapshot();
     clock.advanceBy(1000);
@@ -322,7 +322,7 @@ describe('confirmFacts', () => {
     expect(await count('option_facts')).toBe(0);
   });
 
-  it('escenario 7: sin Opciones propias lanza options_required y no escribe', async () => {
+  it('scenario 7: without user Options throws options_required and writes nothing', async () => {
     const { id, statusQuo } = await seedDraft([]);
     const before = await snapshot();
     await expect(confirmFacts(db, clock, id, { [statusQuo.id]: full() })).rejects.toMatchObject({ code: 'options_required' });
@@ -331,7 +331,7 @@ describe('confirmFacts', () => {
   });
 
   it.each(['committed', 'discarded'] as const)(
-    'escenario 8: un Dilema %s lanza DraftNotEditableError sin cambios y no tiene formulario',
+    'scenario 8: a %s Dilemma throws DraftNotEditableError without changes and has no form',
     async (status) => {
       const dilemma = await createDilemmaRepository(db, clock).create({ text: 'x', language: 'es', status });
       const sq = await createOptionRepository(db, clock).create({ dilemmaId: dilemma.id, position: 0, description: SQ_ES, isStatusQuo: true });
@@ -348,7 +348,7 @@ describe('confirmFacts', () => {
     },
   );
 
-  it('D1: un Dilema evaluated se puede reconfirmar ("Corregir Hechos"): sigue evaluated con fecha nueva', async () => {
+  it('D1: an evaluated Dilemma can be reconfirmed ("Correct Facts"): stays evaluated with a new date', async () => {
     const { id, own, statusQuo } = await seedDraft();
     await confirmFacts(db, clock, id, { [own[0].id]: full(), [statusQuo.id]: full() });
     expect((await loadFactsForm(db, id))?.dilemma.status).toBe('evaluated');
@@ -364,7 +364,7 @@ describe('confirmFacts', () => {
     });
   });
 
-  it('D1: el Motor se ejecuta antes de escribir con los Hechos a guardar; si lanza, no se escribe nada', async () => {
+  it('D1: the Engine runs before writing with the Facts to be stored; if it throws, nothing is written', async () => {
     const { id, own, statusQuo } = await seedDraft();
     const before = await snapshot();
     evaluateMock.mockClear();
@@ -375,27 +375,27 @@ describe('confirmFacts', () => {
       confirmFacts(db, clock, id, { [own[0].id]: full({ affectsOthers: 'unknown' }), [statusQuo.id]: full() }),
     ).rejects.toBeInstanceOf(EngineInputError);
     expect(await snapshot()).toEqual(before);
-    const [hechos] = evaluateMock.mock.calls[0];
-    expect(hechos.confirmedByUser).toBe(true);
-    expect(hechos.options.map((o) => [o.optionId, o.isStatusQuo, o.affectsOthers])).toEqual([
+    const [facts] = evaluateMock.mock.calls[0];
+    expect(facts.confirmedByUser).toBe(true);
+    expect(facts.options.map((o) => [o.optionId, o.isStatusQuo, o.affectsOthers])).toEqual([
       [own[0].id, false, null],
       [statusQuo.id, true, false],
     ]);
   });
 
-  it('un id inexistente lanza DraftNotEditableError; el mensaje solo lleva el id', async () => {
+  it('a missing id throws DraftNotEditableError; the message carries only the id', async () => {
     const error = await confirmFacts(db, clock, 999, {}).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(DraftNotEditableError);
     expect((error as Error).message).toBe('draft_not_editable: 999');
   });
 });
 
-// crisis-signal-interruption (D1c, D4): el gate de crisis va antes del Motor y sin escribir nada.
-describe('confirmFacts: Señal de crisis', () => {
+// crisis-signal-interruption (D1c, D4): the crisis gate runs before the Engine and writes nothing.
+describe('confirmFacts: crisis signal', () => {
   it.each([
     ['lMaxText (ES)', { lMaxText: 'Si sale mal pienso en quitarme la vida' }],
     ['upsideText (EN)', { upsideText: 'Maybe I would stop wanting to kill myself' }],
-  ])('escenario 5: señal local en %s -> CrisisSignalError local antes de evaluate(), sin escrituras', async (_name, overrides) => {
+  ])('scenario 5: local signal in %s -> local CrisisSignalError before evaluate(), no writes', async (_name, overrides) => {
     const { id, own, statusQuo } = await seedDraft();
     const before = await snapshot();
     evaluateMock.mockClear();
@@ -413,7 +413,7 @@ describe('confirmFacts: Señal de crisis', () => {
     });
   });
 
-  it('señal local en el texto del Dilema o en una Opción -> CrisisSignalError local', async () => {
+  it('local signal in the Dilemma text or in an Option -> local CrisisSignalError', async () => {
     const { id, own, statusQuo } = await seedDraft(['Mudarme lejos porque mi pareja me pega']);
     await expect(
       confirmFacts(db, clock, id, { [own[0].id]: full(), [statusQuo.id]: full() }),
@@ -421,7 +421,7 @@ describe('confirmFacts: Señal de crisis', () => {
     expect(await count('option_facts')).toBe(0);
   });
 
-  it('flag del LLM de la sesión (D4): rechaza con source llm; editar el texto libera el bloqueo', async () => {
+  it('session LLM flag (D4): rejects with source llm; editing the text releases the block', async () => {
     const { id, own, statusQuo } = await seedDraft();
     const form = (await loadFactsForm(db, id))!;
     flagLlmCrisis(id, crisisFingerprint([form.dilemma.text, ...form.options.map(({ option }) => option.description)]));
@@ -432,7 +432,7 @@ describe('confirmFacts: Señal de crisis', () => {
     expect(await count('option_facts')).toBe(0);
 
     await saveDraft(db, clock, id, {
-      text: 'CONTENIDO-PRIVADO ¿Acepto la oferta de Oporto?',
+      text: 'PRIVATE-CONTENT ¿Acepto la oferta de Oporto?',
       archetype: null,
       options: [{ id: own[0].id, description: own[0].description }],
     });
@@ -440,14 +440,14 @@ describe('confirmFacts: Señal de crisis', () => {
     expect(await count('option_facts')).toBe(2);
   });
 
-  it('el flag de otro Dilema no bloquea', async () => {
+  it('another Dilemma\'s flag does not block', async () => {
     const { id, own, statusQuo } = await seedDraft();
-    flagLlmCrisis(id + 1, crisisFingerprint(['CONTENIDO-PRIVADO ¿Acepto la oferta?']));
+    flagLlmCrisis(id + 1, crisisFingerprint(['PRIVATE-CONTENT ¿Acepto la oferta?']));
     await confirmFacts(db, clock, id, { [own[0].id]: full(), [statusQuo.id]: full() });
     expect(await count('option_facts')).toBe(2);
   });
 
-  it('falsos positivos en los textos libres no interrumpen', async () => {
+  it('false positives in the free texts do not interrupt', async () => {
     const { id, own, statusQuo } = await seedDraft(['Cortar gastos y matar el tiempo con un curso']);
     await confirmFacts(db, clock, id, {
       [own[0].id]: full({ lMaxText: 'Un año en un trabajo sin salida', upsideText: 'Me muero de ganas de empezar' }),
@@ -457,8 +457,8 @@ describe('confirmFacts: Señal de crisis', () => {
   });
 });
 
-describe('loadFactsForm (escenario 4: reabrir)', () => {
-  it('sin confirmar: Opciones propias por position, statu quo al final, respuestas vacías', async () => {
+describe('loadFactsForm (scenario 4: reopen)', () => {
+  it('unconfirmed: user Options by position, status quo last, empty answers', async () => {
     const { id, own, statusQuo } = await seedDraft(['A', 'B']);
     const form = await loadFactsForm(db, id);
     expect(form?.confirmedAt).toBeNull();
@@ -466,7 +466,7 @@ describe('loadFactsForm (escenario 4: reabrir)', () => {
     expect(form?.options.every(({ answers }) => missingAnswers(answers).length === ALWAYS.length)).toBe(true);
   });
 
-  it('confirmado: devuelve cada respuesta, "No lo sé" como unknown y las condicionales ocultas sin responder', async () => {
+  it('confirmed: returns every answer, "I don\'t know" as unknown and hidden conditional questions unanswered', async () => {
     const { id, own, statusQuo } = await seedDraft();
     const ownAnswers = full({
       reversibility: 'partial',
@@ -502,7 +502,7 @@ describe('loadFactsForm (escenario 4: reabrir)', () => {
     });
   });
 
-  it('cambiar una respuesta y confirmar de nuevo la actualiza (misma fila, updated_at nuevo)', async () => {
+  it('changing an answer and confirming again updates it (same row, new updated_at)', async () => {
     const { id, own, statusQuo } = await seedDraft();
     await confirmFacts(db, clock, id, { [own[0].id]: full(), [statusQuo.id]: full() });
     clock.advanceBy(1000);
@@ -516,10 +516,10 @@ describe('loadFactsForm (escenario 4: reabrir)', () => {
   });
 });
 
-describe('Q8: identidad estable de las Opciones', () => {
-  // Borrador con Hechos confirmados y `status = 'draft'`: desde `evaluation-screen` confirmar pasa a
-  // `evaluated`, así que este estado solo existe en datos heredados (D9); se simula devolviendo el
-  // Dilema a `draft` tras confirmar.
+describe('Q8: stable Option identity', () => {
+  // Draft with confirmed Facts and `status = 'draft'`: since `evaluation-screen`, confirming moves to
+  // `evaluated`, so this state only exists in legacy data (D9); it is simulated by moving the
+  // Dilemma back to `draft` after confirming.
   async function confirmed() {
     const seeded = await seedDraft(['A', 'B']);
     await confirmFacts(db, clock, seeded.id, {
@@ -531,7 +531,7 @@ describe('Q8: identidad estable de las Opciones', () => {
     return seeded;
   }
 
-  it('escenario 5: renombrar conserva id y Hechos y anula la confirmación; el formulario queda prerrellenado', async () => {
+  it('scenario 5: renaming keeps id and Facts and clears the confirmation; the form stays prefilled', async () => {
     const { id, own } = await confirmed();
     clock.advanceBy(1000);
 
@@ -557,7 +557,7 @@ describe('Q8: identidad estable de las Opciones', () => {
     expect(await loadConfirmedFacts(db, id)).toBeNull();
   });
 
-  it('reordenar conserva ids (posiciones temporales sin chocar con UNIQUE)', async () => {
+  it('reordering keeps ids (temporary positions without clashing with UNIQUE)', async () => {
     const { id, own } = await confirmed();
     await saveDraft(db, clock, id, {
       text: 'Texto',
@@ -573,7 +573,7 @@ describe('Q8: identidad estable de las Opciones', () => {
     ]);
   });
 
-  it('escenario 6: quitar borra sus Hechos en cascada; la nueva queda sin responder y bloquea la confirmación', async () => {
+  it('scenario 6: removing cascades the delete to its Facts; the new one stays unanswered and blocks confirmation', async () => {
     const { id, own, statusQuo } = await confirmed();
     await saveDraft(db, clock, id, {
       text: 'Texto',
@@ -598,10 +598,10 @@ describe('Q8: identidad estable de las Opciones', () => {
   });
 
   it.each<[string, (own: number[], sq: number) => (string | { id: number; description: string })[]]>([
-    ['el id del statu quo', (_own, sq) => [{ id: sq, description: 'x' }]],
-    ['un id de otro Dilema', () => [{ id: 9999, description: 'x' }]],
-    ['un id repetido', (own) => [{ id: own[0], description: 'x' }, { id: own[0], description: 'y' }]],
-  ])('saveDraft con %s lanza unknown_option sin escribir', async (_name, build) => {
+    ['the status quo id', (_own, sq) => [{ id: sq, description: 'x' }]],
+    ['an id from another Dilemma', () => [{ id: 9999, description: 'x' }]],
+    ['a repeated id', (own) => [{ id: own[0], description: 'x' }, { id: own[0], description: 'y' }]],
+  ])('saveDraft with %s throws unknown_option without writing', async (_name, build) => {
     const { id, own, statusQuo } = await confirmed();
     const before = await snapshot();
     await expect(
@@ -611,14 +611,14 @@ describe('Q8: identidad estable de las Opciones', () => {
   });
 });
 
-describe('loadConfirmedFacts (contrato para evaluation-screen)', () => {
-  it('null si no existe o no está confirmado', async () => {
+describe('loadConfirmedFacts (contract for evaluation-screen)', () => {
+  it('null if it does not exist or is not confirmed', async () => {
     const { id } = await seedDraft();
     expect(await loadConfirmedFacts(db, id)).toBeNull();
     expect(await loadConfirmedFacts(db, 999)).toBeNull();
   });
 
-  it('devuelve HechosExtraidos confirmados con "No lo sé" como null, aceptados por las 6 reglas del Motor', async () => {
+  it('returns confirmed DilemmaFacts with "I don\'t know" as null, accepted by the 6 Engine rules', async () => {
     const { id, own, statusQuo } = await seedDraft();
     await confirmFacts(db, clock, id, {
       [own[0].id]: full({
@@ -641,8 +641,8 @@ describe('loadConfirmedFacts (contrato para evaluation-screen)', () => {
       [statusQuo.id]: allUnknown(),
     });
 
-    const hechos = await loadConfirmedFacts(db, id);
-    expect(hechos).toEqual({
+    const facts = await loadConfirmedFacts(db, id);
+    expect(facts).toEqual({
       confirmedByUser: true,
       candidateAssumptions: [],
       options: [
@@ -689,44 +689,44 @@ describe('loadConfirmedFacts (contrato para evaluation-screen)', () => {
       classifyLindy,
       classifySkinInTheGame,
     ]) {
-      expect(() => classify(hechos!)).not.toThrow();
+      expect(() => classify(facts!)).not.toThrow();
     }
-    // "No lo sé" en R1 -> Ventana por duda (nunca un valor por defecto).
-    const r1 = classifyReversibility(hechos!);
+    // "I don't know" in R1 -> Ventana by doubt (never a default value).
+    const r1 = classifyReversibility(facts!);
     expect(r1.options[1]).toMatchObject({ optionId: statusQuo.id, class: 'ventana', byDoubt: true });
     expect(r1.options[0]).toMatchObject({ class: 'ventana', byDoubt: false });
   });
 
-  it('con todo declarado sin duda, el statu quo puede ser Canica y sin Señales por duda', async () => {
+  it('with everything declared without doubt, the status quo can be a Canica with no by-doubt Signals', async () => {
     const { id, own, statusQuo } = await seedDraft();
     const declared = full({ reversibility: 'yes', reversalCost: 'low' });
     await confirmFacts(db, clock, id, { [own[0].id]: declared, [statusQuo.id]: declared });
-    const hechos = (await loadConfirmedFacts(db, id))!;
-    expect(classifyReversibility(hechos).class).toBe('canica');
-    expect(classifySkinInTheGame(hechos).options.every((o) => !o.signal)).toBe(true);
+    const facts = (await loadConfirmedFacts(db, id))!;
+    expect(classifyReversibility(facts).class).toBe('canica');
+    expect(classifySkinInTheGame(facts).options.every((o) => !o.signal)).toBe(true);
   });
 });
 
-describe('privacidad', () => {
-  it('ninguna llamada a console.* ni mensaje de error contiene el contenido', async () => {
+describe('privacy', () => {
+  it('no console.* call or error message contains the content', async () => {
     const methods = ['log', 'info', 'warn', 'error', 'debug'] as const;
     const spies = methods.map((m) => jest.spyOn(console, m).mockImplementation(() => undefined));
     try {
-      const { id, own, statusQuo } = await seedDraft(['CONTENIDO-PRIVADO opción']);
+      const { id, own, statusQuo } = await seedDraft(['PRIVATE-CONTENT option']);
       const errors: unknown[] = [];
       await confirmFacts(db, clock, id, {
-        [own[0].id]: full({ lMaxText: 'CONTENIDO-PRIVADO L', upsideText: 'x'.repeat(300) }),
+        [own[0].id]: full({ lMaxText: 'PRIVATE-CONTENT L', upsideText: 'x'.repeat(300) }),
         [statusQuo.id]: full(),
       }).catch((e: unknown) => errors.push(e));
       await confirmFacts(db, clock, id, {
-        [own[0].id]: full({ lMaxText: 'CONTENIDO-PRIVADO L' }),
+        [own[0].id]: full({ lMaxText: 'PRIVATE-CONTENT L' }),
         [statusQuo.id]: full(),
       });
       await loadConfirmedFacts(db, id);
       expect(errors).toHaveLength(1);
-      expect(String((errors[0] as Error).message)).not.toContain('CONTENIDO-PRIVADO');
+      expect(String((errors[0] as Error).message)).not.toContain('PRIVATE-CONTENT');
       const logged = spies.flatMap((s) => s.mock.calls).map((args) => JSON.stringify(args));
-      expect(logged.filter((line) => line.includes('CONTENIDO-PRIVADO'))).toEqual([]);
+      expect(logged.filter((line) => line.includes('PRIVATE-CONTENT'))).toEqual([]);
     } finally {
       spies.forEach((s) => s.mockRestore());
     }

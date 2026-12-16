@@ -1,9 +1,9 @@
 /**
- * Herramienta `record_explanations` (tool use forzado) de `llm-explanations`: JSON Schema por
- * petición, con los `id` pedidos como `enum` y `additionalProperties: false` en todos los objetos.
- * Ningún tipo numérico: el LLM solo devuelve texto para huecos ya decididos por el Motor. El
- * esquema no puede prohibir dígitos dentro de un texto: eso lo garantiza el validador compartido
- * (`parseExplanationResult`), que descarta la respuesta entera.
+ * `record_explanations` tool (forced tool use) of `llm-explanations`: per-request JSON Schema,
+ * with the requested `id`s as an `enum` and `additionalProperties: false` on every object.
+ * No numeric types: the LLM only returns text for slots already decided by the Engine. The schema
+ * cannot forbid digits inside a text: the shared validator (`parseExplanationResult`) guarantees
+ * that by discarding the whole response.
  */
 import { EXPLANATION_LIMITS, type ExplanationRequest } from '../src/llm/explanation/contract';
 

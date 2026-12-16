@@ -1,13 +1,13 @@
 /**
- * Errores del Check-in de Supuestos (`assumption-checkin`, D5). Llevan solo un código y el id
- * numérico de la Decisión: nunca el texto de los Supuestos, del Dilema ni de la Opción.
+ * Assumption Check-in errors (`assumption-checkin`, D5). They carry only a code and the numeric id
+ * of the Decision: never the text of the Assumptions, the Dilemma, or the Option.
  *
- * - `not_found`: la Decisión no existe.
- * - `not_in_progress`: la Decisión no está `active`/`pending_review` o ya tiene Resultado Real (D2).
- * - `empty`: no hay ningún cambio de estado real que guardar.
- * - `invalid_input`: ids repetidos, estado desconocido o un Supuesto que no es de esa Decisión.
- * - `invalid_transition`: transición no permitida (D1: Roto es terminal).
- * - `state_conflict`: el estado de un Supuesto o de la Decisión cambió entre la lectura y la escritura.
+ * - `not_found`: the Decision does not exist.
+ * - `not_in_progress`: the Decision is not `active`/`pending_review` or already has an Actual Outcome (D2).
+ * - `empty`: there is no real state change to save.
+ * - `invalid_input`: repeated ids, unknown state, or an Assumption that does not belong to that Decision.
+ * - `invalid_transition`: transition not allowed (D1: Broken is terminal).
+ * - `state_conflict`: the state of an Assumption or of the Decision changed between the read and the write.
  */
 export type CheckinErrorCode =
   | 'not_found'
@@ -30,14 +30,14 @@ export class CheckinError extends Error {
 }
 
 /**
- * Errores de la Reevaluación de una Decisión Stale (`stale-reevaluation`, D6). Solo código e id
- * numérico de la Decisión: nunca la justificación ni el texto del Dilema, la Opción o los Supuestos.
+ * Errors of the Reevaluation of a Stale Decision (`stale-reevaluation`, D6). Only the code and numeric
+ * id of the Decision: never the justification or the text of the Dilemma, Option, or Assumptions.
  *
- * - `not_found`: la Decisión no existe.
- * - `not_eligible`: no está Stale y en curso (D2): otro estado, Resultado Real o sin Clave Roto.
- * - `invalid_justification`: justificación de mantener vacía o de más de 500 caracteres (D5).
- * - `already_reopened`: ya tiene un Dilema vinculado no descartado (D3).
- * - `state_conflict`: el estado de la Decisión cambió entre la lectura y la escritura.
+ * - `not_found`: the Decision does not exist.
+ * - `not_eligible`: it is not Stale and in progress (D2): another status, an Actual Outcome, or no Broken Key.
+ * - `invalid_justification`: keep justification empty or longer than 500 characters (D5).
+ * - `already_reopened`: it already has a linked, non-discarded Dilemma (D3).
+ * - `state_conflict`: the Decision status changed between the read and the write.
  */
 export type ReevaluationErrorCode =
   | 'not_found'

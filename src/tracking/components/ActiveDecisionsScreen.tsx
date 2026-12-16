@@ -18,10 +18,10 @@ import { ValidityFilter, type ValidityFilterValue } from './ValidityFilter';
 type LoadState = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; items: ActiveDecisionSummary[] };
 
 /**
- * Pestaña Activas: Decisiones en curso como Tarjetas de Decisión, con filtros por Validez (en
- * memoria) y estado vacío. Se recarga cada vez que la pestaña recibe el foco. Solo lectura. Al
- * enfocarse sincroniza los recordatorios de Check-in (`checkin-reminders`, D6/D9): las Tarjetas con
- * Check-in pendiente llevan su chip siempre y, con las notificaciones denegadas, un aviso lo explica.
+ * Active tab: in-progress Decisions as Decision Cards, with Validity filters (in memory) and an
+ * empty state. Reloads every time the tab gains focus. Read-only. On focus it syncs the Check-in
+ * reminders (`checkin-reminders`, D6/D9): Cards with a due Check-in always carry their chip and,
+ * with notifications denied, a notice explains it.
  */
 export function ActiveDecisionsScreen() {
   const { t } = useTranslation();
@@ -33,7 +33,7 @@ export function ActiveDecisionsScreen() {
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      // Nunca lanza; `null` si falló (sin aviso de permisos).
+      // Never throws; `null` if it failed (no permission notice).
       syncCheckinReminders(getDatabase(), systemClock).then((next) => {
         if (active) setPermission(next);
       });
@@ -42,7 +42,7 @@ export function ActiveDecisionsScreen() {
           if (active) setState({ kind: 'ready', items });
         },
         () => {
-          // Sin registrar el error: podría contener contenido del usuario.
+          // Do not log the error: it could contain user content.
           if (active) setState({ kind: 'error' });
         },
       );
@@ -58,38 +58,38 @@ export function ActiveDecisionsScreen() {
   const dueCount = items.filter((item) => item.checkinDue).length;
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content} testID="activas-screen">
+    <ScrollView style={styles.screen} contentContainerStyle={styles.content} testID="active-decisions-screen">
       <Text style={styles.title} accessibilityRole="header">
-        {t(TAB_TITLE_KEYS.activas)}
+        {t(TAB_TITLE_KEYS.active)}
       </Text>
       {state.kind === 'error' ? (
-        <Text style={styles.error} accessibilityRole="alert" testID="activas-load-error">
-          {t('activas.loadError')}
+        <Text style={styles.error} accessibilityRole="alert" testID="active-decisions-load-error">
+          {t('activeDecisions.loadError')}
         </Text>
       ) : null}
       {state.kind === 'ready' && items.length === 0 ? (
-        <Card testID="activas-empty" style={styles.card}>
-          <Text style={styles.cardTitle}>{t('activas.empty.title')}</Text>
-          <Text style={styles.body}>{t('activas.empty.body')}</Text>
+        <Card testID="active-decisions-empty" style={styles.card}>
+          <Text style={styles.cardTitle}>{t('activeDecisions.empty.title')}</Text>
+          <Text style={styles.body}>{t('activeDecisions.empty.body')}</Text>
           <PrimaryButton
             label={t('intake.newDilemma')}
-            onPress={() => router.push('/dilema/nuevo')}
-            testID="activas-new-dilemma"
+            onPress={() => router.push('/dilemma/new')}
+            testID="active-decisions-new-dilemma"
           />
         </Card>
       ) : null}
       {items.length > 0 ? (
         <>
           {permission === 'denied' && dueCount > 0 ? (
-            <Card testID="activas-reminders-off" style={styles.card}>
-              <Text style={styles.cardTitle}>{t('activas.remindersOff.title')}</Text>
-              <Text style={styles.body}>{t('activas.remindersOff.body', { count: dueCount })}</Text>
+            <Card testID="active-decisions-reminders-off" style={styles.card}>
+              <Text style={styles.cardTitle}>{t('activeDecisions.remindersOff.title')}</Text>
+              <Text style={styles.body}>{t('activeDecisions.remindersOff.body', { count: dueCount })}</Text>
             </Card>
           ) : null}
           <ValidityFilter value={filter} counts={counts} onChange={setFilter} />
           {visible.length === 0 ? (
-            <Text style={styles.body} testID="activas-filter-empty">
-              {t('activas.filterEmpty', { filter: t(`activas.filters.${filter}`) })}
+            <Text style={styles.body} testID="active-decisions-filter-empty">
+              {t('activeDecisions.filterEmpty', { filter: t(`activeDecisions.filters.${filter}`) })}
             </Text>
           ) : (
             visible.map((item) => <ActiveDecisionCard key={item.id} item={item} />)

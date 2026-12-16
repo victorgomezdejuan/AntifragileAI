@@ -1,12 +1,12 @@
 /**
- * Prefill del formulario de Hechos con la extracción del LLM (`llm-facts-prefill`). Sin React.
+ * Facts form prefill from the LLM extraction (`llm-facts-prefill`). No React.
  *
- * El prefill solo **propone** respuestas en memoria: no escribe `option_facts`, no toca
- * `facts_confirmed_at` ni `status` (D2). El único camino a `evaluated` sigue siendo "Confirmar
- * Hechos" (`confirmFacts`). Solo se prerrellenan Opciones en blanco (D3), casadas por descripción
- * normalizada (D4), con `toOptionFactsAnswers` (`null` del LLM = sin responder). La única escritura
- * es `addProposedOptions` (D5), una acción explícita del usuario que pasa por `saveDraft`.
- * Nada de esto registra contenido: los errores son códigos.
+ * The prefill only **proposes** answers in memory: it does not write `option_facts` and does not
+ * touch `facts_confirmed_at` or `status` (D2). The only path to `evaluated` is still "Confirm
+ * Facts" (`confirmFacts`). Only blank Options are prefilled (D3), matched by normalized description
+ * (D4), with `toOptionFactsAnswers` (LLM `null` = unanswered). The only write is
+ * `addProposedOptions` (D5), an explicit user action that goes through `saveDraft`.
+ * None of this logs content: errors are codes.
  */
 import type { SqlDatabase } from '@/db';
 import type { Clock } from '@/lib/clock';
@@ -25,10 +25,10 @@ import { DRAFT_LIMITS, loadDraft, saveDraft } from './drafts';
 import { DraftNotEditableError } from './errors';
 import { dilemmaContentTexts, FACT_FIELDS, loadFactsForm, type AnswersByOptionId, type FactsForm, type OptionFactsAnswers } from './facts';
 
-/** Descripción comparable (D4): sin espacios de más y en minúsculas. */
+/** Comparable description (D4): no extra whitespace and lowercase. */
 export const normalizeDescription = (value: string): string => value.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
 
-/** Petición al proxy: idioma del Dilema, su texto y las descripciones propias en orden (sin statu quo). */
+/** Proxy request: the Dilemma's language, its text and the user Option descriptions in order (no status quo). */
 export function buildExtractionRequest(form: FactsForm): ExtractionRequest {
   const own = form.options.filter(({ option }) => !option.isStatusQuo).map(({ option }) => option.description);
   return {
@@ -38,7 +38,7 @@ export function buildExtractionRequest(form: FactsForm): ExtractionRequest {
   };
 }
 
-/** Una Opción está en blanco si no tiene ninguna respuesta, ni textos, ni ámbitos de Ruina. */
+/** An Option is blank if it has no answers, no texts and no Ruin domains. */
 export function isBlankAnswers(answers: OptionFactsAnswers | undefined): boolean {
   if (!answers) return true;
   return (
@@ -51,17 +51,17 @@ export function isBlankAnswers(answers: OptionFactsAnswers | undefined): boolean
 
 export interface AppliedExtraction {
   answers: Record<number, OptionFactsAnswers>;
-  /** Opciones en blanco que se han prerrellenado. */
+  /** Blank Options that were prefilled. */
   prefilledOptionIds: number[];
-  /** Opciones en blanco sin Opción devuelta que case (siguen en blanco). */
+  /** Blank Options with no matching returned Option (they stay blank). */
   unmatchedOptionIds: number[];
 }
 
 /**
- * Aplica una extracción a las respuestas actuales (D3–D4). Pura: devuelve un objeto nuevo. Las
- * Opciones con alguna respuesta no se tocan; el statu quo casa con la Opción `isStatusQuo` y cada
- * Opción propia con la Opción devuelta no statu quo de igual descripción normalizada (una vez cada
- * una). Las Opciones extra del LLM se ignoran.
+ * Applies an extraction to the current answers (D3–D4). Pure: returns a new object. Options with
+ * any answer are left untouched; the status quo matches the `isStatusQuo` Option and each user
+ * Option matches the returned non-status-quo Option with the same normalized description (each one
+ * used once). Extra LLM Options are ignored.
  */
 export function applyExtraction(
   form: FactsForm,
@@ -92,8 +92,8 @@ export function applyExtraction(
 }
 
 /**
- * Opciones propuestas por el LLM para un Borrador sin Opciones propias (D5): sin statu quo, sin
- * duplicados normalizados ni iguales al statu quo guardado, dentro de los límites del Borrador.
+ * Options proposed by the LLM for a Draft with no user Options (D5): no status quo, no normalized
+ * duplicates nor ones equal to the stored status quo, within the Draft limits.
  */
 export function proposedOptions(result: ExtractionResult, statusQuoDescription: string): string[] {
   const seen = new Set<string>([normalizeDescription(statusQuoDescription)]);
@@ -117,13 +117,13 @@ export type PrefillResult =
   | { ok: false; code: PrefillErrorCode };
 
 /**
- * Pide la extracción de un Borrador (solo `draft`) a través de la puerta inyectable. No escribe en
- * la base y nunca lanza: un Dilema que no es Borrador -> `unavailable`; un fallo inesperado de la
- * extracción -> `server_error`.
+ * Requests the extraction of a Draft (`draft` only) through the injectable gateway. Does not write
+ * to the database and never throws: a Dilemma that is not a Draft -> `unavailable`; an unexpected
+ * extraction failure -> `server_error`.
  *
- * Señal de crisis (`crisis-signal-interruption`): la detección local se ejecuta **antes** de llamar
- * a la puerta (D1b; con señal no se envía nada al proxy) y, si el LLM devuelve `crisisSignal: true`,
- * el resultado se descarta, se marca el Dilema en memoria (D4) y se devuelve `crisis_signal` (D3).
+ * Crisis signal (`crisis-signal-interruption`): local detection runs **before** calling the gateway
+ * (D1b; with a signal nothing is sent to the proxy) and, if the LLM returns `crisisSignal: true`,
+ * the result is discarded, the Dilemma is flagged in memory (D4) and `crisis_signal` is returned (D3).
  */
 export async function requestPrefill(
   db: SqlDatabase,
@@ -154,9 +154,9 @@ export async function requestPrefill(
 }
 
 /**
- * Añade al Borrador las Opciones propuestas que el usuario ha seleccionado (D5), conservando el
- * texto, el arquetipo y las Opciones actuales (`saveDraft`, en sitio). Sin descripciones no escribe.
- * Lanza `DraftNotEditableError` si ya no es Borrador y `DraftValidationError` si no son válidas.
+ * Adds the proposed Options selected by the user to the Draft (D5), keeping the text, the archetype
+ * and the current Options (`saveDraft`, in place). With no descriptions it writes nothing.
+ * Throws `DraftNotEditableError` if it is no longer a Draft and `DraftValidationError` if they are invalid.
  */
 export async function addProposedOptions(
   db: SqlDatabase,

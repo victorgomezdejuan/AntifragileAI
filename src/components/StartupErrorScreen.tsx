@@ -4,8 +4,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import { colors, spacing, typography } from '@/theme';
 
 /**
- * Estado de fallo al arrancar: la base local no se pudo abrir o migrar. Sin reintento
- * (el usuario reinicia la app); nunca se continúa con la base rota.
+ * Startup failure state: the local database could not be opened or migrated. No retry
+ * (the user restarts the app); never continue with a broken database.
  */
 export function StartupErrorScreen() {
   const { t } = useTranslation();

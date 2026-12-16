@@ -1,11 +1,11 @@
 /**
- * Reevaluación de una Decisión Stale (`stale-reevaluation`, sin React). Cuando una Decisión en curso
- * sin Resultado Real tiene algún Supuesto Clave Roto (Validez derivada Stale), el usuario responde a
- * la Alerta de Reevaluación: **mantener** (justificación obligatoria, pasa el gate de crisis),
- * **revertir** (Decisión → `reverted`) o **reabrir** (Dilema `draft` vinculado con
- * `replaces_decision_id`). Cada respuesta se escribe en **una** transacción con la guarda de
- * elegibilidad (D2) en el `WHERE` del propio `INSERT` del registro append-only `reevaluation`.
- * Nunca registra contenido del usuario: los errores llevan código e id.
+ * Reevaluation of a Stale Decision (`stale-reevaluation`, no React). When an in-progress Decision
+ * without an Actual Outcome has some Broken Key Assumption (derived Validity Stale), the user
+ * answers the Reevaluation Alert: **maintain** (mandatory justification, goes through the crisis
+ * gate), **revert** (Decision → `reverted`) or **reopen** (`draft` Dilemma linked through
+ * `replaces_decision_id`). Each answer is written in **one** transaction with the eligibility guard
+ * (D2) in the `WHERE` of the `INSERT` itself into the append-only `reevaluation` log.
+ * Never logs user content: errors carry a code and an id.
  */
 import {
   createAssumptionRepository,
@@ -26,19 +26,19 @@ import { CrisisSignalError, hasCrisisSignal } from '@/safety';
 import { ACTIVE_DECISION_STATUSES } from './activeDecisions';
 import { ReevaluationError } from './errors';
 
-/** Límites de la justificación de mantener (D5), longitud tras `trim`. */
+/** Limits of the keep justification (D5), length after `trim`. */
 export const REEVALUATION_LIMITS = {
   justificationMax: 500,
 } as const;
 
-/** Última respuesta no terminal registrada (revertir saca la Decisión de la Reevaluación). */
+/** Last recorded non-terminal answer (reverting takes the Decision out of Reevaluation). */
 export type ReevaluationLastAction = 'maintain' | 'reopen';
 
 /**
- * Vista cerrada de la Reevaluación (D8, escudo anti-retrospectiva): lo de la cabecera del Check-in,
- * el texto de los Supuestos Clave Rotos (la causa de la Alerta), la última respuesta y el Dilema
- * vinculado no descartado. Nunca Criterio, Confianza, L_max, Pre-mortem, Contención, Barbell,
- * Hechos o Evaluación sellados, Supuestos no rotos, la justificación guardada ni fechas.
+ * Closed Reevaluation view (D8, anti-hindsight shield): the Check-in header data, the text of the
+ * Broken Key Assumptions (the cause of the Alert), the last answer, and the linked non-discarded
+ * Dilemma. Never Criterion, Confidence, L_max, Pre-mortem, Containment, Barbell, sealed Facts or
+ * Evaluation, non-broken Assumptions, the stored justification, or dates.
  */
 export interface ReevaluationView {
   decisionId: number;
@@ -55,15 +55,15 @@ export type ReevaluationLoadResult =
   | { status: 'unavailable' }
   | { status: 'not_found' };
 
-// Las lecturas no usan el reloj; los repositorios lo piden en su constructor.
+// Reads do not use the clock; the repositories require it in their constructor.
 const READ_ONLY_CLOCK: Clock = { now: () => new Date(0) };
 
 const isInProgressStatus = (decision: DecisionRecord): boolean =>
   (ACTIVE_DECISION_STATUSES as readonly string[]).includes(decision.status);
 
 /**
- * D2: en curso (`active`/`pending_review`), sin Resultado Real y con algún Supuesto Clave Roto
- * (equivale a `deriveValidity === 'stale'`; la Validez nunca se guarda).
+ * D2: in progress (`active`/`pending_review`), without an Actual Outcome and with some Broken Key
+ * Assumption (equivalent to `deriveValidity === 'stale'`; Validity is never stored).
  */
 export async function admitsReevaluation(db: SqlDatabase, decision: DecisionRecord): Promise<boolean> {
   if (!isInProgressStatus(decision)) return false;
@@ -73,7 +73,7 @@ export async function admitsReevaluation(db: SqlDatabase, decision: DecisionReco
   return assumptions.some((a) => a.weight === 'key' && a.state === 'broken');
 }
 
-/** Carga la Reevaluación: `not_found`, `unavailable` (D2, sin datos) o la vista cerrada. */
+/** Loads the Reevaluation: `not_found`, `unavailable` (D2, no data), or the closed view. */
 export async function loadReevaluation(db: SqlDatabase, decisionId: number): Promise<ReevaluationLoadResult> {
   const decision = await createDecisionRepository(db, READ_ONLY_CLOCK).getById(decisionId);
   if (!decision) return { status: 'not_found' };
@@ -100,12 +100,12 @@ export async function loadReevaluation(db: SqlDatabase, decisionId: number): Pro
   };
 }
 
-/** D5: la justificación pasa el gate de crisis local (sin red, solo booleano). */
+/** D5: the justification goes through the local crisis gate (offline, boolean only). */
 export function justificationHasCrisisSignal(justification: string): boolean {
   return hasCrisisSignal([justification]);
 }
 
-/** D5: 1–500 caracteres tras `trim`. */
+/** D5: 1–500 characters after `trim`. */
 export function isValidJustification(justification: string): boolean {
   const length = justification.trim().length;
   if (length === 0) return false;
@@ -117,10 +117,11 @@ const assertId = (decisionId: number): void => {
 };
 
 /**
- * Mantiene la Decisión (D5/D6): gate de crisis **antes** de validar y de abrir la transacción
- * (`CrisisSignalError('local')`, nada se escribe), validación (`invalid_justification`) y, en una
- * transacción, Decisión existente (`not_found`) y fila `maintain` con la justificación recortada
- * (`not_eligible` si la guarda del `INSERT` no escribe). La Decisión sigue en curso y Stale.
+ * Maintains the Decision (D5/D6): crisis gate **before** validating and opening the transaction
+ * (`CrisisSignalError('local')`, nothing is written), validation (`invalid_justification`) and, in
+ * one transaction, existing Decision (`not_found`) and a `maintain` row with the trimmed
+ * justification (`not_eligible` if the `INSERT` guard does not write). The Decision stays in
+ * progress and Stale.
  */
 export async function maintainDecision(
   db: SqlDatabase,
@@ -149,10 +150,10 @@ export async function maintainDecision(
 }
 
 /**
- * Revierte la Decisión (D6/D7): en una transacción, Decisión existente (`not_found`), fila `revert`
- * guardada (`not_eligible`) y `markReverted` guardado (`state_conflict` si no escribe: ROLLBACK).
- * No toca la Revisión a Ciegas ni el Dilema original. El llamante sincroniza después los
- * recordatorios de Check-in (`syncCheckinReminders` cancela `checkin-<id>`).
+ * Reverts the Decision (D6/D7): in one transaction, existing Decision (`not_found`), guarded
+ * `revert` row (`not_eligible`) and guarded `markReverted` (`state_conflict` if it does not write:
+ * ROLLBACK). Does not touch the Blind Review or the original Dilemma. The caller then syncs the
+ * Check-in reminders (`syncCheckinReminders` cancels `checkin-<id>`).
  */
 export async function revertDecision(db: SqlDatabase, clock: Clock, decisionId: number): Promise<void> {
   assertId(decisionId);
@@ -173,12 +174,13 @@ export async function revertDecision(db: SqlDatabase, clock: Clock, decisionId: 
 }
 
 /**
- * Reabre la Decisión como un Dilema nuevo (D4/D6): en una transacción, Decisión existente
- * (`not_found`) y elegible (`not_eligible`), sin Dilema vinculado no descartado
- * (`already_reopened`); crea un Dilema `draft` con `replaces_decision_id`, el texto, arquetipo e
- * idioma del original y copia sus Opciones (descripción, posición, statu quo y `hidden`), sin
- * Hechos; e inserta la fila `reopen` con su `dilemma_id` (guarda en el `WHERE`; `not_eligible` y
- * ROLLBACK del Dilema si no escribe). La Decisión original sigue en curso hasta su Revisión.
+ * Reopens the Decision as a new Dilemma (D4/D6): in one transaction, existing (`not_found`) and
+ * eligible (`not_eligible`) Decision, with no linked non-discarded Dilemma (`already_reopened`);
+ * creates a `draft` Dilemma with `replaces_decision_id`, the original's text, archetype and
+ * language, and copies its Options (description, position, status quo and `hidden`), without
+ * Facts; and inserts the `reopen` row with its `dilemma_id` (guard in the `WHERE`; `not_eligible`
+ * and ROLLBACK of the Dilemma if it does not write). The original Decision stays in progress until
+ * its Review.
  */
 export async function reopenDecision(
   db: SqlDatabase,

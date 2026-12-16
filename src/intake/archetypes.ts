@@ -1,6 +1,6 @@
 /**
- * Arquetipos de Dilema: etiqueta opcional que solo sirve para insertar una plantilla inicial en el
- * editor. Se guarda en `dilemma.archetype`; el Motor Heurístico nunca la lee.
+ * Dilemma archetypes: an optional label whose only purpose is to insert a starting template into the
+ * editor. Stored in `dilemma.archetype`; the Heuristic Engine never reads it.
  */
 export const ARCHETYPES = ['career', 'money', 'housing', 'relationships', 'learning'] as const;
 

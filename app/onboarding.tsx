@@ -9,7 +9,7 @@ import { systemClock } from '@/lib/clock';
 import { acceptDisclaimer } from '@/onboarding';
 import { colors, spacing, typography } from '@/theme';
 
-/** Primer arranque: aviso + idioma. Aceptar abre las pestañas (lo decide el guard del layout raíz). */
+/** First launch: disclaimer + language. Accepting opens the tabs (decided by the root layout guard). */
 export default function OnboardingScreen() {
   const { t } = useTranslation();
   return (

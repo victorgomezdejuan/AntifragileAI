@@ -18,9 +18,9 @@ type LoadState = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; item
 const SECTIONS: readonly BlindReviewAvailability[] = ['available', 'scheduled', 'recorded', 'revealed'];
 
 /**
- * Pestaña Revisión (D10): Revisiones a Ciegas Disponibles, Programadas, Registradas (pendientes de
- * revelar) y Reveladas (`blind-review-reveal`, D8). Al enfocarse escribe `pending_review` en las vencidas (`promoteDueReviews`, D4,
- * informativo y sin bloquear) y después recarga la lista. Solo muestra lo de `BlindReviewSummary`.
+ * Review tab (D10): Available, Scheduled, Recorded (pending reveal) and Revealed Blind Reviews
+ * (`blind-review-reveal`, D8). On focus it writes `pending_review` on due ones (`promoteDueReviews`, D4,
+ * informational and non-blocking) and then reloads the list. Only shows `BlindReviewSummary` data.
  */
 export function BlindReviewListScreen() {
   const { t } = useTranslation();
@@ -30,15 +30,15 @@ export function BlindReviewListScreen() {
     useCallback(() => {
       let active = true;
       (async () => {
-        // Nunca lanza.
+        // Never throws.
         await promoteDueReviews(getDatabase(), systemClock);
-        // Nunca lanza; no bloquea la carga de la lista (`review-reminder`, D4).
+        // Never throws; does not block loading the list (`review-reminder`, D4).
         void syncReviewReminders(getDatabase(), systemClock);
         try {
           const items = await listBlindReviews(getDatabase(), systemClock);
           if (active) setState({ kind: 'ready', items });
         } catch {
-          // Sin registrar el error: podría contener contenido del usuario.
+          // Do not log the error: it could contain user content.
           if (active) setState({ kind: 'error' });
         }
       })();
@@ -52,7 +52,7 @@ export function BlindReviewListScreen() {
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} testID="review-screen">
       <Text style={styles.title} accessibilityRole="header">
-        {t(TAB_TITLE_KEYS.revision)}
+        {t(TAB_TITLE_KEYS.review)}
       </Text>
       <Text style={styles.body}>{t('review.list.intro')}</Text>
       {state.kind === 'error' ? (

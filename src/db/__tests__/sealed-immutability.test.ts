@@ -1,5 +1,5 @@
-// Escenario 5: el Razonamiento Sellado y el Resultado Real registrado son inmutables en la propia
-// base. Se prueba con SQL crudo, saltándose los repositorios (que no exponen edición).
+// Scenario 5: the Sealed Reasoning and the recorded Actual Outcome are immutable in the database
+// itself. Tested with raw SQL, bypassing the repositories (which expose no editing).
 import { createFixedClock, DAY_MS } from '@/lib/clock';
 
 import { createOptionFactsRepository } from '../optionFactsRepository';
@@ -27,23 +27,23 @@ const decisionColumn = async (column: string) =>
     seeded.decision.id,
   ]))?.value;
 
-describe('Decisión: Razonamiento Sellado', () => {
+describe('Decision: Sealed Reasoning', () => {
   it.each<[string, SqlValue]>([
     ['pre_mortem', 'x'],
     ['containment_plan', 'x'],
     ['initial_confidence', 99],
-    ['success_criterion', 'otro'],
+    ['success_criterion', 'other'],
     ['sealed_evaluation_json', '{}'],
     ['sealed_facts_json', '{}'],
     ['chosen_option_id', 1],
     ['reversibility_class', 'ventana'],
-    ['l_max', 'otra'],
+    ['l_max', 'other'],
     ['barbell_safe', 's'],
     ['barbell_bet', 'b'],
     ['engine_version', '9.9.9'],
     ['committed_at', 0],
     ['dilemma_id', 1],
-  ])('UPDATE decision SET %s falla con sealed_reasoning_immutable', async (column, value) => {
+  ])('UPDATE decision SET %s fails with sealed_reasoning_immutable', async (column, value) => {
     const before = await decisionColumn(column);
 
     await expect(db.run(`UPDATE decision SET ${column} = ? WHERE id = ?`, [value, seeded.decision.id])).rejects.toThrow(
@@ -53,15 +53,15 @@ describe('Decisión: Razonamiento Sellado', () => {
     expect(await decisionColumn(column)).toBe(before);
   });
 
-  it('UPDATE decision SET status, updated_at funciona', async () => {
+  it('UPDATE decision SET status, updated_at works', async () => {
     await db.run("UPDATE decision SET status = 'reverted', updated_at = ? WHERE id = ?", [NOW + 1, seeded.decision.id]);
 
     expect(await repos.decisions.getById(seeded.decision.id)).toMatchObject({ status: 'reverted', updatedAt: NOW + 1 });
   });
 });
 
-describe('Dilema y Opciones comprometidos', () => {
-  it('el texto de un Dilema comprometido no cambia y su estado no sale de committed', async () => {
+describe('Committed Dilemma and Options', () => {
+  it('the text of a committed Dilemma does not change and its status does not leave committed', async () => {
     await expect(db.run("UPDATE dilemma SET text = 'otro' WHERE id = ?", [seeded.dilemma.id])).rejects.toThrow(
       'sealed_reasoning_immutable',
     );
@@ -71,7 +71,7 @@ describe('Dilema y Opciones comprometidos', () => {
     expect(await repos.dilemmas.getById(seeded.dilemma.id)).toMatchObject({ text: '¿Cambio de equipo?', status: 'committed' });
   });
 
-  it('un Dilema descartado no cambia de estado; uno en borrador sí puede editarse', async () => {
+  it('a discarded Dilemma does not change status; a draft one can be edited', async () => {
     const discarded = await repos.dilemmas.create({ text: 'd', language: 'es', status: 'discarded' });
     await expect(db.run("UPDATE dilemma SET status = 'draft' WHERE id = ?", [discarded.id])).rejects.toThrow(
       'dilemma_status_final',
@@ -82,7 +82,7 @@ describe('Dilema y Opciones comprometidos', () => {
     expect(await repos.dilemmas.getById(draft.id)).toMatchObject({ text: 'e', status: 'evaluated' });
   });
 
-  it('las Opciones de un Dilema comprometido no se editan', async () => {
+  it('the Options of a committed Dilemma cannot be edited', async () => {
     await expect(db.run("UPDATE option SET description = 'x' WHERE id = ?", [seeded.change.id])).rejects.toThrow(
       'sealed_reasoning_immutable',
     );
@@ -91,7 +91,7 @@ describe('Dilema y Opciones comprometidos', () => {
     );
   });
 
-  it('borrar la Decisión que un Dilema sustituye deja replaces_decision_id a NULL', async () => {
+  it('deleting the Decision a Dilemma replaces sets replaces_decision_id to NULL', async () => {
     const next = await repos.dilemmas.create({ text: 'n', language: 'es', replacesDecisionId: seeded.decision.id });
 
     await repos.decisions.delete(seeded.decision.id);
@@ -100,8 +100,8 @@ describe('Dilema y Opciones comprometidos', () => {
   });
 });
 
-describe('Supuestos', () => {
-  it('texto, peso y posición son sellados; el estado puede cambiar; el historial es solo inserción', async () => {
+describe('Assumptions', () => {
+  it('text, weight and position are sealed; the state can change; the history is insert-only', async () => {
     const assumption = await repos.assumptions.create({
       decisionId: seeded.decision.id,
       position: 0,
@@ -110,7 +110,7 @@ describe('Supuestos', () => {
     });
 
     for (const [column, value] of [
-      ['text', 'otro'],
+      ['text', 'other'],
       ['weight', 'secondary'],
       ['position', 5],
     ] as const) {
@@ -136,7 +136,7 @@ describe('Supuestos', () => {
   });
 });
 
-describe('Revisión a Ciegas: Resultado Real', () => {
+describe('Blind Review: Actual Outcome', () => {
   let reviewId: number;
 
   beforeEach(async () => {
@@ -149,20 +149,20 @@ describe('Revisión a Ciegas: Resultado Real', () => {
       [NOW + 31 * DAY_MS, reviewId],
     );
 
-  it('scheduled_for es inmutable', async () => {
+  it('scheduled_for is immutable', async () => {
     await expect(db.run('UPDATE blind_review SET scheduled_for = 0 WHERE id = ?', [reviewId])).rejects.toThrow(
       'scheduled_for_immutable',
     );
   });
 
-  it('no se revela sin registrar ni se registra a medias', async () => {
+  it('it is not revealed before recording nor recorded partially', async () => {
     await expect(db.run('UPDATE blind_review SET revealed_at = 1 WHERE id = ?', [reviewId])).rejects.toThrow(/CHECK/);
     await expect(db.run("UPDATE blind_review SET actual_outcome = 'x' WHERE id = ?", [reviewId])).rejects.toThrow(
       /CHECK/,
     );
   });
 
-  it('registrar con los tres campos funciona y después el Resultado Real no cambia', async () => {
+  it('recording with all three fields works and afterwards the Actual Outcome does not change', async () => {
     await record();
     expect(await repos.reviews.getById(reviewId)).toMatchObject({
       recordedAt: NOW + 31 * DAY_MS,
@@ -185,7 +185,7 @@ describe('Revisión a Ciegas: Resultado Real', () => {
     expect(await repos.reviews.getById(reviewId)).toMatchObject({ actualOutcome: 'Me quedé', fulfillment: 'partial' });
   });
 
-  it('revealed_at se fija una sola vez tras registrar', async () => {
+  it('revealed_at is set only once after recording', async () => {
     await record();
     await db.run('UPDATE blind_review SET revealed_at = ? WHERE id = ?', [NOW + 32 * DAY_MS, reviewId]);
 
@@ -196,8 +196,8 @@ describe('Revisión a Ciegas: Resultado Real', () => {
   });
 });
 
-// facts-manual-form (v2): los Hechos por Opción de un Dilema comprometido son Razonamiento Sellado.
-describe('Hechos de Opciones comprometidas (option_facts)', () => {
+// facts-manual-form (v2): the per-Option Facts of a committed Dilemma are Sealed Reasoning.
+describe('Facts of committed Options (option_facts)', () => {
   const insertFacts = (optionId: number) =>
     db.run(
       `INSERT INTO option_facts (option_id, reversibility, ruin_risk, ruin_domains_json, l_max_text, upside_text, updated_at)
@@ -209,7 +209,7 @@ describe('Hechos de Opciones comprometidas (option_facts)', () => {
       optionId,
     ]);
 
-  it('UPDATE y DELETE de option_facts fallan con sealed_reasoning_immutable si el Dilema está committed', async () => {
+  it('UPDATE and DELETE on option_facts fail with sealed_reasoning_immutable if the Dilemma is committed', async () => {
     await insertFacts(seeded.change.id);
 
     await expect(
@@ -221,7 +221,7 @@ describe('Hechos de Opciones comprometidas (option_facts)', () => {
     expect(await factsOf(seeded.change.id)).toEqual({ reversibility: 'yes', l_max_text: 'Perder dos meses' });
   });
 
-  it('el upsert del repositorio también falla sobre una Opción comprometida', async () => {
+  it('the repository upsert also fails on a committed Option', async () => {
     await insertFacts(seeded.change.id);
     const repo = createOptionFactsRepository(db, createFixedClock(new Date(NOW + 1)));
     await expect(
@@ -247,7 +247,7 @@ describe('Hechos de Opciones comprometidas (option_facts)', () => {
     expect(await factsOf(seeded.change.id)).toEqual({ reversibility: 'yes', l_max_text: 'Perder dos meses' });
   });
 
-  it('en un Dilema draft los Hechos se pueden cambiar y borrar', async () => {
+  it('in a draft Dilemma the Facts can be changed and deleted', async () => {
     const draft = await repos.dilemmas.create({ text: 'd', language: 'es' });
     const option = await repos.options.create({ dilemmaId: draft.id, position: 1, description: 'o', isStatusQuo: false });
     await insertFacts(option.id);
@@ -258,7 +258,7 @@ describe('Hechos de Opciones comprometidas (option_facts)', () => {
     expect(await factsOf(option.id)).toBeNull();
   });
 
-  it('borrar el Dilema comprometido entero (p. ej. borrar todos los datos) sigue funcionando en cascada', async () => {
+  it('deleting the whole committed Dilemma (e.g. delete all data) still cascades', async () => {
     await insertFacts(seeded.change.id);
 
     expect(await repos.dilemmas.delete(seeded.dilemma.id)).toBe(true);

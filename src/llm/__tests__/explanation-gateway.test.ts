@@ -1,7 +1,7 @@
-// llm-explanations (D10–D11), cableada tras integrar llm-facts-prefill: la puerta compone la URL de
-// `app.json` (`expo.extra.explanationEndpoint`), el token anónimo de instalación (compartido con la
-// extracción), el `fetch` y el cliente, con el mismo patrón que `createExtractDilemma`. Sin red real:
-// el `fetch` es un doble y la URL es ficticia.
+// llm-explanations (D10–D11), wired after integrating llm-facts-prefill: the gateway composes the
+// `app.json` URL (`expo.extra.explanationEndpoint`), the anonymous installation token (shared with
+// extraction), `fetch` and the client, with the same pattern as `createExtractDilemma`. No real
+// network: `fetch` is a double and the URL is fictitious.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { getDatabase, initDatabase, resetDatabaseForTests } from '@/db';
@@ -43,7 +43,7 @@ const okFetch = (): FetchMock =>
   }));
 const bearer = (fetchFn: FetchMock, call: number) => fetchFn.mock.calls[call][1].headers.authorization;
 
-describe('puerta de explicaciones', () => {
+describe('explanations gateway', () => {
   const realFetch = global.fetch;
   let fetchSpy: jest.Mock;
 
@@ -59,7 +59,7 @@ describe('puerta de explicaciones', () => {
     global.fetch = realFetch;
   });
 
-  it('por defecto es la real y, sin URL en app.json (hoy), responde not_configured sin token ni fetch', async () => {
+  it('defaults to the real one and, without a URL in app.json (today), responds not_configured without token or fetch', async () => {
     expect(getExplanationEndpoint()).toBeNull();
     expect(getExplainEvaluation()).not.toBe(notConfiguredExplainEvaluation);
     await expect(getExplainEvaluation()(REQUEST)).resolves.toEqual({ ok: false, code: 'not_configured' });
@@ -67,7 +67,7 @@ describe('puerta de explicaciones', () => {
     expect(await AsyncStorage.getItem(INSTALLATION_TOKEN_KEY)).toBeNull();
   });
 
-  it('setExplainEvaluation sustituye la puerta activa y sin argumento restaura la real', async () => {
+  it('setExplainEvaluation replaces the active gateway and without an argument restores the real one', async () => {
     const real = getExplainEvaluation();
     const double: ExplainEvaluation = jest.fn(async () => ({ ok: true as const, result: RESULT }));
     setExplainEvaluation(double);
@@ -76,12 +76,12 @@ describe('puerta de explicaciones', () => {
     expect(getExplainEvaluation()).toBe(real);
   });
 
-  it('notConfiguredExplainEvaluation (doble) responde not_configured sin red', async () => {
+  it('notConfiguredExplainEvaluation (double) responds not_configured without network', async () => {
     await expect(notConfiguredExplainEvaluation(REQUEST)).resolves.toEqual({ ok: false, code: 'not_configured' });
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it('sin endpoint: not_configured sin generar token ni llamar a fetch', async () => {
+  it('no endpoint: not_configured without generating a token or calling fetch', async () => {
     const fetchFn = okFetch();
     const generateToken = jest.fn(() => 'install_token_ABCDEFGHIJKLMNOP_0123');
     const explain = createExplainEvaluation({ getEndpoint: () => null, generateToken, fetchFn });
@@ -91,7 +91,7 @@ describe('puerta de explicaciones', () => {
     expect(await AsyncStorage.getItem(INSTALLATION_TOKEN_KEY)).toBeNull();
   });
 
-  it('si leer la URL lanza: not_configured sin red', async () => {
+  it('if reading the URL throws: not_configured without network', async () => {
     const fetchFn = okFetch();
     const explain = createExplainEvaluation({
       getEndpoint: () => {
@@ -103,7 +103,7 @@ describe('puerta de explicaciones', () => {
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
-  it('token no disponible (generador inválido o AsyncStorage falla): token_unavailable sin red', async () => {
+  it('token unavailable (invalid generator or AsyncStorage fails): token_unavailable without network', async () => {
     const fetchFn = okFetch();
     const invalid = createExplainEvaluation({ getEndpoint: () => ENDPOINT, generateToken: () => 'short', fetchFn });
     await expect(invalid(REQUEST)).resolves.toEqual({ ok: false, code: 'token_unavailable' });
@@ -114,7 +114,7 @@ describe('puerta de explicaciones', () => {
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
-  it('con URL: usa el cliente con el token persistente (el mismo que la extracción) y el fetch inyectado', async () => {
+  it('with URL: uses the client with the persistent token (the same as extraction) and the injected fetch', async () => {
     const fetchFn = okFetch();
     const explain = createExplainEvaluation({ getEndpoint: () => ENDPOINT, fetchFn });
     await expect(explain(REQUEST)).resolves.toEqual({ ok: true, result: RESULT });
@@ -126,7 +126,7 @@ describe('puerta de explicaciones', () => {
     expect(bearer(fetchFn, 0)).toBe(`Bearer ${token}`);
     expect(bearer(fetchFn, 1)).toBe(`Bearer ${token}`);
 
-    // La extracción reutiliza el mismo token de instalación.
+    // Extraction reuses the same installation token.
     const extractFetch: FetchMock = jest.fn<ReturnType<ClientFetch>, Parameters<ClientFetch>>(async () => ({
       status: 500,
       text: async () => '',
@@ -139,14 +139,14 @@ describe('puerta de explicaciones', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it('con URL http://: insecure_endpoint sin llamar a fetch', async () => {
+  it('with an http:// URL: insecure_endpoint without calling fetch', async () => {
     const fetchFn = okFetch();
     const insecure = createExplainEvaluation({ getEndpoint: () => 'http://proxy.example.test', fetchFn });
     await expect(insecure(REQUEST)).resolves.toEqual({ ok: false, code: 'insecure_endpoint' });
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
-  it('por defecto usa platformFetch (el fetch global) cuando hay URL', async () => {
+  it('uses platformFetch (the global fetch) by default when there is a URL', async () => {
     const globalFetch = jest.fn(async () => ({ status: 200, text: async () => JSON.stringify({ result: RESULT }) }));
     global.fetch = globalFetch as unknown as typeof fetch;
     const explain = createExplainEvaluation({ getEndpoint: () => ENDPOINT });
@@ -154,7 +154,7 @@ describe('puerta de explicaciones', () => {
     expect(globalFetch).toHaveBeenCalledTimes(1);
   });
 
-  it('deleteAllData borra el token: la siguiente explicación usa uno nuevo', async () => {
+  it('deleteAllData erases the token: the next explanation uses a new one', async () => {
     const fetchFn = okFetch();
     const explain = createExplainEvaluation({ getEndpoint: () => ENDPOINT, fetchFn });
     await explain(REQUEST);

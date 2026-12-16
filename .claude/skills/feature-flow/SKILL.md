@@ -100,7 +100,7 @@ Mode summary: until-accepted is the default full pipeline for one feature; one-s
 Creating the commit is the main orchestrator's final step after the validator returns `accept`; subagents never commit (see Hard Rules). The orchestrator must commit the accepted feature before reporting the flow complete.
 
 1. Run `git status --short` and inspect the relevant diff.
-2. Persist acceptance by updating `feature_list.json` for the selected feature to status `accepted` and appending concise validator evidence, plus a short validation line in `../../../PROGRESS.md`. Then archive the detailed evidence: move the feature's `verification` list and full `evidence` array verbatim to `../../../docs/evidence/<feature-id>/evidence.md` (same layout as the existing files), keep only the validator line in `evidence`, and add `"evidence_file": "docs/evidence/<feature-id>/evidence.md"` right after `evidence`. Update "Estado verificado actual" (accepted features, next ready feature). Run `node scripts/check-feature-list.mjs` to confirm the list is still consistent: it fails if an `accepted` feature has no `evidence_file`, so acceptance and archiving go in the same commit.
+2. Persist acceptance by updating `feature_list.json` for the selected feature to status `accepted` and appending concise validator evidence, plus a short validation line in `../../../PROGRESS.md`. Then archive the detailed evidence: move the feature's `verification` list and full `evidence` array verbatim to `../../../docs/evidence/<feature-id>/evidence.md` (same layout as the existing files), keep only the validator line in `evidence`, and add `"evidence_file": "docs/evidence/<feature-id>/evidence.md"` right after `evidence`. Update "Current verified state" (accepted features, next ready feature). Run `node scripts/check-feature-list.mjs` to confirm the list is still consistent: it fails if an `accepted` feature has no `evidence_file`, so acceptance and archiving go in the same commit.
 3. Identify the files changed for the accepted feature, including required harness/docs/evidence updates.
 4. Stage only those files. Do not stage unrelated user or other-agent changes.
 5. Create one Conventional Commit, using a message that names the feature. Prefer:
@@ -116,7 +116,7 @@ Creating the commit is the main orchestrator's final step after the validator re
 Outside a `github-flow` worktree, after the accepted commit the orchestrator publishes without asking; the human only reviews and merges.
 
 1. Push: `git push -u origin feature/<feature-id>` (never `--force`, never to `main`).
-2. Reuse or create the PR into `main` (`gh pr list --head feature/<feature-id> --state all` first). Title `[<feature-id>] <feature title>`, Spanish body written to a temporary file outside the repo: what changed, `Cómo probarlo`, validator verdict and the checks that ran, commits. Reference the feature's GitHub issue with `Closes #<n>` if one exists. No Dilema content or personal data.
+2. Reuse or create the PR into `main` (`gh pr list --head feature/<feature-id> --state all` first). Title `[<feature-id>] <feature title>`, English body written to a temporary file outside the repo: what changed, `How to test`, validator verdict and the checks that ran, commits. Reference the feature's GitHub issue with `Closes #<n>` if one exists. No Dilemma content or personal data.
 3. Check `gh pr view <pr> --json mergeable,mergeStateStatus`; if it is `CONFLICTING`, resolve it as in `../github-flow/SKILL.md` ("Conflicts") and push again.
 4. Never merge, never enable auto-merge, never approve. Include the PR URL in the handoff.
 
@@ -124,16 +124,14 @@ Outside a `github-flow` worktree, after the accepted commit the orchestrator pub
 
 After a validator `accept` and successful commit, the main orchestrator must give a concise user-facing handoff. Do not delegate this final handoff to a subagent.
 
-The handoff headings below are intentionally in Spanish: the skill is written in English, but the final handoff is addressed to the Spanish-speaking user.
-
 Include:
 
-- `Qué se ha hecho`: 2-5 bullets summarizing the accepted behavior, not internal noise.
-- `Cómo probarlo`: the automatic command, usually `./init.sh`, plus concrete manual/local steps when the feature has observable behavior. Prefer commands the user can run directly. If manual testing needs the Android emulator, Expo Go, `npx expo start` or a specific port, state that explicitly.
-- `Validación`: validator verdict and the most relevant checks/smokes that actually ran.
+- `What was done`: 2-5 bullets summarizing the accepted behavior, not internal noise.
+- `How to test`: the automatic command, usually `./init.sh`, plus concrete manual/local steps when the feature has observable behavior. Prefer commands the user can run directly. If manual testing needs the Android emulator, Expo Go, `npx expo start` or a specific port, state that explicitly.
+- `Validation`: validator verdict and the most relevant checks/smokes that actually ran.
 - `Commit`: hash and Conventional Commit message.
-- `PR`: URL of the PR to review and merge (or "publicará `github-flow`" inside its worktree).
-- `Siguiente`: next feature id and next required role/action.
+- `PR`: URL of the PR to review and merge (or "`github-flow` will publish" inside its worktree).
+- `Next`: next feature id and next required role/action.
 
 When no meaningful manual test exists, say so and explain the closest verification command. Do not invent product behavior that was not implemented.
 

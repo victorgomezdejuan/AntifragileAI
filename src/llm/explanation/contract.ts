@@ -1,21 +1,21 @@
 /**
- * Contrato compartido de las explicaciones redactadas por el LLM (proxy y cliente de la app).
- * TypeScript puro: solo importa de sí mismo (`src/llm/explanation/`).
+ * Shared contract of the LLM-written explanations (proxy and app client).
+ * Pure TypeScript: only imports from itself (`src/llm/explanation/`).
  *
- * El Motor Heurístico ya ha decidido clase, perfil, Avisos y Señales; la app manda esas
- * conclusiones como datos y una lista cerrada de huecos (`items`). El LLM solo devuelve texto para
- * huecos pedidos: no puede añadir, quitar ni cambiar conclusiones, ni devolver cifras (D2–D3 de
- * `llm-explanations`). Sin campos numéricos en ningún nivel.
+ * The Heuristic Engine has already decided class, profile, Warnings and Signals; the app sends
+ * those conclusions as data plus a closed list of slots (`items`). The LLM only returns text for
+ * requested slots: it cannot add, remove or change conclusions, nor return numbers (D2–D3 of
+ * `llm-explanations`). No numeric fields at any level.
  */
 
 export const EXPLANATION_LANGUAGES = ['es', 'en'] as const;
 export type ExplanationLanguage = (typeof EXPLANATION_LANGUAGES)[number];
 
-/** Espejo de `SIGNAL_CODES` de `src/intake/evaluation.ts` (igualdad comprobada por test). */
+/** Mirror of `SIGNAL_CODES` in `src/intake/evaluation.ts` (equality checked by a test). */
 export const EXPLAINED_SIGNAL_CODES = ['barbell', 'via_negativa', 'lindy', 'skin_in_the_game'] as const;
 export type ExplainedSignalCode = (typeof EXPLAINED_SIGNAL_CODES)[number];
 
-/** Único Aviso del Motor hoy (regla 2). */
+/** The Engine's only Warning today (rule 2). */
 export const EXPLAINED_WARNING_CODES = ['concave_profile'] as const;
 export type ExplainedWarningCode = (typeof EXPLAINED_WARNING_CODES)[number];
 
@@ -28,38 +28,38 @@ export type ExplainedClass = (typeof EXPLAINED_CLASSES)[number];
 export const EXPLAINED_PROFILES = ['convex', 'linear', 'concave'] as const;
 export type ExplainedProfile = (typeof EXPLAINED_PROFILES)[number];
 
-/** Claves de Opción por posición de presentación (nunca el id de SQLite). */
+/** Option keys by presentation position (never the SQLite id). */
 export const EXPLANATION_OPTION_KEYS = ['o1', 'o2', 'o3', 'o4', 'o5', 'o6'] as const;
 export type ExplanationOptionKey = (typeof EXPLANATION_OPTION_KEYS)[number];
 
-/** Límites de la petición y de la respuesta. Longitudes tras `trim`. */
+/** Request and response limits. Lengths after `trim`. */
 export const EXPLANATION_LIMITS = {
-  /** Espejo de `DRAFT_LIMITS.textMax`. */
+  /** Mirror of `DRAFT_LIMITS.textMax`. */
   textMax: 2000,
-  /** Espejo de `DRAFT_LIMITS.optionMax`. */
+  /** Mirror of `DRAFT_LIMITS.optionMax`. */
   optionMax: 200,
-  /** Hasta 5 propias + el statu quo. */
+  /** Up to 5 user Options + the status quo. */
   optionsMax: 6,
-  /** 6 Opciones x (1 Aviso + 4 Señales). */
+  /** 6 Options x (1 Warning + 4 Signals). */
   itemsMax: 30,
-  /** Longitud máxima de cada explicación. */
+  /** Maximum length of each explanation. */
   explanationMax: 600,
-  /** Tamaño máximo del cuerpo de la petición al proxy. */
+  /** Maximum size of the request body sent to the proxy. */
   bodyMaxBytes: 16 * 1024,
 } as const;
 
 /**
- * Caracteres prohibidos en una explicación: dígitos y signos de porcentaje/por mil (también sus
- * variantes de ancho completo). Garantía comprobable de "nunca probabilidades ni cifras" (D3).
+ * Characters forbidden in an explanation: digits and percent/per-mille signs (also their
+ * full-width variants). Checkable guarantee of "never probabilities or numbers" (D3).
  */
 export const FORBIDDEN_EXPLANATION_CHARS = /[0-9%‰٪０-９％﹪]/;
 
 export interface ExplanationOption {
   readonly key: ExplanationOptionKey;
-  /** Descripción de la Opción (contenido del usuario). */
+  /** Option description (user content). */
   readonly description: string;
   readonly isStatusQuo: boolean;
-  /** Conclusiones del Motor (dato de entrada; el LLM no las cambia). */
+  /** Engine conclusions (input data; the LLM does not change them). */
   readonly class: ExplainedClass;
   readonly profile: ExplainedProfile;
 }
@@ -80,7 +80,7 @@ export type ExplanationItem =
       readonly byDoubt: boolean;
     };
 
-/** Petición al proxy: texto, Opciones con sus conclusiones y huecos a redactar. */
+/** Request to the proxy: text, Options with their conclusions and slots to write. */
 export interface ExplanationRequest {
   readonly language: ExplanationLanguage;
   readonly text: string;
@@ -89,18 +89,18 @@ export interface ExplanationRequest {
 }
 
 export interface Explanation {
-  /** Uno de los `id` pedidos. */
+  /** One of the requested `id`s. */
   readonly id: string;
-  /** 1–600 caracteres, sin dígitos ni `%`. */
+  /** 1–600 characters, no digits or `%`. */
   readonly text: string;
 }
 
-/** Resultado validado. Faltar huecos es válido (usan plantilla). */
+/** Validated result. Missing slots are valid (they use a template). */
 export interface ExplanationResult {
   readonly explanations: readonly Explanation[];
 }
 
-/** `id` derivado de un hueco: `warning:o1`, `signal:o2:lindy`. */
+/** `id` derived from a slot: `warning:o1`, `signal:o2:lindy`. */
 export function explanationItemId(kind: ExplanationItemKind, option: ExplanationOptionKey, code: string): string {
   return kind === 'warning' ? `warning:${option}` : `signal:${option}:${code}`;
 }

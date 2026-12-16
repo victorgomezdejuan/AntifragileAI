@@ -7,39 +7,39 @@ beforeEach(async () => {
   await AsyncStorage.clear();
 });
 
-describe('preferencia de idioma en AsyncStorage', () => {
-  it('sin valor guardado -> system', async () => {
+describe('language preference in AsyncStorage', () => {
+  it('no stored value -> system', async () => {
     expect(await loadLanguagePreference()).toBe('system');
   });
 
-  it.each(['es', 'en'] as const)('roundtrip de %s con la clave documentada', async (pref) => {
+  it.each(['es', 'en'] as const)('roundtrip of %s with the documented key', async (pref) => {
     expect(await saveLanguagePreference(pref)).toBe(true);
     expect(await AsyncStorage.getItem(LANGUAGE_PREFERENCE_KEY)).toBe(pref);
     expect(await loadLanguagePreference()).toBe(pref);
   });
 
-  it('usa la clave antifragile.languagePreference', () => {
+  it('uses the antifragile.languagePreference key', () => {
     expect(LANGUAGE_PREFERENCE_KEY).toBe('antifragile.languagePreference');
   });
 
-  it('guardar system borra la clave', async () => {
+  it('saving system removes the key', async () => {
     await saveLanguagePreference('en');
     expect(await saveLanguagePreference('system')).toBe(true);
     expect(await AsyncStorage.getItem(LANGUAGE_PREFERENCE_KEY)).toBeNull();
     expect(await loadLanguagePreference()).toBe('system');
   });
 
-  it('valor inválido -> system', async () => {
+  it('invalid value -> system', async () => {
     await AsyncStorage.setItem(LANGUAGE_PREFERENCE_KEY, 'fr');
     expect(await loadLanguagePreference()).toBe('system');
   });
 
-  it('error de lectura -> system, sin lanzar', async () => {
+  it('read error -> system, without throwing', async () => {
     jest.spyOn(AsyncStorage, 'getItem').mockRejectedValueOnce(new Error('disk'));
     await expect(loadLanguagePreference()).resolves.toBe('system');
   });
 
-  it('error de escritura -> false, sin lanzar', async () => {
+  it('write error -> false, without throwing', async () => {
     jest.spyOn(AsyncStorage, 'setItem').mockRejectedValueOnce(new Error('disk'));
     await expect(saveLanguagePreference('en')).resolves.toBe(false);
   });

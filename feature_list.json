@@ -2,83 +2,83 @@
   {
     "id": "bootstrap-expo-app",
     "area": "platform",
-    "title": "La app Expo arranca con navegación de cuatro pestañas",
-    "user_visible_behavior": "Al abrir la app en iOS o Android se ven las pestañas Intake, Activas, Revisión y Calibración con pantallas vacías; existe un gate de verificación (typecheck, lint, test) que pasa.",
+    "title": "The Expo app starts with four-tab navigation",
+    "user_visible_behavior": "Opening the app on iOS or Android shows the Intake, Active, Review and Calibration tabs with empty screens; there is a verification gate (typecheck, lint, test) that passes.",
     "depends_on": [],
     "status": "accepted",
     "verification": [
-      "npm run typecheck && npm run lint && npm test pasa en limpio",
-      "npx expo start abre la app en emulador y se navega entre las 4 pestañas",
-      "init.sh actualizado a la variante bootstrapped y ./init.sh pasa"
+      "npm run typecheck && npm run lint && npm test passes cleanly",
+      "npx expo start opens the app in the emulator and you can navigate between the 4 tabs",
+      "init.sh updated to the bootstrapped variant and ./init.sh passes"
     ],
     "evidence": [
-      "2026-11-09 validator (independiente): accept. ./init.sh limpio exit 0 (2 suites / 11 tests), prueba negativa de tipos exit 2, expo-doctor 20/20, expo export android OK; evidencia de emulador del implementer revisada, no re-ejecutada."
+      "2026-11-09 validator (independent): accept. Clean ./init.sh exit 0 (2 suites / 11 tests), negative type test exit 2, expo-doctor 20/20, expo export android OK; implementer's emulator evidence reviewed, not re-run."
     ],
     "evidence_file": "docs/evidence/bootstrap-expo-app/evidence.md",
-    "notes": "Stack en docs/technical-discovery.md: Expo + TypeScript + Expo Router. Configurar Jest (o equivalente) y un reloj inyectable desde el inicio."
+    "notes": "Stack in docs/technical-discovery.md: Expo + TypeScript + Expo Router. Set up Jest (or equivalent) and an injectable clock from the start."
   },
   {
     "id": "design-theme-tokens",
     "area": "design",
-    "title": "La UI usa el tema oscuro de DESIGN.md",
-    "user_visible_behavior": "Fondos, superficies, colores semánticos, radios y tipografías Inter y JetBrains Mono coinciden con los tokens de DESIGN.md en todas las pestañas.",
+    "title": "The UI uses the dark theme from DESIGN.md",
+    "user_visible_behavior": "Backgrounds, surfaces, semantic colours, radii and the Inter and JetBrains Mono typefaces match the DESIGN.md tokens on every tab.",
     "depends_on": [
       "bootstrap-expo-app"
     ],
     "status": "accepted",
     "verification": [
-      "Test unitario que compara el módulo de tema con los tokens del front matter de DESIGN.md",
-      "Captura de pantalla de una pestaña con tarjeta, chip y botón primario"
+      "Unit test that compares the theme module with the tokens in DESIGN.md's front matter",
+      "Screenshot of a tab with a card, a chip and a primary button"
     ],
     "evidence": [
-      "2026-11-20 validator (independiente): accept. ./init.sh exit 0 (5 suites / 38 tests); negativas de tokens y de guarda de colores fallan como se espera y se revierten; expo-doctor 19/20 solo por deriva de parches preexistente (no bloqueante); capturas revisadas. Sin verificar: destello blanco en build nativa, iOS."
+      "2026-11-20 validator (independent): accept. ./init.sh exit 0 (5 suites / 38 tests); token and colour-guard negatives fail as expected and are reverted; expo-doctor 19/20 only because of pre-existing patch drift (non-blocking); screenshots reviewed. Unverified: white flash in a native build, iOS."
     ],
     "evidence_file": "docs/evidence/design-theme-tokens/evidence.md",
-    "notes": "Mandan los tokens del front matter (#10141a, #4edea3, #ffb95f, #ffb3ad). Tamaño mínimo de texto 11px."
+    "notes": "The front matter tokens win (#10141a, #4edea3, #ffb95f, #ffb3ad). Minimum text size 11px."
   },
   {
     "id": "i18n-es-en",
     "area": "platform",
-    "title": "La interfaz cambia entre español e inglés",
-    "user_visible_behavior": "El usuario elige ES o EN en ajustes y todos los textos de la UI cambian sin reiniciar; por defecto se usa el idioma del sistema.",
+    "title": "The interface switches between Spanish and English",
+    "user_visible_behavior": "The user picks ES or EN in settings and all UI texts change without restarting; the system language is used by default.",
     "depends_on": [
       "bootstrap-expo-app"
     ],
     "status": "accepted",
     "verification": [
-      "Test que verifica que los catálogos ES y EN tienen las mismas claves",
-      "Prueba manual: cambiar idioma y comprobar las 4 pestañas"
+      "Test that checks the ES and EN catalogs have the same keys",
+      "Manual test: change the language and check the 4 tabs"
     ],
     "evidence": [
       "2026-11-20 validator (independent): accept. ./init.sh exit 0 (typecheck 0, lint 0, jest 10 suites / 90 tests). Negatives re-run and reverted (git diff byte-identical before/after): delete en.settings.languageSection -> catalogs.test missingInEn + tsc TS2741; <Text>Hola</Text> in PlaceholderScreen.tsx -> guard :23; title: 'Activas' in (tabs)/_layout.tsx -> guard :37; t('tabs.noExiste') -> tsc TS2345. PlaceholderScreen.tsx clean. AsyncStorage key antifragile.languagePreference confirmed; no expo-sqlite; docs coherent; 7 screenshots in docs/evidence/i18n-es-en/ exist and match. Emulator not re-run by validator."
     ],
     "evidence_file": "docs/evidence/i18n-es-en/evidence.md",
-    "notes": "Bilingüe desde el MVP. Los textos introducidos por el usuario no se traducen."
+    "notes": "Bilingual from the MVP. Text entered by the user is not translated."
   },
   {
     "id": "local-db-schema",
     "area": "persistence",
-    "title": "Las entidades de dominio se persisten en SQLite local con migraciones",
-    "user_visible_behavior": "Los datos creados en la app sobreviven a cerrar y reabrir; el esquema se crea y migra automáticamente al arrancar.",
+    "title": "Domain entities are persisted in local SQLite with migrations",
+    "user_visible_behavior": "Data created in the app survives closing and reopening; the schema is created and migrated automatically on startup.",
     "depends_on": [
       "bootstrap-expo-app"
     ],
     "status": "accepted",
     "verification": [
-      "Tests de repositorio: crear, leer y borrar Dilema, Opción, Decisión, Supuesto y Revisión",
-      "Test de migración desde base vacía"
+      "Repository tests: create, read and delete Dilemma, Option, Decision, Assumption and Review",
+      "Migration test from an empty database"
     ],
     "evidence": [
       "2026-11-23 validator (independent): accept. ./init.sh exit 0 (16 suites / 155 tests). Spec negatives re-run and reverted (diff sha256 identical): DEFAULT CURRENT_TIMESTAMP in v1 -> no-db-time-defaults fails citing line 9; decision_sealed commented -> sealed-immutability 14 failed / 10 passed. Reviewed migrations, sealing/blind-review triggers, FK + cascades, Clock-only timestamps, expo-sqlite isolated, no content logging, StartupErrorScreen ES/EN, docs and screenshots. Non-blocking: split generic signatures work around the line-heuristic UI-string guard; a ROLLBACK error can hide the original in withTransaction."
     ],
     "evidence_file": "docs/evidence/local-db-schema/evidence.md",
-    "notes": "Entidades en docs/domain-model.md. Sin backend ni cuenta. El Razonamiento Sellado no expone operaciones de edición."
+    "notes": "Entities in docs/domain-model.md. No backend or account. The Sealed Reasoning exposes no edit operations."
   },
   {
     "id": "onboarding-disclaimer",
     "area": "onboarding",
-    "title": "El primer arranque muestra onboarding con disclaimer",
-    "user_visible_behavior": "En el primer arranque el usuario ve qué hace y qué no hace la app (sin consejo médico, legal ni de inversión), cómo se tratan sus datos, y debe aceptar para continuar; no vuelve a aparecer.",
+    "title": "The first launch shows onboarding with a disclaimer",
+    "user_visible_behavior": "On first launch the user sees what the app does and does not do (no medical, legal or investment advice) and how their data is handled, and must accept to continue; it does not appear again.",
     "depends_on": [
       "design-theme-tokens",
       "i18n-es-en",
@@ -86,128 +86,128 @@
     ],
     "status": "accepted",
     "verification": [
-      "Test de componente: el onboarding se muestra solo si no hay aceptación guardada",
-      "Prueba manual en ES y EN"
+      "Component test: onboarding is shown only if there is no stored acceptance",
+      "Manual test in ES and EN"
     ],
     "evidence": [
       "2026-11-23 validator (independent): accept. ./init.sh exit 0 (19 suites / 191 tests). Negatives re-run and reverted (sha256 of all modified/untracked files identical): guard={true} -> 13/16 onboarding tests fail; one word changed in es.disclaimer.doesNot.body -> fingerprint test fails; ' 90%' in en.onboarding.intro -> percentage rule fails. Reviewed Stack.Protected gating, splash/DB-error priority, storage failure modes, Clock-sourced acceptedAt, antifragile.* key, ES/EN copy, accessibility, DESIGN tokens, docs; 3 of 8 screenshots viewed and consistent. Non-blocking: legal review of the disclaimer text pending."
     ],
     "evidence_file": "docs/evidence/onboarding-disclaimer/evidence.md",
-    "notes": "Informar de que el texto del Dilema viaja al LLM vía proxy sin persistirse."
+    "notes": "State that the Dilemma text travels to the LLM via the proxy without being persisted."
   },
   {
     "id": "engine-reversibility-rule",
     "area": "engine",
-    "title": "El Motor clasifica un Dilema como Ventana o Canica",
-    "user_visible_behavior": "Dados unos Hechos Extraídos confirmados, el Motor devuelve Ventana si es irreversible, hay riesgo de Ruina o el coste de reversión es alto (y ante duda), y Canica en otro caso.",
+    "title": "The Engine classifies a Dilemma as Ventana or Canica",
+    "user_visible_behavior": "Given confirmed Extracted Facts, the Engine returns Ventana if it is irreversible, there is risk of Ruin or the reversal cost is high (and in case of doubt), and Canica otherwise.",
     "depends_on": [
       "bootstrap-expo-app"
     ],
     "status": "accepted",
     "verification": [
-      "Tabla de tests unitarios con todos los casos de la regla 1 de docs/domain-model.md, incluido el caso de duda → Ventana"
+      "Unit test table with every case of rule 1 in docs/domain-model.md, including the doubt case → Ventana"
     ],
     "evidence": [
       "2026-11-23 validator (independent): accept. ./init.sh exit 0 (22 suites / 275 tests), npx jest src/engine 3/84. Purity negatives (react-native import, Date.now()) fail purity.test.ts; logic negatives (partial+high -> canica: 5 fails; ruinRisk ignored: 34 fails) fail the hand-written 48-row table/properties; all reverted, tree sha256 identical. No changes in app/, src/db/, src/i18n/, package.json; docs coherent with code. Non-blocking: text-based purity guard; duplicate ruinDomains accepted (informative only)."
     ],
     "evidence_file": "docs/evidence/engine-reversibility-rule/evidence.md",
-    "notes": "Paquete TypeScript puro, sin UI ni red, con versión del motor exportada. Define aquí el tipo HechosExtraidos."
+    "notes": "Pure TypeScript package, no UI or network, with the engine version exported. Defines the extracted-facts type here (HechosExtraidos, now DilemmaFacts)."
   },
   {
     "id": "engine-asymmetry-profile",
     "area": "engine",
-    "title": "El Motor calcula el Perfil de Asimetría de cada Opción",
-    "user_visible_behavior": "Cada Opción recibe perfil convexo, lineal o cóncavo según L_max y Upside; las cóncavas generan un Aviso.",
+    "title": "The Engine computes the Asymmetry Profile of each Option",
+    "user_visible_behavior": "Each Option gets a convex, linear or concave profile from L_max and Upside; concave ones produce a Warning.",
     "depends_on": [
       "engine-reversibility-rule"
     ],
     "status": "accepted",
     "verification": [
-      "Tests unitarios de la regla 2 de docs/domain-model.md"
+      "Unit tests for rule 2 in docs/domain-model.md"
     ],
     "evidence": [
       "2026-11-24 validator (independent): accept. ./init.sh exit 0 (23 suites / 335 tests), npx jest src/engine 4/144; reversibility.test.ts and purity.test.ts unchanged; rule-1 validation order/messages unchanged after validation.ts extraction. Negatives in asymmetry.ts, reverted with whole-tree sha256 identical: ruinRisk null as false -> 14 failures; lMax unbounded as bounded -> 13; byDoubt always true for concave -> 19; Date.now() -> purity guard fails. 27-row table hand-written; exact Object.keys, no digits or %; ENGINE_VERSION 0.2.0; no stray control characters; no changes outside src/engine and docs."
     ],
     "evidence_file": "docs/evidence/engine-asymmetry-profile/evidence.md",
-    "notes": "Sin cifras inventadas: usa categorías declaradas (acotado/abierto, bajo/medio/alto)."
+    "notes": "No invented figures: uses declared categories (bounded/open, low/medium/high)."
   },
   {
     "id": "engine-barbell-signal",
     "area": "engine",
-    "title": "El Motor emite la Señal Barbell en opciones intermedias",
-    "user_visible_behavior": "Si la Opción es de riesgo intermedio con Upside acotado, la Evaluación incluye la Señal Barbell sugiriendo separar núcleo seguro y apuesta convexa (~90/10).",
+    "title": "The Engine emits the Barbell Signal on intermediate options",
+    "user_visible_behavior": "If the Option is of intermediate risk with a bounded Upside, the Evaluation includes the Barbell Signal suggesting to split a safe core and a convex bet (~90/10).",
     "depends_on": [
       "engine-asymmetry-profile"
     ],
     "status": "accepted",
     "verification": [
-      "Tests unitarios de la regla 3 de docs/domain-model.md, positivos y negativos"
+      "Unit tests for rule 3 in docs/domain-model.md, positive and negative"
     ],
     "evidence": [
       "2026-11-24 validator (independent): accept. ./init.sh exit 0 (24 suites / 406 tests), npx jest src/engine 215/215; empty diffs for R1/R2 code and tests, validation.ts, app/, src/db/, src/i18n/, package*.json; 36-row literal table checked against the spec; negatives null-as-low (10 fails), upside ignored (20), doubt->no signal (15), Date.now() (purity fails) all reverted with tree sha256 identical; no control characters in repo; domain-model example 2 and Decided entry match the user decision (open Upside = convex, no Barbell Signal)."
     ],
     "evidence_file": "docs/evidence/engine-barbell-signal/evidence.md",
-    "notes": "Barbell a nivel de decisión, nunca de cartera."
+    "notes": "Barbell at decision level, never portfolio level."
   },
   {
     "id": "engine-via-negativa-signal",
     "area": "engine",
-    "title": "El Motor emite la Señal Via Negativa",
-    "user_visible_behavior": "Si la Opción añade complejidad y existe una alternativa por sustracción, la Evaluación incluye la Señal Via Negativa.",
+    "title": "The Engine emits the Via Negativa Signal",
+    "user_visible_behavior": "If the Option adds complexity and a subtractive alternative exists, the Evaluation includes the Via Negativa Signal.",
     "depends_on": [
       "engine-reversibility-rule"
     ],
     "status": "accepted",
     "verification": [
-      "Tests unitarios de la regla 4 de docs/domain-model.md"
+      "Unit tests for rule 4 in docs/domain-model.md"
     ],
     "evidence": [
       "2026-11-24 validator (independent): accept. ./init.sh exit 0 (25 suites / 452 tests), npx jest src/engine 6/261. Negatives in viaNegativa.ts reverted with identical tree sha256: null as false -> 12 failures; isStatusQuo special case -> 5; Math.random -> purity guard fails. Empty diffs in R1-R3 code, validation.ts, errors.ts, purity/reversibility tests, app/, src/db/, src/i18n/, package*.json; existing tests change only 0.3.0->0.4.0 literals. 9-row table, byDoubt, exact keys, no digits, value-free errors; does not read isStatusQuo. User decisions Q1=A and Q3 (fire on doubt) plus Q2 rewording recorded in docs; no control characters."
     ],
     "evidence_file": "docs/evidence/engine-via-negativa-signal/evidence.md",
-    "notes": "Hecho declarado por Opción: el statu quo cuenta como alternativa por sustracción solo «con una eliminación», y eso se captura en subtractiveAlternativeExists = true de la Opción que añade complejidad; el Motor no mira otras Opciones."
+    "notes": "Fact declared per Option: the status quo counts as a subtractive alternative only \"with a removal\", and that is captured in subtractiveAlternativeExists = true of the Option that adds complexity; the Engine does not look at other Options."
   },
   {
     "id": "engine-lindy-signal",
     "area": "engine",
-    "title": "El Motor emite la Señal Lindy",
-    "user_visible_behavior": "Si la Opción se apoya en una novedad sin historial frente a una práctica longeva equivalente, la Evaluación incluye la Señal Lindy.",
+    "title": "The Engine emits the Lindy Signal",
+    "user_visible_behavior": "If the Option relies on a novelty without track record against an equivalent long-lived practice, the Evaluation includes the Lindy Signal.",
     "depends_on": [
       "engine-reversibility-rule"
     ],
     "status": "accepted",
     "verification": [
-      "Tests unitarios de la regla 5 de docs/domain-model.md"
+      "Unit tests for rule 5 in docs/domain-model.md"
     ],
     "evidence": [
       "2026-11-24 validator (independent): accept. ./init.sh exit 0 (26 suites / 498 tests), npx jest src/engine 7/307. Negatives in lindy.ts reverted with identical tree sha256: ignore longStandingAlternativeExists -> 11 failures; null as false -> 11; Date.now() -> purity guard fails. Empty diffs in R1-R4 code, validation.ts, errors.ts, purity/reversibility tests, app/, src/db/, src/i18n/, package*.json; existing tests changed only in version literals. 9-row table, byDoubt, no isStatusQuo read, exact keys, no digits, value-free errors, ENGINE_VERSION 0.5.0; Q1 (user) and Q2-Q4 applied; no control characters. Non-blocking: the /year|age|old|años|edad/i output check in lindy.test.ts is substring-based and brittle for future codes."
     ],
     "evidence_file": "docs/evidence/engine-lindy-signal/evidence.md",
-    "notes": "Hechos declarados por Opción: hacen falta novedad sin historial y práctica longeva equivalente; el statu quo no cuenta como práctica longeva para otra Opción. Sin antigüedad numérica."
+    "notes": "Facts declared per Option: both a novelty without track record and an equivalent long-lived practice are required; the status quo does not count as a long-lived practice for another Option. No numeric age."
   },
   {
     "id": "engine-skin-in-the-game-warning",
     "area": "engine",
-    "title": "El Motor señala asimetría de Skin in the Game",
-    "user_visible_behavior": "Si las consecuencias recaen sobre otros que el decisor no asume o la Opción se basa en consejo de quien no asume riesgo, la Evaluación incluye la Señal de Skin in the Game.",
+    "title": "The Engine flags a Skin in the Game asymmetry",
+    "user_visible_behavior": "If the consequences fall on others that the decision-maker does not bear, or the Option relies on advice from someone who bears no risk, the Evaluation includes the Skin in the Game Signal.",
     "depends_on": [
       "engine-reversibility-rule"
     ],
     "status": "accepted",
     "verification": [
-      "Tests unitarios de la regla 6 de docs/domain-model.md"
+      "Unit tests for rule 6 in docs/domain-model.md"
     ],
     "evidence": [
       "2026-11-25 validator (independent): accept. ./init.sh exit 0 (27 suites / 543 tests), npx jest src/engine 8/352. Negatives in skinInTheGame.ts (null-as-false 7, AND-instead-of-OR 13, byDoubt=any-null 7, statu quo special case 3, value leaked into error 5, Date.now -> purity fails) each reverted with identical tree sha256. Empty diffs in R1-R5, validation.ts, errors.ts, purity/reversibility tests, CONTEXT.md, app/, src/db/, src/i18n/, package*.json; prior tests byte-identical to HEAD apart from 15 version literals. 9-row table, exact keys, no digits/names/prose, ENGINE_VERSION 0.6.0, facts.ts all stable; Q1=Signal (orchestrator, delegated), Q2=B (user), Q3 applied and in Decided; no control characters. Orchestrator then aligned the first line of domain-model rule 6 with Q2=B."
     ],
     "evidence_file": "docs/evidence/engine-skin-in-the-game-warning/evidence.md",
-    "notes": "Q1=B: la regla 6 emite una Señal Heurística (signal/signals, código skin_in_the_game), no un Aviso; el id conserva el sufijo -warning porque los ids son estables. Q2=B: affectsOthers = las consecuencias recaen sobre otros y el decisor no las asume en medida comparable. Hechos declarados por Opción; statu quo sin caso especial."
+    "notes": "Q1=B: rule 6 emits a Heuristic Signal (signal/signals, code skin_in_the_game), not a Warning; the id keeps the -warning suffix because ids are stable. Q2=B: affectsOthers = the consequences fall on others and the decision-maker does not bear them to a comparable degree. Facts declared per Option; status quo without a special case."
   },
   {
     "id": "dilemma-draft-capture",
     "area": "intake",
-    "title": "El usuario plantea un Dilema y se guarda como Borrador",
-    "user_visible_behavior": "En la pestaña Intake el usuario escribe un Dilema (con plantillas de arquetipo opcionales), añade Opciones y la Opción 'no actuar' aparece siempre; el Borrador persiste al reabrir la app.",
+    "title": "The user raises a Dilemma and it is saved as a Draft",
+    "user_visible_behavior": "In the Intake tab the user writes a Dilemma (with optional archetype templates), adds Options and the 'do nothing' Option always appears; the Draft persists when the app is reopened.",
     "depends_on": [
       "design-theme-tokens",
       "i18n-es-en",
@@ -215,40 +215,40 @@
     ],
     "status": "accepted",
     "verification": [
-      "Test de componente: crear Dilema con 2 Opciones + statu quo y recuperarlo tras recargar",
-      "Captura en ES"
+      "Component test: create a Dilemma with 2 Options + status quo and retrieve it after reloading",
+      "Screenshot in ES"
     ],
     "evidence": [
-      "Validación independiente (validator, 2026-11-26): ACCEPT tras revise de docs. ./init.sh 30 suites/599 tests; negativos N1-N4 re-ejecutados (10/3/2/1 fallos) con sha256 de árbol idéntico tras revertir; rutas dentro de Stack.Protected; sin contenido en logs/AsyncStorage/params/errores; sin migración; Q1-Q8 en Decided; domain-model alineado con Q2; evidencia corregida a 9 capturas distintas."
+      "Independent validation (validator, 2026-11-26): ACCEPT after a docs revise. ./init.sh 30 suites/599 tests; negatives N1-N4 re-run (10/3/2/1 failures) with identical tree sha256 after reverting; routes inside Stack.Protected; no content in logs/AsyncStorage/params/errors; no migration; Q1-Q8 in Decided; domain-model aligned with Q2; evidence corrected to 9 distinct screenshots."
     ],
     "evidence_file": "docs/evidence/dilemma-draft-capture/evidence.md",
-    "notes": "Referencia visual: docs/design/source/stitch/1_decision_intake.png, sin dictado por voz. Decisiones Q1 (5 arquetipos con plantilla solo con texto vacio), Q2 (statu quo siempre visible, no ocultable), Q4 (guardado explicito + dialogo al salir) y Q5 (0..5 Opciones propias en Borrador) del usuario; Q3, Q6, Q7, Q8 recomendacion de la spec (docs/risks-and-open-questions.md). Sin migracion."
+    "notes": "Visual reference: docs/design/source/stitch/1_decision_intake.png, without voice dictation. User decisions Q1 (5 archetypes with a template only on empty text), Q2 (status quo always visible, not hideable), Q4 (explicit save + dialog on leaving) and Q5 (0..5 own Options in a Draft); Q3, Q6, Q7, Q8 as recommended by the spec (docs/risks-and-open-questions.md). No migration."
   },
   {
     "id": "facts-manual-form",
     "area": "intake",
-    "title": "El usuario rellena y confirma los Hechos Extraídos en un formulario",
-    "user_visible_behavior": "Desde un Dilema en Borrador el usuario completa el formulario estructurado de Hechos por Opción y lo confirma; funciona sin conexión.",
+    "title": "The user fills in and confirms the Extracted Facts in a form",
+    "user_visible_behavior": "From a Draft Dilemma the user completes the structured Facts form per Option and confirms it; it works offline.",
     "depends_on": [
       "dilemma-draft-capture",
       "engine-reversibility-rule"
     ],
     "status": "accepted",
     "verification": [
-      "Test de componente: no se puede confirmar con campos obligatorios vacíos",
-      "Prueba manual en modo avión"
+      "Component test: it cannot be confirmed with empty mandatory fields",
+      "Manual test in airplane mode"
     ],
     "evidence": [
-      "Validación independiente (validator, 2026-12-02): ACCEPT. ./init.sh exit 0, 32 suites/692 tests; negativos N1, N2, N4, N5 re-ejecutados (9/4/1/1 fallos) con hash de árbol idéntico tras revertir; Motor intacto (ENGINE_VERSION 0.6.0); /hechos/[id] dentro de Stack.Protected; sin console/fetch ni contenido en errores; triggers option_facts_sealed_update/_delete probados; capturas en modo avión revisadas (font_scale 1.3 con red por limitación de Expo Go). Nota: option_facts sin trigger de sellado en INSERT (igual que option_sealed; confirmFacts comprueba draft)."
+      "Independent validation (validator, 2026-12-02): ACCEPT. ./init.sh exit 0, 32 suites/692 tests; negatives N1, N2, N4, N5 re-run (9/4/1/1 failures) with identical tree hash after reverting; Engine untouched (ENGINE_VERSION 0.6.0); /facts/[id] (then /hechos/[id]) inside Stack.Protected; no console/fetch or content in errors; triggers option_facts_sealed_update/_delete tested; airplane-mode screenshots reviewed (font_scale 1.3 with network because of an Expo Go limitation). Note: option_facts has no sealing trigger on INSERT (same as option_sealed; confirmFacts checks draft)."
     ],
     "evidence_file": "docs/evidence/facts-manual-form/evidence.md",
-    "notes": "Es también la ruta offline y el destino del prefill del LLM. Editar Hechos devuelve el Dilema a Borrador."
+    "notes": "It is also the offline path and the target of the LLM prefill. Editing Facts moves the Dilemma back to Draft."
   },
   {
     "id": "evaluation-screen",
     "area": "intake",
-    "title": "El usuario ve la Evaluación de su Dilema",
-    "user_visible_behavior": "Al confirmar los Hechos, el Dilema pasa a Evaluado y se muestran clase Ventana/Canica, perfil de asimetría por Opción, Señales Heurísticas y Avisos con explicaciones de plantilla en el idioma activo.",
+    "title": "The user sees the Evaluation of their Dilemma",
+    "user_visible_behavior": "On confirming the Facts, the Dilemma moves to Evaluated and the Ventana/Canica class, the asymmetry profile per Option, Heuristic Signals and Warnings are shown with template explanations in the active language.",
     "depends_on": [
       "facts-manual-form",
       "engine-asymmetry-profile",
@@ -259,367 +259,367 @@
     ],
     "status": "accepted",
     "verification": [
-      "Test de integración: Hechos de una Ventana producen pantalla con clase Ventana y Aviso cóncavo",
-      "Captura en ES y EN"
+      "Integration test: a Ventana's Facts produce a screen with the Ventana class and a concave Warning",
+      "Screenshot in ES and EN"
     ],
     "evidence": [
-      "2026-12-08 validator (independiente): ACCEPT. ./init.sh exit 0 (35 suites / 725 tests); negativas N1 (6), N2 (1), N4 (2), N7 (1) re-ejecutadas y revertidas con árbol idéntico; capturas ES/EN revisadas; Motor puro, sin %, i18n ES/EN, contenido solo en el dispositivo.",
-      "2026-12-09 implementer (reparación tras merge de dilemma-discard, validator REVISE F1/F4): EvaluationScreen ofrece \"Descartar Dilema\" (GhostButton + Alert, discardDilemma + dismissTo('/')); 3 tests renderRouter en dilemma-discard.test.tsx; ./init.sh exit 0 (37 suites / 760 tests); negativa sin discardDilemma -> 3 fallan, revertida. Detalle en evidence_file.",
-      "Revalidación independiente tras integrar dilemma-discard (validator, 2026-12-09): ACCEPT. ./init.sh exit 0, 37 suites/760 tests; F1–F4 resueltos (Descartar desde /evaluacion/[id]); negativas (sin confirmación, error no descartable) re-ejecutadas y revertidas.",
-      "Revalidación independiente tras integrar delete-all-data (validator, 2026-12-09): ACCEPT. ./init.sh exit 0, 50 suites/955 tests; negativa del gate de rutas (evaluacion/[id], borrar-datos fuera de Stack.Protected) re-ejecutada y revertida."
+      "2026-12-08 validator (independent): ACCEPT. ./init.sh exit 0 (35 suites / 725 tests); negatives N1 (6), N2 (1), N4 (2), N7 (1) re-run and reverted with identical tree; ES/EN screenshots reviewed; pure Engine, no %, ES/EN i18n, content only on the device.",
+      "2026-12-09 implementer (repair after merging dilemma-discard, validator REVISE F1/F4): EvaluationScreen offers \"Descartar Dilema\" (\"Discard Dilemma\"; GhostButton + Alert, discardDilemma + dismissTo('/')); 3 renderRouter tests in dilemma-discard.test.tsx; ./init.sh exit 0 (37 suites / 760 tests); negative without discardDilemma -> 3 fail, reverted. Details in evidence_file.",
+      "Independent revalidation after integrating dilemma-discard (validator, 2026-12-09): ACCEPT. ./init.sh exit 0, 37 suites/760 tests; F1–F4 resolved (Discard from /evaluation/[id], then /evaluacion/[id]); negatives (no confirmation, non-discardable error) re-run and reverted.",
+      "Independent revalidation after integrating delete-all-data (validator, 2026-12-09): ACCEPT. ./init.sh exit 0, 50 suites/955 tests; route-gate negative (evaluation/[id] and delete-data, then evaluacion/[id] and borrar-datos, outside Stack.Protected) re-run and reverted."
     ],
     "evidence_file": "docs/evidence/evaluation-screen/evidence.md",
-    "notes": "Sin porcentajes de confianza del sistema. El usuario no cambia la clase directamente: corrige los Hechos."
+    "notes": "No system confidence percentages. The user does not change the class directly: they correct the Facts."
   },
   {
     "id": "dilemma-discard",
     "area": "intake",
-    "title": "El usuario descarta o borra un Dilema",
-    "user_visible_behavior": "Un Dilema en Borrador o Evaluado puede descartarse y después borrarse; desaparece de Intake.",
+    "title": "The user discards or deletes a Dilemma",
+    "user_visible_behavior": "A Draft or Evaluated Dilemma can be discarded and then deleted; it disappears from Intake.",
     "depends_on": [
       "dilemma-draft-capture"
     ],
     "status": "accepted",
     "verification": [
-      "Test de máquina de estados: Borrador/Evaluado → Descartado; Comprometido no puede descartarse"
+      "State machine test: Draft/Evaluated → Discarded; Committed cannot be discarded"
     ],
     "evidence": [
-      "Validación independiente (validator, 2026-12-08): ACCEPT. ./init.sh exit 0, 34 suites/723 tests; negativas N1 (6), N3 (7), N4 (6), N5 (3) re-ejecutadas y revertidas con árbol idéntico; SQL parametrizado con estado en WHERE (D5); committed no descartable ni borrable (trigger dilemma_status_final + tests); sin console/fetch/AsyncStorage ni contenido en errores; cascada de Opciones y Hechos comprobada; capturas ES/EN revisadas; iOS no verificado."
+      "Independent validation (validator, 2026-12-08): ACCEPT. ./init.sh exit 0, 34 suites/723 tests; negatives N1 (6), N3 (7), N4 (6), N5 (3) re-run and reverted with identical tree; parameterized SQL with status in WHERE (D5); committed neither discardable nor deletable (trigger dilemma_status_final + tests); no console/fetch/AsyncStorage or content in errors; cascade of Options and Facts checked; ES/EN screenshots reviewed; iOS not verified."
     ],
     "evidence_file": "docs/evidence/dilemma-discard/evidence.md",
-    "notes": "Spec docs/specs/dilemma-discard.md (D1–D8 en docs/risks-and-open-questions.md). Sin migración. La entrada de UI para descartar Dilemas `evaluated` es obligación de evaluation-screen."
+    "notes": "Spec docs/specs/dilemma-discard.md (D1–D8 in docs/risks-and-open-questions.md). No migration. The UI entry point for discarding `evaluated` Dilemmas is an obligation of evaluation-screen."
   },
   {
     "id": "llm-proxy-extraction",
     "area": "llm",
-    "title": "El proxy devuelve Hechos Extraídos validados desde el texto de un Dilema",
-    "user_visible_behavior": "Una llamada al proxy con texto e idioma devuelve Opciones, Hechos, Supuestos candidatos y flag de crisis validados contra esquema, sin registrar el contenido.",
+    "title": "The proxy returns validated Extracted Facts from a Dilemma's text",
+    "user_visible_behavior": "A proxy call with text and language returns Options, Facts, candidate Assumptions and a crisis flag validated against a schema, without logging the content.",
     "depends_on": [
       "engine-reversibility-rule"
     ],
     "status": "accepted",
     "verification": [
-      "Tests de contrato con respuestas LLM grabadas (sin llamar a la API en CI)",
-      "Test: respuesta fuera de esquema → error controlado",
-      "Revisión: los logs del proxy no contienen cuerpos de petición"
+      "Contract tests with recorded LLM responses (without calling the API in CI)",
+      "Test: out-of-schema response → controlled error",
+      "Review: the proxy logs contain no request bodies"
     ],
     "evidence": [
-      "Validación independiente (validator, 2026-12-08): ACCEPT. ./init.sh exit 0, 41 suites/870 tests; npx jest src/llm proxy/__tests__ 9 suites/178 tests; negativos N1, N2, N4, N5, N6, N7, N9 re-ejecutados (19/4/2/2/1/1/1 fallos) con árbol idéntico tras revertir; sin dependencias nuevas ni cambios en Motor, i18n, SQLite o UI; sin .env ni keys reales; logs solo con claves permitidas, cliente solo https, errores con código. Notas: el validador acepta resultados sin statu quo (llm-facts-prefill debe manejarlo); rate limiting en memoria por instancia y token autogenerado (riesgo registrado)."
+      "Independent validation (validator, 2026-12-08): ACCEPT. ./init.sh exit 0, 41 suites/870 tests; npx jest src/llm proxy/__tests__ 9 suites/178 tests; negatives N1, N2, N4, N5, N6, N7, N9 re-run (19/4/2/2/1/1/1 failures) with identical tree after reverting; no new dependencies or changes to the Engine, i18n, SQLite or UI; no .env or real keys; logs only with allowed keys, https-only client, errors with codes. Notes: the validator accepts results without status quo (llm-facts-prefill must handle it); in-memory per-instance rate limiting and self-generated token (risk recorded)."
     ],
     "evidence_file": "docs/evidence/llm-proxy-extraction/evidence.md",
-    "notes": "Claude con salida estructurada; modelo de extracción claude-sonnet-5-5 por defecto (ANTHROPIC_MODEL), decisión en docs/risks-and-open-questions.md. Token anónimo por instalación + rate limiting. API key fuera del repo."
+    "notes": "Claude with structured output; extraction model claude-sonnet-5-5 by default (ANTHROPIC_MODEL), decision in docs/risks-and-open-questions.md. Anonymous per-installation token + rate limiting. API key outside the repo."
   },
   {
     "id": "llm-facts-prefill",
     "area": "intake",
-    "title": "La app prerrellena el formulario de Hechos con la extracción del LLM",
-    "user_visible_behavior": "Al pedir análisis, el formulario de Hechos y las Opciones aparecen prerrellenados para que el usuario los confirme o corrija; si falla la red o el esquema, se abre el formulario vacío con un aviso.",
+    "title": "The app prefills the Facts form with the LLM extraction",
+    "user_visible_behavior": "When requesting analysis, the Facts form and the Options appear prefilled for the user to confirm or correct; if the network or the schema fails, the empty form opens with a notice.",
     "depends_on": [
       "facts-manual-form",
       "llm-proxy-extraction"
     ],
     "status": "accepted",
     "verification": [
-      "Test con proxy simulado: éxito prerrellena, error abre formulario vacío",
-      "Test: nunca se evalúa sin confirmación del usuario"
+      "Test with a simulated proxy: success prefills, error opens an empty form",
+      "Test: nothing is ever evaluated without the user's confirmation"
     ],
     "evidence": [
-      "2026-12-09 validator (independiente): ACCEPT. ./init.sh exit 0 (55 suites/1020 tests); negativas 1/2/3 re-ejecutadas (12/2/3 fallos) y revertidas con árbol idéntico; I5 comprobado por revisión de código (disabled={saving || running} y guarda en confirm()); Product Rules Gate y checklist de seguridad limpios. Sin verificar: éxito con proxy real, iOS."
+      "2026-12-09 validator (independent): ACCEPT. ./init.sh exit 0 (55 suites/1020 tests); negatives 1/2/3 re-run (12/2/3 failures) and reverted with identical tree; I5 checked by code review (disabled={saving || running} and guard in confirm()); Product Rules Gate and security checklist clean. Unverified: success with a real proxy, iOS."
     ],
     "evidence_file": "docs/evidence/llm-facts-prefill/evidence.md",
-    "notes": "Decisiones D1–D12 (planner) e I1–I5 (implementer) en docs/specs/llm-facts-prefill.md y docs/risks-and-open-questions.md. URL del proxy sin fijar (app.json extra.extractionEndpoint) hasta desplegar. crisisSignal expuesto sin interrumpir (crisis-signal-interruption)."
+    "notes": "Decisions D1–D12 (planner) and I1–I5 (implementer) in docs/specs/llm-facts-prefill.md and docs/risks-and-open-questions.md. Proxy URL unset (app.json extra.extractionEndpoint) until deployment. crisisSignal exposed without interrupting (crisis-signal-interruption)."
   },
   {
     "id": "crisis-signal-interruption",
     "area": "safety",
-    "title": "Las señales de crisis interrumpen el flujo y muestran ayuda",
-    "user_visible_behavior": "Si el texto de un Dilema contiene señales de crisis (por flag del LLM o por patrones locales ES/EN), no se evalúa y se muestra una pantalla calmada con recursos de ayuda del idioma/país.",
+    "title": "Crisis signals interrupt the flow and show help",
+    "user_visible_behavior": "If a Dilemma's text contains crisis signals (by LLM flag or by local ES/EN patterns), it is not evaluated and a calm screen with help resources for the language/country is shown.",
     "depends_on": [
       "llm-facts-prefill"
     ],
     "status": "accepted",
     "verification": [
-      "Batería de tests de seguridad ES/EN con frases de crisis y falsos positivos comunes",
-      "Test: la detección local funciona sin conexión"
+      "Battery of ES/EN safety tests with crisis phrases and common false positives",
+      "Test: local detection works offline"
     ],
     "evidence": [
-      "2026-12-10 validator (independiente): accept — ./init.sh exit 0 (71 suites / 1384 tests, typecheck y lint limpios); negativas NC1, NC3 y NC5 re-ejecutadas (33/3/7 fallos, coinciden con lo registrado) y revertidas con hash idéntico y git diff --stat igual; detección local antes del proxy y antes de evaluate(), flag del LLM solo en memoria y vaciado por deleteAllData, sin contenido en logs, i18n ES/EN y guardas intactas; emulador revisado por capturas, no re-ejecutado."
+      "2026-12-10 validator (independent): accept — ./init.sh exit 0 (71 suites / 1384 tests, typecheck and lint clean); negatives NC1, NC3 and NC5 re-run (33/3/7 failures, matching what was recorded) and reverted with identical hash and the same git diff --stat; local detection before the proxy and before evaluate(), LLM flag only in memory and cleared by deleteAllData, no content in logs, ES/EN i18n and guards intact; emulator reviewed through screenshots, not re-run."
     ],
     "evidence_file": "docs/evidence/crisis-signal-interruption/evidence.md",
-    "notes": "Doble capa. Lista de recursos por país pendiente (docs/risks-and-open-questions.md)."
+    "notes": "Double layer. List of resources per country pending (docs/risks-and-open-questions.md)."
   },
   {
     "id": "llm-explanations",
     "area": "llm",
-    "title": "La Evaluación muestra explicaciones redactadas por el LLM",
-    "user_visible_behavior": "Las Señales y Avisos se explican en lenguaje llano adaptado al Dilema; si el LLM falla, se muestran las explicaciones de plantilla.",
+    "title": "The Evaluation shows explanations drafted by the LLM",
+    "user_visible_behavior": "Signals and Warnings are explained in plain language adapted to the Dilemma; if the LLM fails, the template explanations are shown.",
     "depends_on": [
       "evaluation-screen",
       "llm-proxy-extraction"
     ],
     "status": "accepted",
     "verification": [
-      "Test con respuestas grabadas y test de fallback a plantilla",
-      "Test: el LLM no puede alterar clase, perfil ni Avisos"
+      "Test with recorded responses and a template fallback test",
+      "Test: the LLM cannot alter class, profile or Warnings"
     ],
     "evidence": [
-      "2026-12-09 validator (independiente): ACCEPT. ./init.sh exit 0 (57 suites / 1136 tests, sin el timeout en frío); jest focalizado 29 suites / 589 tests; negativas N2 (11), N3 (11), N6 (18), N9 (1) y N4+N4b (13) re-ejecutadas y revertidas con árbol idéntico; greps sin console/keys/.env ni imports de llm-facts-prefill; diff vacío en src/engine, client.ts, handler.ts y app/; archivo de la sesión 020 literal; captura ES revisada. El LLM no clasifica ni muestra cifras; tabla evaluation_explanation cubierta por deleteAllData.",
-      "2026-12-09 implementer (integración con llm-facts-prefill tras merge de origin/main): puerta de explicaciones cableada por defecto (getExplanationEndpoint de app.json extra.explanationEndpoint + token de instalación compartido + platformFetch; sin URL not_configured sin token ni fetch; token_unavailable libera la reserva). ./init.sh exit 0 (63 suites / 1219 tests); negativas W1–W3 ejecutadas y revertidas; detalle en docs/evidence/llm-explanations/evidence.md, sección \"Integración con llm-facts-prefill\".",
-      "Revalidación independiente tras integrar llm-facts-prefill y cablear la puerta de explicaciones (validator, 2026-12-09): ACCEPT. ./init.sh exit 0, 63 suites/1219 tests; negativas del cableado (token, puerta por defecto) y de forbidden_number re-ejecutadas y revertidas.",
-      "2026-12-09 validator (revalidación tras merge 3ab07c6 de origin/main con commit-canica-decision, PR #24): ACCEPT. ./init.sh exit 0 (66 suites / 1283 tests); EvaluationScreen conserva el texto LLM solo en cuerpos de Avisos/Señales con llmNote y el botón Comprometer Decisión (Canica) / nota de Ventana; la caché evaluation_explanation (v3) no usa withTransaction (sin anidamiento con la cola de canica) y no entra en lo sellado; paridad i18n ES/EN en verde; docs resueltas conservan ambas features y sessions-022.md es copia literal."
+      "2026-12-09 validator (independent): ACCEPT. ./init.sh exit 0 (57 suites / 1136 tests, without the cold timeout); focused jest 29 suites / 589 tests; negatives N2 (11), N3 (11), N6 (18), N9 (1) and N4+N4b (13) re-run and reverted with identical tree; greps with no console/keys/.env or imports from llm-facts-prefill; empty diff in src/engine, client.ts, handler.ts and app/; session 020 archive verbatim; ES screenshot reviewed. The LLM does not classify or show figures; table evaluation_explanation covered by deleteAllData.",
+      "2026-12-09 implementer (integration with llm-facts-prefill after merging origin/main): explanations gateway wired by default (getExplanationEndpoint from app.json extra.explanationEndpoint + shared installation token + platformFetch; with no URL, not_configured without token or fetch; token_unavailable releases the reservation). ./init.sh exit 0 (63 suites / 1219 tests); negatives W1–W3 run and reverted; details in docs/evidence/llm-explanations/evidence.md, section \"Integration with llm-facts-prefill\".",
+      "Independent revalidation after integrating llm-facts-prefill and wiring the explanations gateway (validator, 2026-12-09): ACCEPT. ./init.sh exit 0, 63 suites/1219 tests; negatives for the wiring (token, default gateway) and for forbidden_number re-run and reverted.",
+      "2026-12-09 validator (revalidation after merge 3ab07c6 of origin/main with commit-canica-decision, PR #24): ACCEPT. ./init.sh exit 0 (66 suites / 1283 tests); EvaluationScreen keeps the LLM text only in Warning/Signal bodies with llmNote and the Commit Decision button (Canica) / Ventana note; the evaluation_explanation cache (v3) does not use withTransaction (no nesting with the canica queue) and is not part of what is sealed; ES/EN i18n parity green; resolved docs keep both features and sessions-022.md is a verbatim copy."
     ],
     "evidence_file": "docs/evidence/llm-explanations/evidence.md",
-    "notes": "Máximo dos llamadas LLM por Dilema evaluado."
+    "notes": "At most two LLM calls per evaluated Dilemma."
   },
   {
     "id": "commit-canica-decision",
     "area": "decision",
-    "title": "El usuario compromete una Canica como Decisión",
-    "user_visible_behavior": "Desde un Dilema Evaluado como Canica, el usuario elige una Opción, define Criterio de Éxito, Confianza Inicial (0–100) y 2–4 Supuestos (≥1 Clave); se crea una Decisión Activa con Razonamiento Sellado y el Dilema pasa a Comprometido.",
+    "title": "The user commits a Canica as a Decision",
+    "user_visible_behavior": "From a Dilemma Evaluated as Canica, the user picks an Option and defines a Success Criterion, Initial Confidence (0–100) and 2–4 Assumptions (≥1 Key); an Active Decision with Sealed Reasoning is created and the Dilemma moves to Committed.",
     "depends_on": [
       "evaluation-screen"
     ],
     "status": "accepted",
     "verification": [
-      "Tests del gate: rechaza 1 o 5 Supuestos, ninguno Clave o sin Criterio",
-      "Test: el Razonamiento Sellado no puede editarse tras el compromiso"
+      "Gate tests: it rejects 1 or 5 Assumptions, none Key, or no Criterion",
+      "Test: the Sealed Reasoning cannot be edited after the commitment"
     ],
     "evidence": [
-      "2026-12-09 validator (independiente): accept — ./init.sh exit 0 (58 suites / 1084 tests); negativas N1, N3, N4, N7 y N8 re-ejecutadas (2/2/3/3/1 fallos, coinciden con lo registrado) y revertidas con hash idéntico y git diff --stat igual; gate de reglas de producto y checklist de seguridad limpios; esquema v2, sin almacén nuevo; emulador revisado por capturas, no re-ejecutado."
+      "2026-12-09 validator (independent): accept — ./init.sh exit 0 (58 suites / 1084 tests); negatives N1, N3, N4, N7 and N8 re-run (2/2/3/3/1 failures, matching what was recorded) and reverted with identical hash and the same git diff --stat; product rules gate and security checklist clean; schema v2, no new store; emulator reviewed through screenshots, not re-run."
     ],
     "evidence_file": "docs/evidence/commit-canica-decision/evidence.md",
-    "notes": "Referencia visual: 2_convexity_debiasing_lab.png con horizonte fijo de 30 días."
+    "notes": "Visual reference: 2_convexity_debiasing_lab.png with a fixed 30-day horizon."
   },
   {
     "id": "commit-ventana-gate",
     "area": "decision",
-    "title": "Una Ventana exige Pre-mortem, Contención y L_max antes de comprometerse",
-    "user_visible_behavior": "Para comprometer una Ventana el usuario debe completar Pre-mortem, Plan de Contención y L_max acotada y confirmar con pulsación larga (o diálogo accesible); sin L_max acotada el compromiso queda bloqueado con explicación.",
+    "title": "A Ventana requires a Pre-mortem, Containment and L_max before being committed",
+    "user_visible_behavior": "To commit a Ventana the user must complete the Pre-mortem, Containment Plan and a bounded L_max and confirm with a long press (or an accessible dialog); without a bounded L_max the commitment is blocked with an explanation.",
     "depends_on": [
       "commit-canica-decision"
     ],
     "status": "accepted",
     "verification": [
-      "Tests del gate: cada campo ausente bloquea el compromiso",
-      "Test de accesibilidad: la confirmación alternativa funciona"
+      "Gate tests: each missing field blocks the commitment",
+      "Accessibility test: the alternative confirmation works"
     ],
     "evidence": [
-      "2026-12-10 validator (independiente): accept — ./init.sh exit 0 (74 suites / 1448 tests); negativas N1, N6, N7 y N8 (Canica) re-ejecutadas (5/13/2/3 fallos, coinciden con lo registrado) y revertidas con hash de git diff idéntico; gate de reglas de producto y checklist de seguridad limpios; sin migración (v3) ni almacén nuevo; emulador revisado por capturas, no re-ejecutado; D1, D2, D3, D7 y D8 para revisión humana en la PR."
+      "2026-12-10 validator (independent): accept — ./init.sh exit 0 (74 suites / 1448 tests); negatives N1, N6, N7 and N8 (Canica) re-run (5/13/2/3 failures, matching what was recorded) and reverted with identical git diff hash; product rules gate and security checklist clean; no migration (v3) or new store; emulator reviewed through screenshots, not re-run; D1, D2, D3, D7 and D8 for human review in the PR."
     ],
     "evidence_file": "docs/evidence/commit-ventana-gate/evidence.md",
-    "notes": "Criterio de éxito 4 del brief. Implementado en la sesión 029: gate Ventana por clase del Dilema (D1), L_max acotada leída de los Hechos (D2), crisis también en el compromiso de Canica (D7), Botón Ventana + diálogo alternativo (D8). Aceptada por el validador independiente el 2026-12-10; decisiones D1/D2/D3/D7/D8 marcadas para revisión humana en la PR."
+    "notes": "Success criterion 4 of the brief. Implemented in session 029: Ventana gate by the Dilemma's class (D1), bounded L_max read from the Facts (D2), crisis also in the Canica commitment (D7), Ventana Button + alternative dialog (D8). Accepted by the independent validator on 2026-12-10; decisions D1/D2/D3/D7/D8 flagged for human review in the PR."
   },
   {
     "id": "decision-barbell-structure",
     "area": "decision",
-    "title": "El usuario estructura su Decisión como Barbell",
-    "user_visible_behavior": "Al comprometer, si hubo Señal Barbell, el usuario puede describir la parte segura y la apuesta convexa; la Decisión muestra la barra 90/10.",
+    "title": "The user structures their Decision as a Barbell",
+    "user_visible_behavior": "When committing, if there was a Barbell Signal, the user can describe the safe part and the convex bet; the Decision shows the 90/10 bar.",
     "depends_on": [
       "commit-canica-decision"
     ],
     "status": "accepted",
     "verification": [
-      "Test de componente: la sección aparece solo con Señal Barbell y es opcional"
+      "Component test: the section appears only with a Barbell Signal and is optional"
     ],
     "evidence": [
-      "2026-12-10 validator (independiente): accept — ./init.sh exit 0 (77 suites / 1504 tests); negativas N1, N3, N4 y N7 re-ejecutadas (3/5/9/3 fallos, coinciden con lo registrado) y revertidas con hash de árbol idéntico; reglas de producto limpias (sin %, escudo anti-retrospectiva, crisis en las partes Barbell, Clock, privacidad); sin migración (v3) ni almacén nuevo; 8 capturas distintas revisadas por muestreo, emulador no re-ejecutado; D1 y D5 para revisión humana en la PR."
+      "2026-12-10 validator (independent): accept — ./init.sh exit 0 (77 suites / 1504 tests); negatives N1, N3, N4 and N7 re-run (3/5/9/3 failures, matching what was recorded) and reverted with identical tree hash; product rules clean (no %, anti-hindsight shield, crisis on the Barbell parts, Clock, privacy); no migration (v3) or new store; 8 distinct screenshots reviewed by sampling, emulator not re-run; D1 and D5 for human review in the PR."
     ],
     "evidence_file": "docs/evidence/decision-barbell-structure/evidence.md",
-    "notes": "Implementado en la sesión 030 (una sesión previa sin tokens dejó el código y los tests; esta los verificó, completó docs, negativas y emulador). D1 (disparador por la Opción elegida, firme o por duda) y D5 (barra de plantilla en el estado comprometido) para revisión humana en la PR. Aceptada por el validador independiente el 2026-12-10."
+    "notes": "Implemented in session 030 (a previous session that ran out of tokens left the code and tests; this one verified them and completed docs, negatives and emulator). D1 (trigger by the chosen Option, firm or by doubt) and D5 (template bar in the committed state) for human review in the PR. Accepted by the independent validator on 2026-12-10."
   },
   {
     "id": "active-decisions-list",
     "area": "tracking",
-    "title": "La pestaña Activas lista las Decisiones con clase y Validez",
-    "user_visible_behavior": "El usuario ve sus Decisiones Activas con banda de color por clase, chip Fresh/Aging/Stale, filtros por Validez y estado vacío.",
+    "title": "The Active tab lists the Decisions with class and Validity",
+    "user_visible_behavior": "The user sees their Active Decisions with a colour band per class, a Fresh/Aging/Stale chip, Validity filters and an empty state.",
     "depends_on": [
       "commit-canica-decision"
     ],
     "status": "accepted",
     "verification": [
-      "Test de componente con Decisiones en los tres estados de Validez",
-      "Captura"
+      "Component test with Decisions in the three Validity states",
+      "Screenshot"
     ],
     "evidence": [
-      "2026-12-11 validator (independiente): accept — ./init.sh exit 0 (80 suites / 1535 tests); negativas N1, N2, N3, N4 y N6 re-ejecutadas (3/5/3/1/3 fallos) y revertidas con árbol idéntico; escudo anti-retrospectiva (DTO cerrado, centinelas), sin %, i18n ES/EN, Validez derivada y no persistida, sin red ni migración; 4 capturas ES/EN revisadas, emulador no re-ejecutado; D3 y D4 para revisión humana en la PR."
+      "2026-12-11 validator (independent): accept — ./init.sh exit 0 (80 suites / 1535 tests); negatives N1, N2, N3, N4 and N6 re-run (3/5/3/1/3 failures) and reverted with identical tree; anti-hindsight shield (closed DTO, sentinels), no %, ES/EN i18n, Validity derived and not persisted, no network or migration; 4 ES/EN screenshots reviewed, emulator not re-run; D3 and D4 for human review in the PR."
     ],
     "evidence_file": "docs/evidence/active-decisions-list/evidence.md",
-    "notes": "Referencia visual: 3_active_decisions_dashboard.png, sin R_c ni P(RUIN). Implementado en la sesión 031 (spec D1–D11); D3 (DTO cerrado: Opción elegida y texto del Dilema visibles) y D4 (Barra Barbell de plantilla en Activas) para revisión humana en la PR."
+    "notes": "Visual reference: 3_active_decisions_dashboard.png, without R_c or P(RUIN). Implemented in session 031 (spec D1–D11); D3 (closed DTO: chosen Option and Dilemma text visible) and D4 (template Barbell Bar in Active) for human review in the PR."
   },
   {
     "id": "assumption-checkin",
     "area": "tracking",
-    "title": "El usuario actualiza sus Supuestos y la Validez se recalcula",
-    "user_visible_behavior": "En un Check-in el usuario marca cada Supuesto como Intacto, Debilitado o Roto; la Decisión pasa a Fresh, Aging o Stale según las reglas y se guarda el historial.",
+    "title": "The user updates their Assumptions and Validity is recomputed",
+    "user_visible_behavior": "In a Check-in the user marks each Assumption as Intact, Weakened or Broken; the Decision becomes Fresh, Aging or Stale according to the rules and the history is stored.",
     "depends_on": [
       "active-decisions-list"
     ],
     "status": "accepted",
     "verification": [
-      "Tabla de tests de la regla de Validez (docs/domain-model.md)",
-      "Test: Validez nunca es editable directamente"
+      "Test table for the Validity rule (docs/domain-model.md)",
+      "Test: Validity is never directly editable"
     ],
     "evidence": [
-      "2026-12-12 validator (independiente): accept — ./init.sh exit 0 (82 suites / 1591 tests); negativas N1, N2, N3, N4 y N6 re-ejecutadas (5/2/3/6/1 fallos) y revertidas con árbol idéntico; transiciones D1 (Roto terminal) en servicio y UI, escritura guardada D4 en una transacción, CheckinView con claves exactas, Validez derivada y no persistida ni editable, sin red ni migración, deleteAllData cubre assumption_change, i18n ES/EN; capturas ES revisadas, emulador no re-ejecutado; D1 y D3 para revisión humana en la PR."
+      "2026-12-12 validator (independent): accept — ./init.sh exit 0 (82 suites / 1591 tests); negatives N1, N2, N3, N4 and N6 re-run (5/2/3/6/1 failures) and reverted with identical tree; D1 transitions (Broken terminal) in service and UI, guarded D4 write in one transaction, CheckinView with exact keys, Validity derived and neither persisted nor editable, no network or migration, deleteAllData covers assumption_change, ES/EN i18n; ES screenshots reviewed, emulator not re-run; D1 and D3 for human review in the PR."
     ],
     "evidence_file": "docs/evidence/assumption-checkin/evidence.md",
-    "notes": "Spec docs/specs/assumption-checkin.md (D1-D9; D1 y D3 [revisión humana]). Sin migración (v3). Claves i18n extra respecto a la spec: checkin.intro."
+    "notes": "Spec docs/specs/assumption-checkin.md (D1-D9; D1 and D3 [human review]). No migration (v3). Extra i18n keys relative to the spec: checkin.intro."
   },
   {
     "id": "checkin-reminders",
     "area": "tracking",
-    "title": "La app recuerda el Check-in cada 14 días por notificación local",
-    "user_visible_behavior": "Cada Decisión Activa programa una notificación local de Check-in cada 14 días que abre su Check-in; si las notificaciones están denegadas, Activas muestra los Check-ins pendientes.",
+    "title": "The app reminds the user of the Check-in every 14 days with a local notification",
+    "user_visible_behavior": "Each Active Decision schedules a local Check-in notification every 14 days that opens its Check-in; if notifications are denied, Active shows the due Check-ins.",
     "depends_on": [
       "assumption-checkin"
     ],
     "status": "accepted",
     "verification": [
-      "Test con reloj simulado: la notificación se programa y reprograma",
-      "Test: Check-in pendiente visible sin permisos de notificación"
+      "Test with a simulated clock: the notification is scheduled and rescheduled",
+      "Test: a due Check-in is visible without notification permissions"
     ],
     "evidence": [
-      "2026-12-12 validator (independiente): accept — ./init.sh exit 0 (87 suites / 1660 tests); negativas N3 (variante data), N4, N5 y N6 re-ejecutadas (4/4/7/7 fallos) y revertidas idénticas; privacidad de la notificación (solo plantillas i18n, data { kind, decisionId }), v4 + backfill y trigger de inmutabilidad, deleteAllData cancela recordatorios y vacía checkin, reloj inyectado, fronteras (expo-notifications solo en el adaptador) e i18n ES/EN revisados; 3 capturas revisadas, emulador no re-ejecutado; tap-to-open solo por tests (Expo Go se cierra), iOS sin verificar; D1, D3, D4 y D9 para revisión humana en la PR."
+      "2026-12-12 validator (independent): accept — ./init.sh exit 0 (87 suites / 1660 tests); negatives N3 (data variant), N4, N5 and N6 re-run (4/4/7/7 failures) and reverted identical; notification privacy (i18n templates only, data { kind, decisionId }), v4 + backfill and immutability trigger, deleteAllData cancels reminders and empties checkin, injected clock, boundaries (expo-notifications only in the adapter) and ES/EN i18n reviewed; 3 screenshots reviewed, emulator not re-run; tap-to-open only through tests (Expo Go closes), iOS unverified; D1, D3, D4 and D9 for human review in the PR."
     ],
     "evidence_file": "docs/evidence/checkin-reminders/evidence.md",
-    "notes": "Sin push remoto. Spec docs/specs/checkin-reminders.md (D1-D10; D1, D3, D4 y D9 [revisión humana]). Migración v4 (tabla checkin). expo-notifications ~58.1.11."
+    "notes": "No remote push. Spec docs/specs/checkin-reminders.md (D1-D10; D1, D3, D4 and D9 [human review]). Migration v4 (checkin table). expo-notifications ~58.1.11."
   },
   {
     "id": "stale-reevaluation",
     "area": "tracking",
-    "title": "Una Decisión Stale ofrece mantener, revertir o reabrir",
-    "user_visible_behavior": "Al pasar a Stale aparece la Alerta de Reevaluación; el usuario mantiene (con justificación), revierte (→ Revertida) o reabre (crea un Dilema vinculado).",
+    "title": "A Stale Decision offers keep, revert or reopen",
+    "user_visible_behavior": "On becoming Stale the Reevaluation Alert appears; the user keeps it (with a justification), reverts it (→ Reverted) or reopens it (creates a linked Dilemma).",
     "depends_on": [
       "assumption-checkin"
     ],
     "status": "accepted",
     "verification": [
-      "Tests de las tres transiciones y del vínculo 'reemplaza a'"
+      "Tests of the three transitions and of the 'replaces' link"
     ],
     "evidence": [
-      "2026-12-12 validator (independiente): accept — ./init.sh exit 0 (89 suites / 1732 tests); negativas N1, N3b, N5, N7 y una propia (excepción del trigger ensanchada) re-ejecutadas (4/2/1/3/1 fallos) y revertidas idénticas; migración v5 (CHECKs, trigger append-only con excepción estrecha para ON DELETE SET NULL, índice único parcial), guardas en el WHERE dentro de una transacción por acción, gate de crisis en servicio y pantalla, DTOs cerrados con claves exactas (la justificación no se vuelve a mostrar), revertir resincroniza recordatorios, deleteAllData cubre reevaluation, i18n ES/EN, tokens y accesibilidad de la tarjeta revisados; 2 capturas revisadas, emulador no re-ejecutado, iOS sin verificar; D1, D3, D4, D5 y D8 para revisión humana en la PR."
+      "2026-12-12 validator (independent): accept — ./init.sh exit 0 (89 suites / 1732 tests); negatives N1, N3b, N5, N7 and one of its own (trigger exception widened) re-run (4/2/1/3/1 failures) and reverted identical; migration v5 (CHECKs, append-only trigger with a narrow exception for ON DELETE SET NULL, partial unique index), guards in the WHERE inside one transaction per action, crisis gate in service and screen, closed DTOs with exact keys (the justification is not shown again), reverting resyncs reminders, deleteAllData covers reevaluation, ES/EN i18n, tokens and card accessibility reviewed; 2 screenshots reviewed, emulator not re-run, iOS unverified; D1, D3, D4, D5 and D8 for human review in the PR."
     ],
     "evidence_file": "docs/evidence/stale-reevaluation/evidence.md",
-    "notes": "La Decisión original sigue su ciclo hasta la Revisión."
+    "notes": "The original Decision continues its cycle until the Review."
   },
   {
     "id": "blind-review-record",
     "area": "review",
-    "title": "Al día 30 el usuario registra el Resultado Real sin ver su razonamiento",
-    "user_visible_behavior": "A partir del día 30 la Decisión pasa a Pendiente de revisión; el usuario registra Resultado Real, Cumplimiento y shocks imprevistos mientras el Razonamiento Sellado permanece oculto.",
+    "title": "On day 30 the user records the Actual Outcome without seeing their reasoning",
+    "user_visible_behavior": "From day 30 the Decision becomes Pending review; the user records the Actual Outcome, Fulfilment and unforeseen shocks while the Sealed Reasoning stays hidden.",
     "depends_on": [
       "commit-canica-decision"
     ],
     "status": "accepted",
     "verification": [
-      "Test con reloj simulado: no disponible el día 29, disponible el día 30",
-      "Test: el Razonamiento Sellado no se renderiza antes del registro"
+      "Test with a simulated clock: not available on day 29, available on day 30",
+      "Test: the Sealed Reasoning is not rendered before recording"
     ],
     "evidence": [
-      "2026-12-12 validator (independiente): accept — ./init.sh exit 0 (92 suites / 1781 tests); negativas N1–N7 (+N3b) re-ejecutadas (4/3/3·5/6/2/3/2 fallos) y revertidas con sha1 idéntico; escrituras guardadas en el WHERE (record, markPendingReviewDue, markReviewed) en una transacción, triggers blind_review intactos, DTOs cerrados con claves exactas (solo successCriterion, sin Barbell), gate de crisis en servicio y pantalla, sin %, i18n ES/EN, tokens; D7 sobre checkin-reminders cubierto por tests; archivo de sesiones 024–030 literal; 2 capturas revisadas, emulador no re-ejecutado, iOS sin verificar; D1, D2, D4, D7 y D8 para revisión humana en la PR. Notas menores: centinela CENTINELA-JUSTIFICACION sin fila sembrada; error no BlindReviewError muestra state_conflict."
+      "2026-12-12 validator (independent): accept — ./init.sh exit 0 (92 suites / 1781 tests); negatives N1–N7 (+N3b) re-run (4/3/3·5/6/2/3/2 failures) and reverted with identical sha1; guarded writes in the WHERE (record, markPendingReviewDue, markReviewed) in one transaction, blind_review triggers intact, closed DTOs with exact keys (only successCriterion, no Barbell), crisis gate in service and screen, no %, ES/EN i18n, tokens; D7 on checkin-reminders covered by tests; sessions 024–030 archive verbatim; 2 screenshots reviewed, emulator not re-run, iOS unverified; D1, D2, D4, D7 and D8 for human review in the PR. Minor notes: sentinel CENTINELA-JUSTIFICACION without a seeded row; a non-BlindReviewError error shows state_conflict."
     ],
     "evidence_file": "docs/evidence/blind-review-record/evidence.md",
-    "notes": "Referencia visual: 4_blind_retrospective_audit.png. También aplica a Decisiones Revertidas. Revisión tardía siempre disponible."
+    "notes": "Visual reference: 4_blind_retrospective_audit.png. Also applies to Reverted Decisions. A late review is always available."
   },
   {
     "id": "blind-review-reveal",
     "area": "review",
-    "title": "Tras registrar, el usuario ve su razonamiento original lado a lado",
-    "user_visible_behavior": "Tras registrar el Resultado Real, el usuario revela y compara Confianza Inicial, Pre-mortem y Evaluación con lo ocurrido; el Resultado Real ya no puede editarse.",
+    "title": "After recording, the user sees their original reasoning side by side",
+    "user_visible_behavior": "After recording the Actual Outcome, the user reveals and compares Initial Confidence, Pre-mortem and Evaluation with what happened; the Actual Outcome can no longer be edited.",
     "depends_on": [
       "blind-review-record"
     ],
     "status": "accepted",
     "verification": [
-      "Tests de máquina de estados: Registrada → Revelada; no se revela sin registrar; no se edita tras revelar"
+      "State machine tests: Recorded → Revealed; nothing is revealed without recording; nothing is edited after revealing"
     ],
     "evidence": [
-      "2026-12-14 validator (independiente): accept (2.ª pasada tras revise por recorrido en dispositivo) — ./init.sh exit 0 (95 suites / 1821 tests); negativas N1, N2, N4, N5, N6 re-ejecutadas (2/2/3/4/3 fallos) y N1 de nuevo en la 2.ª pasada (2 de 220), revertidas con sha256 idéntico; satisfies de SEALED_SIGNAL_SOURCES comprobado con 'lindyy' → TS2820; markRevealed guardado en el WHERE en una transacción, idempotente, decision.status intacto, triggers blind_review intactos; BlindReviewRevealView con claves exactas (sin Supuestos, L_max, Barbell, Hechos, engineVersion ni justificación); solo import type de @/engine; Confianza 'N de 100' sin %, coral solo en clase y perfil, i18n ES/EN, sin red ni logs; aserción de blind-review-record.test.tsx no debilitada; 5 de 13 capturas revisadas, emulador no re-ejecutado; iOS sin verificar; D2, D4, D6 y D7 para revisión humana en la PR."
+      "2026-12-14 validator (independent): accept (2nd pass after a revise for the on-device walkthrough) — ./init.sh exit 0 (95 suites / 1821 tests); negatives N1, N2, N4, N5, N6 re-run (2/2/3/4/3 failures) and N1 again in the 2nd pass (2 of 220), reverted with identical sha256; satisfies of SEALED_SIGNAL_SOURCES checked with 'lindyy' → TS2820; markRevealed guarded in the WHERE in one transaction, idempotent, decision.status intact, blind_review triggers intact; BlindReviewRevealView with exact keys (no Assumptions, L_max, Barbell, Facts, engineVersion or justification); only import type from @/engine; Confidence 'N out of 100' without %, coral only on class and profile, ES/EN i18n, no network or logs; blind-review-record.test.tsx assertion not weakened; 5 of 13 screenshots reviewed, emulator not re-run; iOS unverified; D2, D4, D6 and D7 for human review in the PR."
     ],
     "evidence_file": "docs/evidence/blind-review-reveal/evidence.md",
-    "notes": "Spec docs/specs/blind-review-reveal.md (D1–D9; D2, D4, D6, D7 de revisión humana). Desviación menor: la clave del sufijo % citada en la spec (decision.confidence.suffix) es en realidad commit.confidence.suffix; N5 se ejecutó con ella. Smoke en emulador Android hecho (reparación); iOS sin verificar."
+    "notes": "Spec docs/specs/blind-review-reveal.md (D1–D9; D2, D4, D6, D7 for human review). Minor deviation: the % suffix key cited in the spec (decision.confidence.suffix) is actually commit.confidence.suffix; N5 was run with it. Android emulator smoke done (repair); iOS unverified."
   },
   {
     "id": "review-reminder",
     "area": "review",
-    "title": "La app avisa al día 30 de la Revisión a Ciegas",
-    "user_visible_behavior": "Al comprometer una Decisión se programa una notificación local para el día 30 que abre su Revisión.",
+    "title": "The app notifies the Blind Review on day 30",
+    "user_visible_behavior": "Committing a Decision schedules a local notification for day 30 that opens its Review.",
     "depends_on": [
       "blind-review-record"
     ],
     "status": "accepted",
     "verification": [
-      "Test con reloj simulado de la programación de la notificación"
+      "Test with a simulated clock of the notification scheduling"
     ],
     "evidence": [
-      "2026-12-14 validator (independiente): accept — ./init.sh exit 0 (97 suites / 1852 tests); negativas N1, N2, N3, N7, N8 re-ejecutadas (10/2/5/2/2 fallos) y revertidas con sha1 idéntico; greps de frontera (expo-notifications solo en src/notifications; sin Date.now/new Date() en src/review/reminders.ts ni src/navigation); guardas no tocadas; renombrado de fixtures review-* → other-* / kind otro conserva la intención (desviación justificada); capturas ES/EN y dumpsys coherentes, emulador no re-ejecutado; tocar la notificación solo por renderRouter; iOS sin verificar; expectNothingDeleted de delete-all-data.test.tsx falla con fecha ≥ 2026-12-20 (preexistente, mismo umbral que checkin-<id>): arreglo aparte urgente; D2, D3, D5 y D7 para revisión humana en la PR."
+      "2026-12-14 validator (independent): accept — ./init.sh exit 0 (97 suites / 1852 tests); negatives N1, N2, N3, N7, N8 re-run (10/2/5/2/2 failures) and reverted with identical sha1; boundary greps (expo-notifications only in src/notifications; no Date.now/new Date() in src/review/reminders.ts or src/navigation); guards untouched; renaming of fixtures review-* → other-* / kind otro keeps the intent (justified deviation); ES/EN screenshots and dumpsys consistent, emulator not re-run; tapping the notification only through renderRouter; iOS unverified; expectNothingDeleted in delete-all-data.test.tsx fails with a date ≥ 2026-12-20 (pre-existing, same threshold as checkin-<id>): urgent separate fix; D2, D3, D5 and D7 for human review in the PR."
     ],
     "evidence_file": "docs/evidence/review-reminder/evidence.md",
-    "notes": "Desviación: tests existentes que usaban review-* / kind review como ids ajenos o datos inválidos (checkin-reminders.test.tsx, blind-review-record.test.tsx, delete-all-data.test.tsx) pasan a other-* / kind otro con la misma intención; se añadieron aserciones del review-<id> propio. D2, D3, D5 y D7 para revisión humana en la PR."
+    "notes": "Deviation: existing tests that used review-* / kind review as foreign ids or invalid data (checkin-reminders.test.tsx, blind-review-record.test.tsx, delete-all-data.test.tsx) switch to other-* / kind otro with the same intent; assertions for the feature's own review-<id> were added. D2, D3, D5 and D7 for human review in the PR."
   },
   {
     "id": "overconfidence-index",
     "area": "calibration",
-    "title": "La pestaña Calibración muestra el Índice de Sobreconfianza",
-    "user_visible_behavior": "El usuario ve su I_s acumulado (confianza media − cumplimiento medio), el número de revisiones y la etiqueta 'provisional' si n < 5; con 0 revisiones ve un estado vacío.",
+    "title": "The Calibration tab shows the Overconfidence Index",
+    "user_visible_behavior": "The user sees their cumulative I_s (average confidence − average fulfilment), the number of reviews and the 'provisional' label if n < 5; with 0 reviews they see an empty state.",
     "depends_on": [
       "blind-review-reveal"
     ],
     "status": "accepted",
     "verification": [
-      "Tests unitarios del cálculo de I_s con cumplido=1, parcial=0,5, no cumplido=0",
-      "Test: borrar una Decisión revelada la excluye del cálculo"
+      "Unit tests of the I_s computation with met=1, partial=0.5, not met=0",
+      "Test: deleting a revealed Decision excludes it from the computation"
     ],
     "evidence": [
-      "2026-12-15 validator (independiente): accept — ./init.sh exit 0 (100 suites / 1878 tests); negativas N1, N2, N4, N5, N7 re-ejecutadas (5/8/8/5/2 fallos) y revertidas con md5 idéntico; guardas (catalogs, no-hardcoded-*, no-db-time-defaults, purity) no tocadas; navigation.test.tsx con los mismos casos; capturas 03/04 aritméticamente correctas, sin %, PROVISIONAL; sin red ni escrituras; emulador no re-ejecutado; iOS y font_scale 1.3 sin verificar; nota menor: ARCHITECTURE.md dice que src/calibration solo lee de @/db pero importa el tipo Clock de @/lib/clock; D2, D4, D5 y D6 para revisión humana en la PR."
+      "2026-12-15 validator (independent): accept — ./init.sh exit 0 (100 suites / 1878 tests); negatives N1, N2, N4, N5, N7 re-run (5/8/8/5/2 failures) and reverted with identical md5; guards (catalogs, no-hardcoded-*, no-db-time-defaults, purity) untouched; navigation.test.tsx with the same cases; screenshots 03/04 arithmetically correct, no %, PROVISIONAL; no network or writes; emulator not re-run; iOS and font_scale 1.3 unverified; minor note: ARCHITECTURE.md says src/calibration only reads from @/db but it imports the Clock type from @/lib/clock; D2, D4, D5 and D6 for human review in the PR."
     ],
     "evidence_file": "docs/evidence/overconfidence-index/evidence.md",
-    "notes": "Sustituye a la pestaña 'Convexity' de Stitch. R_c y V_a fuera del MVP."
+    "notes": "Replaces Stitch's 'Convexity' tab. R_c and V_a out of the MVP."
   },
   {
     "id": "delete-all-data",
     "area": "privacy",
-    "title": "El usuario borra todos sus datos desde ajustes",
-    "user_visible_behavior": "En ajustes el usuario puede borrar todos sus datos tras confirmación explícita; la app vuelve al estado de primer arranque y se cancelan las notificaciones.",
+    "title": "The user deletes all their data from settings",
+    "user_visible_behavior": "In settings the user can delete all their data after explicit confirmation; the app returns to the first-launch state and notifications are cancelled.",
     "depends_on": [
       "local-db-schema",
       "onboarding-disclaimer"
     ],
     "status": "accepted",
     "verification": [
-      "Test: tras borrar, la base está vacía y no quedan notificaciones programadas"
+      "Test: after deleting, the database is empty and no scheduled notifications remain"
     ],
     "evidence": [
-      "Validación independiente (validator, 2026-12-08): ACCEPT. ./init.sh exit 0 (36 suites/709 tests); tests focalizados 17/17; negativos N1, N3, N6 re-ejecutados (6/3/4 fallos) y revertidos con md5 idéntico; sin cambios en package*.json ni migraciones; ruta /borrar-datos dentro de Stack.Protected; error sin contenido de usuario; capturas ES/EN revisadas. Paso destructivo en dispositivo, iOS y notificaciones reales sin verificar (registrado como pendiente)."
+      "Independent validation (validator, 2026-12-08): ACCEPT. ./init.sh exit 0 (36 suites/709 tests); focused tests 17/17; negatives N1, N3, N6 re-run (6/3/4 failures) and reverted with identical md5; no changes in package*.json or migrations; /delete-data route (then /borrar-datos) inside Stack.Protected; error without user content; ES/EN screenshots reviewed. Destructive step on device, iOS and real notifications unverified (recorded as pending)."
     ],
     "evidence_file": "docs/evidence/delete-all-data/evidence.md",
-    "notes": "Implementado según la spec (D1-D6): wipeDatabase borra el fichero antifragile.db y lo recrea; NotificationScheduler en src/notifications (adaptador sin efecto, sin expo-notifications); claves AsyncStorage borradas por prefijo antifragile.; pantalla /borrar-datos protegida. El guard redirige a /onboarding sin contingencia router.replace."
+    "notes": "Implemented according to the spec (D1-D6): wipeDatabase deletes the antifragile.db file and recreates it; NotificationScheduler in src/notifications (no-op adapter, without expo-notifications); AsyncStorage keys deleted by the antifragile. prefix; protected /delete-data screen (then /borrar-datos). The guard redirects to /onboarding without a router.replace fallback."
   },
   {
     "id": "beta-anonymous-events",
     "area": "observability",
-    "title": "Durante la beta se registran eventos anónimos con consentimiento",
-    "user_visible_behavior": "Si el usuario lo acepta, la app envía eventos anónimos (dilema_evaluado, decision_comprometida, checkin_completado, revision_revelada) sin ningún texto del usuario.",
+    "title": "During the beta, anonymous events are recorded with consent",
+    "user_visible_behavior": "If the user accepts, the app sends anonymous events (dilema_evaluado, decision_comprometida, checkin_completado, revision_revelada) without any user text.",
     "depends_on": [
       "blind-review-reveal",
       "checkin-reminders"
     ],
     "status": "accepted",
     "verification": [
-      "Test: sin consentimiento no se envía nada",
-      "Test: el payload de cada evento no contiene campos de texto libre"
+      "Test: without consent nothing is sent",
+      "Test: each event's payload contains no free-text fields"
     ],
     "evidence": [
-      "2026-12-15 validator (independiente): accept — ./init.sh exit 0 (105 suites / 1943 tests); negativas N1 (sin consentimiento -> 9 fallos), N2 (dilemmaText en el payload -> 5) y N5 (emitir con revealed false -> 2) re-ejecutadas y revertidas con md5 idéntico; guardas (no-hardcoded-ui-strings, catalogs, purity, llm-boundaries) sin cambios, fetch( solo en src/llm/client.ts; sin migración, DISCLAIMER_VERSION 1 y disclaimer.* intactos; app.json sin extra (todo evento acaba not_configured); capturas 01/02/07 coherentes; emulador, iOS y envío real no re-ejecutados; hallazgo menor: carrera en vuelo (consentimiento leído justo antes de revocar/borrar puede recrear el id y enviar un evento); D3, D7 y D9 y la política de privacidad para revisión humana en la PR."
+      "2026-12-15 validator (independent): accept — ./init.sh exit 0 (105 suites / 1943 tests); negatives N1 (no consent -> 9 failures), N2 (dilemmaText in the payload -> 5) and N5 (emit with revealed false -> 2) re-run and reverted with identical md5; guards (no-hardcoded-ui-strings, catalogs, purity, llm-boundaries) unchanged, fetch( only in src/llm/client.ts; no migration, DISCLAIMER_VERSION 1 and disclaimer.* intact; app.json without extra (every event ends in not_configured); screenshots 01/02/07 consistent; emulator, iOS and real sending not re-run; minor finding: in-flight race (consent read just before revoking/deleting may recreate the id and send an event); D3, D7 and D9 and the privacy policy for human review in the PR."
     ],
     "evidence_file": "docs/evidence/beta-anonymous-events/evidence.md",
-    "notes": "Necesario para medir los criterios de éxito 2 y 3 del brief."
+    "notes": "Needed to measure success criteria 2 and 3 of the brief."
   },
   {
     "id": "full-cycle-integration-test",
     "area": "verification",
-    "title": "Un test de integración recorre el ciclo completo con reloj simulado",
-    "user_visible_behavior": "Un test automatizado ejecuta Dilema → Evaluación → compromiso de Ventana → Check-in a Stale → Revisión a Ciegas día 30 → I_s, en ES y EN.",
+    "title": "An integration test walks through the full cycle with a simulated clock",
+    "user_visible_behavior": "An automated test runs Dilemma → Evaluation → Ventana commitment → Check-in to Stale → day-30 Blind Review → I_s, in ES and EN.",
     "depends_on": [
       "commit-ventana-gate",
       "stale-reevaluation",
@@ -627,13 +627,13 @@
     ],
     "status": "accepted",
     "verification": [
-      "El test pasa dentro del gate estándar de ./init.sh",
-      "Recorrido E2E en emulador (p. ej. Maestro) en ambos idiomas"
+      "The test passes inside the standard ./init.sh gate",
+      "E2E walkthrough on the emulator (e.g. Maestro) in both languages"
     ],
     "evidence": [
-      "2026-12-15 validator (independiente): accept — npx jest src/__tests__/full-cycle.test.tsx 2/2 (ES, EN); ./init.sh exit 0 (106 suites / 1945 tests); negativas N4 (sin spy de systemClock -> 2 fallos: sin dependencia de la fecha real), N3 (validity.ts -> 2) y N5 (en.ts review.form.day -> solo EN falla) re-ejecutadas y revertidas con md5 idéntico; N1/N2 no re-ejecutadas; git diff de app/src/package.json/jest.setup.ts vacío salvo el test nuevo; sin Date.now()/new Date() sin argumento/fake timers/router.push; todo por la UI (base solo leída); 4 de 22 capturas revisadas y coherentes; emulador e iOS no re-ejecutados; D4 (sin Maestro, recorrido manual) registrado como pendiente de revisión humana en riesgos, PROGRESS.md y technical-discovery."
+      "2026-12-15 validator (independent): accept — npx jest src/__tests__/full-cycle.test.tsx 2/2 (ES, EN); ./init.sh exit 0 (106 suites / 1945 tests); negatives N4 (no systemClock spy -> 2 failures: no dependency on the real date), N3 (validity.ts -> 2) and N5 (en.ts review.form.day -> only EN fails) re-run and reverted with identical md5; N1/N2 not re-run; git diff of app/src/package.json/jest.setup.ts empty except for the new test; no Date.now()/argument-less new Date()/fake timers/router.push; everything through the UI (database only read); 4 of 22 screenshots reviewed and consistent; emulator and iOS not re-run; D4 (no Maestro, manual walkthrough) recorded as pending human review in risks, PROGRESS.md and technical-discovery."
     ],
     "evidence_file": "docs/evidence/full-cycle-integration-test/evidence.md",
-    "notes": "Criterio de éxito 1 del brief."
+    "notes": "Success criterion 1 of the brief."
   }
 ]

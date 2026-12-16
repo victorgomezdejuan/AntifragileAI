@@ -1,15 +1,15 @@
 /**
- * Compromiso de un Dilema como Decisión (sin React). Desde un Dilema `evaluated`, crea en **una**
- * transacción la Decisión `active` con su Razonamiento Sellado (Hechos confirmados y Evaluación en
- * JSON con su `engineVersion`), sus Supuestos `intact` y su Revisión a Ciegas programada para el
- * día 30, y pasa el Dilema a `committed`. Dos vías públicas comparten esa transacción
- * (`sealDecision`): `commitCanicaDecision` (solo Canica) y `commitVentanaDecision` (solo Ventana,
- * con el gate de `commit-ventana-gate`: L_max acotada en los Hechos confirmados de la Opción
- * elegida, texto de L_max, Pre-mortem y Plan de Contención). Ambas vías sellan, si la Opción elegida
- * tiene Señal Barbell en la Evaluación recalculada, la estructura Barbell opcional
- * (`decision-barbell-structure`: parte segura y apuesta convexa, ambas o ninguna). Antes de validar,
- * todo texto libre pasa por el gate de crisis de `src/safety`. Funciona sin conexión y nunca registra contenido del
- * usuario.
+ * Commit of a Dilemma as a Decision (no React). From an `evaluated` Dilemma, it creates in **one**
+ * transaction the `active` Decision with its Sealed Reasoning (confirmed Facts and Evaluation as
+ * JSON with its `engineVersion`), its `intact` Assumptions and its Blind Review scheduled for
+ * day 30, and moves the Dilemma to `committed`. Two public paths share that transaction
+ * (`sealDecision`): `commitCanicaDecision` (Canica only) and `commitVentanaDecision` (Ventana only,
+ * with the `commit-ventana-gate` gate: bounded L_max in the confirmed Facts of the chosen Option,
+ * L_max text, Pre-mortem and Containment Plan). If the chosen Option has a Barbell Signal in the
+ * recalculated Evaluation, both paths seal the optional Barbell structure
+ * (`decision-barbell-structure`: safe part and convex bet, both or neither). Before validating,
+ * all free text goes through the crisis gate of `src/safety`. Works offline and never logs user
+ * content.
  */
 import {
   createAssumptionRepository,
@@ -23,17 +23,17 @@ import {
   type OptionRecord,
   type SqlDatabase,
 } from '@/db';
-import { evaluate, type Boundedness, type Evaluation, type HechosExtraidos, type ReversibilityClass } from '@/engine';
+import { evaluate, type Boundedness, type Evaluation, type DilemmaFacts, type ReversibilityClass } from '@/engine';
 import { loadConfirmedFacts } from '@/intake';
 import { DAY_MS, type Clock } from '@/lib/clock';
 import { CrisisSignalError, hasCrisisSignal } from '@/safety';
 
 import { CommitValidationError, DecisionNotCommittableError, type CommitValidationCode } from './errors';
 
-/** Horizonte fijo de la Revisión a Ciegas en el MVP (60/90 días quedan fuera). */
+/** Fixed Blind Review horizon in the MVP (60/90 days are out of scope). */
 export const REVIEW_HORIZON_DAYS = 30;
 
-/** Límites del formulario (fuente de verdad para la UI y el servicio). Longitudes tras `trim`. */
+/** Form limits (source of truth for the UI and the service). Lengths after `trim`. */
 export const COMMIT_LIMITS = {
   criterion: 300,
   assumption: 200,
@@ -41,11 +41,11 @@ export const COMMIT_LIMITS = {
   maxAssumptions: 4,
   minConfidence: 0,
   maxConfidence: 100,
-  /** Gate Ventana (D3, D4 de `commit-ventana-gate`); 200 = `FACTS_LIMITS.textMax`. */
+  /** Ventana gate (D3, D4 of `commit-ventana-gate`); 200 = `FACTS_LIMITS.textMax`. */
   lMax: 200,
   preMortem: 600,
   containmentPlan: 600,
-  /** Estructura Barbell opcional (D2 de `decision-barbell-structure`). */
+  /** Optional Barbell structure (D2 of `decision-barbell-structure`). */
   barbellSafe: 300,
   barbellBet: 300,
 } as const;
@@ -55,35 +55,35 @@ export interface CommitAssumptionInput {
   weight: AssumptionWeight;
 }
 
-/** Estructura Barbell de la Decisión (D3): parte segura (~90) y apuesta convexa (~10), texto libre. */
+/** Barbell structure of the Decision (D3): safe part (~90) and convex bet (~10), free text. */
 export interface CommitBarbellInput {
   safe: string;
   bet: string;
 }
 
 export interface CommitInput {
-  /** `null` = sin elegir. */
+  /** `null` = not chosen. */
   chosenOptionId: number | null;
   successCriterion: string;
-  /** Confianza Inicial del usuario (entero 0–100); `null` = sin escribir (no hay valor por defecto). */
+  /** User's Initial Confidence (integer 0–100); `null` = not typed (there is no default value). */
   initialConfidence: number | null;
   assumptions: readonly CommitAssumptionInput[];
   /**
-   * Estructura Barbell opcional (D3): solo si la Opción elegida tiene Señal Barbell. Ausente, `null`
-   * o con ambas partes vacías = sin Barbell (`NULL`/`NULL`).
+   * Optional Barbell structure (D3): only if the chosen Option has a Barbell Signal. Absent, `null`
+   * or with both parts empty = no Barbell (`NULL`/`NULL`).
    */
   barbell?: CommitBarbellInput | null;
 }
 
-/** Entrada del compromiso de una Ventana: lo de una Canica más el gate (D3, D4, D6). */
+/** Commit input for a Ventana: the Canica input plus the gate (D3, D4, D6). */
 export interface VentanaCommitInput extends CommitInput {
-  /** L_max declarada de la Opción elegida (la UI la prerrellena con el texto de sus Hechos). */
+  /** Declared L_max of the chosen Option (the UI prefills it with the text from its Facts). */
   lMax: string;
   preMortem: string;
   containmentPlan: string;
 }
 
-/** Acotación de L_max de una Opción según los Hechos confirmados (lo que se sellará). */
+/** L_max boundedness of an Option per the confirmed Facts (what will be sealed). */
 export interface CommitOptionLMax {
   id: number;
   lMaxBoundedness: Boundedness | null;
@@ -92,9 +92,9 @@ export interface CommitOptionLMax {
 const trimmed = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
 
 /**
- * `true` si algún texto libre no vacío del compromiso (Criterio, Supuestos, partes del Barbell y, en
- * Ventana, L_max, Pre-mortem y Plan de Contención) tiene una Señal de crisis (D7; D4 de
- * `decision-barbell-structure`). Pura; nunca devuelve el fragmento.
+ * `true` if any non-empty free text of the commit (Criterion, Assumptions, Barbell parts and, for a
+ * Ventana, L_max, Pre-mortem and Containment Plan) has a crisis signal (D7; D4 of
+ * `decision-barbell-structure`). Pure; never returns the fragment.
  */
 export function commitTextsHaveCrisisSignal(input: CommitInput | VentanaCommitInput): boolean {
   const ventana = input as Partial<VentanaCommitInput>;
@@ -114,8 +114,8 @@ export function commitTextsHaveCrisisSignal(input: CommitInput | VentanaCommitIn
 }
 
 /**
- * Texto del campo de Confianza -> entero 0–100, o `null` si está vacío o no es válido. Solo
- * dígitos (sin signo, decimales ni espacios internos), como mucho 3 y ≤ 100. Pura.
+ * Confidence field text -> integer 0–100, or `null` if it is empty or invalid. Digits only
+ * (no sign, decimals or inner spaces), at most 3 and ≤ 100. Pure.
  */
 export function parseConfidence(text: string): number | null {
   const value = text.trim();
@@ -125,8 +125,8 @@ export function parseConfidence(text: string): number | null {
 }
 
 /**
- * Valida la entrada del compromiso contra las Opciones del Dilema. Devuelve el primer error (con
- * la posición del Supuesto si aplica) o `null`. Pura.
+ * Validates the commit input against the Dilemma's Options. Returns the first error (with the
+ * Assumption position if applicable) or `null`. Pure.
  */
 export function validateCommitInput(
   optionIds: readonly number[],
@@ -163,10 +163,10 @@ export function validateCommitInput(
 }
 
 /**
- * Valida la entrada del compromiso de una Ventana (D5, orden en pantalla): Opción → L_max acotada
- * en los Hechos de la Opción elegida → texto de L_max → Pre-mortem → Plan de Contención y, después,
- * lo común con Canica (`validateCommitInput`, sin cambiar su contrato). Devuelve el primer error o
- * `null`. Pura.
+ * Validates the commit input of a Ventana (D5, on-screen order): Option → bounded L_max in the
+ * chosen Option's Facts → L_max text → Pre-mortem → Containment Plan and, afterwards, what is
+ * shared with Canica (`validateCommitInput`, without changing its contract). Returns the first
+ * error or `null`. Pure.
  */
 export function validateVentanaCommitInput(
   options: readonly CommitOptionLMax[],
@@ -176,7 +176,7 @@ export function validateVentanaCommitInput(
   const chosen = options.find((option) => option.id === input.chosenOptionId);
   if (!chosen) return { code: 'option_not_in_dilemma' };
 
-  // "No lo sé" no cuenta como acotada: ante la duda, se bloquea (D2).
+  // "I don't know" does not count as bounded: when in doubt, it is blocked (D2).
   if (chosen.lMaxBoundedness === 'unbounded') return { code: 'l_max_not_bounded' };
   if (chosen.lMaxBoundedness !== 'bounded') return { code: 'l_max_unknown' };
 
@@ -199,10 +199,11 @@ export function validateVentanaCommitInput(
 }
 
 /**
- * Valida la estructura Barbell opcional (D2, D3 de `decision-barbell-structure`) tras la validación
- * común o Ventana (la Opción elegida ya es válida). Sin `barbell` o con ambas partes vacías tras
- * `trim`: `null` (sin Barbell). Con contenido: la Opción elegida debe estar en `signaledOptionIds`
- * (`barbell_not_signaled`), ambas partes rellenas (`barbell_incomplete`) y dentro del límite. Pura.
+ * Validates the optional Barbell structure (D2, D3 of `decision-barbell-structure`) after the
+ * common or Ventana validation (the chosen Option is already valid). Without `barbell` or with both
+ * parts empty after `trim`: `null` (no Barbell). With content: the chosen Option must be in
+ * `signaledOptionIds` (`barbell_not_signaled`), both parts filled in (`barbell_incomplete`) and
+ * within the limit. Pure.
  */
 export function validateBarbellInput(
   signaledOptionIds: readonly number[],
@@ -220,7 +221,7 @@ export function validateBarbellInput(
   return null;
 }
 
-/** Partes del Barbell a sellar, ya validadas: recortadas, o `null`/`null` si no hay (nunca `''`). */
+/** Barbell parts to seal, already validated: trimmed, or `null`/`null` if there are none (never `''`). */
 function barbellToSeal(input: CommitInput): { barbellSafe: string | null; barbellBet: string | null } {
   const safe = trimmed(input.barbell?.safe);
   const bet = trimmed(input.barbell?.bet);
@@ -229,26 +230,26 @@ function barbellToSeal(input: CommitInput): { barbellSafe: string | null; barbel
     : { barbellSafe: null, barbellBet: null };
 }
 
-/** Ids de las Opciones con Señal Barbell (firme o por duda) en una Evaluación (D1). */
+/** Ids of the Options with a Barbell Signal (firm or by doubt) in an Evaluation (D1). */
 const barbellSignaledIds = (evaluation: Evaluation): number[] =>
   evaluation.barbell.signals.map((signal) => signal.optionId);
 
 export interface CommitForm {
   dilemma: DilemmaRecord;
-  /** Propias por `position` y el statu quo al final. */
+  /** Own Options by `position` and the status quo last. */
   options: OptionRecord[];
-  /** Clase del Dilema según la Evaluación recalculada (D1): decide si se aplica el gate Ventana. */
+  /** Dilemma class per the recalculated Evaluation (D1): decides whether the Ventana gate applies. */
   dilemmaClass: ReversibilityClass;
-  /** L_max de los Hechos confirmados por id de Opción (solo para la UI del gate; nada se muestra tras comprometer). */
+  /** L_max from the confirmed Facts by Option id (only for the gate UI; nothing is shown after committing). */
   lMaxByOption: Record<number, { boundedness: Boundedness | null; text: string }>;
   /**
-   * Opciones con Señal Barbell en la Evaluación recalculada (D6 de `decision-barbell-structure`):
-   * la sección Barbell solo se ofrece si la Opción elegida está aquí; `byDoubt` cambia el copy.
+   * Options with a Barbell Signal in the recalculated Evaluation (D6 of `decision-barbell-structure`):
+   * the Barbell section is only offered if the chosen Option is here; `byDoubt` changes the copy.
    */
   barbellSignalByOption: Record<number, { byDoubt: boolean }>;
 }
 
-// Las lecturas no usan el reloj; los repositorios lo piden en su constructor.
+// Reads do not use the clock; the repositories ask for it in their constructor.
 const READ_ONLY_CLOCK: Clock = { now: () => new Date(0) };
 
 const formOrder = (options: readonly OptionRecord[]): OptionRecord[] => [
@@ -259,43 +260,43 @@ const formOrder = (options: readonly OptionRecord[]): OptionRecord[] => [
 interface CommittableState {
   dilemma: DilemmaRecord;
   factsConfirmedAt: number;
-  hechos: HechosExtraidos;
+  facts: DilemmaFacts;
   evaluation: Evaluation;
   dilemmaClass: ReversibilityClass;
 }
 
 /**
- * Lee el Dilema, sus Hechos confirmados y recalcula la Evaluación. Lanza si no es comprometible;
- * devuelve la clase y cada vía pública comprueba la suya (D6).
+ * Reads the Dilemma and its confirmed Facts and recalculates the Evaluation. Throws if it cannot be
+ * committed; returns the class and each public path checks its own (D6).
  */
 async function loadCommittable(db: SqlDatabase, dilemmaId: number): Promise<CommittableState> {
   const dilemma = await createDilemmaRepository(db, READ_ONLY_CLOCK).getById(dilemmaId);
   if (!dilemma || dilemma.status !== 'evaluated' || dilemma.factsConfirmedAt === null) {
     throw new DecisionNotCommittableError(dilemmaId, 'not_evaluated');
   }
-  const hechos = await loadConfirmedFacts(db, dilemmaId);
-  if (!hechos) throw new DecisionNotCommittableError(dilemmaId, 'not_evaluated');
-  const evaluation = evaluate(hechos);
-  // Dilema Canica = todas sus Opciones Canica; con alguna Ventana el Dilema es Ventana (R1, D1).
+  const facts = await loadConfirmedFacts(db, dilemmaId);
+  if (!facts) throw new DecisionNotCommittableError(dilemmaId, 'not_evaluated');
+  const evaluation = evaluate(facts);
+  // Canica Dilemma = all its Options Canica; with any Ventana the Dilemma is Ventana (R1, D1).
   return {
     dilemma,
     factsConfirmedAt: dilemma.factsConfirmedAt,
-    hechos,
+    facts,
     evaluation,
     dilemmaClass: evaluation.reversibility.class,
   };
 }
 
 /**
- * Carga el formulario de compromiso (Canica o Ventana): `null` si el Dilema no existe, no está
- * `evaluated` o sus Hechos no están confirmados o completos.
+ * Loads the commit form (Canica or Ventana): `null` if the Dilemma does not exist, is not
+ * `evaluated` or its Facts are not confirmed or complete.
  */
 export async function loadCommitForm(db: SqlDatabase, dilemmaId: number): Promise<CommitForm | null> {
   try {
-    const { dilemma, hechos, evaluation, dilemmaClass } = await loadCommittable(db, dilemmaId);
+    const { dilemma, facts, evaluation, dilemmaClass } = await loadCommittable(db, dilemmaId);
     const options = formOrder(await createOptionRepository(db, READ_ONLY_CLOCK).listByDilemma(dilemmaId));
     const lMaxByOption: CommitForm['lMaxByOption'] = {};
-    for (const option of hechos.options) {
+    for (const option of facts.options) {
       lMaxByOption[option.optionId] = { boundedness: option.lMax.boundedness, text: option.lMax.text.trim() };
     }
     const barbellSignalByOption: CommitForm['barbellSignalByOption'] = {};
@@ -312,7 +313,7 @@ export async function loadCommitForm(db: SqlDatabase, dilemmaId: number): Promis
 interface SealParams {
   dilemmaId: number;
   factsConfirmedAt: number;
-  hechos: HechosExtraidos;
+  facts: DilemmaFacts;
   evaluation: Evaluation;
   reversibilityClass: ReversibilityClass;
   chosenOptionId: number;
@@ -322,15 +323,15 @@ interface SealParams {
   lMax: string;
   preMortem: string | null;
   containmentPlan: string | null;
-  /** Ambas o ninguna (CHECK de la tabla); nunca `''`. */
+  /** Both or neither (table CHECK); never `''`. */
   barbellSafe: string | null;
   barbellBet: string | null;
 }
 
 /**
- * Núcleo compartido (D6): en una única transacción, `markCommitted` (estado y `facts_confirmed_at`
- * en el `WHERE`, primero), Decisión, Supuestos y Revisión a Ciegas (`scheduled_for = committed_at
- * + 30 días` en ms fijos). Recibe la entrada ya validada.
+ * Shared core (D6): in a single transaction, `markCommitted` (status and `facts_confirmed_at` in the
+ * `WHERE`, first), Decision, Assumptions and Blind Review (`scheduled_for = committed_at + 30 days`
+ * in fixed ms). Receives already validated input.
  */
 function sealDecision(db: SqlDatabase, clock: Clock, params: SealParams): Promise<{ decisionId: number }> {
   const { dilemmaId } = params;
@@ -339,7 +340,7 @@ function sealDecision(db: SqlDatabase, clock: Clock, params: SealParams): Promis
   const assumptions = createAssumptionRepository(db, clock);
   const reviews = createBlindReviewRepository(db, clock);
   return withTransaction(db, async () => {
-    // El estado y la confirmación se comprueban en el propio UPDATE antes de crear nada.
+    // Status and confirmation are checked in the UPDATE itself before creating anything.
     const marked = await dilemmas.markCommitted(dilemmaId, params.factsConfirmedAt);
     if (!marked) throw new DecisionNotCommittableError(dilemmaId, 'not_evaluated');
     const decision = await decisions.create({
@@ -353,7 +354,7 @@ function sealDecision(db: SqlDatabase, clock: Clock, params: SealParams): Promis
       containmentPlan: params.containmentPlan,
       barbellSafe: params.barbellSafe,
       barbellBet: params.barbellBet,
-      sealedFacts: params.hechos,
+      sealedFacts: params.facts,
       sealedEvaluation: params.evaluation,
       engineVersion: params.evaluation.engineVersion,
     });
@@ -375,11 +376,11 @@ function sealDecision(db: SqlDatabase, clock: Clock, params: SealParams): Promis
 }
 
 /**
- * Compromete una Canica. Orden: Dilema `evaluated` → Hechos confirmados → `evaluate()` → clase
- * Canica → gate de crisis (D7 de `commit-ventana-gate`) → validación → Barbell (con la Señal de la
- * Evaluación recalculada, nunca de la UI) → `sealDecision`. Lanza
- * `DecisionNotCommittableError`, `CrisisSignalError` o `CommitValidationError`; en todos los casos
- * no escribe nada.
+ * Commits a Canica. Order: `evaluated` Dilemma → confirmed Facts → `evaluate()` → Canica class →
+ * crisis gate (D7 of `commit-ventana-gate`) → validation → Barbell (with the Signal from the
+ * recalculated Evaluation, never from the UI) → `sealDecision`. Throws
+ * `DecisionNotCommittableError`, `CrisisSignalError` or `CommitValidationError`; in all those cases
+ * it writes nothing.
  */
 export async function commitCanicaDecision(
   db: SqlDatabase,
@@ -387,21 +388,21 @@ export async function commitCanicaDecision(
   dilemmaId: number,
   input: CommitInput,
 ): Promise<{ decisionId: number }> {
-  const { factsConfirmedAt, hechos, evaluation, dilemmaClass } = await loadCommittable(db, dilemmaId);
-  // El servicio no se fía de la UI: una Ventana solo se compromete con su gate.
+  const { factsConfirmedAt, facts, evaluation, dilemmaClass } = await loadCommittable(db, dilemmaId);
+  // The service does not trust the UI: a Ventana is only committed through its gate.
   if (dilemmaClass !== 'canica') throw new DecisionNotCommittableError(dilemmaId, 'not_canica');
   if (commitTextsHaveCrisisSignal(input)) throw new CrisisSignalError('local');
-  const optionIds = hechos.options.map((option) => option.optionId);
+  const optionIds = facts.options.map((option) => option.optionId);
   const invalid = validateCommitInput(optionIds, input);
   if (invalid) throw new CommitValidationError(invalid.code, invalid.index);
   const invalidBarbell = validateBarbellInput(barbellSignaledIds(evaluation), input);
   if (invalidBarbell) throw new CommitValidationError(invalidBarbell.code);
   const chosenOptionId = input.chosenOptionId as number;
-  const chosen = hechos.options.find((option) => option.optionId === chosenOptionId)!;
+  const chosen = facts.options.find((option) => option.optionId === chosenOptionId)!;
   return sealDecision(db, clock, {
     dilemmaId,
     factsConfirmedAt,
-    hechos,
+    facts,
     evaluation,
     reversibilityClass: 'canica',
     chosenOptionId,
@@ -416,11 +417,11 @@ export async function commitCanicaDecision(
 }
 
 /**
- * Compromete una Ventana (`commit-ventana-gate`). Orden: Dilema `evaluated` → Hechos confirmados →
- * `evaluate()` → clase Ventana (D1) → gate de crisis (D7) → gate Ventana y validación común (D5) →
- * Barbell → `sealDecision`. La acotación de L_max sale de los Hechos confirmados que se sellan (D2), nunca
- * de la UI. Lanza `DecisionNotCommittableError`, `CrisisSignalError` o `CommitValidationError`; en
- * todos los casos no escribe nada.
+ * Commits a Ventana (`commit-ventana-gate`). Order: `evaluated` Dilemma → confirmed Facts →
+ * `evaluate()` → Ventana class (D1) → crisis gate (D7) → Ventana gate and common validation (D5) →
+ * Barbell → `sealDecision`. L_max boundedness comes from the confirmed Facts being sealed (D2),
+ * never from the UI. Throws `DecisionNotCommittableError`, `CrisisSignalError` or
+ * `CommitValidationError`; in all those cases it writes nothing.
  */
 export async function commitVentanaDecision(
   db: SqlDatabase,
@@ -428,11 +429,11 @@ export async function commitVentanaDecision(
   dilemmaId: number,
   input: VentanaCommitInput,
 ): Promise<{ decisionId: number }> {
-  const { factsConfirmedAt, hechos, evaluation, dilemmaClass } = await loadCommittable(db, dilemmaId);
+  const { factsConfirmedAt, facts, evaluation, dilemmaClass } = await loadCommittable(db, dilemmaId);
   if (dilemmaClass !== 'ventana') throw new DecisionNotCommittableError(dilemmaId, 'not_ventana');
   if (commitTextsHaveCrisisSignal(input)) throw new CrisisSignalError('local');
   const invalid = validateVentanaCommitInput(
-    hechos.options.map((option) => ({ id: option.optionId, lMaxBoundedness: option.lMax.boundedness })),
+    facts.options.map((option) => ({ id: option.optionId, lMaxBoundedness: option.lMax.boundedness })),
     input,
   );
   if (invalid) throw new CommitValidationError(invalid.code, invalid.index);
@@ -441,7 +442,7 @@ export async function commitVentanaDecision(
   return sealDecision(db, clock, {
     dilemmaId,
     factsConfirmedAt,
-    hechos,
+    facts,
     evaluation,
     reversibilityClass: 'ventana',
     chosenOptionId: input.chosenOptionId as number,

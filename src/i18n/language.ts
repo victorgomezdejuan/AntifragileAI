@@ -1,15 +1,15 @@
-// Resolución del idioma de la UI. TypeScript puro: sin React ni Expo.
+// UI language resolution. Pure TypeScript: no React or Expo.
 
 export const SUPPORTED_LANGUAGES = ['es', 'en'] as const;
 export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number];
 
-/** Preferencia del usuario: seguir al sistema o fijar un idioma. */
+/** User preference: follow the system or fix a language. */
 export type LanguagePreference = 'system' | SupportedLanguage;
 
-/** Idioma usado cuando el sistema no declara ninguno soportado. */
+/** Language used when the system declares no supported one. */
 export const FALLBACK_LANGUAGE: SupportedLanguage = 'en';
 
-/** Forma mínima de `Locale` de `expo-localization` que se necesita aquí. */
+/** Minimal shape of `expo-localization`'s `Locale` needed here. */
 export type SystemLocale = { languageCode: string | null };
 
 function isSupportedLanguage(value: unknown): value is SupportedLanguage {
@@ -21,8 +21,8 @@ export function isLanguagePreference(value: unknown): value is LanguagePreferenc
 }
 
 /**
- * Primer idioma soportado de la lista ordenada de preferencias del sistema
- * (por `languageCode`, ignorando región). Si no hay ninguno, `en`.
+ * First supported language in the system's ordered preference list
+ * (by `languageCode`, ignoring region). If there is none, `en`.
  */
 export function resolveSystemLanguage(locales: readonly SystemLocale[]): SupportedLanguage {
   for (const locale of locales) {
@@ -32,7 +32,7 @@ export function resolveSystemLanguage(locales: readonly SystemLocale[]): Support
   return FALLBACK_LANGUAGE;
 }
 
-/** Idioma efectivo: la preferencia fijada manda; `system` resuelve con los locales. */
+/** Effective language: a fixed preference wins; `system` resolves with the locales. */
 export function resolveLanguage(
   preference: LanguagePreference,
   locales: readonly SystemLocale[],

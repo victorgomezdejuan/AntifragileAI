@@ -27,7 +27,7 @@ import { BlindReviewReveal } from './BlindReviewReveal';
 import { FulfillmentSelector } from './FulfillmentSelector';
 
 type Props = {
-  /** `null` = id inválido (no disponible). */
+  /** `null` = invalid id (not available). */
   decisionId: number | null;
 };
 
@@ -48,34 +48,34 @@ const ERROR_PARAMS = {
 };
 
 /**
- * D1 de `blind-review-record` (excepción explícita del escudo, `CONSTRAINTS.md`): el Criterio de
- * Éxito sellado se muestra para juzgar el Cumplimiento contra él. Aislado aquí para poder retirarlo
- * (con `BlindReviewView.successCriterion`) si se rechaza en la PR.
+ * D1 of `blind-review-record` (explicit exception to the shield, `CONSTRAINTS.md`): the sealed
+ * Success Criterion is shown so Fulfillment can be judged against it. Isolated here so it can be
+ * removed (together with `BlindReviewView.successCriterion`) if rejected in the PR.
  */
 function SuccessCriterion({ text }: { text: string }) {
   const { t } = useTranslation();
   return (
     <View style={styles.criterion} testID="blind-review-criterion">
       <Text style={styles.label}>{t('review.form.criterionLabel')}</Text>
-      {/* Contenido del usuario, no pasa por i18n. */}
+      {/* User content, not routed through i18n. */}
       <Text style={styles.body}>{text}</Text>
     </View>
   );
 }
 
-/** Carga la comparación revelada; cualquier estado no `ready` se trata como no disponible. */
+/** Loads the revealed comparison; any non-`ready` state is treated as not available. */
 async function loadRevealState(decisionId: number): Promise<LoadState> {
   const result = await loadRevealedReview(getDatabase(), decisionId);
   return result.status === 'ready' ? { kind: 'revealed', view: result.view } : { kind: 'unavailable' };
 }
 
 /**
- * Registro de la Revisión a Ciegas (D10). Muestra solo lo de `BlindReviewView` (cabecera, día y el
- * Criterio, D1) y nunca el Razonamiento Sellado. Gate de crisis y validación antes del diálogo de
- * confirmación; registrar es definitivo y después se sincronizan los recordatorios de Check-in.
- * Sin cifras ni `%`; sin coral salvo el chip de clase Ventana. Una Registrada ofrece revelar
- * (`blind-review-reveal`, D9, sin diálogo) y una Revelada abre directamente la comparación
- * (`BlindReviewReveal`); el Razonamiento Sellado solo llega por `loadRevealedReview`.
+ * Blind Review recording (D10). Only shows `BlindReviewView` data (header, day, and the
+ * Criterion, D1) and never the Sealed Reasoning. Crisis gate and validation before the confirmation
+ * dialog; recording is final and the Check-in reminders are synced afterwards.
+ * No numbers or `%`; no coral except the Ventana class chip. A Recorded one offers to reveal
+ * (`blind-review-reveal`, D9, no dialog) and a Revealed one opens the comparison directly
+ * (`BlindReviewReveal`); the Sealed Reasoning only arrives through `loadRevealedReview`.
  */
 export function BlindReviewScreen({ decisionId }: Props) {
   const { t } = useTranslation();
@@ -103,7 +103,7 @@ export function BlindReviewScreen({ decisionId }: Props) {
           if (active) setState(next);
         },
         () => {
-          // Sin registrar el error: podría contener contenido del usuario.
+          // Do not log the error: it could contain user content.
           if (active) setState({ kind: 'error' });
         },
       );
@@ -113,20 +113,20 @@ export function BlindReviewScreen({ decisionId }: Props) {
   }, [decisionId]);
 
   const view = state.kind === 'ready' ? state.view : null;
-  const backToList = () => router.dismissTo('/revision');
+  const backToList = () => router.dismissTo('/review');
 
   const record = async () => {
     if (!view || busy) return;
     setBusy(true);
     try {
       await recordBlindReview(getDatabase(), systemClock, view.decisionId, { actualOutcome: outcome, fulfillment, shocks });
-      // Nunca lanzan: cancelan `checkin-<id>` y `review-<id>` (una Revisión registrada no es elegible).
+      // Never throw: they cancel `checkin-<id>` and `review-<id>` (a recorded Review is not eligible).
       await syncCheckinReminders(getDatabase(), systemClock);
       await syncReviewReminders(getDatabase(), systemClock);
       setState({ kind: 'recorded' });
     } catch (caught) {
-      if (caught instanceof CrisisSignalError) router.push('/recursos-ayuda');
-      // Solo el código: nunca contenido del usuario ni registro en consola.
+      if (caught instanceof CrisisSignalError) router.push('/help-resources');
+      // Code only: never user content or console logging.
       else setError(caught instanceof BlindReviewError ? caught.code : 'state_conflict');
     } finally {
       setBusy(false);
@@ -136,9 +136,9 @@ export function BlindReviewScreen({ decisionId }: Props) {
   const submit = () => {
     if (!view || busy) return;
     setError(null);
-    // Gate de crisis antes de validar y del diálogo (D6): navega sin guardar nada.
+    // Crisis gate before validation and the dialog (D6): navigates without saving anything.
     if (blindReviewHasCrisisSignal({ actualOutcome: outcome, shocks })) {
-      router.push('/recursos-ayuda');
+      router.push('/help-resources');
       return;
     }
     const validation = validateBlindReviewInput({ actualOutcome: outcome, fulfillment, shocks });
@@ -152,18 +152,18 @@ export function BlindReviewScreen({ decisionId }: Props) {
     ]);
   };
 
-  // D9 (`blind-review-reveal`): sin diálogo; revelar no cambia lo registrado.
+  // D9 (`blind-review-reveal`): no dialog; revealing does not change what was recorded.
   const reveal = async () => {
     if (decisionId === null || busy) return;
     setBusy(true);
     setError(null);
     try {
       const { revealed } = await revealBlindReview(getDatabase(), systemClock, decisionId);
-      // Evento anónimo de la beta (`beta-anonymous-events`, D6/D8): solo si esta llamada reveló.
+      // Anonymous beta event (`beta-anonymous-events`, D6/D8): only if this call revealed.
       if (revealed) void trackBetaEvent({ name: 'revision_revelada' });
       setState(await loadRevealState(decisionId));
     } catch (caught) {
-      // Solo el código: nunca contenido del usuario ni registro en consola.
+      // Code only: never user content or console logging.
       setError(caught instanceof BlindReviewError ? caught.code : 'state_conflict');
     } finally {
       setBusy(false);
@@ -269,7 +269,7 @@ export function BlindReviewScreen({ decisionId }: Props) {
         {view.isReverted ? <Chip label={t('review.card.reverted')} tone="neutral" testID="blind-review-reverted" /> : null}
         <Chip label={t('review.form.day', { day: view.dayNumber })} tone="neutral" testID="blind-review-day" />
       </View>
-      {/* Opción elegida y Dilema: contenido del usuario, no pasa por i18n. */}
+      {/* Chosen Option and Dilemma: user content, not routed through i18n. */}
       <Text style={styles.option} accessibilityRole="header" testID="blind-review-option">
         {view.chosenOption.description}
       </Text>
@@ -391,7 +391,7 @@ const styles = StyleSheet.create({
     ...typography.bodySm,
     color: colors.onSurfaceVariant,
   },
-  // Escudo anti-retrospectiva: neutro (sin hash ni cifras).
+  // Anti-hindsight shield: neutral (no hash or numbers).
   shield: {
     gap: spacing.xs,
     padding: spacing.md,

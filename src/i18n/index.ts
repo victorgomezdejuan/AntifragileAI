@@ -1,8 +1,8 @@
-// Configuración de i18next y estado de la preferencia de idioma.
+// i18next configuration and language preference state.
 //
-// La preferencia vive en este módulo (store mínimo + `useSyncExternalStore`), sin Provider.
-// El idioma efectivo lo propaga `react-i18next`: los componentes con `useTranslation()`
-// se re-renderizan al cambiar el idioma, sin reiniciar la app.
+// The preference lives in this module (minimal store + `useSyncExternalStore`), no Provider.
+// The effective language is propagated by `react-i18next`: components using `useTranslation()`
+// re-render when the language changes, without restarting the app.
 import { getLocales } from 'expo-localization';
 import { createInstance } from 'i18next';
 import { useSyncExternalStore } from 'react';
@@ -15,10 +15,10 @@ import { loadLanguagePreference, saveLanguagePreference } from './preferenceStor
 
 export type { LanguagePreference, SupportedLanguage } from './language';
 
-// Instancia propia (no el singleton por defecto) registrada en react-i18next.
+// Own instance (not the default singleton) registered in react-i18next.
 const i18n = createInstance();
 
-// Init síncrono (`initAsync: false` + recursos inline): `t()` es usable nada más importar.
+// Synchronous init (`initAsync: false` + inline resources): `t()` is usable right after import.
 i18n.use(initReactI18next).init({
   resources: { es: { translation: es }, en: { translation: en } },
   lng: resolveSystemLanguage(getLocales()),
@@ -37,7 +37,7 @@ async function setPreference(preference: LanguagePreference): Promise<void> {
   await i18n.changeLanguage(resolveLanguage(preference, getLocales()));
 }
 
-/** Lee la preferencia guardada y la aplica (al arrancar). Nunca lanza. */
+/** Reads the stored preference and applies it (at startup). Never throws. */
 export async function restoreLanguagePreference(): Promise<LanguagePreference> {
   const preference = await loadLanguagePreference();
   await setPreference(preference);
@@ -45,8 +45,8 @@ export async function restoreLanguagePreference(): Promise<LanguagePreference> {
 }
 
 /**
- * Cambia el idioma al momento y persiste la preferencia. Si la escritura falla,
- * el idioma cambia igualmente en la sesión.
+ * Changes the language immediately and persists the preference. If the write fails,
+ * the language still changes for the session.
  */
 export async function applyLanguagePreference(preference: LanguagePreference): Promise<void> {
   await setPreference(preference);
@@ -62,7 +62,7 @@ function subscribe(listener: () => void) {
 
 const getSnapshot = () => currentPreference;
 
-/** Preferencia actual y setter (cambia idioma y persiste). */
+/** Current preference and setter (changes the language and persists it). */
 export function useLanguagePreference() {
   const preference = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   return { preference, setPreference: applyLanguagePreference } as const;

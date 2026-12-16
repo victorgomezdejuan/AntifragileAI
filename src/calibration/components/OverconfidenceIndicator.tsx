@@ -8,7 +8,7 @@ import type { CalibrationView } from '../calibration';
 
 type Ready = Extract<CalibrationView, { status: 'ready' }>;
 
-/** Signo visible de la cifra de I_s (U+2212 para el negativo; sin signo en 0). */
+/** Visible sign of the I_s figure (U+2212 for negative; no sign at 0). */
 const SIGN_BY_DIRECTION: Record<Ready['direction'], string> = { over: '+', under: '−', none: '' };
 
 type BarProps = {
@@ -20,7 +20,7 @@ type BarProps = {
   testID: string;
 };
 
-/** Barra plana (DESIGN.md, Shapes): pista `surfaceContainerHigh` y relleno de ancho `points%`. */
+/** Flat bar (DESIGN.md, Shapes): `surfaceContainerHigh` track and a fill of width `points%`. */
 function PointsBar({ label, value, points, fillColor, accessibilityLabel, testID }: BarProps) {
   return (
     <View style={styles.bar} testID={testID} accessible accessibilityLabel={accessibilityLabel}>
@@ -36,9 +36,9 @@ function PointsBar({ label, value, points, fillColor, accessibilityLabel, testID
 }
 
 /**
- * Indicador de I_s (D6/D7): cifra con signo en JetBrains Mono, dirección por signo, dos barras planas
- * con "N de 100", número de revisiones y, si `provisional`, chip neutro y nota. Sin `%`, sin coral
- * ni ámbar y sin umbrales de gravedad.
+ * I_s indicator (D6/D7): signed figure in JetBrains Mono, direction by sign, two flat bars
+ * with "N of 100", number of reviews and, if `provisional`, a neutral chip and note. No `%`, no coral
+ * or amber and no severity thresholds.
  */
 export function OverconfidenceIndicator({ view }: { view: Ready }) {
   const { t } = useTranslation();

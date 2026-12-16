@@ -1,6 +1,6 @@
 /**
- * Dobles de prueba del proxy (solo Jest): respuestas grabadas a mano de la Messages API y un
- * `fetch` falso. Ningún test usa red real ni una API key real (`'test-key'`).
+ * Proxy test doubles (Jest only): hand-recorded Messages API responses and a fake `fetch`.
+ * No test uses the real network or a real API key (`'test-key'`).
  */
 import fs from 'fs';
 import path from 'path';
@@ -11,12 +11,12 @@ import type { ProxyLogEvent, ProxyLogger } from '../logger';
 
 const FIXTURES_DIR = path.join(__dirname, '..', '__tests__', 'fixtures');
 
-/** Contenido en bruto de una fixture (`.json` o `.txt`). */
+/** Raw content of a fixture (`.json` or `.txt`). */
 export const fixtureText = (name: string): string => fs.readFileSync(path.join(FIXTURES_DIR, name), 'utf8');
 
 export const fixtureJson = (name: string): Record<string, unknown> => JSON.parse(fixtureText(name));
 
-/** `input` de la herramienta en una fixture válida. */
+/** Tool `input` in a valid fixture. */
 export const fixtureToolInput = (name: string): unknown => {
   const content = fixtureJson(name).content as { type: string; input?: unknown }[];
   return content.find((block) => block.type === 'tool_use')?.input;
@@ -28,7 +28,7 @@ export interface FakeFetchCall {
   body: Record<string, unknown>;
 }
 
-/** `fetch` falso que responde siempre con `status` y `body` y registra las llamadas. */
+/** Fake `fetch` that always responds with `status` and `body` and records the calls. */
 export function fakeFetch(status: number, body: string): ProxyFetch & { calls: FakeFetchCall[] } {
   const calls: FakeFetchCall[] = [];
   const fn = (async (url, init) => {
@@ -39,7 +39,7 @@ export function fakeFetch(status: number, body: string): ProxyFetch & { calls: F
   return fn;
 }
 
-/** `fetch` que nunca resuelve (para el timeout). */
+/** `fetch` that never resolves (for the timeout). */
 export const hangingFetch: ProxyFetch = () => new Promise(() => undefined);
 
 export function memoryLogger(): ProxyLogger & { events: ProxyLogEvent[] } {
@@ -64,7 +64,7 @@ export function proxyRequest(overrides: Partial<ProxyRequest> & { json?: unknown
   };
 }
 
-/** Petición de explicación de ejemplo (`llm-explanations`): Aviso y Señal en o1, Señal por duda en o2. */
+/** Sample explanation request (`llm-explanations`): Warning and Signal on o1, by-doubt Signal on o2. */
 export function explanationRequestJson(language: 'es' | 'en' = 'es') {
   return {
     language,

@@ -1,6 +1,6 @@
 /// <reference types="node" />
-// Paridad entre `src/theme/tokens.ts` y el front matter de DESIGN.md (fuente vinculante).
-// El test lee el archivo real: no hay una copia de los tokens escrita a mano aquí.
+// Parity between `src/theme/tokens.ts` and the DESIGN.md front matter (binding source).
+// The test reads the real file: there is no hand-written copy of the tokens here.
 import fs from 'fs';
 import path from 'path';
 import { parse } from 'yaml';
@@ -13,7 +13,7 @@ type Yaml = Record<string, any>;
 function readFrontMatter(): Yaml {
   const source = fs.readFileSync(path.resolve(__dirname, '../../../DESIGN.md'), 'utf8');
   const match = source.replace(/\r\n/g, '\n').match(/^---\n([\s\S]*?)\n---\n/);
-  if (!match) throw new Error('DESIGN.md no tiene front matter YAML');
+  if (!match) throw new Error('DESIGN.md has no YAML front matter');
   return parse(match[1]) as Yaml;
 }
 
@@ -23,18 +23,18 @@ const camel = (key: string) => key.replace(/-([a-z])/g, (_, c: string) => c.toUp
 const px = (value: string | number) => {
   if (typeof value === 'number') return value;
   const m = /^(-?\d+(?:\.\d+)?)px$/.exec(value);
-  if (!m) throw new Error(`valor en px no válido: ${value}`);
+  if (!m) throw new Error(`invalid px value: ${value}`);
   return Number(m[1]);
 };
 const normalize = (value: string) => value.toLowerCase().replace(/\s+/g, '');
 
-/** Resuelve referencias `{grupo.clave}` contra el front matter. */
+/** Resolves `{group.key}` references against the front matter. */
 function resolveRef(value: unknown): unknown {
   if (typeof value !== 'string') return value;
   const m = /^\{([a-z]+)\.([A-Za-z0-9-]+)\}$/.exec(value);
   if (!m) return value;
   const resolved = design[m[1]]?.[m[2]];
-  if (resolved === undefined) throw new Error(`referencia sin resolver: ${value}`);
+  if (resolved === undefined) throw new Error(`unresolved reference: ${value}`);
   return resolveRef(resolved);
 }
 
@@ -42,8 +42,8 @@ const WEIGHT_NAMES: Record<number, string> = { 400: 'Regular', 500: 'Medium', 60
 const loadedFontFor = (family: string, weight: number) =>
   `${family.replace(/\s+/g, '')}_${weight}${WEIGHT_NAMES[weight]}`;
 
-describe('tokens de tema vs DESIGN.md', () => {
-  it('colors: mismas claves y valores', () => {
+describe('theme tokens vs DESIGN.md', () => {
+  it('colors: same keys and values', () => {
     const expected = Object.fromEntries(
       Object.entries(design.colors as Record<string, string>).map(([k, v]) => [camel(k), normalize(v)]),
     );
@@ -51,7 +51,7 @@ describe('tokens de tema vs DESIGN.md', () => {
     expect(actual).toEqual(expected);
   });
 
-  it('semantic: referencias resueltas', () => {
+  it('semantic: resolved references', () => {
     const expected = Object.fromEntries(
       Object.entries(design.semantic as Record<string, string>).map(([k, v]) => [
         camel(k),
@@ -62,7 +62,7 @@ describe('tokens de tema vs DESIGN.md', () => {
     expect(semantic).toEqual({ convex: '#4edea3', heuristic: '#ffb95f', ruin: '#ffb3ad' });
   });
 
-  it('typography: mismos estilos', () => {
+  it('typography: same styles', () => {
     const designStyles = design.typography as Record<string, Yaml>;
     expect(Object.keys(typography).sort()).toEqual(Object.keys(designStyles).map(camel).sort());
 
@@ -80,17 +80,17 @@ describe('tokens de tema vs DESIGN.md', () => {
       });
       expect(token.letterSpacing).toBeCloseTo(em * fontSize, 5);
       expect(Object.keys(fontMap)).toContain(expectedFont);
-      // El peso va en la familia; nunca `fontWeight` junto a una familia personalizada.
+      // The weight lives in the family; never `fontWeight` together with a custom family.
       expect(token).not.toHaveProperty('fontWeight');
     }
   });
 
-  it('las etiquetas monoespaciadas usan tabular-nums', () => {
+  it('monospaced labels use tabular-nums', () => {
     expect(typography.labelLg.fontVariant).toEqual(['tabular-nums']);
     expect(typography.labelMd.fontVariant).toEqual(['tabular-nums']);
   });
 
-  it('rounded y spacing: números iguales', () => {
+  it('rounded and spacing: equal numbers', () => {
     const expectedRadii = Object.fromEntries(
       Object.entries(design.rounded as Record<string, string>).map(([k, v]) => [camel(k), px(v)]),
     );
@@ -101,7 +101,7 @@ describe('tokens de tema vs DESIGN.md', () => {
     expect(spacing).toEqual(expectedSpacing);
   });
 
-  it('components: referencias resueltas', () => {
+  it('components: resolved references', () => {
     const designComponents = design.components as Record<string, Yaml>;
     expect(Object.keys(components).sort()).toEqual(Object.keys(designComponents).map(camel).sort());
 
@@ -139,8 +139,8 @@ describe('tokens de tema vs DESIGN.md', () => {
   });
 });
 
-describe('accesibilidad del tema', () => {
-  it('ningún estilo tipográfico baja de 11px', () => {
+describe('theme accessibility', () => {
+  it('no typography style goes below 11px', () => {
     for (const style of Object.values(typography)) {
       expect(style.fontSize).toBeGreaterThanOrEqual(11);
     }
@@ -169,7 +169,7 @@ describe('accesibilidad del tema', () => {
     ['onPrimary', 'primary'],
   ];
 
-  it.each(pairs)('%s sobre %s tiene contraste WCAG >= 4.5:1', (fg, bg) => {
+  it.each(pairs)('%s on %s has WCAG contrast >= 4.5:1', (fg, bg) => {
     expect(contrast(colors[fg], colors[bg])).toBeGreaterThanOrEqual(4.5);
   });
 });

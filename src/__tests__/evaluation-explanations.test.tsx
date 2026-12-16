@@ -1,6 +1,6 @@
-// llm-explanations: la Evaluación sustituye el cuerpo de Avisos y Señales por explicaciones del LLM
-// (puerta doble con respuestas grabadas; sin red ni key) y vuelve a las plantillas si el LLM falla.
-// El LLM no puede alterar clase, perfil, Avisos ni Señales: el árbol de chips y testIDs no cambia.
+// llm-explanations: the Evaluation replaces the body of Warnings and Signals with LLM explanations
+// (double gateway with recorded responses; no network, no key) and falls back to templates if the LLM fails.
+// The LLM cannot alter class, profile, Warnings or Signals: the tree of chips and testIDs does not change.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { router } from 'expo-router';
@@ -23,7 +23,7 @@ const TEXT = '¿Dejo la consultora para abrir una cafetería con Marta?';
 const OPTION = 'Abrir la cafetería';
 const clock = createFixedClock(new Date('2026-01-01T00:00:00.000Z'));
 
-/** Ventana firme, cóncava firme y Via Negativa firme. */
+/** Firm Ventana, firm concave and firm Via Negativa. */
 const CAFE: OptionFactsAnswers = {
   ...emptyAnswers(),
   reversibility: 'no',
@@ -36,7 +36,7 @@ const CAFE: OptionFactsAnswers = {
   affectsOthers: false,
   reliesOnAdviceWithoutSkin: false,
 };
-/** Canica convexa con Lindy por duda. */
+/** Convex Canica with Lindy by doubt. */
 const STATUS_QUO: OptionFactsAnswers = {
   ...emptyAnswers(),
   reversibility: 'yes',
@@ -52,7 +52,7 @@ const STATUS_QUO: OptionFactsAnswers = {
   reliesOnAdviceWithoutSkin: false,
 };
 
-// Respuestas grabadas (mismas que las fixtures del proxy): Aviso y Via Negativa de o1; Lindy de o2 se omite.
+// Recorded responses (same as the proxy fixtures): Warning and Via Negativa for o1; Lindy for o2 is omitted.
 const LLM = {
   es: {
     warning: 'Abrir la cafetería con Marta puede costarte más de lo que te devuelve: la pérdida no tiene un techo claro.',
@@ -103,7 +103,7 @@ beforeEach(async () => {
 
 afterEach(() => {
   setExplainEvaluation();
-  // Ni la puerta por defecto ni los dobles usan la red.
+  // Neither the default gateway nor the doubles use the network.
   expect(fetchMock).not.toHaveBeenCalled();
   global.fetch = realFetch;
 });
@@ -119,7 +119,7 @@ const insideEvaluation = (node: { props: { testID?: unknown }; parent: unknown }
   }
   return false;
 };
-/** Todo el texto de la pantalla de Evaluación (sin Intake, que queda debajo en la pila). */
+/** All the text of the Evaluation screen (without Intake, which stays below in the stack). */
 const allText = () =>
   screen.container
     .queryAll((node) => node.type === 'Text' && insideEvaluation(node))
@@ -145,7 +145,7 @@ const within = (testID: string) =>
       })
       .map((node) => flatten(node.props.children)),
   );
-// `renderRouter` activa los temporizadores falsos: avanzar el reloj también vacía las promesas pendientes.
+// `renderRouter` enables fake timers: advancing the clock also flushes pending promises.
 const settle = () =>
   act(async () => {
     await jest.advanceTimersByTimeAsync(100);
@@ -164,7 +164,7 @@ async function seed() {
 }
 
 async function openEvaluation(id: number) {
-  await act(async () => router.push({ pathname: '/evaluacion/[id]', params: { id: String(id) } }));
+  await act(async () => router.push({ pathname: '/evaluation/[id]', params: { id: String(id) } }));
   await screen.findByTestId('evaluation-screen');
 }
 
@@ -173,9 +173,9 @@ async function closeEvaluation() {
   await waitFor(() => expect(screen).toHavePathname('/'));
 }
 
-describe('explicaciones redactadas por el LLM en la Evaluación', () => {
+describe('LLM-written explanations in the Evaluation', () => {
   it.each(['es', 'en'] as const)(
-    'escenario 1 (%s): los huecos devueltos muestran el texto del LLM, el resto plantilla, con nota y una sola llamada',
+    'scenario 1 (%s): returned slots show the LLM text, the rest the template, with a note and a single call',
     async (language) => {
       const explain = recorded();
       setExplainEvaluation(explain);
@@ -186,7 +186,7 @@ describe('explicaciones redactadas por el LLM en la Evaluación', () => {
       expect(await screen.findByText(NOTE[language])).toBeTruthy();
       expect(within(`evaluation-warning-${cafe}`)).toContain(LLM[language].warning);
       expect(within(`evaluation-signal-${cafe}-via_negativa`)).toContain(LLM[language].via);
-      // Lindy por duda no se devolvió: plantilla del idioma activo.
+      // Lindy by doubt was not returned: template in the active language.
       expect(within(`evaluation-signal-${sq}-lindy-doubt`)).toContain(
         language === 'es' ? TEMPLATE.lindyDoubt : 'You have not stated whether it depends on something new',
       );
@@ -204,13 +204,13 @@ describe('explicaciones redactadas por el LLM en la Evaluación', () => {
         ['o2', SQ_ES, true, 'canica', 'convex'],
       ]);
       expect(request.items.map((item) => item.id)).toEqual(['warning:o1', 'signal:o1:via_negativa', 'signal:o2:lindy']);
-      // Sin ids de SQLite en la petición.
+      // No SQLite ids in the request.
       expect(JSON.stringify(request)).not.toMatch(/"(optionId|dilemmaId)"/);
       expect(await explanationRow(id)).toEqual({ state: 'ready', language });
     },
   );
 
-  it('escenario 2: volver a enfocar o reabrir no vuelve a llamar; reconfirmar los Hechos sí', async () => {
+  it('scenario 2: refocusing or reopening does not call again; reconfirming the Facts does', async () => {
     const explain = recorded();
     setExplainEvaluation(explain);
     const { id, cafe, sq } = await seed();
@@ -232,9 +232,9 @@ describe('explicaciones redactadas por el LLM en la Evaluación', () => {
     expect(explain).toHaveBeenCalledTimes(2);
   });
 
-  it('escenario 3: con cada error de la puerta, o si lanza, se ven exactamente las plantillas y sin nota', async () => {
+  it('scenario 3: with every gateway error, or if it throws, exactly the templates are shown and no note', async () => {
     const { id } = await seed();
-    // Referencia: la puerta por defecto de esta base (sin proxy configurado, sin red).
+    // Baseline: the default gateway of this base (no proxy configured, no network).
     await openEvaluation(id);
     await settle();
     const baseline = allText();
@@ -284,7 +284,7 @@ describe('explicaciones redactadas por el LLM en la Evaluación', () => {
     ['timeout', 1, 'failed'],
     ['server_error', 1, 'failed'],
     ['invalid_response', 1, 'failed'],
-  ] as const)('escenario 3: tras %s, reabrir llama %s vez/veces en total', async (code, calls, state) => {
+  ] as const)('scenario 3: after %s, reopening calls %s time(s) in total', async (code, calls, state) => {
     const failing = gateway(() => ({ ok: false, code }));
     setExplainEvaluation(failing);
     const { id } = await seed();
@@ -301,13 +301,13 @@ describe('explicaciones redactadas por el LLM en la Evaluación', () => {
   });
 
   it.each([
-    ['clave extra class', { explanations: [{ id: 'warning:o1', text: LLM.es.warning }], class: 'canica' }],
-    ['warnings vacío', { explanations: [{ id: 'warning:o1', text: LLM.es.warning }], warnings: [] }],
+    ['extra class key', { explanations: [{ id: 'warning:o1', text: LLM.es.warning }], class: 'canica' }],
+    ['empty warnings', { explanations: [{ id: 'warning:o1', text: LLM.es.warning }], warnings: [] }],
     ['confidence', { explanations: [{ id: 'warning:o1', text: LLM.es.warning, confidence: 'alta' }] }],
-    ['Aviso que el Motor no emitió', { explanations: [{ id: 'warning:o1', text: LLM.es.warning }, { id: 'warning:o2', text: 'Seguir también es cóncavo.' }] }],
-    ['id duplicado', { explanations: [{ id: 'warning:o1', text: LLM.es.warning }, { id: 'warning:o1', text: LLM.es.via }] }],
-    ['texto con cifra', { explanations: [{ id: 'warning:o1', text: 'Un 70% de las cafeterías cierran.' }] }],
-  ])('escenario 4: una respuesta fuera de contrato (%s) se descarta entera y se ven plantillas', async (_name, result) => {
+    ['Warning the Engine did not emit', { explanations: [{ id: 'warning:o1', text: LLM.es.warning }, { id: 'warning:o2', text: 'Seguir también es cóncavo.' }] }],
+    ['duplicate id', { explanations: [{ id: 'warning:o1', text: LLM.es.warning }, { id: 'warning:o1', text: LLM.es.via }] }],
+    ['text with a figure', { explanations: [{ id: 'warning:o1', text: 'Un 70% de las cafeterías cierran.' }] }],
+  ])('scenario 4: an out-of-contract response (%s) is discarded entirely and templates are shown', async (_name, result) => {
     const bad = gateway(() => ({ ok: true, result }) as unknown as Outcome);
     setExplainEvaluation(bad);
     const { id, cafe } = await seed();
@@ -321,7 +321,7 @@ describe('explicaciones redactadas por el LLM en la Evaluación', () => {
     expect(await explanationRow(id)).toEqual({ state: 'failed', language: 'es' });
   });
 
-  it('escenario 4: con una respuesta válida, clase, perfil, Avisos, Señales, POR DUDA y testIDs no cambian', async () => {
+  it('scenario 4: with a valid response, class, profile, Warnings, Signals, BY DOUBT and testIDs do not change', async () => {
     const { id, cafe } = await seed();
     await openEvaluation(id);
     await settle();
@@ -334,19 +334,19 @@ describe('explicaciones redactadas por el LLM en la Evaluación', () => {
     await screen.findByText(NOTE.es);
 
     expect(evaluationIds().filter((testID) => testID !== 'evaluation-llm-note')).toEqual(baselineIds);
-    // Mismo texto salvo los dos cuerpos sustituidos y la nota.
+    // Same text except the two replaced bodies and the note.
     const expected = baselineText.map((text) =>
       text === TEMPLATE.warning ? LLM.es.warning : text === TEMPLATE.via ? LLM.es.via : text,
     );
     expect(allText().filter((text) => text !== NOTE.es)).toEqual(expected);
-    // Los chips siguen siendo plantilla (el texto del LLM solo ocupa el cuerpo).
+    // The chips are still templates (the LLM text only fills the body).
     expect(within('evaluation-class')).toContain('VENTANA');
     expect(within(`evaluation-warning-${cafe}`)).toContain('CÓNCAVO');
     expect(within(`evaluation-signal-${cafe}-via_negativa`)).toContain('VIA NEGATIVA');
     expect(within(`evaluation-option-${cafe}-profile`)).toContain('CÓNCAVO');
   });
 
-  it('escenario 5: fila ready en es y app en en -> plantillas EN sin llamar', async () => {
+  it('scenario 5: ready row in es and app in en -> EN templates without calling', async () => {
     const explain = recorded();
     setExplainEvaluation(explain);
     const { id, cafe } = await seed();
@@ -363,7 +363,7 @@ describe('explicaciones redactadas por el LLM en la Evaluación', () => {
     expect(within(`evaluation-warning-${cafe}`)).toContain(`"${OPTION}" has a concave profile`);
   });
 
-  it('escenario 5: un hueco guardado firme que hoy es por duda usa plantilla', async () => {
+  it('scenario 5: a slot saved as firm that is now by doubt uses the template', async () => {
     const explain = recorded();
     setExplainEvaluation(explain);
     const { id, cafe, sq } = await seed();

@@ -1,5 +1,5 @@
-// Puerta inyectable de la extracción (D9): compone URL + token + fetch + cliente. Sin red real: el
-// `fetch` es un doble y la URL es ficticia.
+// Injectable extraction gateway (D9): composes URL + token + fetch + client. No real network:
+// `fetch` is a double and the URL is fictitious.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { getDatabase, initDatabase, resetDatabaseForTests } from '@/db';
@@ -59,7 +59,7 @@ afterEach(() => {
 });
 
 describe('createExtractDilemma', () => {
-  it('escenario 8: sin endpoint -> not_configured, sin generar token ni llamar a fetch', async () => {
+  it('scenario 8: no endpoint -> not_configured, without generating a token or calling fetch', async () => {
     const fetchFn = okFetch();
     const extract = createExtractDilemma({ getEndpoint: () => null, fetchFn });
     await expect(extract(REQUEST)).resolves.toEqual({ ok: false, code: 'not_configured' });
@@ -67,20 +67,20 @@ describe('createExtractDilemma', () => {
     expect(await AsyncStorage.getItem(INSTALLATION_TOKEN_KEY)).toBeNull();
   });
 
-  it('la configuración por defecto (app.json sin extractionEndpoint) da not_configured', async () => {
+  it('the default configuration (app.json without extractionEndpoint) gives not_configured', async () => {
     const fetchFn = okFetch();
     await expect(createExtractDilemma({ fetchFn })(REQUEST)).resolves.toEqual({ ok: false, code: 'not_configured' });
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
-  it('endpoint http:// -> insecure_endpoint sin fetch', async () => {
+  it('http:// endpoint -> insecure_endpoint without fetch', async () => {
     const fetchFn = okFetch();
     const extract = createExtractDilemma({ getEndpoint: () => 'http://proxy.example.test/extract', fetchFn });
     await expect(extract(REQUEST)).resolves.toEqual({ ok: false, code: 'insecure_endpoint' });
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
-  it('escenario 7: genera y guarda el token, lo envía como Bearer y lo reutiliza; deleteAllData lo borra', async () => {
+  it('scenario 7: generates and stores the token, sends it as Bearer and reuses it; deleteAllData erases it', async () => {
     const fetchFn = okFetch();
     const extract = createExtractDilemma({ getEndpoint: () => ENDPOINT, fetchFn });
 
@@ -109,7 +109,7 @@ describe('createExtractDilemma', () => {
     resetDatabaseForTests();
   });
 
-  it('fallo de AsyncStorage -> token_unavailable sin fetch', async () => {
+  it('AsyncStorage failure -> token_unavailable without fetch', async () => {
     const fetchFn = okFetch();
     const spy = jest.spyOn(AsyncStorage, 'getItem').mockRejectedValueOnce(new Error('storage'));
     const extract = createExtractDilemma({ getEndpoint: () => ENDPOINT, fetchFn });
@@ -118,7 +118,7 @@ describe('createExtractDilemma', () => {
     spy.mockRestore();
   });
 
-  it('propaga los códigos del cliente (red caída -> network)', async () => {
+  it('propagates the client codes (network down -> network)', async () => {
     const fetchFn = jest.fn<ReturnType<ClientFetch>, Parameters<ClientFetch>>(() => Promise.reject(new Error('offline')));
     const extract = createExtractDilemma({ getEndpoint: () => ENDPOINT, fetchFn });
     await expect(extract(REQUEST)).resolves.toEqual({ ok: false, code: 'network' });
@@ -126,7 +126,7 @@ describe('createExtractDilemma', () => {
 });
 
 describe('getExtractDilemma / setExtractDilemma', () => {
-  it('sustituye la extracción activa y la restaura sin argumento', async () => {
+  it('replaces the active extraction and restores it without an argument', async () => {
     const original = getExtractDilemma();
     const fake: ExtractDilemma = jest.fn(async () => ({ ok: false, code: 'rate_limited' }) as const);
     setExtractDilemma(fake);
@@ -135,7 +135,7 @@ describe('getExtractDilemma / setExtractDilemma', () => {
     expect(getExtractDilemma()).toBe(original);
   });
 
-  it('la extracción por defecto no usa la red sin endpoint configurado', async () => {
+  it('the default extraction does not use the network without a configured endpoint', async () => {
     const realFetch = global.fetch;
     const fetchMock = jest.fn();
     global.fetch = fetchMock;

@@ -1,8 +1,8 @@
 /**
- * Adaptador real de `NotificationScheduler` (`checkin-reminders`, D5): **único** import de
- * `expo-notifications` en la app (lo vigila `notifications-boundaries.test.ts`). Solo notificaciones
- * locales con trigger de fecha; nunca tokens de push ni red. En Jest se sustituye por un mock
- * (`jest.setup.ts`) y los tests registran el planificador falso.
+ * Real `NotificationScheduler` adapter (`checkin-reminders`, D5): the **only** import of
+ * `expo-notifications` in the app (guarded by `notifications-boundaries.test.ts`). Only local
+ * notifications with a date trigger; never push tokens or network. In Jest it is replaced by a mock
+ * (`jest.setup.ts`) and the tests register the fake scheduler.
  */
 import {
   AndroidImportance,
@@ -27,10 +27,10 @@ import { setNotificationScheduler } from './index';
 import type { NotificationPermission, NotificationScheduler } from './scheduler';
 
 /**
- * Traduce el permiso del sistema. iOS provisional también permite entregar la notificación (sin
- * interrumpir). Android 13+ informa `denied` con `canAskAgain` antes de preguntar por primera vez
- * (verificado en el emulador): mientras el sistema permita preguntar, se trata como `undetermined`;
- * solo es `denied` cuando ya no se puede volver a pedir.
+ * Translates the system permission. iOS provisional also allows delivering the notification (without
+ * interrupting). Android 13+ reports `denied` with `canAskAgain` before asking for the first time
+ * (verified on the emulator): while the system allows asking, it is treated as `undetermined`;
+ * it is only `denied` when it can no longer be requested.
  */
 export function toPermission(status: NotificationPermissionsStatus): NotificationPermission {
   if (status.granted || status.ios?.status === IosAuthorizationStatus.PROVISIONAL) return 'granted';
@@ -38,13 +38,13 @@ export function toPermission(status: NotificationPermissionsStatus): Notificatio
   return 'undetermined';
 }
 
-// Último nombre aplicado por canal: se vuelve a fijar si cambia el idioma.
+// Last name applied per channel: it is set again if the language changes.
 const channelNames = new Map<string, string>();
 
 /**
- * Crea o renombra el canal de Android antes de programar. Best effort: si falla (p. ej. Expo Go en
- * Android rechaza `setNotificationChannelAsync` con un NullPointerException al devolver el canal),
- * se programa igualmente y se reintenta en la siguiente sincronización.
+ * Creates or renames the Android channel before scheduling. Best effort: if it fails (e.g. Expo Go on
+ * Android rejects `setNotificationChannelAsync` with a NullPointerException when returning the channel),
+ * it schedules anyway and retries on the next sync.
  */
 async function ensureChannel(id: string, name: string): Promise<void> {
   if (Platform.OS !== 'android' || channelNames.get(id) === name) return;
@@ -52,7 +52,7 @@ async function ensureChannel(id: string, name: string): Promise<void> {
     await setNotificationChannelAsync(id, { name, importance: AndroidImportance.DEFAULT });
     channelNames.set(id, name);
   } catch {
-    // Sin registrar: el error del módulo nativo no aporta nada al usuario y no lleva contenido.
+    // Not logged: the native module error is of no use to the user and carries no content.
   }
 }
 
@@ -80,7 +80,7 @@ export const expoNotificationScheduler: NotificationScheduler = {
   getLastResponseData: async () => {
     const response = getLastNotificationResponse();
     if (!response) return null;
-    // Se consume una vez: un re-montaje no vuelve a abrir el mismo Check-in.
+    // Consumed once: a remount does not reopen the same Check-in.
     clearLastNotificationResponse();
     return response.notification.request.content.data ?? null;
   },
@@ -89,8 +89,8 @@ export const expoNotificationScheduler: NotificationScheduler = {
 let registered = false;
 
 /**
- * Registra el adaptador real como planificador activo y fija cómo se muestran las notificaciones
- * con la app en primer plano (banner y lista, sin sonido ni insignia). Idempotente.
+ * Registers the real adapter as the active scheduler and sets how notifications are shown
+ * with the app in the foreground (banner and list, no sound or badge). Idempotent.
  */
 export function registerExpoNotificationScheduler(): void {
   if (!registered) {

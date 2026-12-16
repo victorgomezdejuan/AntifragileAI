@@ -1,130 +1,130 @@
-# Feature Implementation Spec: El primer arranque muestra onboarding con disclaimer
+# Feature Implementation Spec: The first launch shows onboarding with a disclaimer
 
 ## Source Feature
 
 - `id`: onboarding-disclaimer
 - `area`: onboarding
-- `depends_on`: [`design-theme-tokens`, `i18n-es-en`, `local-db-schema`] (todas `accepted`, HEAD 851e5c9)
-- `status`: not_started (al planificar, 2026-11-23)
-- `source`: `feature_list.json` (nota: "Informar de que el texto del Dilema viaja al LLM vía proxy sin persistirse")
+- `depends_on`: [`design-theme-tokens`, `i18n-es-en`, `local-db-schema`] (all `accepted`, HEAD 851e5c9)
+- `status`: not_started (at planning time, 2026-11-23)
+- `source`: `feature_list.json` (note: "Inform that the Dilemma text travels to the LLM via the proxy without being persisted")
 
 ## Goal
 
-En el primer arranque, tras el splash (fuentes, idioma, base local), el usuario ve una pantalla breve que explica qué hace y qué no hace AntifragileAI (sin consejo médico, legal, financiero ni de inversión), cómo se tratan sus datos (local, sin cuenta, el texto del Dilema pasa por el proxy al LLM sin guardarse, riesgo de pérdida sin backup) y qué hacer ante una crisis. Debe pulsar "Entiendo y acepto" para llegar a las pestañas; la aceptación se guarda con versión y fecha y no vuelve a pedirse salvo que cambie la versión del texto. El texto sigue disponible en modo lectura desde Ajustes.
+On the first launch, after the splash (fonts, language, local database), the user sees a short screen that explains what AntifragileAI does and does not do (no medical, legal, financial or investment advice), how their data is handled (local, no account, the Dilemma text goes through the proxy to the LLM without being stored, risk of loss without backup) and what to do in a crisis. They must tap "Entiendo y acepto" (I understand and accept) to reach the tabs; the acceptance is stored with a version and date and is not asked again unless the text version changes. The text remains available in read-only mode from Settings.
 
-## Decisiones
+## Decisions
 
-- **Dónde vive la aceptación: AsyncStorage**, clave `antifragile.disclaimerAcceptance`, valor JSON `{"version": <entero >= 1>, "acceptedAt": <epoch ms>}`. Motivo: es estado de UI/consentimiento, no entidad de dominio (`CONSTRAINTS.md`: entidades en SQLite, preferencias en AsyncStorage con prefijo `antifragile.`); no requiere migración v2 del esquema ni acopla el gate al fichero SQLite; `delete-all-data` ya debe borrar todas las claves `antifragile.*` y la base, con lo que la app vuelve al primer arranque y se re-pide la aceptación (comportamiento deseado).
-- **Versionado**: `DISCLAIMER_VERSION = 1` en `src/onboarding/disclaimerStorage.ts`. Aceptado sii el valor guardado parsea, `version` es entero y `version >= DISCLAIMER_VERSION`. Un cambio material del texto (`disclaimer.*` en los catálogos) **sube la versión** y re-pide la aceptación a todos. Lo recuerda un test de huella (sha256 del texto `disclaimer.*` ES+EN fijado junto a la versión).
-- **Fallos**: valor ausente, JSON inválido, forma inválida, versión antigua o error de lectura → **no aceptado** (se muestra el onboarding; fallar hacia mostrar el aviso). Error de escritura al aceptar → el usuario entra igualmente en esta sesión (estado en memoria) y se le volverá a pedir en el siguiente arranque; `console.warn` solo en `__DEV__`, sin contenido.
-- **`acceptedAt`** sale del `Clock` inyectado (`acceptDisclaimer(clock)`; la pantalla pasa `systemClock`). No se muestra en UI; existe para trazabilidad y futuras migraciones.
-- **Routing: `Stack.Protected`** de expo-router (presente en la versión instalada, `redirectTo` opcional) en `app/_layout.tsx`: `(tabs)`, `ajustes` y `aviso` dentro de `guard={accepted}` con `redirectTo="/onboarding"`; `onboarding` dentro de `guard={!accepted}` con `redirectTo="/"`. Ninguna URL (incluidos deep links `/activas`, `/ajustes`) alcanza las pestañas sin aceptar. Al aceptar, el guard cambia y la navegación pasa a `/`. Contingencia obligatoria solo si `Stack.Protected` no redirige en `renderRouter` o en el emulador: `<Redirect href="/onboarding" />` al principio de `app/(tabs)/_layout.tsx`, `app/ajustes.tsx` y `app/aviso.tsx` cuando no hay aceptación (y `router.replace('/')` tras aceptar); registrar el motivo en `PROGRESS.md`.
-- **Splash**: `RootLayout` añade `restoreDisclaimerAcceptance()` (nunca lanza) en paralelo a fuentes, idioma y base; `ready` espera también a que termine. `StartupErrorScreen` (fallo de base) sigue teniendo prioridad sobre el onboarding.
-- **Idioma en el onboarding**: la pantalla incluye el `LanguageSelector` existente (`DESIGN.md`: "qué hace y qué no hace la app; idioma"), porque Ajustes no es accesible antes de aceptar.
-- **Sin botón "Rechazar"**: no aceptar = no entrar (back de Android sale de la app al ser la única ruta). Un único botón primario.
-- **Reaccesible**: nueva fila "Aviso y privacidad" en Ajustes → ruta `app/aviso.tsx` (Stack, header con título) con el mismo contenido y sin botón de aceptar.
-- **Recursos de crisis**: el onboarding solo incluye una nota genérica (no es servicio de emergencias + número local, ej. 112/911). La lista por idioma/país es de `crisis-signal-interruption`; esta feature no la define.
+- **Where the acceptance lives: AsyncStorage**, key `antifragile.disclaimerAcceptance`, JSON value `{"version": <integer >= 1>, "acceptedAt": <epoch ms>}`. Reason: it is UI/consent state, not a domain entity (`CONSTRAINTS.md`: entities in SQLite, preferences in AsyncStorage with the `antifragile.` prefix); it does not require a v2 schema migration nor couples the gate to the SQLite file; `delete-all-data` must already delete all `antifragile.*` keys and the database, so the app returns to the first launch and acceptance is asked again (desired behavior).
+- **Versioning**: `DISCLAIMER_VERSION = 1` in `src/onboarding/disclaimerStorage.ts`. Accepted iff the stored value parses, `version` is an integer and `version >= DISCLAIMER_VERSION`. A material change of the text (`disclaimer.*` in the catalogs) **bumps the version** and asks everyone to accept again. A fingerprint test reminds of this (sha256 of the ES+EN `disclaimer.*` text pinned alongside the version).
+- **Failures**: absent value, invalid JSON, invalid shape, old version or read error → **not accepted** (the onboarding is shown; fail towards showing the disclaimer). Write error on acceptance → the user still gets in for this session (in-memory state) and will be asked again on the next launch; `console.warn` only in `__DEV__`, without content.
+- **`acceptedAt`** comes from the injected `Clock` (`acceptDisclaimer(clock)`; the screen passes `systemClock`). It is not shown in the UI; it exists for traceability and future migrations.
+- **Routing: expo-router's `Stack.Protected`** (present in the installed version, optional `redirectTo`) in `app/_layout.tsx`: `(tabs)`, `settings` and `disclaimer` inside `guard={accepted}` with `redirectTo="/onboarding"`; `onboarding` inside `guard={!accepted}` with `redirectTo="/"`. No URL (including deep links `/active`, `/settings`) reaches the tabs without accepting. On acceptance, the guard changes and navigation goes to `/`. Mandatory contingency only if `Stack.Protected` does not redirect in `renderRouter` or on the emulator: `<Redirect href="/onboarding" />` at the top of `app/(tabs)/_layout.tsx`, `app/settings.tsx` and `app/disclaimer.tsx` when there is no acceptance (and `router.replace('/')` after accepting); record the reason in `PROGRESS.md`.
+- **Splash**: `RootLayout` adds `restoreDisclaimerAcceptance()` (never throws) in parallel with fonts, language and database; `ready` also waits for it to finish. `StartupErrorScreen` (database failure) still takes priority over the onboarding.
+- **Language in the onboarding**: the screen includes the existing `LanguageSelector` (`DESIGN.md`: "what the app does and does not do; language"), because Settings is not accessible before accepting.
+- **No "Reject" button**: not accepting = not entering (Android back exits the app as it is the only route). A single primary button.
+- **Re-accessible**: new row "Aviso y privacidad" (Notice and privacy) in Settings → route `app/disclaimer.tsx` (Stack, header with title) with the same content and without the accept button.
+- **Crisis resources**: the onboarding only includes a generic note (it is not an emergency service + local number, e.g. 112/911). The per-language/country list belongs to `crisis-signal-interruption`; this feature does not define it.
 
 ## Non-Goals
 
-- Detección de crisis, pantalla de crisis o lista de recursos por país (`crisis-signal-interruption`).
-- Llamadas al LLM/proxy, consentimiento de analítica (`beta-anonymous-events`), borrado de datos (`delete-all-data`).
-- Migraciones SQLite: no se toca `src/db/`.
-- Mostrar `acceptedAt`, historial de versiones o un flujo multi-paso/carrusel.
-- Iconos, logotipo o ilustraciones (pregunta abierta de diseño).
-- E2E en dispositivo (no hay harness E2E; ver Verification Plan).
+- Crisis detection, crisis screen or per-country resource list (`crisis-signal-interruption`).
+- LLM/proxy calls, analytics consent (`beta-anonymous-events`), data deletion (`delete-all-data`).
+- SQLite migrations: `src/db/` is not touched.
+- Showing `acceptedAt`, version history or a multi-step/carousel flow.
+- Icons, logo or illustrations (open design question).
+- On-device E2E (there is no E2E harness; see Verification Plan).
 
 ## Job Story
 
-Cuando abro AntifragileAI por primera vez,
-quiero entender en un minuto qué hace, qué no hace y adónde van mis datos,
-para decidir con conocimiento si confío en ella mis dilemas.
+When I open AntifragileAI for the first time,
+I want to understand in a minute what it does, what it does not do and where my data goes,
+so I can make an informed decision about whether to trust it with my dilemmas.
 
 ## Users And Permissions
 
-- Usuario final único, sin cuenta. Debe aceptar para usar la app. La aceptación vive solo en el dispositivo.
+- Single end user, no account. Must accept to use the app. The acceptance lives only on the device.
 
 ## Acceptance Scenarios
 
-### Scenario 1: Primer arranque bloquea hasta aceptar
-Given AsyncStorage vacío y sistema `es-ES`
-When arranca la app (URL inicial `/`)
-Then la ruta es `/onboarding`, se ve el título "Antes de empezar", las secciones "Qué hace", "Qué no hace", "Tus datos", "Si estás en crisis", el selector de idioma y el botón "Entiendo y acepto"; **no** existe ningún botón de pestaña ("Intake, tab, 1 of 4") ni el botón "Ajustes".
+### Scenario 1: First launch blocks until accepted
+Given empty AsyncStorage and system `es-ES`
+When the app starts (initial URL `/`)
+Then the route is `/onboarding`, the title "Antes de empezar" is visible, the sections "Qué hace", "Qué no hace", "Tus datos", "Si estás en crisis", the language selector and the "Entiendo y acepto" button; there is **no** tab button ("Intake, tab, 1 of 4") nor the "Ajustes" button.
 
-### Scenario 2: Deep link sin aceptar (negativo)
-Given AsyncStorage vacío
-When la URL inicial es `/activas` o `/ajustes` o `/aviso`
-Then se muestra el onboarding y no las pestañas ni Ajustes.
+### Scenario 2: Deep link without accepting (negative)
+Given empty AsyncStorage
+When the initial URL is `/active` or `/settings` or `/disclaimer`
+Then the onboarding is shown and not the tabs or Settings.
 
-### Scenario 3: Aceptar
-Given el onboarding visible y un reloj que devuelve 2026-11-23T10:00:00Z
-When pulso "Entiendo y acepto"
-Then veo las pestañas con Intake seleccionada y `antifragile.disclaimerAcceptance` = `{"version":1,"acceptedAt":1795428000000}`.
+### Scenario 3: Accept
+Given the onboarding visible and a clock that returns 2026-11-23T10:00:00Z
+When I tap "Entiendo y acepto"
+Then I see the tabs with Intake selected and `antifragile.disclaimerAcceptance` = `{"version":1,"acceptedAt":1795428000000}`.
 
-### Scenario 4: No vuelve a aparecer (negativo)
-Given una aceptación `{version: 1}` guardada
-When arranca la app
-Then aparecen directamente las pestañas y no hay texto "Antes de empezar" ni botón "Entiendo y acepto".
+### Scenario 4: Does not appear again (negative)
+Given a stored acceptance `{version: 1}`
+When the app starts
+Then the tabs appear directly and there is no "Antes de empezar" text nor "Entiendo y acepto" button.
 
-### Scenario 5: Re-prompt por versión o dato inválido
-Given guardado `{version: 0, ...}`, `"true"`, `"{roto"` o un `getItem` que lanza
-When arranca la app
-Then se muestra el onboarding.
+### Scenario 5: Re-prompt due to version or invalid data
+Given stored `{version: 0, ...}`, `"true"`, `"{roto"` or a `getItem` that throws
+When the app starts
+Then the onboarding is shown.
 
-### Scenario 6: Inglés
-Given sistema `en-US` sin preferencia → título "Before you start", botón "I understand and accept".
-Given sistema `es-ES`, en el onboarding pulso "English" → el contenido pasa a inglés sin recargar y se guarda `antifragile.languagePreference = en`.
+### Scenario 6: English
+Given system `en-US` without preference → title "Before you start", button "I understand and accept".
+Given system `es-ES`, on the onboarding I tap "English" → the content switches to English without reloading and `antifragile.languagePreference = en` is stored.
 
-### Scenario 7: Releer desde Ajustes
-Given aceptación guardada
-When pulso "Ajustes" → "Aviso y privacidad"
-Then la ruta es `/aviso`, se ven las cuatro secciones y **no** hay botón "Entiendo y acepto".
+### Scenario 7: Re-read from Settings
+Given a stored acceptance
+When I tap "Ajustes" → "Aviso y privacidad"
+Then the route is `/disclaimer`, the four sections are visible and there is **no** "Entiendo y acepto" button.
 
-### Scenario 8: Error de escritura
-Given `AsyncStorage.setItem` lanza
-When pulso "Entiendo y acepto"
-Then entro en las pestañas en esta sesión; al re-montar la app se vuelve a mostrar el onboarding.
+### Scenario 8: Write error
+Given `AsyncStorage.setItem` throws
+When I tap "Entiendo y acepto"
+Then I get into the tabs for this session; when the app is remounted the onboarding is shown again.
 
 ## Repository Research
 
 ### Files Inspected
 
-- `app/_layout.tsx` — gate de splash (fuentes + `restoreLanguagePreference` + `initDatabase`), `Stack` con `(tabs)` y `ajustes`, `unstable_settings.anchor = '(tabs)'`.
-- `app/ajustes.tsx`, `src/components/LanguageSelector.tsx` — Ajustes con un `Card`; patrón de filas accesibles ≥ 44.
-- `app/(tabs)/_layout.tsx`, `src/components/SettingsHeaderButton.tsx` — header y botón Ajustes.
-- `src/i18n/index.ts`, `src/i18n/preferenceStorage.ts` — patrón store de módulo + `useSyncExternalStore`; AsyncStorage tolerante a errores; clave `antifragile.languagePreference`.
-- `src/i18n/locales/es.ts`, `en.ts`, `src/i18n/__tests__/{catalogs,no-hardcoded-ui-strings}.test.ts` — catálogos tipados y guardas.
+- `app/_layout.tsx` — splash gate (fonts + `restoreLanguagePreference` + `initDatabase`), `Stack` with `(tabs)` and `settings`, `unstable_settings.anchor = '(tabs)'`.
+- `app/settings.tsx`, `src/components/LanguageSelector.tsx` — Settings with a `Card`; accessible-row pattern ≥ 44.
+- `app/(tabs)/_layout.tsx`, `src/components/SettingsHeaderButton.tsx` — header and Settings button.
+- `src/i18n/index.ts`, `src/i18n/preferenceStorage.ts` — module store pattern + `useSyncExternalStore`; error-tolerant AsyncStorage; key `antifragile.languagePreference`.
+- `src/i18n/locales/es.ts`, `en.ts`, `src/i18n/__tests__/{catalogs,no-hardcoded-ui-strings}.test.ts` — typed catalogs and guards.
 - `src/components/ui/{Card,PrimaryButton}.tsx`, `src/theme/tokens.ts` (`MIN_TOUCH_TARGET`, `typography`, `spacing`, `colors`).
 - `src/lib/clock.ts` — `Clock`, `systemClock`, `createFixedClock`.
-- `src/__tests__/{navigation,settings-language,startup-database}.test.tsx`, `jest.setup.ts` — `renderRouter('./app')`, AsyncStorage mock, `beforeEach` que limpia AsyncStorage.
-- `node_modules/expo-router/build/views/Protected.d.ts` — `Protected` con `guard` y `redirectTo`.
-- `DESIGN.md` (pantalla "Onboarding + disclaimer", accesibilidad), `CONSTRAINTS.md`, `ARCHITECTURE.md`, `docs/risks-and-open-questions.md`, `docs/technical-discovery.md`, `docs/domain-model.md`, `CONTEXT.md`, `docs/build-brief.md`. Mockups Stitch: no hay pantalla de onboarding (no aplican).
+- `src/__tests__/{navigation,settings-language,startup-database}.test.tsx`, `jest.setup.ts` — `renderRouter('./app')`, AsyncStorage mock, `beforeEach` that clears AsyncStorage.
+- `node_modules/expo-router/build/views/Protected.d.ts` — `Protected` with `guard` and `redirectTo`.
+- `DESIGN.md` ("Onboarding + disclaimer" screen, accessibility), `CONSTRAINTS.md`, `ARCHITECTURE.md`, `docs/risks-and-open-questions.md`, `docs/technical-discovery.md`, `docs/domain-model.md`, `CONTEXT.md`, `docs/build-brief.md`. Stitch mockups: there is no onboarding screen (not applicable).
 
 ### Existing Patterns To Follow
 
-- Persistencia de preferencias: módulo `*Storage.ts` con funciones que nunca lanzan + store en `index.ts` con `useSyncExternalStore`, sin Provider.
-- Tests de pantalla con `await renderRouter('./app', { initialUrl })`, `await fireEvent.press`, `AsyncStorage.clear()` e `i18n.changeLanguage('es')` en `beforeEach`.
-- Todo texto vía `t()`; estilos de `@/theme`; peso en la familia de fuente.
+- Preference persistence: `*Storage.ts` module with functions that never throw + store in `index.ts` with `useSyncExternalStore`, without a Provider.
+- Screen tests with `await renderRouter('./app', { initialUrl })`, `await fireEvent.press`, `AsyncStorage.clear()` and `i18n.changeLanguage('es')` in `beforeEach`.
+- All text via `t()`; styles from `@/theme`; weight in the font family.
 
 ### Current Gaps
 
-- Los tests existentes (`navigation`, `settings-language`, `startup-database` si renderiza pestañas) limpian AsyncStorage: tras esta feature aterrizarían en el onboarding. Deben sembrar la aceptación en `beforeEach` con `saveDisclaimerAcceptance(0)`.
-- No hay contexto React de `Clock`: se pasa `systemClock` desde la pantalla y en tests se espía `systemClock.now`.
+- The existing tests (`navigation`, `settings-language`, `startup-database` if it renders tabs) clear AsyncStorage: after this feature they would land on the onboarding. They must seed the acceptance in `beforeEach` with `saveDisclaimerAcceptance(0)`.
+- There is no React `Clock` context: `systemClock` is passed from the screen and tests spy on `systemClock.now`.
 
 ## Technical Approach
 
-1. **`src/onboarding/disclaimerStorage.ts`** (sin React): `DISCLAIMER_ACCEPTANCE_KEY`, `DISCLAIMER_VERSION = 1`, tipo `DisclaimerAcceptance = { version: number; acceptedAt: number }`, `parseDisclaimerAcceptance(raw: string | null): DisclaimerAcceptance | null` (pura), `isAcceptanceCurrent(a)`, `loadDisclaimerAcceptance()` (nunca lanza → `null`), `saveDisclaimerAcceptance(acceptedAt: number): Promise<boolean>` (escribe la versión actual; nunca lanza).
-2. **`src/onboarding/index.ts`**: store `accepted: boolean`; `restoreDisclaimerAcceptance()` (lee y fija, siempre sobrescribe el estado: los tests re-montan); `acceptDisclaimer(clock: Clock)` (fija `true`, notifica y guarda `clock.now().getTime()`; warn en `__DEV__` si falla); hook `useDisclaimerAccepted()`.
-3. **`src/components/DisclaimerContent.tsx`**: cuatro `Card` (does, doesNot, data, crisis) con título `accessibilityRole="header"` y cuerpo; compartido por onboarding y aviso. `data` tiene dos párrafos (`body`, `loss`).
-4. **`app/onboarding.tsx`** (fina): `SafeAreaView` (`react-native-safe-area-context`), `ScrollView` con título (`headline-lg`, role header), intro, `LanguageSelector`, `DisclaimerContent`; pie fijo fuera del scroll con `PrimaryButton` (`testID="onboarding-accept"`, `accessibilityHint`) que llama `acceptDisclaimer(systemClock)`. Header oculto.
-5. **`app/aviso.tsx`**: `ScrollView` con `DisclaimerContent`; título de Stack `t('disclaimer.screenTitle')`.
-6. **`app/ajustes.tsx`**: añadir bajo el selector una fila `SettingsLinkRow` (`accessibilityRole="link"`, alto ≥ 44, solo la etiqueta `t('settings.disclaimerLink')` dentro de un `Card`, sin icono) → `router.push('/aviso')`.
-7. **`app/_layout.tsx`**: `disclaimerLoaded` en el gate; `Stack.Protected` según Decisiones; `onboarding` con `headerShown: false`.
-8. **Catálogos** `es.ts`/`en.ts`: claves `onboarding.{title,intro,accept,acceptHint}`, `disclaimer.{screenTitle,does.{title,body},doesNot.{title,body},data.{title,body,loss},crisis.{title,body}}`, `settings.disclaimerLink`.
+1. **`src/onboarding/disclaimerStorage.ts`** (no React): `DISCLAIMER_ACCEPTANCE_KEY`, `DISCLAIMER_VERSION = 1`, type `DisclaimerAcceptance = { version: number; acceptedAt: number }`, `parseDisclaimerAcceptance(raw: string | null): DisclaimerAcceptance | null` (pure), `isAcceptanceCurrent(a)`, `loadDisclaimerAcceptance()` (never throws → `null`), `saveDisclaimerAcceptance(acceptedAt: number): Promise<boolean>` (writes the current version; never throws).
+2. **`src/onboarding/index.ts`**: store `accepted: boolean`; `restoreDisclaimerAcceptance()` (reads and sets, always overwrites the state: tests remount); `acceptDisclaimer(clock: Clock)` (sets `true`, notifies and saves `clock.now().getTime()`; warn in `__DEV__` if it fails); hook `useDisclaimerAccepted()`.
+3. **`src/components/DisclaimerContent.tsx`**: four `Card`s (does, doesNot, data, crisis) with a title `accessibilityRole="header"` and body; shared by onboarding and disclaimer. `data` has two paragraphs (`body`, `loss`).
+4. **`app/onboarding.tsx`** (thin): `SafeAreaView` (`react-native-safe-area-context`), `ScrollView` with title (`headline-lg`, role header), intro, `LanguageSelector`, `DisclaimerContent`; fixed footer outside the scroll with a `PrimaryButton` (`testID="onboarding-accept"`, `accessibilityHint`) that calls `acceptDisclaimer(systemClock)`. Header hidden.
+5. **`app/disclaimer.tsx`**: `ScrollView` with `DisclaimerContent`; Stack title `t('disclaimer.screenTitle')`.
+6. **`app/settings.tsx`**: add below the selector a `SettingsLinkRow` row (`accessibilityRole="link"`, height ≥ 44, only the label `t('settings.disclaimerLink')` inside a `Card`, no icon) → `router.push('/disclaimer')`.
+7. **`app/_layout.tsx`**: `disclaimerLoaded` in the gate; `Stack.Protected` per Decisions; `onboarding` with `headerShown: false`.
+8. **Catalogs** `es.ts`/`en.ts`: keys `onboarding.{title,intro,accept,acceptHint}`, `disclaimer.{screenTitle,does.{title,body},doesNot.{title,body},data.{title,body,loss},crisis.{title,body}}`, `settings.disclaimerLink`.
 
-### Texto (fuente; cambios menores de redacción permitidos, no de contenido)
+### Text (source; minor wording changes allowed, not content changes)
 
-| Clave | ES | EN |
+| Key | ES | EN |
 | --- | --- | --- |
 | onboarding.title | Antes de empezar | Before you start |
 | onboarding.intro | AntifragileAI te ayuda a pensar tus decisiones. Léelo una vez. | AntifragileAI helps you think through your decisions. Read this once. |
@@ -136,81 +136,81 @@ Then entro en las pestañas en esta sesión; al re-montar la app se vuelve a mos
 | onboarding.accept / acceptHint | Entiendo y acepto / Guarda tu aceptación y abre la app | I understand and accept / Saves your acceptance and opens the app |
 | disclaimer.screenTitle, settings.disclaimerLink | Aviso y privacidad | Notice and privacy |
 
-("Título — cuerpo" indica claves `title` y `body` separadas.) Ninguna cadena contiene porcentajes ni probabilidades.
+("Title — body" denotes separate `title` and `body` keys.) No string contains percentages or probabilities.
 
 ## Expected File Changes
 
 - `src/onboarding/disclaimerStorage.ts`, `src/onboarding/index.ts` — create.
 - `src/components/DisclaimerContent.tsx`, `src/components/SettingsLinkRow.tsx` — create.
-- `app/onboarding.tsx`, `app/aviso.tsx` — create (rutas finas).
-- `app/_layout.tsx`, `app/ajustes.tsx` — modify.
+- `app/onboarding.tsx`, `app/disclaimer.tsx` — create (thin routes).
+- `app/_layout.tsx`, `app/settings.tsx` — modify.
 - `src/i18n/locales/es.ts`, `src/i18n/locales/en.ts` — modify.
 - `src/onboarding/__tests__/disclaimerStorage.test.ts`, `src/onboarding/__tests__/disclaimer-copy.test.ts`, `src/__tests__/onboarding.test.tsx` — create.
-- `src/__tests__/navigation.test.tsx`, `src/__tests__/settings-language.test.tsx`, `src/__tests__/startup-database.test.tsx` — modify solo para sembrar la aceptación en `beforeEach` (sin cambiar sus aserciones).
+- `src/__tests__/navigation.test.tsx`, `src/__tests__/settings-language.test.tsx`, `src/__tests__/startup-database.test.tsx` — modify only to seed the acceptance in `beforeEach` (without changing their assertions).
 - `ARCHITECTURE.md`, `CONSTRAINTS.md`, `docs/risks-and-open-questions.md`, `feature_list.json`, `PROGRESS.md` — update.
-- Sin dependencias nuevas (`react-native-safe-area-context` ya instalado).
+- No new dependencies (`react-native-safe-area-context` already installed).
 
 ## Visual Design Impact
 
-- UI: sí. Fuente: `DESIGN.md` (tokens vinculantes); no hay mockup de onboarding.
-- Fondo `background`; tarjetas `Card`; título `headline-lg` `on-surface`; títulos de sección `headline-sm` `on-surface`; cuerpo `body-lg` `on-surface-variant`; margen 16, separación 12–16; botón primario anclado abajo con padding `md` sobre `surface-container-low` + hairline superior.
-- **Sin coral ni `error`** (la sección de crisis es calma y neutra, `CONSTRAINTS.md`); sin chips, iconos, porcentajes ni gamificación.
-- Accesibilidad: título y secciones con `accessibilityRole="header"`; orden de lectura título → intro → idioma → secciones → botón; botón y fila de Ajustes ≥ 44 pt; texto sin alturas fijas (escala de fuente 1.3 sin cortes: el contenido hace scroll y el botón sigue visible); etiquetas en ES/EN vía `t()`.
+- UI: yes. Source: `DESIGN.md` (binding tokens); there is no onboarding mockup.
+- `background` background; `Card` cards; title `headline-lg` `on-surface`; section titles `headline-sm` `on-surface`; body `body-lg` `on-surface-variant`; margin 16, spacing 12–16; primary button anchored at the bottom with `md` padding over `surface-container-low` + top hairline.
+- **No coral or `error`** (the crisis section is calm and neutral, `CONSTRAINTS.md`); no chips, icons, percentages or gamification.
+- Accessibility: title and sections with `accessibilityRole="header"`; reading order title → intro → language → sections → button; button and Settings row ≥ 44 pt; text without fixed heights (font scale 1.3 without clipping: the content scrolls and the button stays visible); labels in ES/EN via `t()`.
 
 ## Durable Documentation Impact
 
-- `ARCHITECTURE.md`: update — `src/onboarding/`, rutas `onboarding`/`aviso`, `Stack.Protected` en el layout raíz, gate de splash ampliado, inventario de claves AsyncStorage.
-- `CONSTRAINTS.md`: update — (1) añadir `antifragile.disclaimerAcceptance` a las claves documentadas; (2) **MUST** subir `DISCLAIMER_VERSION` ante cambios de contenido de `disclaimer.*` (y actualizar la huella del test); (3) **MUST** declarar toda ruta nueva de la app dentro del `Stack.Protected guard={accepted}` (salvo `onboarding`).
-- `AGENTS.md`: not needed — no cambia el flujo de agentes.
-- `docs/risks-and-open-questions.md`: update — Decided (aceptación en AsyncStorage versionada) y riesgo de revisión legal del texto.
+- `ARCHITECTURE.md`: update — `src/onboarding/`, routes `onboarding`/`disclaimer`, `Stack.Protected` in the root layout, extended splash gate, AsyncStorage key inventory.
+- `CONSTRAINTS.md`: update — (1) add `antifragile.disclaimerAcceptance` to the documented keys; (2) **MUST** bump `DISCLAIMER_VERSION` on content changes to `disclaimer.*` (and update the test fingerprint); (3) **MUST** declare every new app route inside the `Stack.Protected guard={accepted}` (except `onboarding`).
+- `AGENTS.md`: not needed — the agent workflow does not change.
+- `docs/risks-and-open-questions.md`: update — Decided (versioned acceptance in AsyncStorage) and risk of legal review of the text.
 
 ## Implementation Plan
 
-1. Storage + store + tests unitarios.
-2. Catálogos ES/EN y test de copia (huella + sin porcentajes).
-3. `DisclaimerContent`, `SettingsLinkRow`, rutas `onboarding` y `aviso`, fila en Ajustes.
-4. `Stack.Protected` y gate en `app/_layout.tsx`; sembrar aceptación en suites existentes.
-5. Test de integración `onboarding.test.tsx`; `./init.sh`; negativas; emulador; docs y evidencia.
+1. Storage + store + unit tests.
+2. ES/EN catalogs and copy test (fingerprint + no percentages).
+3. `DisclaimerContent`, `SettingsLinkRow`, routes `onboarding` and `disclaimer`, row in Settings.
+4. `Stack.Protected` and gate in `app/_layout.tsx`; seed acceptance in existing suites.
+5. Integration test `onboarding.test.tsx`; `./init.sh`; negatives; emulator; docs and evidence.
 
 ## Implementation Tasks
 
-- [ ] `disclaimerStorage.ts` con parse puro, load/save tolerantes a errores.
+- [ ] `disclaimerStorage.ts` with pure parse, error-tolerant load/save.
 - [ ] `src/onboarding/index.ts` (store, `restoreDisclaimerAcceptance`, `acceptDisclaimer(clock)`, `useDisclaimerAccepted`).
-- [ ] Claves de catálogo ES/EN según la tabla.
-- [ ] `DisclaimerContent`, `SettingsLinkRow`, `app/onboarding.tsx`, `app/aviso.tsx`, fila en `app/ajustes.tsx`.
-- [ ] `app/_layout.tsx`: gate + `Stack.Protected` (o contingencia documentada).
-- [ ] Sembrar aceptación en `beforeEach` de las suites existentes que renderizan pestañas.
-- [ ] Tests nuevos y negativas; docs; evidencia.
+- [ ] ES/EN catalog keys per the table.
+- [ ] `DisclaimerContent`, `SettingsLinkRow`, `app/onboarding.tsx`, `app/disclaimer.tsx`, row in `app/settings.tsx`.
+- [ ] `app/_layout.tsx`: gate + `Stack.Protected` (or documented contingency).
+- [ ] Seed acceptance in `beforeEach` of the existing suites that render tabs.
+- [ ] New tests and negatives; docs; evidence.
 
 ## Verification Plan
 
-- `./init.sh` → exit 0; los 155 tests previos siguen en verde más los nuevos.
-- `disclaimerStorage.test.ts`: `null`/`"true"`/`"{roto"`/`{version:0}`/`{version:"1"}`/`{acceptedAt}` sin versión → no aceptado; `{version:1}` y `{version:2}` → aceptado; `getItem` lanza → `null`; `saveDisclaimerAcceptance(t)` escribe `{"version":1,"acceptedAt":t}`; `setItem` lanza → `false`.
-- `disclaimer-copy.test.ts`: sha256 de `JSON.stringify({es: es.disclaimer, en: en.disclaimer})` igual a la huella fijada para `DISCLAIMER_VERSION` (mensaje de fallo: "sube DISCLAIMER_VERSION o actualiza la huella si el cambio no es material"); ninguna cadena de `onboarding.*`/`disclaimer.*` coincide con `/\d\s*%|%\s*\d/`.
-- `onboarding.test.tsx` (renderRouter): escenarios 1–8, con aserciones negativas `queryByRole('button', { name: /, tab,/ })` nulo en 1, 2 y 5, y `queryByText('Antes de empezar')` nulo en 4 y 7; reloj con `jest.spyOn(systemClock, 'now')`.
-- Negativas manuales (revertir tras observar): (a) en `app/_layout.tsx` poner `guard={true}` en el grupo protegido → escenarios 1/2 fallan; (b) cambiar una palabra de `es.disclaimer.doesNot.body` → falla la huella; (c) añadir "90%" a `en.onboarding.intro` → falla la regla de porcentajes.
-- Emulador Android + Expo Go (`npx expo start --android`): `adb shell pm clear host.exp.exponent` (limpia AsyncStorage) → onboarding en ES; back de Android no lleva a pestañas; cambiar a English en el onboarding; aceptar → pestañas; force-stop y reabrir → pestañas directamente; Ajustes → Aviso y privacidad; `font_scale 1.3` en el onboarding con botón visible; con app-locale en-US tras otro `pm clear` → onboarding en inglés. iOS no verificable (sin macOS).
-- E2E persistente: no existe harness; `renderRouter` cubre el guard y el flujo.
+- `./init.sh` → exit 0; the 155 previous tests stay green plus the new ones.
+- `disclaimerStorage.test.ts`: `null`/`"true"`/`"{roto"`/`{version:0}`/`{version:"1"}`/`{acceptedAt}` without version → not accepted; `{version:1}` and `{version:2}` → accepted; `getItem` throws → `null`; `saveDisclaimerAcceptance(t)` writes `{"version":1,"acceptedAt":t}`; `setItem` throws → `false`.
+- `disclaimer-copy.test.ts`: sha256 of `JSON.stringify({es: es.disclaimer, en: en.disclaimer})` equal to the fingerprint pinned for `DISCLAIMER_VERSION` (failure message: "bump DISCLAIMER_VERSION or update the fingerprint if the change is not material"); no string in `onboarding.*`/`disclaimer.*` matches `/\d\s*%|%\s*\d/`.
+- `onboarding.test.tsx` (renderRouter): scenarios 1–8, with negative assertions `queryByRole('button', { name: /, tab,/ })` null in 1, 2 and 5, and `queryByText('Antes de empezar')` null in 4 and 7; clock with `jest.spyOn(systemClock, 'now')`.
+- Manual negatives (revert after observing): (a) in `app/_layout.tsx` set `guard={true}` on the protected group → scenarios 1/2 fail; (b) change one word of `es.disclaimer.doesNot.body` → the fingerprint fails; (c) add "90%" to `en.onboarding.intro` → the percentages rule fails.
+- Android emulator + Expo Go (`npx expo start --android`): `adb shell pm clear host.exp.exponent` (clears AsyncStorage) → onboarding in ES; Android back does not lead to the tabs; switch to English on the onboarding; accept → tabs; force-stop and reopen → tabs directly; Settings → Notice and privacy; `font_scale 1.3` on the onboarding with the button visible; with app-locale en-US after another `pm clear` → onboarding in English. iOS not verifiable (no macOS).
+- Persistent E2E: there is no harness; `renderRouter` covers the guard and the flow.
 
 ## Evidence To Capture
 
-- Salida de `./init.sh` (suites/tests), resultado de las tres negativas.
-- Capturas en `docs/evidence/onboarding-disclaimer/`: `onboarding-es`, `onboarding-en`, `onboarding-font-scale-1.3-es`, `tabs-after-accept`, `relaunch-no-onboarding`, `aviso-es` (`-android.png`).
-- Valor de `antifragile.disclaimerAcceptance` observado en test (escenario 3).
-- Registro en `feature_list.json → onboarding-disclaimer.evidence` y sesión en `PROGRESS.md`.
+- Output of `./init.sh` (suites/tests), result of the three negatives.
+- Screenshots in `docs/evidence/onboarding-disclaimer/`: `onboarding-es`, `onboarding-en`, `onboarding-font-scale-1.3-es`, `tabs-after-accept`, `relaunch-no-onboarding`, `aviso-es` (`-android.png`).
+- Value of `antifragile.disclaimerAcceptance` observed in the test (scenario 3).
+- Record in `feature_list.json → onboarding-disclaimer.evidence` and session in `PROGRESS.md`.
 
 ## Validator Checklist
 
-- [ ] Sin aceptación vigente ninguna ruta muestra pestañas, Ajustes ni Aviso (tests negativos presentes y en verde).
-- [ ] Clave `antifragile.disclaimerAcceptance`, `version` + `acceptedAt` desde `Clock`; no se toca `src/db/`.
-- [ ] Texto ES/EN cubre: qué hace, no consejo médico/legal/financiero/inversión, sin probabilidades, proxy sin persistencia, local-first sin backup, nota de crisis; sin coral.
-- [ ] Aviso reaccesible desde Ajustes sin botón de aceptar.
-- [ ] Huella del texto ligada a `DISCLAIMER_VERSION`; guardas de i18n y colores en verde.
-- [ ] Sin detección de crisis, llamadas LLM ni analítica.
-- [ ] Docs, `feature_list.json`, `PROGRESS.md` y capturas actualizados.
+- [ ] Without a current acceptance no route shows the tabs, Settings or Disclaimer (negative tests present and green).
+- [ ] Key `antifragile.disclaimerAcceptance`, `version` + `acceptedAt` from `Clock`; `src/db/` not touched.
+- [ ] ES/EN text covers: what it does, no medical/legal/financial/investment advice, no probabilities, proxy without persistence, local-first without backup, crisis note; no coral.
+- [ ] Disclaimer re-accessible from Settings without the accept button.
+- [ ] Text fingerprint tied to `DISCLAIMER_VERSION`; i18n and color guards green.
+- [ ] No crisis detection, LLM calls or analytics.
+- [ ] Docs, `feature_list.json`, `PROGRESS.md` and screenshots updated.
 
-## Riesgos
+## Risks
 
-- **Texto pendiente de revisión legal/usuario** (no bloquea): afirmaciones sobre el proxy (cifrado en tránsito, no registro) anticipan `llm-proxy-extraction`; mencionar a Anthropic y su retención/uso para entrenamiento está sin verificar (research task); números de emergencia de ejemplo; RGPD/App Store pueden exigir política de privacidad enlazada. Si cambia el contenido, subir `DISCLAIMER_VERSION`.
-- `Stack.Protected` con `unstable_settings.anchor = '(tabs)'` protegido: comportamiento de redirección a verificar en tests y emulador (contingencia definida).
-- La aceptación es borrable con "borrar datos de Expo Go"/desinstalar: se re-pide (aceptable).
+- **Text pending legal/user review** (non-blocking): claims about the proxy (encryption in transit, no logging) anticipate `llm-proxy-extraction`; mentioning Anthropic and its retention/use for training is unverified (research task); example emergency numbers; GDPR/App Store may require a linked privacy policy. If the content changes, bump `DISCLAIMER_VERSION`.
+- `Stack.Protected` with a protected `unstable_settings.anchor = '(tabs)'`: redirect behavior to be verified in tests and on the emulator (contingency defined).
+- The acceptance can be deleted with "clear Expo Go data"/uninstall: it is asked again (acceptable).

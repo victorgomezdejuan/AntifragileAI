@@ -1,8 +1,8 @@
 import { useLocalSearchParams } from 'expo-router';
 
-import { ReevaluationScreen } from '@/tracking/components/ReevaluationScreen';
+import { DilemmaDraftEditor } from '@/intake/components/DilemmaDraftEditor';
 
-// El parámetro de ruta es solo el id numérico de la Decisión (nunca su contenido).
+// The route parameter is only the numeric id of the Dilemma (never its content).
 const parseId = (raw: string | string[] | undefined): number | null => {
   const value = Array.isArray(raw) ? raw[0] : raw;
   if (!value || !/^\d+$/.test(value)) return null;
@@ -10,7 +10,7 @@ const parseId = (raw: string | string[] | undefined): number | null => {
   return Number.isSafeInteger(id) && id > 0 ? id : null;
 };
 
-export default function ReevaluationRoute() {
+export default function EditDilemmaScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  return <ReevaluationScreen decisionId={parseId(id)} />;
+  return <DilemmaDraftEditor dilemmaId={parseId(id)} />;
 }

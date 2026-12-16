@@ -24,7 +24,7 @@ afterEach(async () => {
 const count = async (table: string) =>
   (await db.getFirst<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table}`))?.n;
 
-/** Dilema con dos Opciones, Decisión, tres Supuestos (uno con historial) y Revisión a Ciegas. */
+/** Spanish-language Dilemma with two Options, a Decision, three Assumptions (one with history) and a Blind Review. */
 async function seedFullDilemma() {
   const dilemma = await repos.dilemmas.create({ text: '¿Acepto la oferta de Lisboa?', language: 'es' });
   const statusQuo = await repos.options.create({
@@ -61,7 +61,7 @@ async function seedFullDilemma() {
       state: 'weakened',
     }),
   ];
-  // El historial lo escribirá `assumption-checkin`; aquí se inserta con SQL para probar la lectura.
+  // The history will be written by `assumption-checkin`; here it is inserted with SQL to test the read.
   await db.run(
     "INSERT INTO assumption_change (assumption_id, from_state, to_state, source, changed_at) VALUES (?, 'intact', 'weakened', 'checkin', ?)",
     [assumptions[2].id, NOW + 14 * DAY_MS],
@@ -70,8 +70,8 @@ async function seedFullDilemma() {
   return { dilemma, statusQuo, move, decision, assumptions, review };
 }
 
-describe('repositorios (escenario 3)', () => {
-  it('crean y leen Dilema, Opciones, Decisión, Supuestos y Revisión con los mismos valores', async () => {
+describe('repositories (scenario 3)', () => {
+  it('create and read Dilemma, Options, Decision, Assumptions and Review with the same values', async () => {
     const seeded = await seedFullDilemma();
 
     expect(await repos.dilemmas.getById(seeded.dilemma.id)).toEqual({
@@ -164,7 +164,7 @@ describe('repositorios (escenario 3)', () => {
     expect(await repos.reviews.getByDecision(seeded.decision.id)).toEqual(review);
   });
 
-  it('getById devuelve null para ids inexistentes y delete devuelve false', async () => {
+  it('getById returns null for non-existent ids and delete returns false', async () => {
     expect(await repos.dilemmas.getById(999)).toBeNull();
     expect(await repos.options.getById(999)).toBeNull();
     expect(await repos.decisions.getById(999)).toBeNull();
@@ -174,7 +174,7 @@ describe('repositorios (escenario 3)', () => {
     expect(await repos.dilemmas.delete(999)).toBe(false);
   });
 
-  it('borrar un Dilema borra en cascada Opciones, Decisión, Supuestos, cambios y Revisión', async () => {
+  it('deleting a Dilemma cascades to Options, Decision, Assumptions, changes and Review', async () => {
     const seeded = await seedFullDilemma();
     const other = await repos.dilemmas.create({ text: 'Otro', language: 'en' });
 
@@ -186,7 +186,7 @@ describe('repositorios (escenario 3)', () => {
     }
   });
 
-  it('borrar una Decisión borra sus Supuestos (con historial) y su Revisión, no el Dilema ni las Opciones', async () => {
+  it('deleting a Decision deletes its Assumptions (with history) and its Review, not the Dilemma or the Options', async () => {
     const seeded = await seedFullDilemma();
 
     expect(await repos.decisions.delete(seeded.decision.id)).toBe(true);
@@ -199,7 +199,7 @@ describe('repositorios (escenario 3)', () => {
     expect(await repos.options.listByDilemma(seeded.dilemma.id)).toHaveLength(2);
   });
 
-  it('borra Opciones, Supuestos y Revisiones sueltos', async () => {
+  it('deletes standalone Options, Assumptions and Reviews', async () => {
     const seeded = await seedFullDilemma();
 
     expect(await repos.reviews.delete(seeded.review.id)).toBe(true);
@@ -211,23 +211,23 @@ describe('repositorios (escenario 3)', () => {
     expect(await repos.options.listByDilemma(seeded.dilemma.id)).toEqual([seeded.move]);
   });
 
-  it('los ids no se reutilizan tras borrar (AUTOINCREMENT)', async () => {
+  it('ids are not reused after deleting (AUTOINCREMENT)', async () => {
     const first = await repos.dilemmas.create({ text: 'a', language: 'es' });
     await repos.dilemmas.delete(first.id);
     const second = await repos.dilemmas.create({ text: 'b', language: 'es' });
     expect(second.id).toBeGreaterThan(first.id);
   });
 
-  // `dilemma-draft-capture` añade la única edición permitida: contenido de Borradores (`draft`);
-  // `facts-manual-form` añade la confirmación de Hechos y la edición en sitio de Opciones propias
-  // (ambas protegidas por `status = 'draft'` / triggers de sellado); `evaluation-screen` convierte la
-  // confirmación en `markEvaluated` (`draft`/`evaluated` -> `evaluated`); `dilemma-discard` añade descartar
-  // (solo `draft`/`evaluated`) y borrar descartados (solo `discarded`), con el estado en el `WHERE`;
-  // `commit-canica-decision` añade `markCommitted` (solo `evaluated` con la misma confirmación);
-  // `assumption-checkin` añade `changeState` (solo el estado del Supuesto, guardado, con historial);
-  // `stale-reevaluation` añade `markReverted` (solo `status`/`updated_at`, guardado en el `WHERE`) y la
-  // lectura `getActiveReplacement`.
-  it('los repositorios no exponen funciones de edición salvo la del contenido y los Hechos de Borradores', () => {
+  // `dilemma-draft-capture` adds the only allowed edit: Draft content (`draft`);
+  // `facts-manual-form` adds Facts confirmation and in-place editing of user Options
+  // (both protected by `status = 'draft'` / sealing triggers); `evaluation-screen` turns the
+  // confirmation into `markEvaluated` (`draft`/`evaluated` -> `evaluated`); `dilemma-discard` adds discarding
+  // (only `draft`/`evaluated`) and deleting discarded ones (only `discarded`), with the status in the `WHERE`;
+  // `commit-canica-decision` adds `markCommitted` (only `evaluated` with the same confirmation);
+  // `assumption-checkin` adds `changeState` (only the Assumption's state, guarded, with history);
+  // `stale-reevaluation` adds `markReverted` (only `status`/`updated_at`, guarded in the `WHERE`) and the
+  // `getActiveReplacement` read.
+  it('repositories expose no edit functions except for Draft content and Facts', () => {
     expect(Object.keys(repos.dilemmas).sort()).toEqual([
       'create',
       'delete',
@@ -256,7 +256,7 @@ describe('repositorios (escenario 3)', () => {
       'getByDilemma',
       'getById',
       'listByStatus',
-      // `blind-review-record` (D4/D6): solo `status`/`updated_at`, guardados en el `WHERE`.
+      // `blind-review-record` (D4/D6): only `status`/`updated_at`, guarded in the `WHERE`.
       'markPendingReviewDue',
       'markReverted',
       'markReviewed',
@@ -269,9 +269,9 @@ describe('repositorios (escenario 3)', () => {
       'listByDecision',
       'listChangesByAssumption',
     ]);
-    // `blind-review-record` (D6): `record` registra una sola vez (guardado; el trigger impide editarlo).
-    // `blind-review-reveal` (D1): `markRevealed` revela una sola vez (guardado; trigger `revealed_at_immutable`).
-    // `overconfidence-index` (D2): `listRevealedCalibrationSamples` es de solo lectura.
+    // `blind-review-record` (D6): `record` records only once (guarded; the trigger prevents editing it).
+    // `blind-review-reveal` (D1): `markRevealed` reveals only once (guarded; trigger `revealed_at_immutable`).
+    // `overconfidence-index` (D2): `listRevealedCalibrationSamples` is read-only.
     expect(Object.keys(repos.reviews).sort()).toEqual([
       'create',
       'delete',
@@ -281,21 +281,21 @@ describe('repositorios (escenario 3)', () => {
       'markRevealed',
       'record',
     ]);
-    // `checkin-reminders`: registro append-only, sin edición ni borrado.
+    // `checkin-reminders`: append-only log, no editing or deleting.
     expect(Object.keys(createCheckinRepository(db, clock)).sort()).toEqual(['insert', 'lastCompletedAt', 'listByDecision']);
-    // `stale-reevaluation`: registro append-only, sin edición ni borrado.
+    // `stale-reevaluation`: append-only log, no editing or deleting.
     expect(Object.keys(createReevaluationRepository(db, clock)).sort()).toEqual(['insert', 'lastAction', 'listByDecision']);
   });
 });
 
-describe('integridad (escenario 4)', () => {
-  it('rechaza una Opción con dilemma_id inexistente (claves foráneas activas)', async () => {
+describe('integrity (scenario 4)', () => {
+  it('rejects an Option with a non-existent dilemma_id (foreign keys enabled)', async () => {
     await expect(
       repos.options.create({ dilemmaId: 999, position: 0, description: 'x', isStatusQuo: false }),
     ).rejects.toThrow(/FOREIGN KEY/);
   });
 
-  it('rechaza una segunda Opción statu quo en el mismo Dilema', async () => {
+  it('rejects a second status quo Option in the same Dilemma', async () => {
     const dilemma = await repos.dilemmas.create({ text: 'd', language: 'es' });
     await repos.options.create({ dilemmaId: dilemma.id, position: 0, description: 'a', isStatusQuo: true });
 
@@ -304,7 +304,7 @@ describe('integridad (escenario 4)', () => {
     ).rejects.toThrow(/UNIQUE/);
   });
 
-  it('rechaza dos Opciones en la misma posición', async () => {
+  it('rejects two Options in the same position', async () => {
     const dilemma = await repos.dilemmas.create({ text: 'd', language: 'es' });
     await repos.options.create({ dilemmaId: dilemma.id, position: 0, description: 'a', isStatusQuo: false });
 
@@ -313,7 +313,7 @@ describe('integridad (escenario 4)', () => {
     ).rejects.toThrow(/UNIQUE/);
   });
 
-  describe('Decisión', () => {
+  describe('Decision', () => {
     let dilemmaId: number;
     let optionId: number;
 
@@ -325,21 +325,21 @@ describe('integridad (escenario 4)', () => {
     });
 
     it.each([
-      ['Ventana sin Pre-mortem', { reversibilityClass: 'ventana', containmentPlan: 'plan' }],
-      ['Ventana con Pre-mortem vacío', { reversibilityClass: 'ventana', preMortem: '  ', containmentPlan: 'plan' }],
-      ['Ventana sin Plan de Contención', { reversibilityClass: 'ventana', preMortem: 'pm' }],
-      ['Confianza Inicial 101', { initialConfidence: 101 }],
-      ['Confianza Inicial -1', { initialConfidence: -1 }],
-      ['Confianza Inicial no entera', { initialConfidence: 50.5 }],
-      ['Barbell con solo la parte segura', { barbellSafe: 'seguro' }],
-    ] as const)('rechaza %s', async (_name, override) => {
+      ['Ventana without Pre-mortem', { reversibilityClass: 'ventana', containmentPlan: 'plan' }],
+      ['Ventana with empty Pre-mortem', { reversibilityClass: 'ventana', preMortem: '  ', containmentPlan: 'plan' }],
+      ['Ventana without Containment Plan', { reversibilityClass: 'ventana', preMortem: 'pm' }],
+      ['Initial Confidence 101', { initialConfidence: 101 }],
+      ['Initial Confidence -1', { initialConfidence: -1 }],
+      ['non-integer Initial Confidence', { initialConfidence: 50.5 }],
+      ['Barbell with only the safe part', { barbellSafe: 'safe' }],
+    ] as const)('rejects %s', async (_name, override) => {
       await expect(repos.decisions.create({ ...canicaDecision(dilemmaId, optionId), ...override })).rejects.toThrow(
         /CHECK/,
       );
       expect(await count('decision')).toBe(0);
     });
 
-    it('acepta una Ventana con Pre-mortem y Plan de Contención', async () => {
+    it('accepts a Ventana with Pre-mortem and Containment Plan', async () => {
       await expect(
         repos.decisions.create({
           ...canicaDecision(dilemmaId, optionId),
@@ -350,19 +350,19 @@ describe('integridad (escenario 4)', () => {
       ).resolves.toMatchObject({ reversibilityClass: 'ventana' });
     });
 
-    it('rechaza una segunda Decisión para el mismo Dilema', async () => {
+    it('rejects a second Decision for the same Dilemma', async () => {
       await repos.decisions.create(canicaDecision(dilemmaId, optionId));
       await expect(repos.decisions.create(canicaDecision(dilemmaId, optionId))).rejects.toThrow(/UNIQUE/);
     });
 
-    it('impide borrar la Opción elegida de una Decisión', async () => {
+    it('prevents deleting the chosen Option of a Decision', async () => {
       await repos.decisions.create(canicaDecision(dilemmaId, optionId));
       await expect(repos.options.delete(optionId)).rejects.toThrow(/FOREIGN KEY/);
     });
   });
 });
 
-describe('Borradores (dilemma-draft-capture)', () => {
+describe('Drafts (dilemma-draft-capture)', () => {
   async function draftWithOptions(text = 'Borrador') {
     const dilemma = await repos.dilemmas.create({ text, language: 'es', archetype: 'career' });
     const statusQuo = await repos.options.create({ dilemmaId: dilemma.id, position: 0, description: 'SQ', isStatusQuo: true });
@@ -371,7 +371,7 @@ describe('Borradores (dilemma-draft-capture)', () => {
     return { dilemma, statusQuo };
   }
 
-  it('updateDraftContent cambia texto, arquetipo y updated_at (Clock) de un draft, no created_at ni idioma', async () => {
+  it('updateDraftContent changes a draft\'s text, archetype and updated_at (Clock), not created_at or language', async () => {
     const { dilemma } = await draftWithOptions();
     clock.advanceBy(5000);
     await expect(repos.dilemmas.updateDraftContent(dilemma.id, { text: 'Nuevo', archetype: null })).resolves.toBe(true);
@@ -384,7 +384,7 @@ describe('Borradores (dilemma-draft-capture)', () => {
   });
 
   it.each(['evaluated', 'committed', 'discarded'] as const)(
-    'updateDraftContent devuelve false y no cambia nada en un Dilema %s',
+    'updateDraftContent returns false and changes nothing on a %s Dilemma',
     async (status) => {
       const dilemma = await repos.dilemmas.create({ text: 'Original', language: 'es', status });
       clock.advanceBy(5000);
@@ -395,11 +395,11 @@ describe('Borradores (dilemma-draft-capture)', () => {
     },
   );
 
-  it('updateDraftContent devuelve false si el id no existe', async () => {
+  it('updateDraftContent returns false if the id does not exist', async () => {
     await expect(repos.dilemmas.updateDraftContent(999, { text: 'x', archetype: null })).resolves.toBe(false);
   });
 
-  it('listByStatus filtra por estado y ordena por updated_at desc, luego id desc', async () => {
+  it('listByStatus filters by status and orders by updated_at desc, then id desc', async () => {
     const a = await repos.dilemmas.create({ text: 'a', language: 'es' });
     const b = await repos.dilemmas.create({ text: 'b', language: 'es' });
     clock.advanceBy(1000);
@@ -412,7 +412,7 @@ describe('Borradores (dilemma-draft-capture)', () => {
     expect((await repos.dilemmas.listByStatus('discarded')).map((d) => d.text)).toEqual(['d']);
   });
 
-  it('deleteUserOptionsByDilemma borra solo las Opciones propias de ese Dilema', async () => {
+  it('deleteUserOptionsByDilemma deletes only that Dilemma\'s user Options', async () => {
     const { dilemma, statusQuo } = await draftWithOptions();
     const other = await draftWithOptions('Otro');
     await expect(repos.options.deleteUserOptionsByDilemma(dilemma.id)).resolves.toBe(2);
@@ -422,9 +422,9 @@ describe('Borradores (dilemma-draft-capture)', () => {
   });
 });
 
-describe('Descarte y borrado (dilemma-discard)', () => {
+describe('Discard and delete (dilemma-discard)', () => {
   it.each(['draft', 'evaluated'] as const)(
-    'discard pasa un Dilema %s a discarded con updated_at del Clock y nada más',
+    'discard moves a %s Dilemma to discarded with updated_at from the Clock and nothing else',
     async (status) => {
       const dilemma = await repos.dilemmas.create({ text: 'Original', language: 'es', status });
       clock.advanceBy(5000);
@@ -437,19 +437,19 @@ describe('Descarte y borrado (dilemma-discard)', () => {
     },
   );
 
-  it.each(['committed', 'discarded'] as const)('discard devuelve false y no cambia nada en un Dilema %s', async (status) => {
+  it.each(['committed', 'discarded'] as const)('discard returns false and changes nothing on a %s Dilemma', async (status) => {
     const dilemma = await repos.dilemmas.create({ text: 'Original', language: 'es', status });
     clock.advanceBy(5000);
     await expect(repos.dilemmas.discard(dilemma.id)).resolves.toBe(false);
     expect(await repos.dilemmas.getById(dilemma.id)).toEqual(dilemma);
   });
 
-  it('discard y deleteDiscarded devuelven false si el id no existe', async () => {
+  it('discard and deleteDiscarded return false if the id does not exist', async () => {
     await expect(repos.dilemmas.discard(999)).resolves.toBe(false);
     await expect(repos.dilemmas.deleteDiscarded(999)).resolves.toBe(false);
   });
 
-  it('deleteDiscarded borra un descartado con sus Opciones en cascada', async () => {
+  it('deleteDiscarded deletes a discarded Dilemma with its Options by cascade', async () => {
     const dilemma = await repos.dilemmas.create({ text: 'D', language: 'es', status: 'discarded' });
     await repos.options.create({ dilemmaId: dilemma.id, position: 0, description: 'SQ', isStatusQuo: true });
     const keep = await repos.dilemmas.create({ text: 'K', language: 'es' });
@@ -459,14 +459,14 @@ describe('Descarte y borrado (dilemma-discard)', () => {
     expect(await repos.dilemmas.getById(keep.id)).toEqual(keep);
   });
 
-  it.each(['draft', 'evaluated', 'committed'] as const)('deleteDiscarded devuelve false y no borra un Dilema %s', async (status) => {
+  it.each(['draft', 'evaluated', 'committed'] as const)('deleteDiscarded returns false and does not delete a %s Dilemma', async (status) => {
     const dilemma = await repos.dilemmas.create({ text: 'Original', language: 'es', status });
     await expect(repos.dilemmas.deleteDiscarded(dilemma.id)).resolves.toBe(false);
     expect(await repos.dilemmas.getById(dilemma.id)).toEqual(dilemma);
   });
 });
 
-describe('Hechos por Opción (facts-manual-form)', () => {
+describe('Facts per Option (facts-manual-form)', () => {
   const facts = (optionId: number, overrides: Partial<NewOptionFacts> = {}): NewOptionFacts => ({
     optionId,
     reversibility: 'partial',
@@ -476,7 +476,7 @@ describe('Hechos por Opción (facts-manual-form)', () => {
     lMaxText: 'Perder 3.000 €',
     lMaxBoundedness: 'bounded',
     lMaxMagnitude: null,
-    upsideText: "Aprender con 'comillas'",
+    upsideText: "Learn with 'quotes'",
     upsideShape: 'open',
     affectsOthers: false,
     reliesOnAdviceWithoutSkin: false,
@@ -495,7 +495,7 @@ describe('Hechos por Opción (facts-manual-form)', () => {
     return { dilemma, statusQuo, a, b };
   }
 
-  it('upsert inserta y reemplaza una fila por Opción (updated_at del Clock); listByDilemma ordena por position', async () => {
+  it('upsert inserts and replaces one row per Option (updated_at from the Clock); listByDilemma orders by position', async () => {
     const { dilemma, statusQuo, a } = await draft();
     const repo = createOptionFactsRepository(db, clock);
     await repo.upsert(facts(a.id));
@@ -512,7 +512,7 @@ describe('Hechos por Opción (facts-manual-form)', () => {
     expect(await repo.getByOption(999)).toBeNull();
   });
 
-  it('markEvaluated pasa draft/evaluated a evaluated con facts_confirmed_at y updated_at (Clock); updateDraftContent la anula', async () => {
+  it('markEvaluated moves draft/evaluated to evaluated with facts_confirmed_at and updated_at (Clock); updateDraftContent voids it', async () => {
     const { dilemma } = await draft();
     clock.advanceBy(1000);
     await expect(repos.dilemmas.markEvaluated(dilemma.id)).resolves.toBe(true);
@@ -522,7 +522,7 @@ describe('Hechos por Opción (facts-manual-form)', () => {
       updatedAt: NOW + 1000,
     });
 
-    // evaluated -> evaluated (reconfirmar) renueva las fechas.
+    // evaluated -> evaluated (reconfirming) renews the dates.
     clock.advanceBy(1000);
     await expect(repos.dilemmas.markEvaluated(dilemma.id)).resolves.toBe(true);
     expect(await repos.dilemmas.getById(dilemma.id)).toMatchObject({
@@ -531,7 +531,7 @@ describe('Hechos por Opción (facts-manual-form)', () => {
       updatedAt: NOW + 2000,
     });
 
-    // updateDraftContent solo edita Borradores (y anula la confirmación).
+    // updateDraftContent only edits Drafts (and voids the confirmation).
     const other = (await draft()).dilemma;
     clock.advanceBy(1000);
     await repos.dilemmas.markEvaluated(other.id);
@@ -548,13 +548,13 @@ describe('Hechos por Opción (facts-manual-form)', () => {
     await expect(repos.dilemmas.markEvaluated(999)).resolves.toBe(false);
   });
 
-  it('markCommitted pasa evaluated a committed solo con la misma confirmación (commit-canica-decision, D2)', async () => {
+  it('markCommitted moves evaluated to committed only with the same confirmation (commit-canica-decision, D2)', async () => {
     const { dilemma } = await draft();
     clock.advanceBy(1000);
     await repos.dilemmas.markEvaluated(dilemma.id);
     const confirmedAt = NOW + 1000;
 
-    // Confirmación distinta (Hechos reconfirmados después de leerlos): no cambia nada.
+    // Different confirmation (Facts reconfirmed after reading them): nothing changes.
     const before = await repos.dilemmas.getById(dilemma.id);
     await expect(repos.dilemmas.markCommitted(dilemma.id, confirmedAt - 1)).resolves.toBe(false);
     expect(await repos.dilemmas.getById(dilemma.id)).toEqual(before);
@@ -566,12 +566,12 @@ describe('Hechos por Opción (facts-manual-form)', () => {
       factsConfirmedAt: confirmedAt,
       updatedAt: NOW + 2000,
     });
-    // Segundo compromiso: ya no está `evaluated`.
+    // Second commit: it is no longer `evaluated`.
     const committed = await repos.dilemmas.getById(dilemma.id);
     await expect(repos.dilemmas.markCommitted(dilemma.id, confirmedAt)).resolves.toBe(false);
     expect(await repos.dilemmas.getById(dilemma.id)).toEqual(committed);
 
-    // draft (con confirmación heredada) y discarded no se comprometen.
+    // draft (with an inherited confirmation) and discarded are not committed.
     for (const status of ['draft', 'discarded'] as const) {
       const other = (await draft()).dilemma;
       await repos.dilemmas.markEvaluated(other.id);
@@ -584,20 +584,20 @@ describe('Hechos por Opción (facts-manual-form)', () => {
     await expect(repos.dilemmas.markCommitted(999, confirmedAt)).resolves.toBe(false);
   });
 
-  it('updateUserOption cambia descripción y posición conservando id y Hechos; nunca toca el statu quo', async () => {
+  it('updateUserOption changes description and position keeping id and Facts; never touches the status quo', async () => {
     const { statusQuo, a } = await draft();
     const repo = createOptionFactsRepository(db, clock);
     await repo.upsert(facts(a.id));
 
-    await expect(repos.options.updateUserOption(a.id, { description: 'A renombrada', position: 7 })).resolves.toBe(true);
-    expect(await repos.options.getById(a.id)).toEqual({ ...a, description: 'A renombrada', position: 7 });
+    await expect(repos.options.updateUserOption(a.id, { description: 'A renamed', position: 7 })).resolves.toBe(true);
+    expect(await repos.options.getById(a.id)).toEqual({ ...a, description: 'A renamed', position: 7 });
     expect(await repo.getByOption(a.id)).not.toBeNull();
 
     await expect(repos.options.updateUserOption(statusQuo.id, { description: 'x', position: 9 })).resolves.toBe(false);
     expect(await repos.options.getById(statusQuo.id)).toEqual(statusQuo);
   });
 
-  it('deleteUserOptionsExcept borra las propias no conservadas (y sus Hechos en cascada), nunca el statu quo', async () => {
+  it('deleteUserOptionsExcept deletes the user Options not kept (and their Facts by cascade), never the status quo', async () => {
     const { dilemma, statusQuo, a, b } = await draft();
     const other = await draft();
     const repo = createOptionFactsRepository(db, clock);
@@ -615,14 +615,14 @@ describe('Hechos por Opción (facts-manual-form)', () => {
   });
 });
 
-describe('Decisiones por estado (active-decisions-list, D9)', () => {
+describe('Decisions by status (active-decisions-list, D9)', () => {
   async function decisionWith(status: 'active' | 'pending_review' | 'reviewed' | 'archived' | 'reverted') {
     const dilemma = await repos.dilemmas.create({ text: `Dilema ${status}`, language: 'es', status: 'committed' });
-    const option = await repos.options.create({ dilemmaId: dilemma.id, position: 0, description: 'Opción', isStatusQuo: false });
+    const option = await repos.options.create({ dilemmaId: dilemma.id, position: 0, description: 'Option', isStatusQuo: false });
     return repos.decisions.create({ ...canicaDecision(dilemma.id, option.id), status });
   }
 
-  it('filtra por los estados dados y ordena por committed_at desc, luego id desc', async () => {
+  it('filters by the given statuses and orders by committed_at desc, then id desc', async () => {
     const older = await decisionWith('active');
     clock.advanceBy(DAY_MS);
     const pending = await decisionWith('pending_review');
@@ -637,7 +637,7 @@ describe('Decisiones por estado (active-decisions-list, D9)', () => {
     expect((await repos.decisions.listByStatus(['reverted'])).map((d) => d.status)).toEqual(['reverted']);
   });
 
-  it('sin estados devuelve [] sin consultar', async () => {
+  it('with no statuses returns [] without querying', async () => {
     await decisionWith('active');
     const getAll = jest.spyOn(db, 'getAll');
     await expect(repos.decisions.listByStatus([])).resolves.toEqual([]);
@@ -645,7 +645,7 @@ describe('Decisiones por estado (active-decisions-list, D9)', () => {
     getAll.mockRestore();
   });
 
-  it('pasa los estados como parámetros, nunca interpolados en el SQL', async () => {
+  it('passes the statuses as parameters, never interpolated into the SQL', async () => {
     const getAll = jest.spyOn(db, 'getAll');
     await repos.decisions.listByStatus(['active', 'pending_review']);
     const [sql, params] = getAll.mock.calls[0];
@@ -664,14 +664,14 @@ describe('assumptionRepository.changeState (assumption-checkin, D4)', () => {
     );
 
   async function seedActive(status: 'active' | 'pending_review' | 'reviewed' | 'archived' | 'reverted' = 'active') {
-    const dilemma = await repos.dilemmas.create({ text: 'Dilema', language: 'es', status: 'committed' });
+    const dilemma = await repos.dilemmas.create({ text: 'Dilemma', language: 'es', status: 'committed' });
     const option = await repos.options.create({ dilemmaId: dilemma.id, position: 0, description: 'X', isStatusQuo: false });
     const decision = await repos.decisions.create({ ...canicaDecision(dilemma.id, option.id), status });
     const assumption = await repos.assumptions.create({ decisionId: decision.id, position: 0, text: 'S', weight: 'key' });
     return { decision, assumption };
   }
 
-  it('cambia el estado y updated_at, y añade una fila de historial con source y changed_at', async () => {
+  it('changes the state and updated_at, and adds a history row with source and changed_at', async () => {
     const { decision, assumption } = await seedActive();
     const ok = await repos.assumptions.changeState({
       assumptionId: assumption.id,
@@ -689,14 +689,14 @@ describe('assumptionRepository.changeState (assumption-checkin, D4)', () => {
     ]);
   });
 
-  it('admite pending_review', async () => {
+  it('accepts pending_review', async () => {
     const { decision, assumption } = await seedActive('pending_review');
     await expect(
       repos.assumptions.changeState({ assumptionId: assumption.id, decisionId: decision.id, from: 'intact', to: 'broken', source: 'checkin', changedAt }),
     ).resolves.toBe(true);
   });
 
-  it('no escribe nada si el estado anterior no coincide (state_conflict)', async () => {
+  it('writes nothing if the previous state does not match (state_conflict)', async () => {
     const { decision, assumption } = await seedActive();
     await expect(
       repos.assumptions.changeState({ assumptionId: assumption.id, decisionId: decision.id, from: 'weakened', to: 'broken', source: 'checkin', changedAt }),
@@ -705,7 +705,7 @@ describe('assumptionRepository.changeState (assumption-checkin, D4)', () => {
     expect(await history()).toEqual([]);
   });
 
-  it('no escribe nada si el Supuesto no es de esa Decisión', async () => {
+  it('writes nothing if the Assumption does not belong to that Decision', async () => {
     const { assumption } = await seedActive();
     const other = await seedActive();
     await expect(
@@ -714,7 +714,7 @@ describe('assumptionRepository.changeState (assumption-checkin, D4)', () => {
     expect(await history()).toEqual([]);
   });
 
-  it.each(['reviewed', 'archived', 'reverted'] as const)('no escribe nada si la Decisión está %s (not_in_progress)', async (status) => {
+  it.each(['reviewed', 'archived', 'reverted'] as const)('writes nothing if the Decision is %s (not_in_progress)', async (status) => {
     const { decision, assumption } = await seedActive(status);
     await expect(
       repos.assumptions.changeState({ assumptionId: assumption.id, decisionId: decision.id, from: 'intact', to: 'weakened', source: 'checkin', changedAt }),
@@ -723,7 +723,7 @@ describe('assumptionRepository.changeState (assumption-checkin, D4)', () => {
     expect(await history()).toEqual([]);
   });
 
-  it('no escribe nada si la Decisión ya tiene Resultado Real registrado', async () => {
+  it('writes nothing if the Decision already has an Actual Outcome recorded', async () => {
     const { decision, assumption } = await seedActive('pending_review');
     const review = await repos.reviews.create({ decisionId: decision.id, scheduledFor: NOW + 30 * DAY_MS });
     await db.run("UPDATE blind_review SET recorded_at = ?, actual_outcome = 'x', fulfillment = 'met' WHERE id = ?", [
@@ -739,12 +739,12 @@ describe('assumptionRepository.changeState (assumption-checkin, D4)', () => {
 
 describe('checkinRepository (checkin-reminders, D1)', () => {
   async function seedDecision(status: 'active' | 'pending_review' | 'reviewed' | 'archived' | 'reverted' = 'active') {
-    const dilemma = await repos.dilemmas.create({ text: 'Dilema', language: 'es', status: 'committed' });
+    const dilemma = await repos.dilemmas.create({ text: 'Dilemma', language: 'es', status: 'committed' });
     const option = await repos.options.create({ dilemmaId: dilemma.id, position: 0, description: 'X', isStatusQuo: false });
     return repos.decisions.create({ ...canicaDecision(dilemma.id, option.id), status });
   }
 
-  it('inserta Check-ins (también sin cambios) y devuelve el último instante; null sin ninguno', async () => {
+  it('inserts Check-ins (including with no changes) and returns the last instant; null with none', async () => {
     const checkins = createCheckinRepository(db, clock);
     const decision = await seedDecision();
     const other = await seedDecision('pending_review');
@@ -759,14 +759,14 @@ describe('checkinRepository (checkin-reminders, D1)', () => {
     ]);
   });
 
-  it.each(['reviewed', 'archived', 'reverted'] as const)('no inserta si la Decisión está %s', async (status) => {
+  it.each(['reviewed', 'archived', 'reverted'] as const)('does not insert if the Decision is %s', async (status) => {
     const checkins = createCheckinRepository(db, clock);
     const decision = await seedDecision(status);
     await expect(checkins.insert({ decisionId: decision.id, completedAt: NOW, changedCount: 0 })).resolves.toBe(false);
     expect(await checkins.listByDecision(decision.id)).toEqual([]);
   });
 
-  it('no inserta si la Decisión no existe o ya tiene Resultado Real registrado', async () => {
+  it('does not insert if the Decision does not exist or already has an Actual Outcome recorded', async () => {
     const checkins = createCheckinRepository(db, clock);
     await expect(checkins.insert({ decisionId: 999, completedAt: NOW, changedCount: 0 })).resolves.toBe(false);
     const decision = await seedDecision();
@@ -780,10 +780,10 @@ describe('checkinRepository (checkin-reminders, D1)', () => {
   });
 });
 
-describe('Reevaluación (stale-reevaluation, D1/D2/D6)', () => {
+describe('Reevaluation (stale-reevaluation, D1/D2/D6)', () => {
   type Status = 'active' | 'pending_review' | 'reviewed' | 'archived' | 'reverted';
   async function seedDecision(opts: { status?: Status; keyState?: 'intact' | 'weakened' | 'broken'; recorded?: boolean } = {}) {
-    const dilemma = await repos.dilemmas.create({ text: 'Dilema', language: 'es', status: 'committed' });
+    const dilemma = await repos.dilemmas.create({ text: 'Dilemma', language: 'es', status: 'committed' });
     const option = await repos.options.create({ dilemmaId: dilemma.id, position: 0, description: 'X', isStatusQuo: false });
     const decision = await repos.decisions.create({ ...canicaDecision(dilemma.id, option.id), status: opts.status ?? 'active' });
     await repos.assumptions.create({ decisionId: decision.id, position: 0, text: 'k', weight: 'key', state: opts.keyState ?? 'broken' });
@@ -798,9 +798,9 @@ describe('Reevaluación (stale-reevaluation, D1/D2/D6)', () => {
     return decision;
   }
   const maintain = (decisionId: number, createdAt = NOW) =>
-    ({ decisionId, action: 'maintain', justification: 'Sigo porque X', dilemmaId: null, createdAt }) as const;
+    ({ decisionId, action: 'maintain', justification: 'Keeping it because X', dilemmaId: null, createdAt }) as const;
 
-  it('inserta con la Decisión Stale en curso (active y pending_review); lastAction y listByDecision', async () => {
+  it('inserts with the Stale Decision in progress (active and pending_review); lastAction and listByDecision', async () => {
     const reevaluations = createReevaluationRepository(db, clock);
     const decision = await seedDecision();
     const pending = await seedDecision({ status: 'pending_review' });
@@ -815,12 +815,12 @@ describe('Reevaluación (stale-reevaluation, D1/D2/D6)', () => {
     await expect(
       reevaluations.insert({ decisionId: decision.id, action: 'revert', justification: null, dilemmaId: null, createdAt: NOW + 3 }),
     ).resolves.toBe(true);
-    // `revert` no cuenta como última acción no terminal.
+    // `revert` does not count as the last non-terminal action.
     expect(await reevaluations.lastAction(decision.id)).toBe('reopen');
     expect((await reevaluations.listByDecision(decision.id)).map((r) => r.action)).toEqual(['maintain', 'reopen', 'revert']);
   });
 
-  it('un reopen sin dilemmaId lanza sin escribir', async () => {
+  it('a reopen without dilemmaId throws without writing', async () => {
     const reevaluations = createReevaluationRepository(db, clock);
     const decision = await seedDecision();
     await expect(
@@ -830,24 +830,24 @@ describe('Reevaluación (stale-reevaluation, D1/D2/D6)', () => {
   });
 
   it.each([
-    ['sin Supuesto Clave Roto (Clave Debilitado + Secundario Roto)', { keyState: 'weakened' as const }],
-    ['sin Supuesto Clave Roto (Clave Intacto)', { keyState: 'intact' as const }],
+    ['no Broken Key Assumption (Key Weakened + Secondary Broken)', { keyState: 'weakened' as const }],
+    ['no Broken Key Assumption (Key Intact)', { keyState: 'intact' as const }],
     ['reviewed', { status: 'reviewed' as const }],
     ['archived', { status: 'archived' as const }],
     ['reverted', { status: 'reverted' as const }],
-    ['con Resultado Real registrado', { recorded: true }],
-  ])('no inserta si la Decisión no es Stale en curso: %s', async (_name, opts) => {
+    ['with an Actual Outcome recorded', { recorded: true }],
+  ])('does not insert if the Decision is not Stale and in progress: %s', async (_name, opts) => {
     const reevaluations = createReevaluationRepository(db, clock);
     const decision = await seedDecision(opts);
     await expect(reevaluations.insert(maintain(decision.id))).resolves.toBe(false);
     expect(await reevaluations.listByDecision(decision.id)).toEqual([]);
   });
 
-  it('no inserta para una Decisión inexistente', async () => {
+  it('does not insert for a non-existent Decision', async () => {
     await expect(createReevaluationRepository(db, clock).insert(maintain(999))).resolves.toBe(false);
   });
 
-  it('markReverted pasa active/pending_review a reverted (updated_at del Clock) sin tocar el sellado', async () => {
+  it('markReverted moves active/pending_review to reverted (updated_at from the Clock) without touching the seal', async () => {
     const decision = await seedDecision();
     const pending = await seedDecision({ status: 'pending_review' });
     clock.advanceBy(DAY_MS);
@@ -858,20 +858,20 @@ describe('Reevaluación (stale-reevaluation, D1/D2/D6)', () => {
     expect((await repos.decisions.getById(pending.id))?.status).toBe('reverted');
   });
 
-  it.each(['reviewed', 'archived', 'reverted'] as const)('markReverted no cambia una Decisión %s', async (status) => {
+  it.each(['reviewed', 'archived', 'reverted'] as const)('markReverted does not change a %s Decision', async (status) => {
     const decision = await seedDecision({ status });
     await expect(repos.decisions.markReverted(decision.id)).resolves.toBe(false);
     expect(await repos.decisions.getById(decision.id)).toEqual(decision);
   });
 
-  it('markReverted no cambia una Decisión con Resultado Real ni un id inexistente', async () => {
+  it('markReverted does not change a Decision with an Actual Outcome or a non-existent id', async () => {
     const decision = await seedDecision({ recorded: true });
     await expect(repos.decisions.markReverted(decision.id)).resolves.toBe(false);
     expect((await repos.decisions.getById(decision.id))?.status).toBe('active');
     await expect(repos.decisions.markReverted(999)).resolves.toBe(false);
   });
 
-  it('getActiveReplacement devuelve el vinculado no descartado o null', async () => {
+  it('getActiveReplacement returns the non-discarded linked Dilemma or null', async () => {
     const decision = await seedDecision();
     expect(await repos.dilemmas.getActiveReplacement(decision.id)).toBeNull();
     const first = await repos.dilemmas.create({ text: 'a', language: 'es', replacesDecisionId: decision.id });
@@ -883,18 +883,18 @@ describe('Reevaluación (stale-reevaluation, D1/D2/D6)', () => {
   });
 });
 
-describe('Revisión a Ciegas: registro y estados (blind-review-record, D4/D6)', () => {
+describe('Blind Review: recording and statuses (blind-review-record, D4/D6)', () => {
   type Status = 'active' | 'pending_review' | 'reviewed' | 'archived' | 'reverted';
   const DUE = NOW + 30 * DAY_MS;
   async function seedReview(status: Status = 'active', initialConfidence = 70) {
-    const dilemma = await repos.dilemmas.create({ text: 'Dilema', language: 'es', status: 'committed' });
+    const dilemma = await repos.dilemmas.create({ text: 'Dilemma', language: 'es', status: 'committed' });
     const option = await repos.options.create({ dilemmaId: dilemma.id, position: 0, description: 'X', isStatusQuo: false });
     const decision = await repos.decisions.create({ ...canicaDecision(dilemma.id, option.id), status, initialConfidence });
     const review = await repos.reviews.create({ decisionId: decision.id, scheduledFor: DUE });
     return { decision, review };
   }
   async function createFutureReview() {
-    const dilemma = await repos.dilemmas.create({ text: 'Dilema', language: 'es', status: 'committed' });
+    const dilemma = await repos.dilemmas.create({ text: 'Dilemma', language: 'es', status: 'committed' });
     const option = await repos.options.create({ dilemmaId: dilemma.id, position: 0, description: 'X', isStatusQuo: false });
     const decision = await repos.decisions.create(canicaDecision(dilemma.id, option.id));
     const review = await repos.reviews.create({ decisionId: decision.id, scheduledFor: DUE + DAY_MS });
@@ -902,12 +902,12 @@ describe('Revisión a Ciegas: registro y estados (blind-review-record, D4/D6)', 
   }
   const recording = (recordedAt: number) => ({
     recordedAt,
-    actualOutcome: 'Lo que pasó',
+    actualOutcome: 'What happened',
     fulfillment: 'partial' as const,
     unforeseenShocks: ['shock'],
   });
 
-  it('record escribe desde el día 30 exacto (no el día 29 ni scheduled_for − 1 ms) y guarda los shocks como JSON', async () => {
+  it('record writes from exactly day 30 (not day 29 nor scheduled_for − 1 ms) and stores the shocks as JSON', async () => {
     const { decision, review } = await seedReview();
     await expect(repos.reviews.record(decision.id, recording(NOW + 29 * DAY_MS), NOW + 29 * DAY_MS)).resolves.toBe(false);
     await expect(repos.reviews.record(decision.id, recording(DUE - 1), DUE - 1)).resolves.toBe(false);
@@ -916,7 +916,7 @@ describe('Revisión a Ciegas: registro y estados (blind-review-record, D4/D6)', 
     expect(await repos.reviews.getById(review.id)).toEqual({
       ...review,
       recordedAt: DUE,
-      actualOutcome: 'Lo que pasó',
+      actualOutcome: 'What happened',
       fulfillment: 'partial',
       unforeseenShocks: ['shock'],
     });
@@ -924,7 +924,7 @@ describe('Revisión a Ciegas: registro y estados (blind-review-record, D4/D6)', 
     expect(raw?.s).toBe('["shock"]');
   });
 
-  it('record admite pending_review y reverted (también tardía) y guarda [] sin shocks', async () => {
+  it('record accepts pending_review and reverted (late too) and stores [] with no shocks', async () => {
     const pending = await seedReview('pending_review');
     const reverted = await seedReview('reverted');
     const late = DUE + 400 * DAY_MS;
@@ -935,13 +935,13 @@ describe('Revisión a Ciegas: registro y estados (blind-review-record, D4/D6)', 
     expect((await repos.reviews.getById(reverted.review.id))?.unforeseenShocks).toEqual([]);
   });
 
-  it.each(['reviewed', 'archived'] as const)('record no escribe con la Decisión %s', async (status) => {
+  it.each(['reviewed', 'archived'] as const)('record does not write with the Decision %s', async (status) => {
     const { decision, review } = await seedReview(status);
     await expect(repos.reviews.record(decision.id, recording(DUE), DUE)).resolves.toBe(false);
     expect(await repos.reviews.getById(review.id)).toEqual(review);
   });
 
-  it('record no reescribe una Revisión ya registrada y el trigger aborta un UPDATE directo', async () => {
+  it('record does not rewrite an already recorded Review and the trigger aborts a direct UPDATE', async () => {
     const { decision, review } = await seedReview();
     await repos.reviews.record(decision.id, recording(DUE), DUE);
     const recorded = await repos.reviews.getById(review.id);
@@ -953,7 +953,7 @@ describe('Revisión a Ciegas: registro y estados (blind-review-record, D4/D6)', 
     await expect(repos.reviews.record(999, recording(DUE), DUE)).resolves.toBe(false);
   });
 
-  it('markPendingReviewDue solo pasa active con Revisión vencida y sin registrar; nunca reverted/reviewed ni futuras', async () => {
+  it('markPendingReviewDue only moves active with a due, unrecorded Review; never reverted/reviewed or future ones', async () => {
     const due = await seedReview();
     const future = await createFutureReview();
     const reverted = await seedReview('reverted');
@@ -963,22 +963,22 @@ describe('Revisión a Ciegas: registro y estados (blind-review-record, D4/D6)', 
       DUE,
       recordedActive.review.id,
     ]);
-    // Día 29: nada vence.
+    // Day 29: nothing is due.
     await expect(repos.decisions.markPendingReviewDue(DUE - 1)).resolves.toBe(0);
     expect((await repos.decisions.getById(due.decision.id))?.status).toBe('active');
-    // Día 30 exacto: solo la active sin registrar y vencida.
+    // Exactly day 30: only the active, unrecorded and due one.
     await expect(repos.decisions.markPendingReviewDue(DUE)).resolves.toBe(1);
     expect((await repos.decisions.getById(future.decision.id))?.status).toBe('active');
     expect(await repos.decisions.getById(due.decision.id)).toEqual({ ...due.decision, status: 'pending_review', updatedAt: DUE });
     expect((await repos.decisions.getById(reverted.decision.id))?.status).toBe('reverted');
     expect((await repos.decisions.getById(reviewed.decision.id))?.status).toBe('reviewed');
     expect((await repos.decisions.getById(recordedActive.decision.id))?.status).toBe('active');
-    // Un día después vence la otra; la ya promovida no se vuelve a tocar.
+    // One day later the other one is due; the already promoted one is not touched again.
     await expect(repos.decisions.markPendingReviewDue(DUE + DAY_MS)).resolves.toBe(1);
     await expect(repos.decisions.markPendingReviewDue(DUE + DAY_MS)).resolves.toBe(0);
   });
 
-  it('markReviewed exige estado en curso y Revisión registrada', async () => {
+  it('markReviewed requires an in-progress status and a recorded Review', async () => {
     const active = await seedReview();
     const pending = await seedReview('pending_review');
     const reverted = await seedReview('reverted');
@@ -997,22 +997,22 @@ describe('Revisión a Ciegas: registro y estados (blind-review-record, D4/D6)', 
     await expect(repos.decisions.markReviewed(active.decision.id)).resolves.toBe(false);
     await expect(repos.decisions.markReviewed(999)).resolves.toBe(false);
   });
-  // `blind-review-reveal` (D1): `markRevealed` solo revela una Revisión registrada, una vez, con la
-  // Decisión `reviewed`/`reverted`, y no toca nada más.
-  it('markRevealed no revela sin registrar (ni con la Decisión en curso)', async () => {
+  // `blind-review-reveal` (D1): `markRevealed` only reveals a recorded Review, once, with the
+  // Decision `reviewed`/`reverted`, and touches nothing else.
+  it('markRevealed does not reveal before recording (nor with the Decision in progress)', async () => {
     const { decision, review } = await seedReview('reviewed');
     await expect(repos.reviews.markRevealed(decision.id, DUE)).resolves.toBe(false);
     expect(await repos.reviews.getById(review.id)).toEqual(review);
     const active = await seedReview();
     await repos.reviews.record(active.decision.id, recording(DUE), DUE);
-    // Registrada pero la Decisión sigue `active` (estado no elegible): no revela.
+    // Recorded but the Decision is still `active` (ineligible status): it does not reveal.
     await expect(repos.reviews.markRevealed(active.decision.id, DUE)).resolves.toBe(false);
     expect((await repos.reviews.getById(active.review.id))?.revealedAt).toBeNull();
     await expect(repos.reviews.markRevealed(999, DUE)).resolves.toBe(false);
   });
 
   it.each(['reviewed', 'reverted'] as const)(
-    'markRevealed revela una registrada (%s) una sola vez, sin cambiar la Decisión; los triggers abortan después',
+    'markRevealed reveals a recorded one (%s) only once, without changing the Decision; the triggers abort afterwards',
     async (status) => {
       const { decision, review } = await seedReview(status === 'reviewed' ? 'active' : 'reverted');
       await repos.reviews.record(decision.id, recording(DUE), DUE);
@@ -1022,10 +1022,10 @@ describe('Revisión a Ciegas: registro y estados (blind-review-record, D4/D6)', 
       await expect(repos.reviews.markRevealed(decision.id, DUE + DAY_MS)).resolves.toBe(true);
       expect(await repos.reviews.getById(review.id)).toEqual({ ...recorded, revealedAt: DUE + DAY_MS });
       expect(await repos.decisions.getById(decision.id)).toEqual(before);
-      // Ya revelada: no reescribe.
+      // Already revealed: it does not rewrite.
       await expect(repos.reviews.markRevealed(decision.id, DUE + 2 * DAY_MS)).resolves.toBe(false);
       expect((await repos.reviews.getById(review.id))?.revealedAt).toBe(DUE + DAY_MS);
-      // Nada editable tras revelar.
+      // Nothing is editable after revealing.
       for (const sql of [
         "UPDATE blind_review SET actual_outcome = 'otro' WHERE id = ?",
         "UPDATE blind_review SET fulfillment = 'met' WHERE id = ?",
@@ -1044,7 +1044,7 @@ describe('Revisión a Ciegas: registro y estados (blind-review-record, D4/D6)', 
     },
   );
 
-  it('markRevealed no revela con la Decisión archived', async () => {
+  it('markRevealed does not reveal with the Decision archived', async () => {
     const { decision, review } = await seedReview('reverted');
     await repos.reviews.record(decision.id, recording(DUE), DUE);
     await db.run("UPDATE decision SET status = 'archived' WHERE id = ?", [decision.id]);
@@ -1052,8 +1052,8 @@ describe('Revisión a Ciegas: registro y estados (blind-review-record, D4/D6)', 
     expect((await repos.reviews.getById(review.id))?.revealedAt).toBeNull();
   });
 
-  // `overconfidence-index` (D2): solo Revisiones reveladas, solo Confianza y Cumplimiento.
-  it('listRevealedCalibrationSamples devuelve solo las reveladas (Revertidas incluidas) y excluye una Decisión borrada', async () => {
+  // `overconfidence-index` (D2): only revealed Reviews, only Confidence and Fulfillment.
+  it('listRevealedCalibrationSamples returns only revealed ones (Reverted included) and excludes a deleted Decision', async () => {
     const reveal = async (status: 'reviewed' | 'reverted', confidence: number, fulfillment: 'met' | 'partial' | 'not_met') => {
       const { decision } = await seedReview(status === 'reviewed' ? 'active' : 'reverted', confidence);
       await repos.reviews.record(decision.id, { ...recording(DUE), fulfillment }, DUE);
@@ -1061,7 +1061,7 @@ describe('Revisión a Ciegas: registro y estados (blind-review-record, D4/D6)', 
       await repos.reviews.markRevealed(decision.id, DUE + DAY_MS);
       return decision;
     };
-    // Programada, vencida sin registrar y registrada sin revelar: no cuentan.
+    // Scheduled, due and unrecorded, and recorded but unrevealed: they do not count.
     await createFutureReview();
     await seedReview();
     const recordedOnly = await seedReview('active', 99);

@@ -1,31 +1,31 @@
-# Feature Implementation Spec: El Motor emite la Señal Barbell en opciones intermedias
+# Feature Implementation Spec: The Engine emits the Barbell Signal on intermediate options
 
 ## Source Feature
 
 - `id`: engine-barbell-signal
 - `area`: engine
 - `depends_on`: [`engine-asymmetry-profile`] (`accepted`, HEAD f21f259)
-- `status`: not_started (al planificar, 2026-11-24)
-- `source`: `feature_list.json` (verificación: "Tests unitarios de la regla 3 de docs/domain-model.md, positivos y negativos"; nota: "Barbell a nivel de decisión, nunca de cartera.")
-- Consumidores posteriores: `evaluation-screen` (muestra la Señal con texto de plantilla) y `decision-barbell-structure` (la sección opcional parte segura / apuesta convexa aparece solo si la Opción elegida tiene Señal). Esta feature **solo** produce la Señal.
+- `status`: not_started (at planning time, 2026-11-24)
+- `source`: `feature_list.json` (verification: "Unit tests for rule 3 of docs/domain-model.md, positive and negative"; note: "Barbell at the decision level, never at the portfolio level.")
+- Later consumers: `evaluation-screen` (shows the Signal with template text) and `decision-barbell-structure` (the optional safe part / convex bet section appears only if the chosen Option has a Signal). This feature **only** produces the Signal.
 
 ## Goal
 
-Implementar la **regla 3 (Barbell)** de `docs/domain-model.md` en `src/engine/`: para cada Opción, emitir una **Señal Barbell** cuando la Opción es "intermedia" (L_max acotada pero no pequeña y Upside acotado), es decir, el "centro moderado" que conviene partir en un núcleo ultra-seguro y una apuesta pequeña convexa. La Señal es **estructural y cualitativa**: un código y motivos legibles por máquina. El "~90/10" es texto de plantilla de la UI (otras features), **nunca** una cifra calculada ni un reparto recomendado del dinero/tiempo del usuario.
+Implement **rule 3 (Barbell)** of `docs/domain-model.md` in `src/engine/`: for each Option, emit a **Barbell Signal** when the Option is "intermediate" (L_max bounded but not small and Upside bounded), i.e. the "moderate middle" that is better split into an ultra-safe core and a small convex bet. The Signal is **structural and qualitative**: a code and machine-readable reasons. The "~90/10" is UI template text (other features), **never** a computed figure or a recommended split of the user's money/time.
 
-## Decisiones
+## Decisions
 
-- **Hechos que lee R3** (y solo estos): `lMax.boundedness`, `lMax.magnitude`, `upside.shape`. No lee `ruinRisk`, `reversibility`, `reversalCost`, `ruinDomains`, `isStatusQuo`, textos ni campos R4–R6. La Ruina ya la tratan R1 (Ventana) y R2 (cóncava + Aviso); la Señal puede coexistir con ambas (partir en núcleo seguro sigue siendo pertinente).
-- **"No pequeña"** = `lMax.magnitude` ∈ {`medium`, `high`} (categorías declaradas de `LEVEL_VALUES`, sin cifras). Cierra la pregunta abierta "Umbrales del Motor (Barbell)".
-- **Predicado firme**: `fires = boundedness === 'bounded' && (magnitude === 'medium' || magnitude === 'high') && shape === 'bounded'`. La magnitud solo es relevante si L_max no es `unbounded` (la magnitud de una pérdida no acotada no tiene sentido; con `unbounded` no se lee ni aparece en `reasons`, aunque sí se valida).
-- **Duda (`null`)**, nunca por defecto, con la misma semántica de completaciones que R2. Para una Señal, lo conservador es **no perder un aviso de prudencia**: la Señal se emite si **alguna** forma de completar los `null` la dispararía; `byDoubt = true` si no se dispara con los hechos declarados (hay algún `null`). Si algún hecho declarado la excluye (`unbounded`, magnitud `low`, Upside `open`), no hay Señal, haya o no `null`. `byDoubt ⇒ signal`.
-- **Independiente de R1/R2**: recalcula desde `OptionFacts`; no llama a `classifyReversibility`/`classifyAsymmetry` ni consume su salida. La composición queda para `evaluation-screen`. Coherencia comprobada solo en tests (Upside acotado ⇒ nunca convexa en R2).
-- **Todas las Opciones recibidas**, incluido el statu quo, sin caso especial (mantener el empleo + apuesta lateral es un Barbell legítimo). Sin agregación al Dilema; "la Opción elegida" la resuelve `decision-barbell-structure` leyendo la Señal de esa Opción.
-- **`lMax.magnitude` pasa a estable** (`Level | null`, `LEVEL_VALUES`). Semántica para docs (la UI la redactará `facts-manual-form`): relativa a la situación del usuario; `low` = se absorbe sin consecuencias relevantes, `medium` = duele pero se recupera, `high` = importante pero acotada y recuperable. **No** se añade magnitud de Upside ("U >> L" sigue diferido a beta).
-- **Errores**: sin códigos nuevos; nuevo nombre de campo `lMax.magnitude` en `invalid_fact_value` (mensaje sin el valor).
-- **Versión**: `ENGINE_VERSION` `0.2.0` → **`0.3.0`** (minor: se añade una regla). R1 y R2 no cambian salvo `engineVersion`.
+- **Facts R3 reads** (and only these): `lMax.boundedness`, `lMax.magnitude`, `upside.shape`. It does not read `ruinRisk`, `reversibility`, `reversalCost`, `ruinDomains`, `isStatusQuo`, texts or R4–R6 fields. Ruin is already handled by R1 (Ventana) and R2 (concave + Warning); the Signal can coexist with both (splitting into a safe core is still relevant).
+- **"Not small"** = `lMax.magnitude` ∈ {`medium`, `high`} (declared categories from `LEVEL_VALUES`, no figures). Closes the open question "Engine thresholds (Barbell)".
+- **Firm predicate**: `fires = boundedness === 'bounded' && (magnitude === 'medium' || magnitude === 'high') && shape === 'bounded'`. The magnitude is only relevant if L_max is not `unbounded` (the magnitude of an unbounded loss makes no sense; with `unbounded` it is not read nor does it appear in `reasons`, although it is validated).
+- **Doubt (`null`)**, never a default, with the same completion semantics as R2. For a Signal, the conservative choice is **not to lose a word of caution**: the Signal is emitted if **any** way of filling in the `null`s would fire it; `byDoubt = true` if it does not fire with the declared facts (there is some `null`). If a declared fact excludes it (`unbounded`, magnitude `low`, Upside `open`), there is no Signal, with or without `null`s. `byDoubt ⇒ signal`.
+- **Independent of R1/R2**: recomputes from `OptionFacts`; does not call `classifyReversibility`/`classifyAsymmetry` or consume their output. Composition is left to `evaluation-screen`. Consistency checked only in tests (bounded Upside ⇒ never convex in R2).
+- **All received Options**, including the status quo, with no special case (keeping the job + a side bet is a legitimate Barbell). No aggregation to the Dilemma; "the chosen Option" is resolved by `decision-barbell-structure` reading that Option's Signal.
+- **`lMax.magnitude` becomes stable** (`Level | null`, `LEVEL_VALUES`). Semantics for the docs (the UI wording will come from `facts-manual-form`): relative to the user's situation; `low` = absorbed without relevant consequences, `medium` = it hurts but is recoverable, `high` = significant but bounded and recoverable. **No** Upside magnitude is added ("U >> L" stays deferred to beta).
+- **Errors**: no new codes; new field name `lMax.magnitude` in `invalid_fact_value` (message without the value).
+- **Version**: `ENGINE_VERSION` `0.2.0` → **`0.3.0`** (minor: a rule is added). R1 and R2 do not change except for `engineVersion`.
 
-### Salida (`src/engine/barbell.ts`)
+### Output (`src/engine/barbell.ts`)
 
 ```ts
 export type BarbellReason =
@@ -36,9 +36,9 @@ export type BarbellReason =
 export interface OptionBarbell {
   readonly optionId: number;
   readonly signal: boolean;
-  /** Señal emitida solo porque algún hecho es desconocido. Siempre false si no hay Señal. */
+  /** Signal emitted only because some fact is unknown. Always false if there is no Signal. */
   readonly byDoubt: boolean;
-  /** Orden canónico (L_max acotada, magnitud, Upside), sin duplicados, nunca vacío. */
+  /** Canonical order (bounded L_max, magnitude, Upside), no duplicates, never empty. */
   readonly reasons: readonly BarbellReason[];
 }
 export interface BarbellSignal {
@@ -48,24 +48,24 @@ export interface BarbellSignal {
 }
 export interface BarbellEvaluation {
   readonly engineVersion: string;
-  readonly options: readonly OptionBarbell[]; // mismo orden que la entrada
-  readonly signals: readonly BarbellSignal[]; // una por Opción con signal, mismo orden
+  readonly options: readonly OptionBarbell[]; // same order as the input
+  readonly signals: readonly BarbellSignal[]; // one per Option with signal, same order
 }
 export function classifyOptionBarbell(facts: OptionFacts): OptionBarbell;
-export function classifyBarbell(hechos: HechosExtraidos): BarbellEvaluation;
+export function classifyBarbell(facts: DilemmaFacts): BarbellEvaluation;
 ```
 
-Exactamente esas claves (test con `Object.keys`). Ningún número (salvo `optionId` y `engineVersion`), porcentaje, ratio ni prosa; en particular, nada de `90`, `10` ni `0.9`.
+Exactly those keys (test with `Object.keys`). No number (except `optionId` and `engineVersion`), percentage, ratio or prose; in particular, no `90`, `10` or `0.9`.
 
-### Algoritmo por Opción
+### Per-Option algorithm
 
-1. Validar (ver Validación).
-2. Con Señal (ningún hecho declarado la excluye): `reasons` = 3 códigos, uno por hecho: `l_max_bounded`|`l_max_unknown`, `l_max_magnitude_medium`|`_high`|`_unknown`, `upside_bounded`|`upside_unknown`. `byDoubt` = alguno es `*_unknown`.
-3. Sin Señal: `reasons` = solo los hechos declarados que la excluyen, en orden canónico: `l_max_unbounded`; `l_max_magnitude_low` (solo si L_max no es `unbounded`); `upside_open`. `byDoubt = false`.
+1. Validate (see Validation).
+2. With Signal (no declared fact excludes it): `reasons` = 3 codes, one per fact: `l_max_bounded`|`l_max_unknown`, `l_max_magnitude_medium`|`_high`|`_unknown`, `upside_bounded`|`upside_unknown`. `byDoubt` = some is `*_unknown`.
+3. Without Signal: `reasons` = only the declared facts that exclude it, in canonical order: `l_max_unbounded`; `l_max_magnitude_low` (only if L_max is not `unbounded`); `upside_open`. `byDoubt = false`.
 
-### Tabla de decisión completa (36 filas = 3 × 4 × 3)
+### Full decision table (36 rows = 3 × 4 × 3)
 
-`[boundedness, magnitude, shape] → signal, byDoubt, reasons` (`*` = cualquier valor del campo; el test escribe las 36 filas expandidas a mano):
+`[boundedness, magnitude, shape] → signal, byDoubt, reasons` (`*` = any value of the field; the test writes the 36 expanded rows by hand):
 
 | boundedness | magnitude | shape | signal | byDoubt | reasons |
 | --- | --- | --- | --- | --- | --- |
@@ -73,154 +73,154 @@ Exactamente esas claves (test con `Object.keys`). Ningún número (salvo `option
 | bounded | high | bounded | true | false | l_max_bounded, l_max_magnitude_high, upside_bounded |
 | bounded | medium / high | null | true | true | l_max_bounded, l_max_magnitude_{medium,high}, upside_unknown |
 | bounded | null | bounded / null | true | true | l_max_bounded, l_max_magnitude_unknown, upside_{bounded,unknown} |
-| null | medium / high / null | bounded / null | true | true | l_max_unknown, l_max_magnitude_{…}, upside_{…} (6 filas) |
+| null | medium / high / null | bounded / null | true | true | l_max_unknown, l_max_magnitude_{…}, upside_{…} (6 rows) |
 | bounded / null | low | bounded / null | false | false | l_max_magnitude_low |
 | bounded / null | low | open | false | false | l_max_magnitude_low, upside_open |
 | bounded / null | medium / high / null | open | false | false | upside_open |
 | unbounded | * (4) | bounded / null | false | false | l_max_unbounded |
 | unbounded | * (4) | open | false | false | l_max_unbounded, upside_open |
 
-Recuento: 12 con Señal (2 firmes + 10 por duda), 24 sin Señal.
+Count: 12 with Signal (2 firm + 10 by doubt), 24 without Signal.
 
-### Validación
+### Validation
 
-- Sobre y base con `validation.ts` (`validateEnvelope`, `validateOptionBase`, `createDuplicateGuard`, `isOneOf`), sin cambios en su comportamiento.
-- R3 por Opción, en este orden: base → `lMax` objeto no nulo → `lMax.boundedness` ∈ `BOUNDEDNESS_VALUES ∪ {null}` → `lMax.magnitude` ∈ `LEVEL_VALUES ∪ {null}` → `upside` objeto no nulo → `upside.shape` ∈ `UPSIDE_SHAPE_VALUES ∪ {null}`. Campos en el mensaje: `lMax`, `lMax.boundedness`, `lMax.magnitude`, `upside`, `upside.shape`.
-- R3 **no** valida `ruinRisk`, `reversibility`, `reversalCost`, `ruinDomains` ni textos. R1 y R2 **no** pasan a validar `lMax.magnitude` (no deben rechazar entradas que hoy aceptan).
-- Opcional: extraer a `validation.ts` helpers `validateLMax`/`validateUpside` reutilizables por R2 y R3 solo si R2 conserva orden y mensajes (sus tests no cambian). Si no, duplicar las 4 comprobaciones en `barbell.ts`.
+- Envelope and base with `validation.ts` (`validateEnvelope`, `validateOptionBase`, `createDuplicateGuard`, `isOneOf`), without changes to their behavior.
+- R3 per Option, in this order: base → `lMax` non-null object → `lMax.boundedness` ∈ `BOUNDEDNESS_VALUES ∪ {null}` → `lMax.magnitude` ∈ `LEVEL_VALUES ∪ {null}` → `upside` non-null object → `upside.shape` ∈ `UPSIDE_SHAPE_VALUES ∪ {null}`. Fields in the message: `lMax`, `lMax.boundedness`, `lMax.magnitude`, `upside`, `upside.shape`.
+- R3 does **not** validate `ruinRisk`, `reversibility`, `reversalCost`, `ruinDomains` or texts. R1 and R2 do **not** start validating `lMax.magnitude` (they must not reject inputs they accept today).
+- Optional: extract into `validation.ts` helpers `validateLMax`/`validateUpside` reusable by R2 and R3 only if R2 keeps its order and messages (its tests do not change). Otherwise, duplicate the 4 checks in `barbell.ts`.
 
 ## Non-Goals
 
-- UI, claves i18n, texto "~90/10", barra Barbell, explicaciones redactadas (`evaluation-screen`, `decision-barbell-structure`).
-- Captura de parte segura / apuesta convexa ni persistencia (`decision.barbell_safe/_bet` ya existen; sin cambios en `src/db/`).
-- Barbell de cartera (no-objetivo del producto); cualquier reparto numérico, ratio, porcentaje o puntuación.
-- Magnitud de Upside / "U >> L"; reglas 4–6; composición `evaluate()` de R1–R6; LLM/proxy; dependencias nuevas.
+- UI, i18n keys, "~90/10" text, Barbell bar, written explanations (`evaluation-screen`, `decision-barbell-structure`).
+- Capturing the safe part / convex bet or persistence (`decision.barbell_safe/_bet` already exist; no changes in `src/db/`).
+- Portfolio Barbell (a product non-goal); any numeric split, ratio, percentage or score.
+- Upside magnitude / "U >> L"; rules 4–6; `evaluate()` composition of R1–R6; LLM/proxy; new dependencies.
 
 ## Job Story
 
-Cuando he confirmado los Hechos y una Opción me expone a una pérdida acotada pero importante a cambio de un beneficio también acotado,
-quiero que el Motor me lo señale,
-para plantearme partirla en una parte ultra-segura y una apuesta pequeña convexa en vez de quedarme en el centro moderado.
+When I have confirmed the Facts and an Option exposes me to a bounded but significant loss in exchange for an equally bounded benefit,
+I want the Engine to point it out to me,
+so I can consider splitting it into an ultra-safe part and a small convex bet instead of staying in the moderate middle.
 
 ## Users And Permissions
 
-- Usuario único sin cuenta; el Motor corre en el dispositivo, sin red. Sin roles.
+- Single user without an account; the Engine runs on the device, without network. No roles.
 
 ## Acceptance Scenarios
 
-### Scenario 1: Opción intermedia firme
-Given Hechos confirmados con una Opción `bounded`/`high`/`bounded` (p. ej. "invertir 12 meses de ahorro en un negocio de rendimiento acotado") y un statu quo `bounded`/`low`/`bounded`
-When se llama `classifyBarbell`
-Then la Opción tiene `signal true`, `byDoubt false`, `reasons ['l_max_bounded','l_max_magnitude_high','upside_bounded']`; el statu quo `signal false`, `['l_max_magnitude_low']`; `signals = [{ code: 'barbell', optionId, byDoubt: false }]`; `engineVersion = ENGINE_VERSION = '0.3.0'`.
+### Scenario 1: Firm intermediate Option
+Given confirmed Facts with an Option `bounded`/`high`/`bounded` (e.g. "invest 12 months of savings in a business with bounded returns") and a status quo `bounded`/`low`/`bounded`
+When `classifyBarbell` is called
+Then the Option has `signal true`, `byDoubt false`, `reasons ['l_max_bounded','l_max_magnitude_high','upside_bounded']`; the status quo `signal false`, `['l_max_magnitude_low']`; `signals = [{ code: 'barbell', optionId, byDoubt: false }]`; `engineVersion = ENGINE_VERSION = '0.3.0'`.
 
-### Scenario 2: Negativos de la regla
-Given Opciones con Upside `open` (convexa, p. ej. curso de 20 €), L_max `unbounded`, o magnitud `low`
-When se clasifican
-Then ninguna tiene Señal y `reasons` nombra solo los hechos excluyentes según la tabla; `signals = []`.
+### Scenario 2: Negatives of the rule
+Given Options with Upside `open` (convex, e.g. a €20 course), L_max `unbounded`, or magnitude `low`
+When they are classified
+Then none has a Signal and `reasons` names only the excluding facts per the table; `signals = []`.
 
-### Scenario 3: Duda
-Given una Opción `bounded`/`null`/`bounded`, y otra `null`/`medium`/`null`
-When se clasifican
-Then ambas tienen `signal true`, `byDoubt true` (`['l_max_bounded','l_max_magnitude_unknown','upside_bounded']` y `['l_max_unknown','l_max_magnitude_medium','upside_unknown']`); y `bounded`/`null`/`open` no tiene Señal (`['upside_open']`).
+### Scenario 3: Doubt
+Given an Option `bounded`/`null`/`bounded`, and another `null`/`medium`/`null`
+When they are classified
+Then both have `signal true`, `byDoubt true` (`['l_max_bounded','l_max_magnitude_unknown','upside_bounded']` and `['l_max_unknown','l_max_magnitude_medium','upside_unknown']`); and `bounded`/`null`/`open` has no Signal (`['upside_open']`).
 
-### Scenario 4: Entrada rechazada
-Given `confirmedByUser false`, `options` vacío, `optionId` duplicado/0/1.5/'1', `lMax.magnitude: 'huge'`/`'LOW'`/`2`, `lMax.boundedness: 'small'`, `upside.shape: 'huge'`, `lMax: null`, `upside: undefined` (cast)
-When se llama `classifyBarbell` / `classifyOptionBarbell`
-Then lanza `EngineInputError` con el código correcto y mensaje exacto `invalid_fact_value: <campo>` sin el valor; y `ruinRisk: 'yes'` o `reversibility: 'maybe'` **no** lanzan en R3.
+### Scenario 4: Rejected input
+Given `confirmedByUser false`, empty `options`, `optionId` duplicate/0/1.5/'1', `lMax.magnitude: 'huge'`/`'LOW'`/`2`, `lMax.boundedness: 'small'`, `upside.shape: 'huge'`, `lMax: null`, `upside: undefined` (cast)
+When `classifyBarbell` / `classifyOptionBarbell` is called
+Then it throws `EngineInputError` with the right code and the exact message `invalid_fact_value: <field>` without the value; and `ruinRisk: 'yes'` or `reversibility: 'maybe'` do **not** throw in R3.
 
-### Scenario 5: Independencia, determinismo, no regresión
-Given la misma entrada congelada en profundidad
-When se clasifica dos veces, o variando solo `ruinRisk`, `reversibility`, `reversalCost`, `ruinDomains`, `isStatusQuo`, textos, `candidateAssumptions` o R4–R6
-Then la salida de R3 es idéntica y la entrada no se muta; R1 y R2 devuelven lo mismo que antes salvo `engineVersion '0.3.0'` y siguen aceptando `lMax.magnitude` inválido; `purity.test.ts` sigue verde.
+### Scenario 5: Independence, determinism, no regression
+Given the same deeply frozen input
+When it is classified twice, or varying only `ruinRisk`, `reversibility`, `reversalCost`, `ruinDomains`, `isStatusQuo`, texts, `candidateAssumptions` or R4–R6
+Then R3's output is identical and the input is not mutated; R1 and R2 return the same as before except `engineVersion '0.3.0'` and still accept an invalid `lMax.magnitude`; `purity.test.ts` stays green.
 
 ## Repository Research
 
 ### Files Inspected
 
-- `AGENTS.md`, `PROGRESS.md` (7 `accepted`, 23 suites / 335 tests, motor `0.2.0`), `feature_list.json` (entrada, `evaluation-screen`, `decision-barbell-structure`).
-- `CONTEXT.md` (Barbell dentro de cada Decisión, L_max, Upside, U >> L), `docs/domain-model.md` (regla 3; ejemplo 2 "dejo mi empleo"), `docs/build-brief.md` (Barbell de cartera es no-objetivo), `docs/risks-and-open-questions.md` (Umbrales Barbell bajo/medio/alto; U >> L), `ARCHITECTURE.md`, `CONSTRAINTS.md` (pureza, `ENGINE_VERSION`, `null`).
+- `AGENTS.md`, `PROGRESS.md` (7 `accepted`, 23 suites / 335 tests, engine `0.2.0`), `feature_list.json` (entry, `evaluation-screen`, `decision-barbell-structure`).
+- `CONTEXT.md` (Barbell within each Decision, L_max, Upside, U >> L), `docs/domain-model.md` (rule 3; example 2 "I quit my job"), `docs/build-brief.md` (portfolio Barbell is a non-goal), `docs/risks-and-open-questions.md` (Barbell thresholds low/medium/high; U >> L), `ARCHITECTURE.md`, `CONSTRAINTS.md` (purity, `ENGINE_VERSION`, `null`).
 - `docs/specs/engine-reversibility-rule.md`, `docs/specs/engine-asymmetry-profile.md`.
 - `src/engine/{facts,validation,errors,version,reversibility,asymmetry,index}.ts`; `src/engine/__tests__/{purity,facts,reversibility,asymmetry}.test.ts`.
-- `src/db/migrations.ts` (columnas `barbell_safe`/`barbell_bet`, `sealed_evaluation_json`): sin cambios.
-- `docs/design/source/stitch/` menciona "BARBELL: 90/10" (ilustrativo; no aplica al Motor).
+- `src/db/migrations.ts` (columns `barbell_safe`/`barbell_bet`, `sealed_evaluation_json`): no changes.
+- `docs/design/source/stitch/` mentions "BARBELL: 90/10" (illustrative; does not apply to the Engine).
 
 ### Existing Patterns To Follow
 
-- Módulo por regla con `validateXOption` privada (`asserts facts is OptionFacts`), `classifyOptionX`, `classifyX` (sobre → map en orden → guarda de duplicados → lista derivada). Cabecera en español; códigos en inglés minúscula.
-- Tests: helpers `option()`, `hechos()`, `deepFreeze()`, `facts(...)` como en `asymmetry.test.ts`; tabla literal + bucles sobre combinaciones sin dependencias.
+- One module per rule with a private `validateXOption` (`asserts facts is OptionFacts`), `classifyOptionX`, `classifyX` (envelope → map in order → duplicate guard → derived list). File header comment; lowercase English codes.
+- Tests: helpers `option()`, `dilemmaFacts()`, `deepFreeze()`, `facts(...)` as in `asymmetry.test.ts`; literal table + loops over combinations without dependencies.
 
 ### Current Gaps
 
-- `lMax.magnitude` provisional y sin validar en ninguna regla. Literales `'0.2.0'` en `facts.test.ts:42`, `asymmetry.test.ts:256` y `:486`.
+- `lMax.magnitude` provisional and not validated by any rule. Literals `'0.2.0'` in `facts.test.ts:42`, `asymmetry.test.ts:256` and `:486`.
 
 ## Technical Approach
 
-Nuevo módulo puro `src/engine/barbell.ts` con condiciones explícitas (sin tablas en producción que el test pueda reutilizar), sin estado. Export en `index.ts`. Única modificación permitida en tests previos: los tres literales `'0.2.0'` → `'0.3.0'` (y el título del test en `facts.test.ts`); ninguna otra aserción cambia.
+New pure module `src/engine/barbell.ts` with explicit conditions (no tables in production code that the test could reuse), stateless. Export in `index.ts`. The only allowed modification to previous tests: the three `'0.2.0'` literals → `'0.3.0'` (and the test title in `facts.test.ts`); no other assertion changes.
 
 ## Expected File Changes
 
-- `src/engine/barbell.ts` — create; regla 3.
-- `src/engine/facts.ts` — modify; comentarios: `lMax.magnitude` estable (R3), `upside.shape` usado por R2 y R3.
-- `src/engine/version.ts` — modify; `'0.3.0'` y comentario `0.3.0: + regla 3 (Barbell)`.
+- `src/engine/barbell.ts` — create; rule 3.
+- `src/engine/facts.ts` — modify; comments: `lMax.magnitude` stable (R3), `upside.shape` used by R2 and R3.
+- `src/engine/version.ts` — modify; `'0.3.0'` and comment `0.3.0: + rule 3 (Barbell)`.
 - `src/engine/index.ts` — modify; `export * from './barbell'`.
-- `src/engine/validation.ts` / `asymmetry.ts` — modify solo si se extraen helpers (opcional, sin cambio de comportamiento).
+- `src/engine/validation.ts` / `asymmetry.ts` — modify only if helpers are extracted (optional, no behavior change).
 - `src/engine/__tests__/barbell.test.ts` — create.
-- `src/engine/__tests__/facts.test.ts`, `asymmetry.test.ts` — modify; solo literales de versión.
+- `src/engine/__tests__/facts.test.ts`, `asymmetry.test.ts` — modify; version literals only.
 - `ARCHITECTURE.md`, `CONSTRAINTS.md`, `docs/domain-model.md`, `docs/risks-and-open-questions.md` — modify.
-- `feature_list.json`, `PROGRESS.md` — modify por el implementador.
+- `feature_list.json`, `PROGRESS.md` — modified by the implementer.
 
 ## Visual Design Impact
 
-- UI involved: no. Design source: no aplica. New design artifact required: no.
+- UI involved: no. Design source: n/a. New design artifact required: no.
 
 ## Durable Documentation Impact
 
-- `ARCHITECTURE.md`: update — `barbell.ts` en `src/engine/`; `ENGINE_VERSION` `0.3.0`; `lMax.magnitude` estable (provisionales solo R4–R6).
-- `CONSTRAINTS.md`: update — ampliar la regla de `null` con R3 ("Señal Barbell por duda si alguna completación la dispara; nunca se descarta por duda") y añadir **MUST NOT** emitir cifras de reparto (90/10, porcentajes) desde el Motor: el 90/10 es texto de plantilla.
-- `AGENTS.md`: not needed — no cambia flujo ni arranque.
-- `docs/domain-model.md`: update regla 3 con "Concreción (`engine-barbell-signal`, motor `0.3.0`)": hechos usados, "no pequeña" = `medium`/`high`, duda, códigos, Señal `barbell` por Opción incluido statu quo, sin agregación; y nota en el ejemplo 2 de que la Señal requiere Upside declarado acotado.
-- `docs/risks-and-open-questions.md`: mover "Umbrales del Motor (Barbell)" a Decided ("Umbral y duda de la regla 3"); actualizar "U >> L" (diferido a beta, no lo aborda R3); añadir abierta la tensión del ejemplo 2 y el riesgo de Señales por duda ruidosas (mitigación en `facts-manual-form`/UI, no relajar el Motor).
+- `ARCHITECTURE.md`: update — `barbell.ts` in `src/engine/`; `ENGINE_VERSION` `0.3.0`; `lMax.magnitude` stable (only R4–R6 provisional).
+- `CONSTRAINTS.md`: update — extend the `null` rule with R3 ("Barbell Signal by doubt if any completion fires it; it is never dropped because of doubt") and add **MUST NOT** emit split figures (90/10, percentages) from the Engine: 90/10 is template text.
+- `AGENTS.md`: not needed — neither workflow nor startup changes.
+- `docs/domain-model.md`: update rule 3 with "Concretization (`engine-barbell-signal`, engine `0.3.0`)": facts used, "not small" = `medium`/`high`, doubt, codes, `barbell` Signal per Option including the status quo, no aggregation; and a note in example 2 that the Signal requires a declared bounded Upside.
+- `docs/risks-and-open-questions.md`: move "Engine thresholds (Barbell)" to Decided ("Threshold and doubt of rule 3"); update "U >> L" (deferred to beta, not addressed by R3); add as open the tension of example 2 and the risk of noisy by-doubt Signals (mitigation in `facts-manual-form`/UI, do not relax the Engine).
 
 ## Implementation Plan
 
-1. `barbell.ts` + export + `version.ts` `0.3.0`; actualizar los tres literales de versión; `npx jest src/engine` con los 144 previos en verde.
-2. `barbell.test.ts` completo; `./init.sh`.
-3. Negativas temporales (ver Verificación), revertir.
-4. Docs duraderos, evidencia en `feature_list.json` y `PROGRESS.md`.
+1. `barbell.ts` + export + `version.ts` `0.3.0`; update the three version literals; `npx jest src/engine` with the previous 144 green.
+2. Full `barbell.test.ts`; `./init.sh`.
+3. Temporary negatives (see Verification), revert.
+4. Durable docs, evidence in `feature_list.json` and `PROGRESS.md`.
 
 ## Implementation Tasks
 
-- [ ] `classifyOptionBarbell` / `classifyBarbell` con validación de R3.
-- [ ] Tabla literal de **36 filas expandidas** `[boundedness, magnitude, shape, signal, byDoubt, reasons]` escrita a mano + comprobación de cobertura 36 sin repetir + recuento 12/24.
-- [ ] Propiedades en bucle sobre las 36: (a) firme (`signal && !byDoubt`) ⟺ `bounded`/`medium|high`/`bounded`; (b) `signal` ⟺ alguna completación sin `null` es firme; (c) `byDoubt` ⟺ `signal` y no firme; `byDoubt ⇒ signal`; (d) monotonía: cambiar un hecho conocido por `null` nunca quita la Señal; (e) `reasons` no vacío, sin duplicados, orden canónico; con Señal exactamente 3 y `byDoubt` ⟺ alguno `*_unknown`; sin Señal solo códigos excluyentes y nunca `l_max_magnitude_low` con `unbounded`; (f) `ruinRisk` (3 valores), `isStatusQuo` y campos R1/R4–R6 no alteran la salida; (g) coherencia con R2: `signal` ⇒ perfil R2 ≠ `convex`; firme con `ruinRisk false` ⇒ R2 `linear` con `byDoubt false`.
-- [ ] Dilema: escenarios 1–3, `signals` en orden de entrada (incluido statu quo), orden de `options`, `Object.keys` exactos de evaluación/Opción/Señal, `JSON.stringify` sin dígitos ni `%` fuera de `optionId`/`engineVersion`.
-- [ ] Negativos del escenario 4 y determinismo/independencia del escenario 5 (incluida la no regresión de R1/R2 con magnitud inválida).
-- [ ] Docs duraderos.
+- [ ] `classifyOptionBarbell` / `classifyBarbell` with R3 validation.
+- [ ] Literal table of **36 expanded rows** `[boundedness, magnitude, shape, signal, byDoubt, reasons]` written by hand + check of 36-row coverage without repeats + 12/24 count.
+- [ ] Properties looping over the 36: (a) firm (`signal && !byDoubt`) ⟺ `bounded`/`medium|high`/`bounded`; (b) `signal` ⟺ some `null`-free completion is firm; (c) `byDoubt` ⟺ `signal` and not firm; `byDoubt ⇒ signal`; (d) monotonicity: changing a known fact to `null` never removes the Signal; (e) `reasons` non-empty, no duplicates, canonical order; with Signal exactly 3 and `byDoubt` ⟺ some `*_unknown`; without Signal only excluding codes and never `l_max_magnitude_low` with `unbounded`; (f) `ruinRisk` (3 values), `isStatusQuo` and R1/R4–R6 fields do not alter the output; (g) consistency with R2: `signal` ⇒ R2 profile ≠ `convex`; firm with `ruinRisk false` ⇒ R2 `linear` with `byDoubt false`.
+- [ ] Dilemma: scenarios 1–3, `signals` in input order (status quo included), `options` order, exact `Object.keys` of evaluation/Option/Signal, `JSON.stringify` without digits or `%` outside `optionId`/`engineVersion`.
+- [ ] Negatives from scenario 4 and determinism/independence from scenario 5 (including no R1/R2 regression with an invalid magnitude).
+- [ ] Durable docs.
 
 ## Verification Plan
 
-- `npx jest src/engine` — 5 suites en verde; `reversibility.test.ts` y `purity.test.ts` sin diff; `asymmetry.test.ts`/`facts.test.ts` solo con el cambio de versión (`git diff` lo muestra).
-- `./init.sh` exit 0: typecheck, lint (`--max-warnings=0`), 335 tests previos + nuevos.
-- Negativas de lógica (temporales en `barbell.ts`; revertir y registrar sha256 del árbol idéntico): (1) magnitud `null` tratada como `low` → fallan las filas de magnitud desconocida y (b)/(d); (2) ignorar `upside.shape` (Señal con `open`) → fallan filas `open` y (a); (3) Señal solo con hechos firmes (duda → sin Señal) → fallan las 10 filas por duda y (b)/(c)/(d).
-- Negativa de pureza: `Date.now()` en `barbell.ts` → `purity.test.ts` falla citando `barbell.ts`; revertir.
-- E2E/emulador: no aplica (sin UI ni rutas).
+- `npx jest src/engine` — 5 suites green; `reversibility.test.ts` and `purity.test.ts` without diff; `asymmetry.test.ts`/`facts.test.ts` only with the version change (`git diff` shows it).
+- `./init.sh` exit 0: typecheck, lint (`--max-warnings=0`), 335 previous tests + new ones.
+- Logic negatives (temporary in `barbell.ts`; revert and record the identical tree's sha256): (1) magnitude `null` treated as `low` → the unknown-magnitude rows and (b)/(d) fail; (2) ignore `upside.shape` (Signal with `open`) → the `open` rows and (a) fail; (3) Signal only with firm facts (doubt → no Signal) → the 10 by-doubt rows and (b)/(c)/(d) fail.
+- Purity negative: `Date.now()` in `barbell.ts` → `purity.test.ts` fails citing `barbell.ts`; revert.
+- E2E/emulator: n/a (no UI or routes).
 
 ## Evidence To Capture
 
-- Recuentos de `./init.sh` y `npx jest src/engine`; resultado de las cuatro negativas con sha256; `git diff --stat` de tests previos; `ENGINE_VERSION = '0.3.0'` en `PROGRESS.md`.
+- Counts from `./init.sh` and `npx jest src/engine`; result of the four negatives with sha256; `git diff --stat` of previous tests; `ENGINE_VERSION = '0.3.0'` in `PROGRESS.md`.
 
 ## Validator Checklist
 
-- [ ] Cambios solo en `src/engine/`, docs duraderos, `feature_list.json`, `PROGRESS.md`; nada en `app/`, `src/db/`, `src/i18n/`, `package.json`.
-- [ ] Tabla de 36 filas literal y coincidente con esta spec; propiedad de completaciones presente.
-- [ ] Salida sin números de reparto, porcentajes ni prosa; claves exactas; una Señal por Opción con `signal`.
-- [ ] R3 no lee `ruinRisk` ni depende de R1/R2; R1/R2 intactos salvo versión y no validan `lMax.magnitude`.
-- [ ] `null` nunca descarta la Señal ni se trata como `low`/`open` (negativas 1 y 3 fallan).
-- [ ] `EngineInputError` sin códigos nuevos; campo nombrado sin valor.
-- [ ] Docs duraderos actualizados; `./init.sh` exit 0; evidencia registrada.
+- [ ] Changes only in `src/engine/`, durable docs, `feature_list.json`, `PROGRESS.md`; nothing in `app/`, `src/db/`, `src/i18n/`, `package.json`.
+- [ ] Literal 36-row table matching this spec; completion property present.
+- [ ] Output without split numbers, percentages or prose; exact keys; one Signal per Option with `signal`.
+- [ ] R3 does not read `ruinRisk` nor depend on R1/R2; R1/R2 intact except for the version and do not validate `lMax.magnitude`.
+- [ ] `null` never drops the Signal nor is treated as `low`/`open` (negatives 1 and 3 fail).
+- [ ] `EngineInputError` without new codes; field named without the value.
+- [ ] Durable docs updated; `./init.sh` exit 0; evidence recorded.
 
-## Open Questions (no bloqueantes)
+## Open Questions (non-blocking)
 
-- Ejemplo 2 del dominio ("dejo mi empleo para emprender" → Barbell): con la letra de la regla, si el usuario declara Upside `open`, la Opción es convexa en R2 y **no** recibe Señal. Se mantiene la letra; si en beta se quiere Señal para pérdidas `high` con Upside abierto, es cambio de regla y de `ENGINE_VERSION`.
-- Señales por duda (magnitud opcional) pueden ser frecuentes; mitigación en `facts-manual-form` (pedir magnitud cuando L_max es acotada) y texto distinto con `byDoubt`, no relajando el Motor.
-- Coexistencia con Ruina (Señal + Ventana + cóncava): `evaluation-screen` decide la prioridad de presentación.
+- Domain example 2 ("I quit my job to start a business" → Barbell): by the letter of the rule, if the user declares Upside `open`, the Option is convex in R2 and does **not** get a Signal. The letter is kept; if in beta a Signal is wanted for `high` losses with open Upside, it is a rule change and an `ENGINE_VERSION` change.
+- By-doubt Signals (optional magnitude) may be frequent; mitigation in `facts-manual-form` (ask for the magnitude when L_max is bounded) and different text with `byDoubt`, not by relaxing the Engine.
+- Coexistence with Ruin (Signal + Ventana + concave): `evaluation-screen` decides the presentation priority.

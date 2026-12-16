@@ -1,12 +1,12 @@
 /**
- * Hechos Extraídos: entrada canónica del Motor Heurístico.
- * TypeScript puro, sin dependencias. Desconocido = `null` ("no declarado / no lo sé"):
- * el Motor nunca lo sustituye por un valor por defecto.
- * Todos los campos son estables: los de R1 (reversibilidad, coste, Ruina), los de R2
- * (`lMax.boundedness`, `upside.shape`), el de R3 (`lMax.magnitude`), los de R4 (`addsComplexity`,
- * `subtractiveAlternativeExists`), los de R5 (`reliesOnUntestedNovelty`,
- * `longStandingAlternativeExists`) y los de R6 (`affectsOthers`, `reliesOnAdviceWithoutSkin`).
- * `ruinDomains` es informativo.
+ * Extracted Facts: canonical input of the Heuristic Engine.
+ * Pure TypeScript, no dependencies. Unknown = `null` ("not declared / I don't know"):
+ * the Engine never replaces it with a default value.
+ * All fields are stable: those of R1 (reversibility, cost, Ruin), those of R2
+ * (`lMax.boundedness`, `upside.shape`), that of R3 (`lMax.magnitude`), those of R4 (`addsComplexity`,
+ * `subtractiveAlternativeExists`), those of R5 (`reliesOnUntestedNovelty`,
+ * `longStandingAlternativeExists`) and those of R6 (`affectsOthers`, `reliesOnAdviceWithoutSkin`).
+ * `ruinDomains` is informational.
  */
 
 export const REVERSIBILITY_VALUES = ['yes', 'partial', 'no'] as const;
@@ -18,85 +18,86 @@ export const RUIN_DOMAIN_VALUES = [
   'relationships',
   'legal',
 ] as const;
-/** L_max acotada o no (R2). */
+/** L_max bounded or not (R2). */
 export const BOUNDEDNESS_VALUES = ['bounded', 'unbounded'] as const;
-/** Upside abierto o acotado (R2). */
+/** Upside open or bounded (R2). */
 export const UPSIDE_SHAPE_VALUES = ['open', 'bounded'] as const;
 
 export type Reversibility = (typeof REVERSIBILITY_VALUES)[number];
 export type Level = (typeof LEVEL_VALUES)[number];
 export type RuinDomain = (typeof RUIN_DOMAIN_VALUES)[number];
-/** L_max acotada o no. */
+/** L_max bounded or not. */
 export type Boundedness = (typeof BOUNDEDNESS_VALUES)[number];
 export type UpsideShape = (typeof UPSIDE_SHAPE_VALUES)[number];
 
 export interface OptionFacts {
-  /** Id de la Opción (entero > 0, único en el Dilema). */
+  /** Option id (integer > 0, unique within the Dilemma). */
   readonly optionId: number;
   readonly isStatusQuo: boolean;
   /** R1. */
   readonly reversibility: Reversibility | null;
   /** R1. */
   readonly reversalCost: Level | null;
-  /** R1 (y R2). */
+  /** R1 (and R2). */
   readonly ruinRisk: boolean | null;
-  /** Informativo: R1 lo valida pero no lo usa para clasificar. */
+  /** Informational: R1 validates it but does not use it to classify. */
   readonly ruinDomains: readonly RuinDomain[];
   /**
-   * `boundedness`: R2 y R3 (estable). `magnitude`: R3 (estable, Barbell); relativa a la situación
-   * del usuario: `low` = se absorbe sin consecuencias relevantes, `medium` = duele pero se
-   * recupera, `high` = importante pero acotada y recuperable.
-   * `text` es contenido del usuario: el Motor no lo lee.
+   * `boundedness`: R2 and R3 (stable). `magnitude`: R3 (stable, Barbell); relative to the user's
+   * situation: `low` = absorbed without relevant consequences, `medium` = hurts but is
+   * recoverable, `high` = significant but bounded and recoverable.
+   * `text` is user content: the Engine does not read it.
    */
   readonly lMax: {
     readonly text: string;
     readonly boundedness: Boundedness | null;
     readonly magnitude: Level | null;
   };
-  /** `shape`: R2 y R3 (estable). `text` es contenido del usuario: el Motor no lo lee. */
+  /** `shape`: R2 and R3 (stable). `text` is user content: the Engine does not read it. */
   readonly upside: { readonly text: string; readonly shape: UpsideShape | null };
   /**
-   * R6 (estable): las consecuencias de la Opción recaen sobre otras personas y el decisor no las
-   * asume en medida comparable (decide por otros o recomienda sin arriesgar nada) → `true`; el
-   * decisor asume las consecuencias que impone, o nadie más se ve afectado → `false`; no declarado
-   * → `null`. Que la decisión "afecte" a otros no basta si el decisor comparte el riesgo.
+   * R6 (stable): the Option's consequences fall on other people and the decision-maker does not
+   * bear them to a comparable degree (decides for others or recommends without risking anything)
+   * → `true`; the decision-maker bears the consequences they impose, or nobody else is affected
+   * → `false`; not declared → `null`. The decision "affecting" others is not enough if the
+   * decision-maker shares the risk.
    */
   readonly affectsOthers: boolean | null;
   /**
-   * R6 (estable): la Opción se basa en consejo o recomendación de alguien que no asume
-   * consecuencias si sale mal (`true`), no se basa en un consejo así (`false`), no declarado
-   * (`null`). El Motor no nombra al asesor.
+   * R6 (stable): the Option relies on advice or a recommendation from someone who bears no
+   * consequences if it goes wrong (`true`), does not rely on such advice (`false`), not declared
+   * (`null`). The Engine does not name the adviser.
    */
   readonly reliesOnAdviceWithoutSkin: boolean | null;
   /**
-   * R5 (estable): el resultado de la Opción depende de algo nuevo (herramienta, método, proveedor,
-   * idea, producto) sin historial de supervivencia en usos comparables (`true`), no depende de
-   * nada así (`false`), no declarado (`null`). Cualitativo: sin antigüedad, años ni fechas.
+   * R5 (stable): the Option's outcome depends on something new (tool, method, provider, idea,
+   * product) with no survival track record in comparable uses (`true`), does not depend on
+   * anything like that (`false`), not declared (`null`). Qualitative: no age, years or dates.
    */
   readonly reliesOnUntestedNovelty: boolean | null;
   /**
-   * R5 (estable): existe una práctica longeva equivalente (persigue el mismo objetivo y ha
-   * sobrevivido largo tiempo en uso) que la Opción desplaza o podría sustituir. Se declara en la
-   * Opción que se apoya en la novedad; el Motor no mira otras Opciones ni el statu quo.
+   * R5 (stable): there is an equivalent long-standing practice (pursues the same goal and has
+   * survived a long time in use) that the Option displaces or could replace. It is declared on the
+   * Option that relies on novelty; the Engine does not look at other Options or the status quo.
    */
   readonly longStandingAlternativeExists: boolean | null;
   /**
-   * R4 (estable): la Opción añade complejidad, compromisos, dependencias o puntos únicos de fallo
-   * respecto a la situación actual (`true`), no los añade (`false`), no declarado (`null`).
+   * R4 (stable): the Option adds complexity, commitments, dependencies or single points of failure
+   * relative to the current situation (`true`), does not add them (`false`), not declared (`null`).
    */
   readonly addsComplexity: boolean | null;
   /**
-   * R4 (estable): existe una vía por sustracción para esta Opción (quitar un gasto, dependencia,
-   * compromiso o punto único de fallo que persigue el mismo objetivo o reduce la vulnerabilidad
-   * antes de o en lugar de la Opción), incluido "mantener el statu quo con una eliminación".
-   * Se declara en la Opción que añade complejidad; el Motor no mira otras Opciones.
+   * R4 (stable): there is a subtractive path for this Option (removing an expense, dependency,
+   * commitment or single point of failure that pursues the same goal or reduces vulnerability
+   * before or instead of the Option), including "keep the status quo with a removal".
+   * It is declared on the Option that adds complexity; the Engine does not look at other Options.
    */
   readonly subtractiveAlternativeExists: boolean | null;
 }
 
-export interface HechosExtraidos {
+export interface DilemmaFacts {
   readonly options: readonly OptionFacts[];
-  /** Supuestos candidatos (texto del usuario; el Motor no lo lee). */
+  /** Candidate Assumptions (user text; the Engine does not read it). */
   readonly candidateAssumptions: readonly string[];
   readonly confirmedByUser: boolean;
 }

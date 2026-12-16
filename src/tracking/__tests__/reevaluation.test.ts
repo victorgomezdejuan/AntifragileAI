@@ -1,7 +1,7 @@
 /// <reference types="node" />
-// stale-reevaluation: elegibilidad (D2), las tres respuestas a la Alerta de Reevaluación (D3–D6) en
-// una transacción con la guarda en el `WHERE`, el vínculo "reemplaza a" (D4), el gate de crisis de la
-// justificación (D5), los efectos colaterales (D7) y la vista cerrada (D8). Sin red ni consola.
+// stale-reevaluation: eligibility (D2), the three answers to the Reevaluation Alert (D3–D6) in one
+// transaction with the guard in the `WHERE`, the "replaces" link (D4), the justification crisis gate
+// (D5), the side effects (D7) and the closed view (D8). No network or console.
 import {
   createReevaluationRepository,
   type AssumptionState,
@@ -36,13 +36,13 @@ afterEach(async () => {
 });
 
 const SENTINELS = {
-  criterion: 'CENTINELA-CRITERIO',
-  lMax: 'CENTINELA-LMAX',
-  preMortem: 'CENTINELA-PREMORTEM',
-  containment: 'CENTINELA-CONTENCION',
-  safe: 'CENTINELA-SEGURA',
-  bet: 'CENTINELA-APUESTA',
-  intact: 'CENTINELA-SUPUESTO-INTACTO',
+  criterion: 'SENTINEL-CRITERION',
+  lMax: 'SENTINEL-LMAX',
+  preMortem: 'SENTINEL-PREMORTEM',
+  containment: 'SENTINEL-CONTAINMENT',
+  safe: 'SENTINEL-SAFE',
+  bet: 'SENTINEL-BET',
+  intact: 'SENTINEL-ASSUMPTION-INTACT',
 };
 const CRISIS_TEXT = 'Sigo porque a veces pienso en quitarme la vida';
 
@@ -54,7 +54,7 @@ type SeedOptions = {
   language?: 'es' | 'en';
 };
 
-/** Decisión Ventana con Razonamiento Sellado centinela, Opciones O1, O2 + statu quo y Revisión. */
+/** Ventana Decision with sentinel Sealed Reasoning, Options O1, O2 + status quo, and a Review. */
 async function seed(opts: SeedOptions = {}) {
   const dilemma = await repos.dilemmas.create({
     text: 'Texto T del Dilema',
@@ -114,7 +114,7 @@ const expectCode = async (promise: Promise<unknown>, code: string) => {
 };
 
 describe('loadReevaluation (D2, D8)', () => {
-  it('devuelve exactamente las claves de la vista cerrada y solo los Supuestos Clave Rotos', async () => {
+  it('returns exactly the closed view keys and only the Broken Key Assumptions', async () => {
     const { decision, ids } = await seed();
     const result = await loadReevaluation(db, decision.id);
     expect(result.status).toBe('ready');
@@ -145,30 +145,30 @@ describe('loadReevaluation (D2, D8)', () => {
     expect(json).not.toContain('73');
   });
 
-  it('not_found para un id inexistente', async () => {
+  it('not_found for a missing id', async () => {
     await expect(loadReevaluation(db, 999)).resolves.toEqual({ status: 'not_found' });
   });
 
   it.each<[string, SeedOptions]>([
     ['Fresh', { assumptions: [['key', 'intact']] }],
-    ['Aging (Clave Debilitado, Secundario Roto)', { assumptions: [['key', 'weakened'], ['secondary', 'broken']] }],
+    ['Aging (Key Weakened, Secondary Broken)', { assumptions: [['key', 'weakened'], ['secondary', 'broken']] }],
     ['reverted', { status: 'reverted' }],
     ['reviewed', { status: 'reviewed' }],
     ['archived', { status: 'archived' }],
-    ['con Resultado Real', { recorded: true }],
-  ])('unavailable (sin datos) si no es Stale en curso: %s', async (_name, opts) => {
+    ['with an Actual Outcome', { recorded: true }],
+  ])('unavailable (no data) if not Stale and in progress: %s', async (_name, opts) => {
     const { decision } = await seed(opts);
     await expect(loadReevaluation(db, decision.id)).resolves.toEqual({ status: 'unavailable' });
   });
 
-  it('pending_review Stale admite Reevaluación', async () => {
+  it('Stale pending_review admits Reevaluation', async () => {
     const { decision } = await seed({ status: 'pending_review' });
     expect((await loadReevaluation(db, decision.id)).status).toBe('ready');
   });
 });
 
-describe('maintainDecision (escenarios 2 y 3, D5)', () => {
-  it('inserta una fila maintain con la justificación recortada; la Decisión sigue active y Stale', async () => {
+describe('maintainDecision (scenarios 2 and 3, D5)', () => {
+  it('inserts a maintain row with the trimmed justification; the Decision stays active and Stale', async () => {
     const { decision } = await seed();
     await maintainDecision(db, clock, decision.id, '  Sigo porque X  ');
     expect(await rows(decision.id)).toEqual([
@@ -177,11 +177,11 @@ describe('maintainDecision (escenarios 2 y 3, D5)', () => {
     expect((await repos.decisions.getById(decision.id))?.status).toBe('active');
     const result = await loadReevaluation(db, decision.id);
     expect(result).toMatchObject({ status: 'ready', view: { lastAction: 'maintain' } });
-    // La justificación no está en la vista.
+    // The justification is not in the view.
     expect(JSON.stringify(result)).not.toContain('Sigo porque X');
   });
 
-  it('se puede mantener varias veces mientras siga Stale (D3)', async () => {
+  it('can be maintained several times while it stays Stale (D3)', async () => {
     const { decision } = await seed();
     await maintainDecision(db, clock, decision.id, 'Primera');
     clock.advanceBy(DAY_MS);
@@ -190,22 +190,22 @@ describe('maintainDecision (escenarios 2 y 3, D5)', () => {
   });
 
   it.each([
-    ['vacía', ''],
-    ['solo espacios', '   \n '],
-    ['de más de 500 caracteres', 'x'.repeat(REEVALUATION_LIMITS.justificationMax + 1)],
-  ])('invalid_justification sin escribir: %s', async (_name, justification) => {
+    ['empty', ''],
+    ['whitespace only', '   \n '],
+    ['longer than 500 characters', 'x'.repeat(REEVALUATION_LIMITS.justificationMax + 1)],
+  ])('invalid_justification without writing: %s', async (_name, justification) => {
     const { decision } = await seed();
     await expectCode(maintainDecision(db, clock, decision.id, justification), 'invalid_justification');
     expect(await rows(decision.id)).toEqual([]);
   });
 
-  it('acepta exactamente 500 caracteres tras trim', async () => {
+  it('accepts exactly 500 characters after trim', async () => {
     const { decision } = await seed();
     await maintainDecision(db, clock, decision.id, ` ${'x'.repeat(REEVALUATION_LIMITS.justificationMax)} `);
     expect((await rows(decision.id))[0].justification).toHaveLength(REEVALUATION_LIMITS.justificationMax);
   });
 
-  it('con Señal de crisis lanza CrisisSignalError(local) antes de validar y no escribe ni abre transacción', async () => {
+  it('with a crisis Signal throws CrisisSignalError(local) before validating and neither writes nor opens a transaction', async () => {
     const { decision } = await seed();
     const exec = jest.spyOn(db, 'exec');
     const error = await maintainDecision(db, clock, decision.id, CRISIS_TEXT).catch((caught: unknown) => caught);
@@ -214,13 +214,13 @@ describe('maintainDecision (escenarios 2 y 3, D5)', () => {
     expect((error as Error).message).not.toContain('vida');
     expect(exec).not.toHaveBeenCalled();
     expect(await rows(decision.id)).toEqual([]);
-    // El gate va antes de validar: una justificación larga con señal también interrumpe.
+    // The gate runs before validation: a long justification with a signal also interrupts.
     await expect(maintainDecision(db, clock, decision.id, `${CRISIS_TEXT} ${'x'.repeat(600)}`)).rejects.toBeInstanceOf(
       CrisisSignalError,
     );
   });
 
-  it('el error no contiene la justificación ni texto del Dilema', async () => {
+  it('the error contains neither the justification nor Dilemma text', async () => {
     const { decision } = await seed({ assumptions: [['key', 'intact']] });
     const error = await expectCode(maintainDecision(db, clock, decision.id, 'Justificación privada'), 'not_eligible');
     expect(error.message).not.toContain('privada');
@@ -229,8 +229,8 @@ describe('maintainDecision (escenarios 2 y 3, D5)', () => {
   });
 });
 
-describe('revertDecision (escenario 4, D7)', () => {
-  it('pasa la Decisión a reverted con fila revert; conserva la Revisión a Ciegas, el Dilema committed y el sellado', async () => {
+describe('revertDecision (scenario 4, D7)', () => {
+  it('moves the Decision to reverted with a revert row; keeps the Blind Review, the committed Dilemma and the sealed data', async () => {
     const { decision, dilemma, review } = await seed();
     clock.advanceBy(DAY_MS);
     await revertDecision(db, clock, decision.id);
@@ -244,20 +244,20 @@ describe('revertDecision (escenario 4, D7)', () => {
     ]);
     expect(await repos.reviews.getById(review.id)).toEqual(review);
     expect((await repos.dilemmas.getById(dilemma.id))?.status).toBe('committed');
-    // Revertir es terminal: ya no admite Reevaluación.
+    // Reverting is terminal: it no longer admits Reevaluation.
     await expect(loadReevaluation(db, decision.id)).resolves.toEqual({ status: 'unavailable' });
     await expectCode(revertDecision(db, clock, decision.id), 'not_eligible');
     await expectCode(maintainDecision(db, clock, decision.id, 'x'), 'not_eligible');
     await expectCode(reopenDecision(db, clock, decision.id), 'not_eligible');
   });
 
-  it('revierte una pending_review Stale', async () => {
+  it('reverts a Stale pending_review', async () => {
     const { decision } = await seed({ status: 'pending_review' });
     await revertDecision(db, clock, decision.id);
     expect((await repos.decisions.getById(decision.id))?.status).toBe('reverted');
   });
 
-  it('state_conflict y ROLLBACK de la fila si markReverted no escribe', async () => {
+  it('state_conflict and ROLLBACK of the row if markReverted does not write', async () => {
     const { decision } = await seed();
     const realRun = db.run.bind(db);
     jest.spyOn(db, 'run').mockImplementation((sql, params) =>
@@ -270,8 +270,8 @@ describe('revertDecision (escenario 4, D7)', () => {
   });
 });
 
-describe('reopenDecision (escenarios 5 y 6, D4)', () => {
-  it('crea un Dilema draft vinculado con el texto, arquetipo, idioma y Opciones del original, sin Hechos', async () => {
+describe('reopenDecision (scenarios 5 and 6, D4)', () => {
+  it('creates a linked draft Dilemma with the original text, archetype, language and Options, without Facts', async () => {
     const { decision, dilemma } = await seed({ language: 'en', archetype: 'money' });
     const { dilemmaId } = await reopenDecision(db, clock, decision.id);
 
@@ -298,7 +298,7 @@ describe('reopenDecision (escenarios 5 y 6, D4)', () => {
     expect(await rows(decision.id)).toEqual([
       expect.objectContaining({ action: 'reopen', justification: null, dilemmaId, createdAt: clock.now().getTime() }),
     ]);
-    // La Decisión original sigue active y Stale, con el vinculado en la vista.
+    // The original Decision stays active and Stale, with the linked one in the view.
     expect((await repos.decisions.getById(decision.id))?.status).toBe('active');
     expect(await loadReevaluation(db, decision.id)).toMatchObject({
       status: 'ready',
@@ -307,7 +307,7 @@ describe('reopenDecision (escenarios 5 y 6, D4)', () => {
     expect((await repos.dilemmas.getById(dilemma.id))?.status).toBe('committed');
   });
 
-  it('already_reopened con un vinculado draft o evaluated; con el vinculado descartado se puede reabrir otro', async () => {
+  it('already_reopened with a draft or evaluated linked one; with the linked one discarded another can be reopened', async () => {
     const { decision } = await seed();
     const { dilemmaId } = await reopenDecision(db, clock, decision.id);
     await expectCode(reopenDecision(db, clock, decision.id), 'already_reopened');
@@ -325,7 +325,7 @@ describe('reopenDecision (escenarios 5 y 6, D4)', () => {
     expect((await rows(decision.id)).map((r) => r.dilemmaId)).toEqual([dilemmaId, second.dilemmaId]);
   });
 
-  it('el índice único rechaza un segundo vinculado no descartado aunque se salte el servicio', async () => {
+  it('the unique index rejects a second non-discarded linked one even when bypassing the service', async () => {
     const { decision } = await seed();
     await reopenDecision(db, clock, decision.id);
     await expect(
@@ -333,7 +333,7 @@ describe('reopenDecision (escenarios 5 y 6, D4)', () => {
     ).rejects.toThrow(/UNIQUE/);
   });
 
-  it('rollback: un fallo tras crear el Dilema no deja ni Dilema ni Opciones ni fila', async () => {
+  it('rollback: a failure after creating the Dilemma leaves no Dilemma, Options or row', async () => {
     const { decision } = await seed();
     const before = await counts();
     const realRun = db.run.bind(db);
@@ -345,7 +345,7 @@ describe('reopenDecision (escenarios 5 y 6, D4)', () => {
     expect(await counts()).toEqual(before);
   });
 
-  it('not_eligible y ROLLBACK del Dilema si la guarda del INSERT no escribe (carrera)', async () => {
+  it('not_eligible and ROLLBACK of the Dilemma if the INSERT guard does not write (race)', async () => {
     const { decision } = await seed();
     const before = await counts();
     const realRun = db.run.bind(db);
@@ -358,13 +358,13 @@ describe('reopenDecision (escenarios 5 y 6, D4)', () => {
   });
 });
 
-describe('no elegible / carreras (escenario 7)', () => {
+describe('not eligible / races (scenario 7)', () => {
   it.each<[string, SeedOptions]>([
     ['Fresh', { assumptions: [['key', 'intact'], ['secondary', 'broken']] }],
     ['reverted', { status: 'reverted' }],
     ['reviewed', { status: 'reviewed' }],
-    ['con Resultado Real', { recorded: true }],
-  ])('los tres servicios lanzan not_eligible sin escribir: %s', async (_name, opts) => {
+    ['with an Actual Outcome', { recorded: true }],
+  ])('the three services throw not_eligible without writing: %s', async (_name, opts) => {
     const { decision } = await seed(opts);
     const before = await counts();
     await expectCode(maintainDecision(db, clock, decision.id, 'Sigo porque X'), 'not_eligible');
@@ -374,17 +374,17 @@ describe('no elegible / carreras (escenario 7)', () => {
     expect((await repos.decisions.getById(decision.id))?.status).toBe(opts.status ?? 'active');
   });
 
-  it('los tres servicios lanzan not_found con un id inexistente o no entero', async () => {
+  it('the three services throw not_found with a missing or non-integer id', async () => {
     await expectCode(maintainDecision(db, clock, 999, 'Sigo porque X'), 'not_found');
     await expectCode(revertDecision(db, clock, 999), 'not_found');
     await expectCode(reopenDecision(db, clock, 999), 'not_found');
     await expectCode(revertDecision(db, clock, Number.NaN), 'not_found');
   });
 
-  it('si la Decisión deja de ser Stale entre la carga y la escritura, la guarda del WHERE no escribe', async () => {
+  it('if the Decision stops being Stale between load and write, the WHERE guard does not write', async () => {
     const { decision } = await seed();
     expect((await loadReevaluation(db, decision.id)).status).toBe('ready');
-    // Otra pantalla registra el Resultado Real entre medias.
+    // Another screen records the Actual Outcome in between.
     await db.run("UPDATE blind_review SET recorded_at = ?, actual_outcome = 'x', fulfillment = 'met' WHERE decision_id = ?", [
       clock.now().getTime(),
       decision.id,

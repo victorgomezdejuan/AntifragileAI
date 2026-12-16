@@ -83,17 +83,17 @@ Use this hierarchy:
 
 If the feature changes user-visible behavior, navigation or a data flow, verify that a `renderRouter` integration test covers it or that the spec gives a credible reason it was not needed. Missing flow coverage is normally a `revise` finding.
 
-Also check that no guard test was relaxed or deleted (`no-hardcoded-colors`, `no-hardcoded-ui-strings`, i18n `catalogs`, engine `purity`, `no-db-time-defaults`, the exact-keys tests of the Motor rules): compare them with `git diff <base>` and treat any weakening without a spec-level reason as `revise`.
+Also check that no guard test was relaxed or deleted (`no-hardcoded-colors`, `no-hardcoded-ui-strings`, i18n `catalogs`, engine `purity`, `no-db-time-defaults`, the exact-keys tests of the engine rules): compare them with `git diff <base>` and treat any weakening without a spec-level reason as `revise`.
 
 ### 3b. Product Rules Gate
 
 Check each non-negotiable product rule in `../../../AGENTS.md` that the spec's "Product Rules Impact" marks as applicable, plus any the diff touches even if the spec missed it. A violation of these rules is at least High and blocks `accept`:
 
-- the Motor Heurístico stays deterministic pure TypeScript and the LLM never classifies,
-- no Ventana commits without Pre-mortem, Plan de Contención and bounded L_max,
-- the Razonamiento Sellado cannot be edited and is not shown before the Resultado Real,
+- the Heuristic Engine stays deterministic pure TypeScript and the LLM never classifies,
+- no Ventana commits without Pre-mortem, Containment Plan and bounded L_max,
+- the Sealed Reasoning cannot be edited and is not shown before the Actual Outcome,
 - no invented probabilities or system "% confidence" in UI, copy or engine output,
-- Dilema content stays on device (not in logs, AsyncStorage, route params, error messages, network payloads, notifications or analytics),
+- Dilemma content stays on device (not in logs, AsyncStorage, route params, error messages, network payloads, notifications or analytics),
 - crisis signals interrupt the flow and show help resources,
 - every UI string goes through `t()` in ES and EN.
 
@@ -124,7 +124,7 @@ Validate the spec's `Durable Documentation Impact` section:
 - docs do not contradict the implemented behavior.
 - UI or visual changes follow `../../../DESIGN.md` tokens when the feature involves product screens or generated design assets.
 - domain terms follow `../../../CONTEXT.md`.
-- `../../../PROGRESS.md` gained a concise session entry, with detailed evidence in `feature_list.json` rather than in the log, and "Pendientes y riesgos abiertos" reflects what the feature closed or opened.
+- `../../../PROGRESS.md` gained a concise session entry, with detailed evidence in `feature_list.json` rather than in the log, and "Open items and risks" reflects what the feature closed or opened.
 
 ### 6. Produce Verdict
 

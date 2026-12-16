@@ -98,11 +98,11 @@ Use these rules:
 
 Mark each non-negotiable rule from `../../../../AGENTS.md` as applies / not applicable, and for each one that applies say how the feature respects it and which test guards it:
 
-- Motor Heurístico deterministic, pure TypeScript; the LLM only extracts and drafts, never classifies: <applies/n.a.>
-- No Ventana committed without Pre-mortem, Plan de Contención and bounded L_max: <applies/n.a.>
-- Razonamiento Sellado immutable and hidden until the Resultado Real is recorded: <applies/n.a.>
+- Heuristic Engine deterministic, pure TypeScript; the LLM only extracts and drafts, never classifies: <applies/n.a.>
+- No Ventana committed without Pre-mortem, Containment Plan and bounded L_max: <applies/n.a.>
+- Sealed Reasoning immutable and hidden until the Actual Outcome is recorded: <applies/n.a.>
 - No invented probabilities or system "% confidence": <applies/n.a.>
-- Dilema content never leaves the device; the proxy never logs request bodies: <applies/n.a.>
+- Dilemma content never leaves the device; the proxy never logs request bodies: <applies/n.a.>
 - Crisis signals interrupt the flow and show help resources: <applies/n.a.>
 - All UI text through i18n in ES and EN: <applies/n.a.> — new keys: <list or none>
 

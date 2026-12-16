@@ -1,37 +1,37 @@
-# Feature Implementation Spec: El Motor señala asimetría de Skin in the Game
+# Feature Implementation Spec: The Engine flags Skin in the Game asymmetry
 
 ## Source Feature
 
-- `id`: engine-skin-in-the-game-warning (id estable; se conserva aunque la salida sea una Señal, ver Q1)
+- `id`: engine-skin-in-the-game-warning (stable id; kept even though the output is a Signal, see Q1)
 - `area`: engine
 - `depends_on`: [`engine-reversibility-rule`] (`accepted`)
-- `status`: not_started (al planificar, 2026-11-25; HEAD ec3a342, árbol limpio, `ENGINE_VERSION = '0.5.0'`)
-- `source`: `feature_list.json` (verificación: "Tests unitarios de la regla 6 de docs/domain-model.md"; `notes` vacío al planificar)
-- Consumidores posteriores: `evaluation-screen` (muestra la Señal con texto de plantilla i18n) y `llm-proxy-extraction`/`facts-manual-form` (rellenan los dos hechos). Esta feature **solo** produce la Señal. Es la **última regla** del Motor: tras ella `OptionFacts` no tiene campos provisionales.
+- `status`: not_started (at planning time, 2026-11-25; HEAD ec3a342, clean tree, `ENGINE_VERSION = '0.5.0'`)
+- `source`: `feature_list.json` (verification: "Unit tests for rule 6 of docs/domain-model.md"; empty `notes` at planning time)
+- Later consumers: `evaluation-screen` (shows the Signal with i18n template text) and `llm-proxy-extraction`/`facts-manual-form` (fill in the two facts). This feature **only** produces the Signal. It is the Engine's **last rule**: after it `OptionFacts` has no provisional fields.
 
 ## Goal
 
-Implementar la **regla 6 (Skin in the Game)** de `docs/domain-model.md` en `src/engine/`: para cada Opción, emitir una **Señal de Skin in the Game** cuando las consecuencias recaen sobre otros que el decisor no asume, o cuando la Opción se basa en consejo de quien no asume consecuencias. La salida son códigos legibles por máquina; el Motor nunca redacta texto, nombra personas ni emite cifras.
+Implement **rule 6 (Skin in the Game)** of `docs/domain-model.md` in `src/engine/`: for each Option, emit a **Skin in the Game Signal** when the consequences fall on others that the decision maker does not bear, or when the Option is based on advice from someone who bears no consequences. The output is machine-readable codes; the Engine never writes text, names people or emits figures.
 
-## Decisiones
+## Decisions
 
-Las preguntas abiertas Q1–Q3 están resueltas (ver "Open Questions (resueltas)").
+Open questions Q1–Q3 are resolved (see "Open Questions (resolved)").
 
-- **Tipo de salida (Q1 = B, Señal)**: **Señal** (`signal`), como R3–R5 y con la forma de `LindySignal`: lista `signals` y código `'skin_in_the_game'`. Coherente con `CONTEXT.md` ("Señal Heurística": asociada a una de las cinco heurísticas, incluida Skin in the Game), `docs/build-brief.md` (cinco heurísticas) y `DESIGN.md` (ámbar para Señales, incl. Skin in the Game). En el Motor "Aviso" queda reservado a condiciones de riesgo de daño (Aviso cóncavo de R2). Se actualizan la regla 6 y el escenario 5 de `docs/domain-model.md` y el título y `user_visible_behavior` de la entrada en `feature_list.json` (el id no cambia). Las funciones conservan sus nombres.
-- **Hechos que lee R6** (y solo estos; pasan de provisionales a **estables**, con sus nombres actuales para no tocar los helpers `option()` de los seis tests previos), ambos **por Opción**:
-  - `affectsOthers` **(Q2 = B)**: las consecuencias de la Opción recaen sobre otras personas y el decisor **no** las asume en medida comparable (decide por otros o recomienda sin arriesgar nada) → `true`; el decisor asume las consecuencias que impone (o nadie más se ve afectado) → `false`; no declarado → `null`. Que la decisión "afecte" a la familia no basta si el decisor comparte el riesgo.
-  - `reliesOnAdviceWithoutSkin`: la Opción se basa en consejo o recomendación de alguien que no asume consecuencias si sale mal (`true`/`false`/`null`).
-- **Predicado firme**: `affectsOthers === true || reliesOnAdviceWithoutSkin === true` (regla: "o").
-- **Duda (`null`) (Q3)**, nunca por defecto, igual que R3–R5 (`CONSTRAINTS.md`): Señal si **alguna** completación de los `null` la dispararía, es decir, salvo que ambos hechos sean `false`. `byDoubt = true` si hay Señal y **alguna** completación no la dispararía (equivale a: ningún hecho es `true`). Un `true` hace la Señal firme aunque el otro sea `null`. `byDoubt ⇒ signal`.
-- **Motivos**: con Señal, un código por cada hecho **no** declarado `false` (`true` → firme, `null` → `_unknown`), en orden canónico (afectados, consejo); sin Señal, exactamente los dos `no_*`. Nunca vacío, sin duplicados.
-- **Statu quo**: sin caso especial; R6 no lee `isStatusQuo` (no actuar también puede imponer consecuencias a otros).
-- **Independiente de R1–R5**: no llama a sus funciones ni lee `reversibility`, `reversalCost`, `ruinRisk`, `ruinDomains`, `lMax`, `upside`, `addsComplexity`, `subtractiveAlternativeExists`, `reliesOnUntestedNovelty`, `longStandingAlternativeExists`, textos ni `candidateAssumptions`. Composición y prioridad de presentación: `evaluation-screen`.
-- **Todas las Opciones recibidas**, en orden de entrada; sin agregación al Dilema ni referencias entre Opciones.
-- **Errores**: sin códigos nuevos; nuevos nombres de campo `affectsOthers` y `reliesOnAdviceWithoutSkin` en `invalid_fact_value`. `validation.ts` y `errors.ts` sin cambios.
-- **Versión**: `ENGINE_VERSION` `0.5.0` → **`0.6.0`** (minor: se añade una regla). R1–R5 no cambian salvo `engineVersion`.
-- **`facts.ts` sin provisionales**: tras esta feature todos los campos de `OptionFacts` son estables (`ruinDomains` sigue siendo informativo). Se actualiza el comentario de cabecera y los de R6.
+- **Output type (Q1 = B, Signal)**: a **Signal** (`signal`), like R3–R5 and shaped like `LindySignal`: a `signals` list and the code `'skin_in_the_game'`. Consistent with `CONTEXT.md` ("Heuristic Signal": associated with one of the five heuristics, including Skin in the Game), `docs/build-brief.md` (five heuristics) and `DESIGN.md` (amber for Signals, incl. Skin in the Game). In the Engine, "Warning" stays reserved for conditions of risk of harm (R2's concave Warning). Rule 6 and scenario 5 of `docs/domain-model.md` and the title and `user_visible_behavior` of the `feature_list.json` entry are updated (the id does not change). The functions keep their names.
+- **Facts R6 reads** (and only these; they move from provisional to **stable**, with their current names so the `option()` helpers of the six previous tests are not touched), both **per Option**:
+  - `affectsOthers` **(Q2 = B)**: the Option's consequences fall on other people and the decision maker does **not** bear them to a comparable degree (decides for others or recommends without risking anything) → `true`; the decision maker bears the consequences they impose (or nobody else is affected) → `false`; not declared → `null`. The decision "affecting" the family is not enough if the decision maker shares the risk.
+  - `reliesOnAdviceWithoutSkin`: the Option is based on advice or a recommendation from someone who bears no consequences if it goes wrong (`true`/`false`/`null`).
+- **Firm predicate**: `affectsOthers === true || reliesOnAdviceWithoutSkin === true` (rule: "or").
+- **Doubt (`null`) (Q3)**, never a default, same as R3–R5 (`CONSTRAINTS.md`): Signal if **any** completion of the `null`s would fire it, i.e. unless both facts are `false`. `byDoubt = true` if there is a Signal and **some** completion would not fire it (equivalent to: no fact is `true`). A `true` makes the Signal firm even if the other is `null`. `byDoubt ⇒ signal`.
+- **Reasons**: with Signal, one code for each fact **not** declared `false` (`true` → firm, `null` → `_unknown`), in canonical order (affected people, advice); without Signal, exactly the two `no_*`. Never empty, no duplicates.
+- **Status quo**: no special case; R6 does not read `isStatusQuo` (not acting can also impose consequences on others).
+- **Independent of R1–R5**: does not call their functions nor read `reversibility`, `reversalCost`, `ruinRisk`, `ruinDomains`, `lMax`, `upside`, `addsComplexity`, `subtractiveAlternativeExists`, `reliesOnUntestedNovelty`, `longStandingAlternativeExists`, texts or `candidateAssumptions`. Composition and presentation priority: `evaluation-screen`.
+- **All received Options**, in input order; no aggregation to the Dilemma nor references between Options.
+- **Errors**: no new codes; new field names `affectsOthers` and `reliesOnAdviceWithoutSkin` in `invalid_fact_value`. `validation.ts` and `errors.ts` unchanged.
+- **Version**: `ENGINE_VERSION` `0.5.0` → **`0.6.0`** (minor: a rule is added). R1–R5 do not change except for `engineVersion`.
+- **`facts.ts` without provisional fields**: after this feature all `OptionFacts` fields are stable (`ruinDomains` remains informational). The header comment and the R6 comments are updated.
 
-### Salida (`src/engine/skinInTheGame.ts`)
+### Output (`src/engine/skinInTheGame.ts`)
 
 ```ts
 export type SkinInTheGameReason =
@@ -41,30 +41,30 @@ export type SkinInTheGameReason =
 export interface OptionSkinInTheGame {
   readonly optionId: number;
   readonly signal: boolean;
-  /** Señal emitida solo porque algún hecho es desconocido. Siempre false si no hay Señal. */
+  /** Signal emitted only because some fact is unknown. Always false if there is no Signal. */
   readonly byDoubt: boolean;
-  /** Orden canónico (afectados, consejo), sin duplicados, nunca vacío. */
+  /** Canonical order (affected people, advice), no duplicates, never empty. */
   readonly reasons: readonly SkinInTheGameReason[];
 }
 export interface SkinInTheGameSignal { readonly code: 'skin_in_the_game'; readonly optionId: number; readonly byDoubt: boolean; }
 export interface SkinInTheGameEvaluation {
   readonly engineVersion: string;
-  readonly options: readonly OptionSkinInTheGame[]; // mismo orden que la entrada
-  readonly signals: readonly SkinInTheGameSignal[]; // una por Opción con signal, mismo orden
+  readonly options: readonly OptionSkinInTheGame[]; // same order as the input
+  readonly signals: readonly SkinInTheGameSignal[]; // one per Option with signal, same order
 }
 export function classifyOptionSkinInTheGame(facts: OptionFacts): OptionSkinInTheGame;
-export function classifySkinInTheGame(hechos: HechosExtraidos): SkinInTheGameEvaluation;
+export function classifySkinInTheGame(facts: DilemmaFacts): SkinInTheGameEvaluation;
 ```
 
-Exactamente esas claves (test con `Object.keys`). Sin números (salvo `optionId` y `engineVersion`), porcentajes, prosa, nombres de personas/asesores ni referencias a otra Opción.
+Exactly those keys (test with `Object.keys`). No numbers (except `optionId` and `engineVersion`), percentages, prose, names of people/advisers or references to another Option.
 
-### Algoritmo por Opción
+### Per-Option algorithm
 
-1. Validar (ver Validación).
-2. Si ambos hechos son `false`: `signal false`, `byDoubt false`, `reasons = ['no_others_affected', 'no_advice_without_skin']`.
-3. Si no: `signal true`; `reasons` = para cada hecho en orden canónico que no sea `false`, su código firme (`true`) o `_unknown` (`null`); `byDoubt` = ningún hecho es `true`.
+1. Validate (see Validation).
+2. If both facts are `false`: `signal false`, `byDoubt false`, `reasons = ['no_others_affected', 'no_advice_without_skin']`.
+3. Otherwise: `signal true`; `reasons` = for each fact in canonical order that is not `false`, its firm code (`true`) or `_unknown` (`null`); `byDoubt` = no fact is `true`.
 
-### Tabla de decisión completa (9 filas = 3 × 3)
+### Full decision table (9 rows = 3 × 3)
 
 | affectsOthers | reliesOnAdviceWithoutSkin | signal | byDoubt | reasons |
 | --- | --- | --- | --- | --- |
@@ -78,138 +78,138 @@ Exactamente esas claves (test con `Object.keys`). Sin números (salvo `optionId`
 | false | null | true | true | advice_without_skin_unknown |
 | false | false | false | false | no_others_affected, no_advice_without_skin |
 
-Recuento: 8 con Señal (5 firmes + 3 por duda), 1 sin Señal.
+Count: 8 with Signal (5 firm + 3 by doubt), 1 without Signal.
 
-### Validación
+### Validation
 
-- Sobre y base con `validation.ts` (`validateEnvelope`, `validateOptionBase`, `createDuplicateGuard`), sin modificarlo.
-- R6 por Opción, en este orden: base → `affectsOthers` ∈ {`true`, `false`, `null`} → `reliesOnAdviceWithoutSkin` ∈ {`true`, `false`, `null`}. `undefined`, `'true'`, `'yes'`, `0`/`1` → `invalid_fact_value: <campo>`. Patrón `!== null && typeof !== 'boolean'` duplicado en `skinInTheGame.ts` como en `lindy.ts`.
-- R6 **no** valida campos de R1–R5; R1–R5 **no** pasan a validar los de R6 (los tests previos ya pasan `affectsOthers: 'yes'` a R5 y debe seguir sin lanzar).
+- Envelope and base with `validation.ts` (`validateEnvelope`, `validateOptionBase`, `createDuplicateGuard`), without modifying it.
+- R6 per Option, in this order: base → `affectsOthers` ∈ {`true`, `false`, `null`} → `reliesOnAdviceWithoutSkin` ∈ {`true`, `false`, `null`}. `undefined`, `'true'`, `'yes'`, `0`/`1` → `invalid_fact_value: <field>`. The `!== null && typeof !== 'boolean'` pattern duplicated in `skinInTheGame.ts` as in `lindy.ts`.
+- R6 does **not** validate R1–R5 fields; R1–R5 do **not** start validating R6's (previous tests already pass `affectsOthers: 'yes'` to R5 and it must keep not throwing).
 
 ## Non-Goals
 
-- Textos de la Señal, claves i18n, color o chip, UI (`evaluation-screen`); quién es el afectado o el asesor (texto del usuario/LLM).
-- Inferir los hechos desde el texto del Dilema o desde otras Opciones; prompt/esquema del LLM; formulario de Hechos; persistencia (`src/db/` sin cambios).
-- Composición `evaluate()` de R1–R6; dependencias nuevas; cambios en `validation.ts`/`errors.ts`; renombrar campos de `OptionFacts`; renombrar el id de la feature.
+- Signal texts, i18n keys, color or chip, UI (`evaluation-screen`); who the affected person or the adviser is (user/LLM text).
+- Inferring the facts from the Dilemma text or from other Options; LLM prompt/schema; Facts form; persistence (`src/db/` unchanged).
+- `evaluate()` composition of R1–R6; new dependencies; changes in `validation.ts`/`errors.ts`; renaming `OptionFacts` fields; renaming the feature id.
 
 ## Job Story
 
-Cuando he confirmado los Hechos y una Opción impone consecuencias a otros que yo no asumo, o se apoya en el consejo de alguien que no arriesga nada,
-quiero que el Motor me lo señale,
-para reconsiderar la asimetría entre quien decide y quien paga.
+When I have confirmed the Facts and an Option imposes consequences on others that I do not bear, or relies on the advice of someone who risks nothing,
+I want the Engine to point it out to me,
+so I can reconsider the asymmetry between who decides and who pays.
 
 ## Acceptance Scenarios
 
-### Scenario 1: Señal firme por afectados (escenario 5 del dominio)
-Given Hechos confirmados para "¿Recomiendo a mi hermano invertir en X?": Opción 2 "recomendarle invertir" (`affectsOthers true`, `reliesOnAdviceWithoutSkin false`) y statu quo 1 (`false`, `false`)
-When se llama `classifySkinInTheGame`
-Then Opción 2: `signal true`, `byDoubt false`, `['affects_others']`; statu quo: `signal false`, `['no_others_affected','no_advice_without_skin']`; `signals = [{ code: 'skin_in_the_game', optionId: 2, byDoubt: false }]`; `engineVersion = '0.6.0'`.
+### Scenario 1: Firm Signal due to affected people (domain scenario 5)
+Given confirmed Facts for "Do I recommend my brother invest in X?": Option 2 "recommend that he invest" (`affectsOthers true`, `reliesOnAdviceWithoutSkin false`) and status quo 1 (`false`, `false`)
+When `classifySkinInTheGame` is called
+Then Option 2: `signal true`, `byDoubt false`, `['affects_others']`; status quo: `signal false`, `['no_others_affected','no_advice_without_skin']`; `signals = [{ code: 'skin_in_the_game', optionId: 2, byDoubt: false }]`; `engineVersion = '0.6.0'`.
 
-### Scenario 2: Señal firme por consejo
-Given una Opción `false/true` y otra `null/true`
-When se clasifican
-Then ambas tienen Señal con `byDoubt false` y `reasons` según la tabla.
+### Scenario 2: Firm Signal due to advice
+Given an Option `false/true` and another `null/true`
+When they are classified
+Then both have a Signal with `byDoubt false` and `reasons` per the table.
 
-### Scenario 3: Duda
-Given Opciones `null/null`, `null/false`, `false/null`, `false/false`
-When se clasifican
-Then las tres primeras tienen Señal con `byDoubt true`; la cuarta no; `signals` en orden de entrada con 3 elementos.
+### Scenario 3: Doubt
+Given Options `null/null`, `null/false`, `false/null`, `false/false`
+When they are classified
+Then the first three have a Signal with `byDoubt true`; the fourth does not; `signals` in input order with 3 elements.
 
-### Scenario 4: Entrada rechazada
-Given `confirmedByUser false`, `options` vacío, `optionId` duplicado/0/1.5/'1', `affectsOthers: 'yes'`/`1`/`undefined` (cast), `reliesOnAdviceWithoutSkin: 'no'`/`0`
-When se llama `classifySkinInTheGame` / `classifyOptionSkinInTheGame`
-Then lanza `EngineInputError` con el código correcto y mensaje exacto `invalid_fact_value: <campo>` (afectados antes que consejo); y `lMax: null`, `upside.shape: 'huge'`, `ruinRisk: 'yes'`, `reliesOnUntestedNovelty: 'yes'` **no** lanzan en R6.
+### Scenario 4: Rejected input
+Given `confirmedByUser false`, empty `options`, `optionId` duplicate/0/1.5/'1', `affectsOthers: 'yes'`/`1`/`undefined` (cast), `reliesOnAdviceWithoutSkin: 'no'`/`0`
+When `classifySkinInTheGame` / `classifyOptionSkinInTheGame` is called
+Then it throws `EngineInputError` with the right code and the exact message `invalid_fact_value: <field>` (affected people before advice); and `lMax: null`, `upside.shape: 'huge'`, `ruinRisk: 'yes'`, `reliesOnUntestedNovelty: 'yes'` do **not** throw in R6.
 
-### Scenario 5: Independencia, determinismo, no regresión
-Given la misma entrada congelada en profundidad
-When se clasifica dos veces, o variando solo `isStatusQuo`, campos R1–R5, textos o `candidateAssumptions`, o reordenando las Opciones
-Then la salida de cada Opción es idéntica (orden según la entrada) y la entrada no se muta; R1–R5 devuelven lo mismo salvo `engineVersion '0.6.0'` y aceptan `reliesOnAdviceWithoutSkin: 'yes'`; `purity.test.ts` sigue verde.
+### Scenario 5: Independence, determinism, no regression
+Given the same deeply frozen input
+When it is classified twice, or varying only `isStatusQuo`, R1–R5 fields, texts or `candidateAssumptions`, or reordering the Options
+Then each Option's output is identical (order per the input) and the input is not mutated; R1–R5 return the same except `engineVersion '0.6.0'` and accept `reliesOnAdviceWithoutSkin: 'yes'`; `purity.test.ts` stays green.
 
 ## Repository Research
 
 ### Files Inspected
 
-- `AGENTS.md`, `PROGRESS.md` (10 `accepted`, 26 suites / 498 tests, motor `0.5.0`), `feature_list.json` (entrada, `evaluation-screen`).
-- `CONTEXT.md` (Evaluación, Señal Heurística, Skin in the Game), `docs/domain-model.md` (tabla de entidades, regla 6, escenario 5), `docs/build-brief.md` ("cinco heurísticas"), `docs/risks-and-open-questions.md`, `ARCHITECTURE.md`, `CONSTRAINTS.md`, `DESIGN.md` (ámbar para Señales "incl. Skin in the Game" y avisos no críticos; solo referencia).
+- `AGENTS.md`, `PROGRESS.md` (10 `accepted`, 26 suites / 498 tests, engine `0.5.0`), `feature_list.json` (entry, `evaluation-screen`).
+- `CONTEXT.md` (Evaluation, Heuristic Signal, Skin in the Game), `docs/domain-model.md` (entities table, rule 6, scenario 5), `docs/build-brief.md` ("five heuristics"), `docs/risks-and-open-questions.md`, `ARCHITECTURE.md`, `CONSTRAINTS.md`, `DESIGN.md` (amber for Signals "incl. Skin in the Game" and non-critical warnings; reference only).
 - `docs/specs/engine-{reversibility-rule,asymmetry-profile,barbell-signal,via-negativa-signal,lindy-signal}.md`.
-- `src/engine/{facts,validation,errors,version,index,asymmetry,lindy}.ts`; `src/engine/__tests__/facts.test.ts`; grep de literales `'0.5.0'` y de campos R6 en todos los tests; `src/db/testing/fixtures.ts` (no usa código de Skin in the Game).
+- `src/engine/{facts,validation,errors,version,index,asymmetry,lindy}.ts`; `src/engine/__tests__/facts.test.ts`; grep of `'0.5.0'` literals and R6 fields in all tests; `src/db/testing/fixtures.ts` (does not use a Skin in the Game code).
 
 ### Existing Patterns To Follow
 
-- Módulo por regla idéntico a `lindy.ts`: `validateSkinInTheGameOption` privada (`asserts facts is OptionFacts`), función por Opción, función de Dilema (sobre → map en orden → guarda de duplicados → `signals` filtradas). Forma de Señal como `LindySignal`. Cabecera en español; códigos en inglés minúscula.
-- Tests como `lindy.test.ts`: helpers `option()`, `hechos()`, `deepFreeze()`; `TABLE` literal escrita a mano, `COMBOS`, `CANONICAL`, `completions()`, propiedades en bucle.
+- One module per rule identical to `lindy.ts`: private `validateSkinInTheGameOption` (`asserts facts is OptionFacts`), per-Option function, Dilemma function (envelope → map in order → duplicate guard → filtered `signals`). Signal shape like `LindySignal`. File header comment; lowercase English codes.
+- Tests like `lindy.test.ts`: helpers `option()`, `dilemmaFacts()`, `deepFreeze()`; literal `TABLE` written by hand, `COMBOS`, `CANONICAL`, `completions()`, looping properties.
 
 ### Current Gaps
 
-- Campos R6 provisionales y sin validar. Literales `'0.5.0'` a cambiar: `facts.test.ts:40,42` (título y valor), `asymmetry.test.ts:256,486`, `barbell.test.ts:289,540,542`, `viaNegativa.test.ts:225,227,535,536,537`, `lindy.test.ts:230,232,558`. `reversibility.test.ts` y `purity.test.ts` sin literal.
+- R6 fields provisional and not validated. `'0.5.0'` literals to change: `facts.test.ts:40,42` (title and value), `asymmetry.test.ts:256,486`, `barbell.test.ts:289,540,542`, `viaNegativa.test.ts:225,227,535,536,537`, `lindy.test.ts:230,232,558`. `reversibility.test.ts` and `purity.test.ts` without a literal.
 
 ## Technical Approach
 
-Nuevo módulo puro `src/engine/skinInTheGame.ts` con condiciones explícitas (sin tablas en producción), sin estado; export en `index.ts`. Única modificación en tests previos: literales `'0.5.0'` → `'0.6.0'`. Escribir ficheros con Write/Edit, no con heredocs/`sed` (inyectaron caracteres de control antes).
+New pure module `src/engine/skinInTheGame.ts` with explicit conditions (no tables in production code), stateless; export in `index.ts`. The only modification to previous tests: `'0.5.0'` literals → `'0.6.0'`. Write files with Write/Edit, not with heredocs/`sed` (they injected control characters before).
 
 ## Expected File Changes
 
 - `src/engine/skinInTheGame.ts` — create.
-- `src/engine/facts.ts` — modify (solo comentarios): R6 estable con la semántica de arriba; cabecera "todos los campos son estables".
-- `src/engine/version.ts` — modify: `'0.6.0'`, comentario `0.6.0: + regla 6 (Skin in the Game)`.
+- `src/engine/facts.ts` — modify (comments only): R6 stable with the semantics above; header "all fields are stable".
+- `src/engine/version.ts` — modify: `'0.6.0'`, comment `0.6.0: + rule 6 (Skin in the Game)`.
 - `src/engine/index.ts` — modify: `export * from './skinInTheGame'`.
 - `src/engine/__tests__/skinInTheGame.test.ts` — create.
-- `src/engine/__tests__/{facts,asymmetry,barbell,viaNegativa,lindy}.test.ts` — modify, solo literales de versión.
-- `ARCHITECTURE.md`, `CONSTRAINTS.md`, `docs/domain-model.md`, `docs/risks-and-open-questions.md` — modify. `CONTEXT.md`: sin cambios por Q1; por Q2 solo si su redacción no encaja (hoy dice "decide por otros sin asumir riesgo", que ya coincide con B).
-- `feature_list.json`, `PROGRESS.md` — modify por el implementador (incluye título y `user_visible_behavior` con "Señal").
+- `src/engine/__tests__/{facts,asymmetry,barbell,viaNegativa,lindy}.test.ts` — modify, version literals only.
+- `ARCHITECTURE.md`, `CONSTRAINTS.md`, `docs/domain-model.md`, `docs/risks-and-open-questions.md` — modify. `CONTEXT.md`: no changes for Q1; for Q2 only if its wording does not fit (today it says "decides for others without taking on risk", which already matches B).
+- `feature_list.json`, `PROGRESS.md` — modified by the implementer (includes title and `user_visible_behavior` with "Signal").
 
 ## Visual Design Impact
 
-- UI involved: no. (Nota para `evaluation-screen`: `DESIGN.md` pinta las Señales Heurísticas, incl. Skin in the Game, en ámbar; nunca coral.)
+- UI involved: no. (Note for `evaluation-screen`: `DESIGN.md` paints Heuristic Signals, incl. Skin in the Game, in amber; never coral.)
 
 ## Durable Documentation Impact
 
-- `ARCHITECTURE.md`: update — `skinInTheGame.ts`; `ENGINE_VERSION` `0.6.0`; `facts.ts` sin campos provisionales; estado "reglas 1–6" y feature en la lista.
-- `CONSTRAINTS.md`: update — regla de `null`: "en la regla 6, igual: Señal de Skin in the Game por duda salvo que ambos hechos sean `false`"; regla de texto: el Motor tampoco nombra ni redacta afectados o asesores.
+- `ARCHITECTURE.md`: update — `skinInTheGame.ts`; `ENGINE_VERSION` `0.6.0`; `facts.ts` without provisional fields; status "rules 1–6" and the feature in the list.
+- `CONSTRAINTS.md`: update — `null` rule: "in rule 6, the same: Skin in the Game Signal by doubt unless both facts are `false`"; text rule: the Engine also does not name or describe affected people or advisers.
 - `AGENTS.md`: not needed.
-- `docs/domain-model.md`: update — tabla de entidades (semántica de "afectados ≠ decisor" según Q2 = B); regla 6 redactada como "Señal" con "Concreción (`engine-skin-in-the-game-warning`, motor `0.6.0`)": hechos y semántica, predicado "o", duda, códigos, Señal `skin_in_the_game` por Opción sin agregación, statu quo sin caso especial; escenario 5 concretado como Señal (el usuario declara que la Opción "recomendar invertir" impone consecuencias a su hermano que él no asume → Señal firme; el Motor no nombra al afectado).
-- `CONTEXT.md`: sin cambios por Q1 (ya la trata como Señal Heurística); por Q2 solo si hace falta alinear la redacción.
-- `docs/risks-and-open-questions.md`: Decided "Hechos y duda de la regla 6" + Q1 (decisión del orquestador delegada por el usuario), Q2 (decisión del usuario), Q3; añadir "Señal de Skin in the Game" a la lista de composición; fila de riesgo "Señales de Skin in the Game por duda casi universales si no se declaran los hechos" (mitigación en `facts-manual-form`/prompt y `byDoubt` en UI, no relajar el Motor).
+- `docs/domain-model.md`: update — entities table ("affected people ≠ decision maker" semantics per Q2 = B); rule 6 worded as a "Signal" with "Concretization (`engine-skin-in-the-game-warning`, engine `0.6.0`)": facts and semantics, "or" predicate, doubt, codes, `skin_in_the_game` Signal per Option without aggregation, status quo without a special case; scenario 5 made concrete as a Signal (the user declares that the Option "recommend investing" imposes consequences on their brother that they do not bear → firm Signal; the Engine does not name the affected person).
+- `CONTEXT.md`: no changes for Q1 (it already treats it as a Heuristic Signal); for Q2 only if the wording needs aligning.
+- `docs/risks-and-open-questions.md`: Decided "Facts and doubt of rule 6" + Q1 (orchestrator decision delegated by the user), Q2 (user decision), Q3; add "Skin in the Game Signal" to the composition list; risk row "Almost universal by-doubt Skin in the Game Signals if the facts are not declared" (mitigation in `facts-manual-form`/prompt and `byDoubt` in the UI, do not relax the Engine).
 
 ## Implementation Plan
 
-1. `skinInTheGame.ts` + export + `version.ts` `0.6.0`; literales de versión; `npx jest src/engine` con todo lo previo en verde.
-2. `skinInTheGame.test.ts` completo; `./init.sh`.
-3. Negativas temporales; revertir y comprobar sha256.
-4. Docs duraderos y evidencia.
+1. `skinInTheGame.ts` + export + `version.ts` `0.6.0`; version literals; `npx jest src/engine` with everything previous green.
+2. Full `skinInTheGame.test.ts`; `./init.sh`.
+3. Temporary negatives; revert and check sha256.
+4. Durable docs and evidence.
 
 ## Implementation Tasks
 
-- [ ] `classifyOptionSkinInTheGame` / `classifySkinInTheGame` con validación de R6.
-- [ ] Tabla literal de **9 filas** escrita a mano + cobertura de las 9 combinaciones sin repetir + recuento 8/1 (5 firmes, 3 por duda).
-- [ ] Propiedades en bucle: (a) firme (Señal sin `byDoubt`) ⟺ algún hecho `true`; (b) `signal` ⟺ alguna completación sin `null` dispara el predicado; (c) `byDoubt` ⟺ `signal` y alguna completación no lo dispara; (d) monotonía: cambiar un `false` por `null` nunca quita la Señal, y cambiar un `null` por `true` nunca la quita ni añade `byDoubt`; (e) `reasons` no vacío, sin duplicados, orden canónico; con Señal sin `no_*` y un código por hecho no `false`; sin Señal exactamente los dos `no_*`; (f) `isStatusQuo`, R1–R5 y textos no alteran la salida.
-- [ ] Dilema: escenarios 1–3, statu quo con Señal si sus hechos la disparan, orden de `options`/`signals`, reordenación, `Object.keys` exactos, `JSON.stringify` sin dígitos ni `%` fuera de `optionId`/`engineVersion`.
-- [ ] Escenarios 4–5 (incluida la no regresión de R1–R5 con campo R6 inválido).
-- [ ] Docs duraderos.
+- [ ] `classifyOptionSkinInTheGame` / `classifySkinInTheGame` with R6 validation.
+- [ ] Literal **9-row** table written by hand + coverage of the 9 combinations without repeats + 8/1 count (5 firm, 3 by doubt).
+- [ ] Looping properties: (a) firm (Signal without `byDoubt`) ⟺ some fact `true`; (b) `signal` ⟺ some `null`-free completion fires the predicate; (c) `byDoubt` ⟺ `signal` and some completion does not fire it; (d) monotonicity: changing a `false` to `null` never removes the Signal, and changing a `null` to `true` never removes it nor adds `byDoubt`; (e) `reasons` non-empty, no duplicates, canonical order; with Signal no `no_*` and one code per non-`false` fact; without Signal exactly the two `no_*`; (f) `isStatusQuo`, R1–R5 and texts do not alter the output.
+- [ ] Dilemma: scenarios 1–3, status quo with a Signal if its facts fire it, `options`/`signals` order, reordering, exact `Object.keys`, `JSON.stringify` without digits or `%` outside `optionId`/`engineVersion`.
+- [ ] Scenarios 4–5 (including no R1–R5 regression with an invalid R6 field).
+- [ ] Durable docs.
 
 ## Verification Plan
 
-- `npx jest src/engine` — 8 suites en verde; `reversibility.test.ts` y `purity.test.ts` sin diff; los demás previos solo con el cambio de versión (`git diff`).
-- `./init.sh` exit 0: typecheck, lint (`--max-warnings=0`), 498 tests previos + nuevos (27 suites).
-- Negativas de lógica (temporales en `skinInTheGame.ts`; revertir y registrar sha256 del árbol idéntico): (1) `null` tratado como `false` → fallan las 3 filas por duda y (b)/(d); (2) predicado "y" en lugar de "o" → fallan filas `true/false`, `false/true`, (a) y escenarios 1–2; (3) ignorar `reliesOnAdviceWithoutSkin` → fallan filas `false/true`, `false/null`, `null/true` y escenario 2; (4) `if (facts.isStatusQuo)` sin Señal → fallan (f) y el test de statu quo con Señal.
-- Negativa de pureza: `Date.now()` en `skinInTheGame.ts` → `purity.test.ts` falla citando el fichero.
-- E2E/emulador: no aplica (sin UI ni rutas).
+- `npx jest src/engine` — 8 suites green; `reversibility.test.ts` and `purity.test.ts` without diff; the other previous ones only with the version change (`git diff`).
+- `./init.sh` exit 0: typecheck, lint (`--max-warnings=0`), 498 previous tests + new ones (27 suites).
+- Logic negatives (temporary in `skinInTheGame.ts`; revert and record the identical tree's sha256): (1) `null` treated as `false` → the 3 by-doubt rows and (b)/(d) fail; (2) "and" predicate instead of "or" → rows `true/false`, `false/true`, (a) and scenarios 1–2 fail; (3) ignore `reliesOnAdviceWithoutSkin` → rows `false/true`, `false/null`, `null/true` and scenario 2 fail; (4) `if (facts.isStatusQuo)` without Signal → (f) and the status-quo-with-Signal test fail.
+- Purity negative: `Date.now()` in `skinInTheGame.ts` → `purity.test.ts` fails citing the file.
+- E2E/emulator: n/a (no UI or routes).
 
 ## Evidence To Capture
 
-- Recuentos de `./init.sh` y `npx jest src/engine`; resultado de las cinco negativas con sha256; `git diff --stat` de tests previos; `ENGINE_VERSION = '0.6.0'` y "sin campos provisionales" en `PROGRESS.md`; decisiones sobre Q1–Q3.
+- Counts from `./init.sh` and `npx jest src/engine`; result of the five negatives with sha256; `git diff --stat` of previous tests; `ENGINE_VERSION = '0.6.0'` and "no provisional fields" in `PROGRESS.md`; decisions on Q1–Q3.
 
 ## Validator Checklist
 
-- [ ] Cambios solo en `src/engine/`, docs duraderos, `feature_list.json`, `PROGRESS.md` y esta spec; `validation.ts`, `errors.ts`, `app/`, `src/db/`, `src/i18n/`, `package.json` sin diff.
-- [ ] Tabla de 9 filas literal y coincidente; propiedad de completaciones presente.
-- [ ] Salida solo códigos/booleanos/`optionId`/`engineVersion`; claves exactas (`signal`/`signals`, código `skin_in_the_game`).
-- [ ] R6 no lee `isStatusQuo` ni otras Opciones ni depende de R1–R5; R1–R5 intactos salvo versión.
-- [ ] `null` nunca descarta la Señal (negativa 1 falla); `EngineInputError` sin códigos nuevos.
-- [ ] `facts.ts` declara todos los campos estables; docs duraderos actualizados; `./init.sh` exit 0; evidencia registrada.
+- [ ] Changes only in `src/engine/`, durable docs, `feature_list.json`, `PROGRESS.md` and this spec; `validation.ts`, `errors.ts`, `app/`, `src/db/`, `src/i18n/`, `package.json` without diff.
+- [ ] Literal 9-row table matching; completion property present.
+- [ ] Output only codes/booleans/`optionId`/`engineVersion`; exact keys (`signal`/`signals`, code `skin_in_the_game`).
+- [ ] R6 does not read `isStatusQuo` or other Options nor depend on R1–R5; R1–R5 intact except for the version.
+- [ ] `null` never drops the Signal (negative 1 fails); `EngineInputError` without new codes.
+- [ ] `facts.ts` declares all fields stable; durable docs updated; `./init.sh` exit 0; evidence recorded.
 
-## Open Questions (resueltas, 2026-11-25)
+## Open Questions (resolved, 2026-11-25)
 
-- **Q1 — ¿Aviso o Señal?** → **B, Señal** (decisión del orquestador delegada por el usuario). Motivo: `CONTEXT.md` define la Señal Heurística ligada a las cinco heurísticas incl. Skin in the Game; `DESIGN.md` la pinta en ámbar como Señal; `docs/build-brief.md` la lista entre las cinco heurísticas; en este Motor "Aviso" queda reservado a condiciones de riesgo de daño (Aviso cóncavo de R2); Taleb presenta Skin in the Game como filtro heurístico, como Lindy. Renombrado mecánico aplicado en esta spec; se actualizan la regla 6 y el escenario 5 de `docs/domain-model.md` y el título y `user_visible_behavior` de la feature; el id `engine-skin-in-the-game-warning` se conserva porque los ids son estables. Alternativa descartada: A (Aviso en `warnings`, como R2).
-- **Q2 — ¿qué significa "afectados ≠ decisor"?** → **B** (decisión del usuario): `affectsOthers = true` solo si las consecuencias recaen sobre otros y el decisor no las asume en medida comparable; se conserva el nombre `affectsOthers` con esta semántica documentada en `facts.ts` y en la tabla de entidades. Descartadas: A (literal: cualquier Opción que afecte a otros) y C (renombrar el campo).
-- **Q3 — ruido por duda** → se mantiene la Señal por duda (coherencia con R3–R5); toda Opción sin los dos hechos declarados (también el statu quo) recibe Señal `byDoubt`, solo `false/false` la evita. Riesgo registrado; mitigación en `facts-manual-form`/prompt (pedir ambos hechos) y texto `byDoubt` en la UI.
+- **Q1 — Warning or Signal?** → **B, Signal** (orchestrator decision delegated by the user). Reason: `CONTEXT.md` defines the Heuristic Signal as tied to the five heuristics incl. Skin in the Game; `DESIGN.md` paints it in amber as a Signal; `docs/build-brief.md` lists it among the five heuristics; in this Engine "Warning" stays reserved for conditions of risk of harm (R2's concave Warning); Taleb presents Skin in the Game as a heuristic filter, like Lindy. Mechanical renaming applied in this spec; rule 6 and scenario 5 of `docs/domain-model.md` and the feature's title and `user_visible_behavior` are updated; the id `engine-skin-in-the-game-warning` is kept because ids are stable. Discarded alternative: A (Warning in `warnings`, like R2).
+- **Q2 — what does "affected people ≠ decision maker" mean?** → **B** (user decision): `affectsOthers = true` only if the consequences fall on others and the decision maker does not bear them to a comparable degree; the name `affectsOthers` is kept with this semantics documented in `facts.ts` and in the entities table. Discarded: A (literal: any Option that affects others) and C (rename the field).
+- **Q3 — noise from doubt** → by-doubt Signal is kept (consistency with R3–R5); every Option without both facts declared (also the status quo) gets a `byDoubt` Signal, only `false/false` avoids it. Risk recorded; mitigation in `facts-manual-form`/prompt (ask for both facts) and `byDoubt` text in the UI.

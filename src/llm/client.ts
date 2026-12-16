@@ -1,8 +1,8 @@
 /**
- * Cliente del proxy de extracción LLM: única salida de contenido de un Dilema fuera del
- * dispositivo. Solo llama a endpoints `https://` (el texto viaja cifrado), valida la entrada antes
- * de enviar y vuelve a validar la respuesta con el mismo validador que el proxy.
- * Nunca lanza, no registra nada y sus errores son códigos sin contenido.
+ * LLM extraction proxy client: the only way Dilemma content leaves the device. It only calls
+ * `https://` endpoints (the text travels encrypted), validates the input before sending and
+ * re-validates the response with the same validator as the proxy.
+ * It never throws, logs nothing and its errors are content-free codes.
  */
 import type { ExtractionResult } from './extraction/contract';
 import { parseExtractionRequest, parseExtractionResult } from './extraction/validate';
@@ -21,20 +21,20 @@ export type ExtractionClientResult =
   | { ok: true; result: ExtractionResult }
   | { ok: false; code: ExtractionClientErrorCode };
 
-/** Subconjunto de `fetch` que usa el cliente (inyectado; en tests, un doble). */
+/** Subset of `fetch` used by the client (injected; in tests, a double). */
 export type ClientFetch = (
   url: string,
   init: { method: 'POST'; headers: Record<string, string>; body: string; signal: AbortSignal },
 ) => Promise<{ status: number; text(): Promise<string> }>;
 
-/** `fetch` de la plataforma (React Native) con la forma de `ClientFetch`: único `fetch(` de la app. */
+/** Platform (React Native) `fetch` shaped as `ClientFetch`: the app's only `fetch(`. */
 export const platformFetch: ClientFetch = (url, init) => fetch(url, init);
 
 export interface ExtractionClientOptions {
   endpoint: string;
   installationToken: string;
   fetchFn: ClientFetch;
-  /** Por defecto 35 s (algo más que el timeout del proxy hacia el LLM). */
+  /** Defaults to 35 s (slightly more than the proxy's timeout towards the LLM). */
   timeoutMs?: number;
 }
 
@@ -87,7 +87,7 @@ export async function requestExtraction(
       const parsed = parseExtractionResult((body as { result: unknown }).result);
       return parsed.ok ? ({ ok: true, result: parsed.value } as const) : ({ ok: false, code: 'invalid_response' } as const);
     })();
-    // Un rechazo tardío (tras el timeout) no debe quedar sin capturar.
+    // A late rejection (after the timeout) must not go uncaught.
     call.catch(() => undefined);
     const outcome = await Promise.race([call, timeout]);
     if (outcome === TIMEOUT) return { ok: false, code: 'timeout' };

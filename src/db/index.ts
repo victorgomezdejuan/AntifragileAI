@@ -30,9 +30,9 @@ let database: SqlDatabase | null = null;
 let initPromise: Promise<SqlDatabase> | null = null;
 
 /**
- * Abre `antifragile.db`, configura la conexión y aplica las migraciones pendientes, una sola vez
- * (memoizada). La llama `app/_layout.tsx` antes de ocultar el splash. Si falla, la siguiente
- * llamada vuelve a intentarlo (hoy la app no reintenta: muestra `StartupErrorScreen`).
+ * Opens `antifragile.db`, configures the connection and applies pending migrations, only once
+ * (memoized). `app/_layout.tsx` calls it before hiding the splash. If it fails, the next call
+ * tries again (today the app does not retry: it shows `StartupErrorScreen`).
  */
 export function initDatabase(): Promise<SqlDatabase> {
   initPromise ??= (async () => {
@@ -40,7 +40,7 @@ export function initDatabase(): Promise<SqlDatabase> {
     try {
       const { from, to } = await runMigrations(db);
       if (__DEV__) {
-        // Solo versiones de esquema: nunca contenido.
+        // Schema versions only: never content.
         console.info(`[db] schema v${from} -> v${to}`);
       }
       database = db;
@@ -56,7 +56,7 @@ export function initDatabase(): Promise<SqlDatabase> {
   return initPromise;
 }
 
-/** La base ya inicializada. Lanza `DatabaseNotReadyError` si `initDatabase()` no ha terminado. */
+/** The already initialised database. Throws `DatabaseNotReadyError` if `initDatabase()` has not finished. */
 export function getDatabase(): SqlDatabase {
   if (!database) {
     throw new DatabaseNotReadyError();
@@ -65,11 +65,11 @@ export function getDatabase(): SqlDatabase {
 }
 
 /**
- * Borra `antifragile.db` entera (`delete-all-data`, D1) y devuelve una base nueva, vacía y migrada.
- * Se borra el fichero, no las filas: `DELETE` chocaría con los triggers de sellado y dejaría restos
- * en páginas libres y en el WAL. Orden: checkpoint (best effort), olvidar la conexión memoizada
- * (nadie usa la cerrada), cerrar, borrar el fichero y volver a `initDatabase()`. Si cerrar o borrar
- * falla, intenta reabrir para que la app siga funcionando y relanza el error original.
+ * Deletes the whole `antifragile.db` (`delete-all-data`, D1) and returns a new, empty, migrated database.
+ * The file is deleted, not the rows: `DELETE` would clash with the sealing triggers and leave remnants
+ * in free pages and in the WAL. Order: checkpoint (best effort), forget the memoized connection
+ * (nobody uses the closed one), close, delete the file and call `initDatabase()` again. If closing or
+ * deleting fails, it tries to reopen so the app keeps working and rethrows the original error.
  */
 export async function wipeDatabase(): Promise<SqlDatabase> {
   const current = initPromise ? await initPromise.catch(() => null) : database;
@@ -90,7 +90,7 @@ export async function wipeDatabase(): Promise<SqlDatabase> {
   return initDatabase();
 }
 
-/** Solo tests: olvida la conexión memoizada (no la cierra). */
+/** Tests only: forgets the memoized connection (does not close it). */
 export function resetDatabaseForTests(): void {
   database = null;
   initPromise = null;

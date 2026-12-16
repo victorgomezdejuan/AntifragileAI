@@ -1,7 +1,7 @@
-// review-reminder: sincronización idempotente de recordatorios `review-<id>` (D3/D4) con reloj
-// simulado y planificador falso: disparo exacto en `scheduled_for` (escenario 1), frontera del día 30
-// y conservación de las vencidas (2), cancelación al registrar (3), Revertidas (4), permiso (5),
-// privacidad (6) y validación de los datos de una respuesta (D5).
+// review-reminder: idempotent sync of `review-<id>` reminders (D3/D4) with a simulated clock and a
+// fake scheduler: exact firing at `scheduled_for` (scenario 1), day-30 boundary and keeping overdue
+// ones (2), cancellation on recording (3), reverted Decisions (4), permission (5), privacy (6) and
+// validation of a response's data (D5).
 import type { DecisionStatus, SqlDatabase } from '@/db';
 import { canicaDecision, migratedDatabase, repositories } from '@/db/testing/fixtures';
 import { i18n } from '@/i18n';
@@ -60,7 +60,7 @@ describe('syncReviewReminders (review-reminder, D3/D4)', () => {
     ['T0', 0],
     ['T0 + 29 d', 29 * DAY_MS],
     ['T0 + 30 d − 1 ms', 30 * DAY_MS - 1],
-  ])('escenario 1 (reloj en %s): programa review-<id> en scheduled_for = T0 + 30 d exacto', async (_label, offset) => {
+  ])('scenario 1 (clock at %s): schedules review-<id> at scheduled_for = exact T0 + 30 d', async (_label, offset) => {
     const { decision, review } = await seed();
     expect(review.scheduledFor).toBe(T0 + 30 * DAY_MS);
     clock.set(new Date(T0 + offset));
@@ -77,7 +77,7 @@ describe('syncReviewReminders (review-reminder, D3/D4)', () => {
     ]);
   });
 
-  it('escenario 1: con advanceBy a lo largo del calendario el disparo no se mueve de scheduled_for', async () => {
+  it('scenario 1: with advanceBy along the calendar the trigger does not move from scheduled_for', async () => {
     const { decision } = await seed();
     await syncReviewReminders(db, clock, fake);
     expect(requestOf(decision.id)?.fireAt).toBe(T0 + 30 * DAY_MS);
@@ -93,20 +93,20 @@ describe('syncReviewReminders (review-reminder, D3/D4)', () => {
   it.each([
     ['T0 + 30 d', 30 * DAY_MS],
     ['T0 + 31 d', 31 * DAY_MS],
-  ])('escenario 2 (reloj en %s): sin review-<id> programado no programa nada', async (_label, offset) => {
+  ])('scenario 2 (clock at %s): without a scheduled review-<id> it schedules nothing', async (_label, offset) => {
     fake.setPermission('undetermined');
     await seed();
     clock.set(new Date(T0 + offset));
     await expect(syncReviewReminders(db, clock, fake)).resolves.toBe('undetermined');
     expect(fake.scheduled()).toEqual([]);
-    // Sin Revisiones futuras no se pide el permiso.
+    // Without future Reviews the permission is not requested.
     expect(fake.permissionRequests()).toBe(0);
   });
 
   it.each([
     ['T0 + 30 d', 30 * DAY_MS],
     ['T0 + 31 d', 31 * DAY_MS],
-  ])('escenario 2 (reloj en %s): un review-<id> ya programado de una elegible vencida se conserva', async (_label, offset) => {
+  ])('scenario 2 (clock at %s): an already scheduled review-<id> of an overdue eligible one is kept', async (_label, offset) => {
     const { decision } = await seed();
     await syncReviewReminders(db, clock, fake);
     const before = requestOf(decision.id);
@@ -117,7 +117,7 @@ describe('syncReviewReminders (review-reminder, D3/D4)', () => {
     expect(requestOf(decision.id)).toEqual(before);
   });
 
-  it('escenario 2: conservación también con otra elegible futura (permiso concedido)', async () => {
+  it('scenario 2: also kept with another future eligible one (permission granted)', async () => {
     const due = await seed();
     clock.advanceBy(DAY_MS);
     const fresh = await seed();
@@ -129,7 +129,7 @@ describe('syncReviewReminders (review-reminder, D3/D4)', () => {
     expect(requestOf(fresh.decision.id)?.fireAt).toBe(T0 + 31 * DAY_MS);
   });
 
-  it('escenario 3: registrar el Resultado Real cancela su review-<id>; los checkin-* y otros ids siguen', async () => {
+  it('scenario 3: recording the Actual Outcome cancels its review-<id>; checkin-* and other ids remain', async () => {
     const first = await seed();
     const second = await seed();
     fake.schedule('checkin-1');
@@ -146,7 +146,7 @@ describe('syncReviewReminders (review-reminder, D3/D4)', () => {
     expect(fake.scheduled().sort()).toEqual([`review-${second.decision.id}`, 'checkin-1', 'other-9'].sort());
   });
 
-  it('escenario 3: una Revertida con el Resultado Real registrado tampoco conserva su review-<id>', async () => {
+  it('scenario 3: a reverted Decision with a recorded Actual Outcome does not keep its review-<id> either', async () => {
     const { decision, review } = await seed({ status: 'reverted' });
     await syncReviewReminders(db, clock, fake);
     expect(fake.scheduled()).toEqual([`review-${decision.id}`]);
@@ -155,7 +155,7 @@ describe('syncReviewReminders (review-reminder, D3/D4)', () => {
     expect(fake.scheduled()).toEqual([]);
   });
 
-  it('escenario 3: review-* huérfanos (Decisión inexistente o archivada) se cancelan', async () => {
+  it('scenario 3: orphan review-* (missing or archived Decision) are cancelled', async () => {
     const archived = await seed({ status: 'archived' });
     fake.schedule('review-999');
     fake.schedule(`review-${archived.decision.id}`);
@@ -164,13 +164,13 @@ describe('syncReviewReminders (review-reminder, D3/D4)', () => {
     expect(fake.scheduled()).toEqual(['checkin-999']);
   });
 
-  it('escenario 4: una Decisión reverted sin Resultado Real y scheduled_for futuro tiene review-<id>', async () => {
+  it('scenario 4: a reverted Decision without an Actual Outcome and a future scheduled_for has review-<id>', async () => {
     const { decision } = await seed({ status: 'reverted' });
     await syncReviewReminders(db, clock, fake);
     expect(requestOf(decision.id)?.fireAt).toBe(T0 + 30 * DAY_MS);
   });
 
-  it('D3: pending_review sin registrar es elegible; reviewed y archived no', async () => {
+  it('D3: unrecorded pending_review is eligible; reviewed and archived are not', async () => {
     const pending = await seed({ status: 'pending_review' });
     await seed({ status: 'reviewed' });
     await seed({ status: 'archived' });
@@ -178,13 +178,13 @@ describe('syncReviewReminders (review-reminder, D3/D4)', () => {
     expect(fake.scheduled()).toEqual([`review-${pending.decision.id}`]);
   });
 
-  it('escenario 5: sin elegibles futuras no pide el permiso y devuelve el actual', async () => {
+  it('scenario 5: without future eligible ones it does not request permission and returns the current one', async () => {
     fake.setPermission('undetermined');
     await expect(syncReviewReminders(db, clock, fake)).resolves.toBe('undetermined');
     expect(fake.permissionRequests()).toBe(0);
   });
 
-  it('escenario 5: undetermined con una elegible futura lo pide una vez y, concedido, programa', async () => {
+  it('scenario 5: undetermined with a future eligible one requests it once and, if granted, schedules', async () => {
     fake.setPermission('undetermined');
     const { decision } = await seed();
     await expect(syncReviewReminders(db, clock, fake)).resolves.toBe('granted');
@@ -194,7 +194,7 @@ describe('syncReviewReminders (review-reminder, D3/D4)', () => {
     expect(fake.permissionRequests()).toBe(1);
   });
 
-  it('escenario 5: undetermined denegado al pedirlo no programa nada', async () => {
+  it('scenario 5: undetermined then denied on request schedules nothing', async () => {
     fake.setPermission('undetermined');
     fake.setRequestOutcome('denied');
     await seed();
@@ -203,7 +203,7 @@ describe('syncReviewReminders (review-reminder, D3/D4)', () => {
     expect(fake.scheduled()).toEqual([]);
   });
 
-  it('escenario 5: permiso denied cancela los review-* previos y no toca otros ids', async () => {
+  it('scenario 5: denied permission cancels previous review-* and does not touch other ids', async () => {
     const { decision } = await seed();
     await syncReviewReminders(db, clock, fake);
     fake.schedule('checkin-7');
@@ -214,7 +214,7 @@ describe('syncReviewReminders (review-reminder, D3/D4)', () => {
     expect(requestOf(decision.id)).toBeUndefined();
   });
 
-  it('es idempotente: sincronizar dos veces deja lo mismo', async () => {
+  it('is idempotent: syncing twice leaves the same result', async () => {
     await seed();
     await seed();
     await syncReviewReminders(db, clock, fake);
@@ -223,7 +223,7 @@ describe('syncReviewReminders (review-reminder, D3/D4)', () => {
     expect(fake.requests()).toEqual(once);
   });
 
-  it('serializa sincronizaciones concurrentes y nunca lanza: un fallo devuelve null sin registrar contenido', async () => {
+  it('serializes concurrent syncs and never throws: a failure returns null without logging content', async () => {
     await seed();
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
     const order: string[] = [];
@@ -250,7 +250,7 @@ describe('syncReviewReminders (review-reminder, D3/D4)', () => {
   });
 
   it.each(['es', 'en'] as const)(
-    'escenario 6 (%s): título, cuerpo, canal y data no contienen texto del Dilema, Opción, Criterio ni Supuestos',
+    'scenario 6 (%s): title, body, channel and data contain no Dilemma, Option, Criterion or Assumption text',
     async (language) => {
       await i18n.changeLanguage(language);
       const { decision } = await seed();
@@ -267,7 +267,7 @@ describe('syncReviewReminders (review-reminder, D3/D4)', () => {
     },
   );
 
-  it('buildReviewReminder usa el idioma activo (EN)', async () => {
+  it('buildReviewReminder uses the active language (EN)', async () => {
     await i18n.changeLanguage('en');
     expect(buildReviewReminder(4, 10)).toEqual({
       id: 'review-4',
@@ -281,7 +281,7 @@ describe('syncReviewReminders (review-reminder, D3/D4)', () => {
 });
 
 describe('parseReviewReminderData (D5)', () => {
-  it('acepta solo { kind: "review", decisionId } con id entero seguro > 0', () => {
+  it('accepts only { kind: "review", decisionId } with a safe integer id > 0', () => {
     expect(parseReviewReminderData({ kind: 'review', decisionId: 7 })).toBe(7);
     for (const invalid of [
       null,

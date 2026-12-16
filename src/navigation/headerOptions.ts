@@ -2,7 +2,7 @@ import { StyleSheet } from 'react-native';
 
 import { colors, typography } from '@/theme';
 
-/** Estilo de header compartido por las pestañas y las pantallas del Stack raíz. */
+/** Header style shared by the tabs and the root Stack screens. */
 export const headerOptions = {
   headerStyle: {
     backgroundColor: colors.surface,

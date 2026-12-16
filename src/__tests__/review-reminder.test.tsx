@@ -1,8 +1,8 @@
-// review-reminder: toda Decisión con la Revisión a Ciegas sin registrar tiene un recordatorio local
-// `review-<id>` en su `scheduled_for` (compromiso + 30 d); comprometer lo programa, registrar el
-// Resultado Real lo cancela y tocarlo abre `/revisar/[id]` (en caliente y en frío, D5). Las
-// pantallas usan `systemClock`: las Decisiones se siembran relativas a la hora real. Planificador de
-// notificaciones falso; sin red.
+// review-reminder: every Decision with an unrecorded Blind Review has a local reminder
+// `review-<id>` at its `scheduled_for` (commitment + 30 d); committing schedules it, recording the
+// Actual Outcome cancels it and tapping it opens `/blind-review/[id]` (warm and cold start, D5). The
+// screens use `systemClock`: Decisions are seeded relative to the real time. Fake notification
+// scheduler; no network.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { router } from 'expo-router';
@@ -50,7 +50,7 @@ const db = () => getDatabase();
 const tabButton = (title: string) => screen.getByRole('button', { name: new RegExp(`^${title}, tab,`) });
 const reviewReminder = (decisionId: number) => fake.requests().find((request) => request.id === `review-${decisionId}`);
 
-/** Decisión comprometida hace `daysAgo` días (hora real), con su Revisión a los 30 días. */
+/** Decision committed `daysAgo` days ago (real time), with its Review at 30 days. */
 async function seedDecision(daysAgo: number, status: DecisionStatus = 'active') {
   const committedAt = Date.now() - daysAgo * DAY_MS;
   const repos = repositories(db(), createFixedClock(new Date(committedAt)));
@@ -81,7 +81,7 @@ const canica = (): OptionFactsAnswers => ({
   reliesOnAdviceWithoutSkin: false,
 });
 
-/** Compromete una Canica desde la UI (`/compromiso/[id]`) y devuelve la Decisión creada. */
+/** Commits a Canica from the UI (`/commit/[id]`) and returns the created Decision. */
 async function commitCanicaFromUi(language: 'es' | 'en') {
   const past = createFixedClock(new Date('2026-01-01T00:00:00.000Z'));
   const id = await createDraft(db(), past, {
@@ -95,7 +95,7 @@ async function commitCanicaFromUi(language: 'es' | 'en') {
   const own = draft.options[0].id;
   await confirmFacts(db(), past, id, { [own]: canica(), [draft.statusQuo!.id]: canica() });
 
-  await act(async () => router.push({ pathname: '/compromiso/[id]', params: { id: String(id) } }));
+  await act(async () => router.push({ pathname: '/commit/[id]', params: { id: String(id) } }));
   await screen.findByTestId('commit-screen');
   await fireEvent.press(screen.getByTestId(`commit-option-${own}`));
   await fireEvent.changeText(screen.getByTestId('commit-criterion-input'), 'Seguir allí en un año');
@@ -111,8 +111,8 @@ async function commitCanicaFromUi(language: 'es' | 'en') {
   ))!;
 }
 
-describe('recordatorio de la Revisión a Ciegas (review-reminder)', () => {
-  it('escenario 8 / flujo (a): comprometer una Canica desde la UI programa checkin-<id> y review-<id> en scheduled_for', async () => {
+describe('Blind Review reminder (review-reminder)', () => {
+  it('scenario 8 / flow (a): committing a Canica from the UI schedules checkin-<id> and review-<id> at scheduled_for', async () => {
     fake.setPermission('undetermined');
     await start();
     expect(fake.permissionRequests()).toBe(0);
@@ -129,14 +129,14 @@ describe('recordatorio de la Revisión a Ciegas (review-reminder)', () => {
       channel: { id: 'review', name: 'Recordatorios de Revisión' },
     });
     expect(fake.scheduled().sort()).toEqual([`checkin-${decision.id}`, `review-${decision.id}`].sort());
-    // El permiso se pide una sola vez (las sincronizaciones van encadenadas).
+    // Permission is requested only once (synchronizations are chained).
     expect(fake.permissionRequests()).toBe(1);
-    // Escenario 6: nada del Dilema, la Opción, el Criterio ni los Supuestos en la notificación.
+    // Scenario 6: nothing from the Dilemma, the Option, the Criterion or the Assumptions in the notification.
     const visible = JSON.stringify(reviewReminder(decision.id));
     for (const fragment of ['Lisboa', 'pareja', 'alquiler', 'Seguir allí']) expect(visible).not.toContain(fragment);
   });
 
-  it('flujo (d): en EN la notificación usa la plantilla inglesa', async () => {
+  it('flow (d): in EN the notification uses the English template', async () => {
     await start();
     await act(async () => applyLanguagePreference('en'));
     const decision = await commitCanicaFromUi('en');
@@ -148,7 +148,7 @@ describe('recordatorio de la Revisión a Ciegas (review-reminder)', () => {
     });
   });
 
-  it('escenario 7 / flujo (b): tocar la notificación abre /revisar/<id>; datos inválidos no navegan', async () => {
+  it('scenario 7 / flow (b): tapping the notification opens /blind-review/<id>; invalid data does not navigate', async () => {
     await start();
     const decisionId = await seedDecision(31);
 
@@ -157,7 +157,7 @@ describe('recordatorio de la Revisión a Ciegas (review-reminder)', () => {
       { kind: 'review', decisionId: 1.5 },
       { kind: 'review', decisionId: 0 },
       { kind: 'review', decisionId: -2 },
-      { kind: 'otro', decisionId },
+      { kind: 'other', decisionId },
       'review-1',
       null,
     ]) {
@@ -166,23 +166,23 @@ describe('recordatorio de la Revisión a Ciegas (review-reminder)', () => {
     expect(screen).toHavePathname('/');
 
     await act(async () => fake.emitResponse({ kind: 'review', decisionId }));
-    await waitFor(() => expect(screen).toHavePathname(`/revisar/${decisionId}`));
+    await waitFor(() => expect(screen).toHavePathname(`/blind-review/${decisionId}`));
     await screen.findByTestId('blind-review-screen');
   });
 
-  it('escenario 7 / flujo (b) en frío: una notificación que abrió la app lleva a /revisar/<id>', async () => {
+  it('scenario 7 / flow (b) cold start: a notification that opened the app leads to /blind-review/<id>', async () => {
     await start();
     const decisionId = await seedDecision(31);
     await screen.unmount();
     fake.setLastResponse({ kind: 'review', decisionId });
 
     await renderRouter('./app', { initialUrl: '/' });
-    await waitFor(() => expect(screen).toHavePathname(`/revisar/${decisionId}`));
+    await waitFor(() => expect(screen).toHavePathname(`/blind-review/${decisionId}`));
     await screen.findByTestId('blind-review-screen');
     await expect(fake.getLastResponseData()).resolves.toBeNull();
   });
 
-  it('escenario 7: los recordatorios de Check-in siguen abriendo /checkin/<id> (hook unificado)', async () => {
+  it('scenario 7: Check-in reminders still open /checkin/<id> (unified hook)', async () => {
     await start();
     const decisionId = await seedDecision(15);
     await act(async () => fake.emitResponse({ kind: 'checkin', decisionId }));
@@ -190,20 +190,20 @@ describe('recordatorio de la Revisión a Ciegas (review-reminder)', () => {
     await screen.findByTestId('checkin-screen');
   });
 
-  it('escenario 3 / flujo (c): registrar la Revisión desde /revisar/[id] cancela review-<id>; los de otra Decisión siguen', async () => {
+  it('scenario 3 / flow (c): recording the Review from /blind-review/[id] cancels review-<id>; those of another Decision remain', async () => {
     await start();
     const due = await seedDecision(31);
     const other = await seedDecision(10);
-    // Aviso del día 30 aún no entregado (Android lo entrega con retraso): se conserva hasta registrar.
+    // Day-30 notification not yet delivered (Android delivers it late): kept until recording.
     fake.schedule(`review-${due}`);
     fake.schedule(`checkin-${other}`);
-    // Al enfocar la pestaña Revisión se sincroniza (D4): la otra Decisión queda programada y la vencida se conserva.
+    // Focusing the Review tab synchronizes (D4): the other Decision stays scheduled and the due one is kept.
     await fireEvent.press(tabButton('Revisión'));
     await screen.findByTestId('review-screen');
     await waitFor(() => expect(reviewReminder(other)).toBeDefined());
     expect(reviewReminder(other)?.fireAt).toBe((await db().getFirst<{ s: number }>('SELECT scheduled_for AS s FROM blind_review WHERE decision_id = ?', [other]))!.s);
     expect(fake.scheduled()).toContain(`review-${due}`);
-    await act(async () => router.push({ pathname: '/revisar/[id]', params: { id: String(due) } }));
+    await act(async () => router.push({ pathname: '/blind-review/[id]', params: { id: String(due) } }));
     await screen.findByTestId('blind-review-screen');
 
     await fireEvent.changeText(screen.getByTestId('blind-review-outcome'), 'Me mudé y salió bien');

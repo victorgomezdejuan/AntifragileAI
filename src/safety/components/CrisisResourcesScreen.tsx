@@ -9,7 +9,7 @@ import { colors, fontFamilies, spacing, typography } from '@/theme';
 
 import { resourcesForRegion, type CrisisResource } from '../resources';
 
-/** Región del dispositivo (`ES`, `US`, `GB`…); `null` si no se conoce. */
+/** Device region (`ES`, `US`, `GB`…); `null` if unknown. */
 const deviceRegion = (): string | null => {
   try {
     return getLocales()[0]?.regionCode ?? null;
@@ -18,16 +18,16 @@ const deviceRegion = (): string | null => {
   }
 };
 
-// Un fallo al abrir el marcador o el navegador se ignora: el número sigue visible.
+// A failure opening the dialer or the browser is ignored: the number stays visible.
 const open = (url: string) => {
   Linking.openURL(url).catch(() => undefined);
 };
 
 /**
- * Recursos de ayuda (`crisis-signal-interruption`, D5–D6): pantalla calmada, sin colores de alarma
- * (ni coral ni ámbar), que interrumpe el flujo ante una Señal de crisis. No recibe parámetros: no
- * conoce el Dilema ni su contenido. Recursos según la región del dispositivo y textos en el idioma
- * de la UI.
+ * Help resources (`crisis-signal-interruption`, D5–D6): a calm screen, without alarm colors
+ * (neither coral nor amber), that interrupts the flow on a crisis signal. It takes no parameters: it
+ * does not know the Dilemma or its content. Resources by device region and texts in the UI
+ * language.
  */
 export function CrisisResourcesScreen() {
   const { t } = useTranslation();
@@ -78,7 +78,7 @@ export function CrisisResourcesScreen() {
         </Text>
         {resources.map(renderResource)}
       </ScrollView>
-      {/* Acción fija abajo, por encima de la barra de gestos. */}
+      {/* Action pinned to the bottom, above the gesture bar. */}
       <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.footer}>
         <GhostButton label={t('crisis.backHome')} onPress={() => router.dismissTo('/')} testID="crisis-back-home" />
       </SafeAreaView>

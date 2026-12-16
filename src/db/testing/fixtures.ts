@@ -1,4 +1,4 @@
-// Datos de prueba compartidos por los tests de `src/db/__tests__/` (no es un test).
+// Test data shared by the tests in `src/db/__tests__/` (not a test itself).
 import { createFixedClock, type FixedClock } from '@/lib/clock';
 
 import { createAssumptionRepository } from '../assumptionRepository';
@@ -23,7 +23,7 @@ export function repositories(db: SqlDatabase, clock: FixedClock) {
   };
 }
 
-/** Base en memoria migrada a la última versión, con reloj fijo. */
+/** In-memory database migrated to the latest version, with a fixed clock. */
 export async function migratedDatabase() {
   const db = await createNodeSqliteDatabase();
   await runMigrations(db);
@@ -47,7 +47,7 @@ export const canicaDecision = (dilemmaId: number, chosenOptionId: number): NewDe
   engineVersion: '0.0.0-test',
 });
 
-/** Dilema comprometido con dos Opciones (una statu quo) y su Decisión Canica. */
+/** Committed Dilemma (Spanish-language sample) with two Options (one status quo) and its Canica Decision. */
 export async function committedDecision(repos: ReturnType<typeof repositories>) {
   const dilemma = await repos.dilemmas.create({ text: '¿Cambio de equipo?', language: 'es', status: 'committed' });
   const statusQuo = await repos.options.create({

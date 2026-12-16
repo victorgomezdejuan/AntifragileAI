@@ -14,8 +14,8 @@ const PREVIEW_LENGTH = 80;
 const preview = (text: string) => (text.length > PREVIEW_LENGTH ? `${text.slice(0, PREVIEW_LENGTH)}…` : text);
 
 /**
- * Sección "Evaluados" de Intake (D7): Dilemas `evaluated` con su clase; pulsar abre la Evaluación.
- * Oculta si no hay ninguno. Se refresca cada vez que la pestaña recibe el foco.
+ * Intake "Evaluated" section (D7): `evaluated` Dilemmas with their class; tapping opens the Evaluation.
+ * Hidden if there are none. Refreshed every time the tab gains focus.
  */
 export function EvaluatedList() {
   const { t } = useTranslation();
@@ -30,7 +30,7 @@ export function EvaluatedList() {
           if (active) setItems(result);
         },
         () => {
-          // Sin registrar el error: podría contener contenido del usuario.
+          // The error is not logged: it could contain user content.
           if (active) setItems([]);
         },
       );
@@ -52,7 +52,7 @@ export function EvaluatedList() {
           key={item.id}
           accessibilityRole="button"
           accessibilityLabel={t('evaluation.list.open', { preview: preview(item.text) })}
-          onPress={() => router.push({ pathname: '/evaluacion/[id]', params: { id: String(item.id) } })}
+          onPress={() => router.push({ pathname: '/evaluation/[id]', params: { id: String(item.id) } })}
           style={({ pressed }) => [styles.row, pressed && styles.pressed]}
           testID={`evaluated-row-${item.id}`}
         >

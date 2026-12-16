@@ -12,8 +12,8 @@ import { deleteAllData } from '../deleteAllData';
 const ITEMS = ['content', 'preferences', 'reminders'] as const;
 
 /**
- * Confirmación explícita del borrado de todos los datos (D5). Al terminar no navega: el aviso deja
- * de estar aceptado y el guard del layout raíz lleva a `/onboarding`.
+ * Explicit confirmation of deleting all data (D5). It does not navigate when done: the disclaimer
+ * is no longer accepted and the root layout guard leads to `/onboarding`.
  */
 export function DeleteAllDataScreen() {
   const { t } = useTranslation();
@@ -45,7 +45,7 @@ export function DeleteAllDataScreen() {
         </View>
         <Text style={styles.irreversible}>{t('deleteData.irreversible')}</Text>
       </ScrollView>
-      {/* Acciones fijas abajo, por encima de la barra de gestos. */}
+      {/* Actions pinned to the bottom, above the gesture bar. */}
       <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.footer}>
         {state === 'error' ? (
           <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite" testID="delete-data-error">
@@ -118,7 +118,7 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     backgroundColor: colors.background,
   },
-  // Acción irreversible: borde y texto coral (DESIGN.md), pulsación simple.
+  // Irreversible action: coral border and text (DESIGN.md), single press.
   destructive: {
     minHeight: MIN_TOUCH_TARGET,
     alignItems: 'center',

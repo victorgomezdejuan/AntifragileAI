@@ -1,5 +1,5 @@
 /**
- * Errores de entrada del Motor Heurístico. El mensaje nunca incluye contenido del usuario.
+ * Heuristic Engine input errors. The message never includes user content.
  */
 
 export type EngineInputErrorCode =
@@ -11,7 +11,7 @@ export type EngineInputErrorCode =
 export class EngineInputError extends Error {
   readonly code: EngineInputErrorCode;
 
-  /** `field` es el nombre del campo afectado (nunca su valor). */
+  /** `field` is the name of the affected field (never its value). */
   constructor(code: EngineInputErrorCode, field?: string) {
     super(field ? `${code}: ${field}` : code);
     this.name = 'EngineInputError';

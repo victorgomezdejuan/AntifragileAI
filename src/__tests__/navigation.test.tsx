@@ -8,10 +8,10 @@ import { TAB_ORDER, TAB_TITLE_KEYS } from '@/navigation/tabs';
 import { saveDisclaimerAcceptance } from '@/onboarding';
 import { colors } from '@/theme';
 
-// Los botones de la barra inferior exponen la etiqueta accesible "<Título>, tab, N of 4".
+// The bottom bar buttons expose the accessible label "<Title>, tab, N of 4".
 const tabButton = (title: string) => screen.getByRole('button', { name: new RegExp(`^${title}, tab,`) });
 
-// Locales del sistema simulados (solo los campos que usa la resolución de idioma).
+// Simulated system locales (only the fields used by language resolution).
 const systemLocales = (...tags: string[]) =>
   tags.map((languageTag) => ({ languageTag, languageCode: languageTag.split('-')[0] })) as unknown as ReturnType<typeof getLocales>;
 
@@ -20,18 +20,18 @@ const EN_TITLES = ['Intake', 'Active', 'Review', 'Calibration'];
 
 beforeEach(async () => {
   await AsyncStorage.clear();
-  // Aviso ya aceptado: estas pruebas son de las pestañas, no del onboarding.
+  // Disclaimer already accepted: these tests are about the tabs, not the onboarding.
   await saveDisclaimerAcceptance(0);
   jest.mocked(getLocales).mockReturnValue(systemLocales('es-ES'));
   await i18n.changeLanguage('es');
 });
 
-describe('navegación de pestañas', () => {
-  it('define las cuatro pestañas en el orden de DESIGN.md', () => {
+describe('tab navigation', () => {
+  it('defines the four tabs in the DESIGN.md order', () => {
     expect(TAB_ORDER.map((route) => i18n.t(TAB_TITLE_KEYS[route]))).toEqual(ES_TITLES);
   });
 
-  it('muestra las cuatro pestañas en orden con Intake seleccionada por defecto (sistema es-ES)', async () => {
+  it('shows the four tabs in order with Intake selected by default (es-ES system)', async () => {
     await renderRouter('./app', { initialUrl: '/' });
 
     ES_TITLES.forEach((title, i) => {
@@ -41,13 +41,13 @@ describe('navegación de pestañas', () => {
     expect(screen).toHavePathname('/');
     expect(tabButton('Intake')).toBeSelected();
     expect(screen.getByRole('header', { name: 'Intake' })).toBeTruthy();
-    // dilemma-draft-capture: Intake ya no es un marcador de posición (tarjeta propia + lista de Borradores).
+    // dilemma-draft-capture: Intake is no longer a placeholder (own card + list of Drafts).
     expect(screen.getByTestId('intake-card')).toBeTruthy();
     expect(screen.queryByText('PRÓXIMAMENTE')).toBeNull();
     expect(screen.getByRole('button', { name: 'Plantear un Dilema' })).toBeTruthy();
   });
 
-  it('con el sistema en en-US la UI arranca en inglés', async () => {
+  it('with the system in en-US the UI starts in English', async () => {
     jest.mocked(getLocales).mockReturnValue(systemLocales('en-US'));
     await renderRouter('./app', { initialUrl: '/' });
 
@@ -57,7 +57,7 @@ describe('navegación de pestañas', () => {
     expect(screen.getByRole('button', { name: 'Raise a Dilemma' })).toBeTruthy();
     expect(screen.getByRole('header', { name: 'Drafts' })).toBeTruthy();
 
-    // overconfidence-index: Calibración ya no es un marcador de posición; su estado vacío sale en inglés.
+    // overconfidence-index: Calibration is no longer a placeholder; its empty state is shown in English.
     await fireEvent.press(tabButton('Calibration'));
     expect(await screen.findByText('No calibration yet')).toBeTruthy();
   });
@@ -67,13 +67,13 @@ describe('navegación de pestañas', () => {
     [[], 'No calibration yet'],
     [['ca-ES', 'es-ES'], 'Aún no hay calibración'],
     [['de-DE', 'en-GB', 'es-ES'], 'No calibration yet'],
-  ])('sistema %j -> estado vacío de Calibración "%s" (en /calibracion)', async (tags, emptyTitle) => {
+  ])('system %j -> Calibration empty state "%s" (at /calibration)', async (tags, emptyTitle) => {
     jest.mocked(getLocales).mockReturnValue(systemLocales(...tags));
-    await renderRouter('./app', { initialUrl: '/calibracion' });
+    await renderRouter('./app', { initialUrl: '/calibration' });
     expect(await screen.findByText(emptyTitle)).toBeTruthy();
   });
 
-  it('aplica el tema oscuro: Intake muestra tarjeta y botón primario sobre el fondo del tema', async () => {
+  it('applies the dark theme: Intake shows a card and primary button on the theme background', async () => {
     await renderRouter('./app', { initialUrl: '/' });
 
     expect(StyleSheet.flatten(screen.getByTestId('intake-screen').props.style)).toMatchObject({
@@ -83,8 +83,8 @@ describe('navegación de pestañas', () => {
     expect(screen.getByRole('button', { name: 'Plantear un Dilema' })).toBeTruthy();
   });
 
-  it('aplica el tema oscuro: Calibración (/calibracion) muestra su tarjeta de estado vacío sobre el fondo del tema', async () => {
-    await renderRouter('./app', { initialUrl: '/calibracion' });
+  it('applies the dark theme: Calibration (/calibration) shows its empty-state card on the theme background', async () => {
+    await renderRouter('./app', { initialUrl: '/calibration' });
 
     expect(StyleSheet.flatten(screen.getByTestId('calibration-screen').props.style)).toMatchObject({
       backgroundColor: colors.background,
@@ -93,8 +93,8 @@ describe('navegación de pestañas', () => {
     expect(screen.getByText('Aún no hay calibración')).toBeTruthy();
   });
 
-  it('Calibración muestra su encabezado y el estado vacío, sin botón primario', async () => {
-    await renderRouter('./app', { initialUrl: '/calibracion' });
+  it('Calibration shows its header and the empty state, without a primary button', async () => {
+    await renderRouter('./app', { initialUrl: '/calibration' });
 
     expect(screen.getByRole('header', { name: 'Calibración' })).toBeTruthy();
     expect(await screen.findByTestId('calibration-empty')).toBeTruthy();
@@ -102,12 +102,12 @@ describe('navegación de pestañas', () => {
   });
 
   it.each([
-    ['/activas', 'Activas'],
-    ['/revision', 'Revisión'],
-    ['/calibracion', 'Calibración'],
+    ['/active', 'Activas'],
+    ['/review', 'Revisión'],
+    ['/calibration', 'Calibración'],
     ['/', 'Intake'],
-  ])('al pulsar la pestaña %s se muestra su pantalla "%s"', async (pathname, title) => {
-    await renderRouter('./app', { initialUrl: pathname === '/' ? '/calibracion' : '/' });
+  ])('pressing the %s tab shows its "%s" screen', async (pathname, title) => {
+    await renderRouter('./app', { initialUrl: pathname === '/' ? '/calibration' : '/' });
 
     await fireEvent.press(tabButton(title));
 

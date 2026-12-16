@@ -1,7 +1,7 @@
-// llm-explanations tras integrar llm-facts-prefill: la puerta por defecto `getExplainEvaluation()` es
-// la real (URL de `app.json` -> `expo.extra.explanationEndpoint`, token anónimo de instalación y
-// `platformFetch`). Aquí no se sustituye la puerta: solo se fija la URL en `Constants` y se cambia el
-// `fetch` global por un doble (sin red real ni key).
+// llm-explanations after integrating llm-facts-prefill: the default gateway `getExplainEvaluation()` is
+// the real one (URL from `app.json` -> `expo.extra.explanationEndpoint`, anonymous installation token and
+// `platformFetch`). The gateway is not replaced here: only the URL is set in `Constants` and the global
+// `fetch` is swapped for a double (no real network, no key).
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { router } from 'expo-router';
@@ -25,7 +25,7 @@ const OPTION = 'Abrir la cafetería';
 const ENDPOINT = 'https://proxy.example.test/explain';
 const clock = createFixedClock(new Date('2026-01-01T00:00:00.000Z'));
 
-/** Ventana firme, cóncava firme y Via Negativa firme. */
+/** Firm Ventana, firm concave and firm Via Negativa. */
 const CAFE: OptionFactsAnswers = {
   ...emptyAnswers(),
   reversibility: 'no',
@@ -38,7 +38,7 @@ const CAFE: OptionFactsAnswers = {
   affectsOthers: false,
   reliesOnAdviceWithoutSkin: false,
 };
-/** Canica convexa con Lindy por duda. */
+/** Convex Canica with Lindy by doubt. */
 const STATUS_QUO: OptionFactsAnswers = {
   ...emptyAnswers(),
   reversibility: 'yes',
@@ -73,7 +73,7 @@ type FetchArgs = [string, { method: string; headers: Record<string, string>; bod
 const realFetch = global.fetch;
 let fetchMock: jest.Mock<Promise<{ status: number; text: () => Promise<string> }>, FetchArgs>;
 
-// `Constants.expoConfig` no es configurable: se sirve un `extra` mutable sobre el módulo real.
+// `Constants.expoConfig` is not configurable: a mutable `extra` is served on top of the real module.
 const mockExtra: { current: Record<string, unknown> | undefined } = { current: undefined };
 jest.mock('expo-constants', () => {
   const actual = jest.requireActual('expo-constants');
@@ -93,7 +93,7 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   await saveDisclaimerAcceptance(0);
   await i18n.changeLanguage('es');
-  // La puerta activa es la real (por defecto); ningún test la sustituye.
+  // The active gateway is the real one (default); no test replaces it.
   setExplainEvaluation();
   fetchMock = jest.fn<ReturnType<typeof fetchMock>, FetchArgs>(async () => ({ status: 200, text: async () => PROXY_BODY }));
   global.fetch = fetchMock as unknown as typeof fetch;
@@ -139,7 +139,7 @@ async function seed() {
 }
 
 async function openEvaluation(id: number) {
-  await act(async () => router.push({ pathname: '/evaluacion/[id]', params: { id: String(id) } }));
+  await act(async () => router.push({ pathname: '/evaluation/[id]', params: { id: String(id) } }));
   await screen.findByTestId('evaluation-screen');
 }
 
@@ -148,9 +148,9 @@ async function closeEvaluation() {
   await waitFor(() => expect(screen).toHavePathname('/'));
 }
 
-describe('puerta de explicaciones cableada por defecto (URL de app.json + token + platformFetch)', () => {
-  it('sin explanationEndpoint: plantillas, sin nota, sin fetch, sin token y la reserva se libera', async () => {
-    // Ni siquiera la URL de extracción activa las explicaciones: cada endpoint tiene su clave.
+describe('explanations gateway wired by default (app.json URL + token + platformFetch)', () => {
+  it('without explanationEndpoint: templates, no note, no fetch, no token and the reservation is released', async () => {
+    // Not even the extraction URL enables explanations: each endpoint has its own key.
     setExtra({ extractionEndpoint: 'https://proxy.example.test/extract' });
     const { id, cafe } = await seed();
     await openEvaluation(id);
@@ -164,7 +164,7 @@ describe('puerta de explicaciones cableada por defecto (URL de app.json + token 
     expect(await explanationRow(id)).toBeNull();
   });
 
-  it('con explanationEndpoint: texto del LLM vía platformFetch con el token anónimo, una sola llamada por confirmación', async () => {
+  it('with explanationEndpoint: LLM text via platformFetch with the anonymous token, a single call per confirmation', async () => {
     setExtra({ explanationEndpoint: ` ${ENDPOINT} ` });
     const { id, cafe, sq } = await seed();
     await openEvaluation(id);
@@ -187,14 +187,14 @@ describe('puerta de explicaciones cableada por defecto (URL de app.json + token 
     expect(body.items.map((item) => item.id)).toEqual(['warning:o1', 'signal:o1:via_negativa', 'signal:o2:lindy']);
     expect(init.body).not.toMatch(/"(optionId|dilemmaId)"/);
 
-    // Reabrir no vuelve a llamar (caché de la confirmación actual).
+    // Reopening does not call again (cache of the current confirmation).
     await closeEvaluation();
     await openEvaluation(id);
     expect(await screen.findByText(NOTE)).toBeTruthy();
     await settle();
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
-    // Reconfirmar los Hechos habilita una (y solo una) llamada más, con el mismo token.
+    // Reconfirming the Facts enables one (and only one) more call, with the same token.
     await closeEvaluation();
     clock.advanceBy(60_000);
     await confirmFacts(db(), clock, id, { [cafe]: CAFE, [sq]: STATUS_QUO });
@@ -205,7 +205,7 @@ describe('puerta de explicaciones cableada por defecto (URL de app.json + token 
     expect(fetchMock.mock.calls[1][1].headers.authorization).toBe(`Bearer ${token}`);
   });
 
-  it('con explanationEndpoint http:// no llama a fetch y deja plantillas (insecure_endpoint libera la reserva)', async () => {
+  it('with an http:// explanationEndpoint it does not call fetch and keeps templates (insecure_endpoint releases the reservation)', async () => {
     setExtra({ explanationEndpoint: 'http://proxy.example.test/explain' });
     const { id, cafe } = await seed();
     await openEvaluation(id);
@@ -216,7 +216,7 @@ describe('puerta de explicaciones cableada por defecto (URL de app.json + token 
     expect(await explanationRow(id)).toBeNull();
   });
 
-  it('la puerta activa por defecto es la real (no el doble sin red)', () => {
+  it('the default active gateway is the real one (not the offline double)', () => {
     expect(getExplainEvaluation()).not.toBe(notConfiguredExplainEvaluation);
   });
 });

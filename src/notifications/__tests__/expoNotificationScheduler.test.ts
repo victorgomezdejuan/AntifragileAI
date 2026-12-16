@@ -1,6 +1,6 @@
-// checkin-reminders D5/D10: el adaptador real traduce la interfaz a `expo-notifications` (mockeado:
-// en Jest no hay módulo nativo). `jest.setup.ts` mockea el adaptador para el resto de tests; aquí se
-// usa el real (babel-jest eleva `jest.mock`/`jest.unmock` por encima de los imports).
+// checkin-reminders D5/D10: the real adapter translates the interface to `expo-notifications` (mocked:
+// there is no native module in Jest). `jest.setup.ts` mocks the adapter for the other tests; here the
+// real one is used (babel-jest hoists `jest.mock`/`jest.unmock` above the imports).
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
@@ -33,6 +33,7 @@ jest.mock('expo-notifications', () => ({
 const mocked = jest.mocked(Notifications);
 const realOS = Platform.OS;
 
+// Spanish-locale request (ES UI copy); the channel rename below simulates a language switch.
 const request = {
   id: 'checkin-7',
   fireAt: Date.UTC(2026, 3, 1, 9),
@@ -59,7 +60,7 @@ describe('expoNotificationScheduler (checkin-reminders, D5)', () => {
     expect(mocked.cancelAllScheduledNotificationsAsync).toHaveBeenCalledTimes(1);
   });
 
-  it('scheduleAt en Android: canal, cancela el id previo y programa con trigger de fecha, id y canal', async () => {
+  it('scheduleAt on Android: channel, cancels the previous id and schedules with a date trigger, id and channel', async () => {
     Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true });
     await adapter.scheduleAt(request);
     expect(mocked.setNotificationChannelAsync).toHaveBeenCalledWith('checkin', {
@@ -72,31 +73,31 @@ describe('expoNotificationScheduler (checkin-reminders, D5)', () => {
       content: { title: request.title, body: request.body, data: request.data },
       trigger: { type: 'date', date: request.fireAt, channelId: 'checkin' },
     });
-    // El canal solo se vuelve a fijar si cambia su nombre (idioma).
+    // The channel is only set again if its name (language) changes.
     await adapter.scheduleAt(request);
     expect(mocked.setNotificationChannelAsync).toHaveBeenCalledTimes(1);
     await adapter.scheduleAt({ ...request, channel: { id: 'checkin', name: 'Check-in reminders' } });
     expect(mocked.setNotificationChannelAsync).toHaveBeenCalledTimes(2);
   });
 
-  it('scheduleAt en Android programa aunque falle crear el canal (Expo Go) y lo reintenta después', async () => {
+  it('scheduleAt on Android schedules even if creating the channel fails (Expo Go) and retries it later', async () => {
     Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true });
     mocked.setNotificationChannelAsync.mockRejectedValueOnce(new Error('NullPointerException'));
-    const fresh = { ...request, channel: { id: 'checkin-fallo', name: 'Canal' } };
+    const fresh = { ...request, channel: { id: 'checkin-failure', name: 'Channel' } };
     await expect(adapter.scheduleAt(fresh)).resolves.toBeUndefined();
     expect(mocked.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
     await adapter.scheduleAt(fresh);
     expect(mocked.setNotificationChannelAsync).toHaveBeenCalledTimes(2);
   });
 
-  it('scheduleAt en iOS no crea canales', async () => {
+  it('scheduleAt on iOS does not create channels', async () => {
     Object.defineProperty(Platform, 'OS', { value: 'ios', configurable: true });
     await adapter.scheduleAt(request);
     expect(mocked.setNotificationChannelAsync).not.toHaveBeenCalled();
     expect(mocked.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
   });
 
-  it('cancel y listScheduledIds', async () => {
+  it('cancel and listScheduledIds', async () => {
     mocked.getAllScheduledNotificationsAsync.mockResolvedValueOnce([
       { identifier: 'checkin-1' },
       { identifier: 'review-2' },
@@ -106,12 +107,12 @@ describe('expoNotificationScheduler (checkin-reminders, D5)', () => {
     await expect(adapter.listScheduledIds()).resolves.toEqual(['checkin-1', 'review-2']);
   });
 
-  it('traduce el permiso: granted, provisional de iOS, denied sin poder volver a pedir y undetermined', async () => {
+  it('translates the permission: granted, iOS provisional, denied without being able to ask again, and undetermined', async () => {
     expect(toPermission({ granted: true, status: 'granted', canAskAgain: true } as never)).toBe('granted');
     expect(toPermission({ granted: false, status: 'undetermined', canAskAgain: true, ios: { status: 3 } } as never)).toBe('granted');
     expect(toPermission({ granted: false, status: 'denied', canAskAgain: false } as never)).toBe('denied');
     expect(toPermission({ granted: false, status: 'undetermined', canAskAgain: true } as never)).toBe('undetermined');
-    // Android 13+ antes de preguntar: `denied` pero aún se puede pedir.
+    // Android 13+ before asking: `denied` but it can still be requested.
     expect(toPermission({ granted: false, status: 'denied', canAskAgain: true } as never)).toBe('undetermined');
     mocked.getPermissionsAsync.mockResolvedValueOnce({ granted: false, status: 'denied', canAskAgain: false } as never);
     await expect(adapter.getPermission()).resolves.toBe('denied');
@@ -119,7 +120,7 @@ describe('expoNotificationScheduler (checkin-reminders, D5)', () => {
     await expect(adapter.requestPermission()).resolves.toBe('granted');
   });
 
-  it('addResponseListener entrega solo los datos de la notificación y se puede quitar', () => {
+  it('addResponseListener delivers only the notification data and can be removed', () => {
     const remove = jest.fn();
     let emit: (response: unknown) => void = () => undefined;
     mocked.addNotificationResponseReceivedListener.mockImplementationOnce((listener) => {
@@ -134,7 +135,7 @@ describe('expoNotificationScheduler (checkin-reminders, D5)', () => {
     expect(remove).toHaveBeenCalledTimes(1);
   });
 
-  it('getLastResponseData devuelve los datos de la notificación que abrió la app y la consume', async () => {
+  it('getLastResponseData returns the data of the notification that opened the app and consumes it', async () => {
     await expect(adapter.getLastResponseData()).resolves.toBeNull();
     expect(mocked.clearLastNotificationResponse).not.toHaveBeenCalled();
     mocked.getLastNotificationResponse.mockReturnValueOnce(responseWith({ kind: 'checkin', decisionId: 7 }) as never);
@@ -142,7 +143,7 @@ describe('expoNotificationScheduler (checkin-reminders, D5)', () => {
     expect(mocked.clearLastNotificationResponse).toHaveBeenCalledTimes(1);
   });
 
-  it('registerExpoNotificationScheduler registra el adaptador y muestra en primer plano sin sonido ni insignia', async () => {
+  it('registerExpoNotificationScheduler registers the adapter and shows in the foreground without sound or badge', async () => {
     registerExpoNotificationScheduler();
     expect(getNotificationScheduler()).toBe(adapter);
     expect(mocked.setNotificationHandler).toHaveBeenCalledTimes(1);

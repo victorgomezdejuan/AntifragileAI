@@ -24,7 +24,7 @@ import { syncCheckinReminders } from '../reminders';
 import { CLASS_TONES, VALIDITY_TONES } from './ActiveDecisionCard';
 
 type Props = {
-  /** `null` = id inválido (no disponible). */
+  /** `null` = invalid id (not available). */
   decisionId: number | null;
 };
 
@@ -36,11 +36,11 @@ type LoadState =
   | { kind: 'ready'; view: ReevaluationView };
 
 /**
- * Reevaluación de una Decisión Stale (`stale-reevaluation`, D10). Muestra solo lo del
- * `ReevaluationView` cerrado (cabecera, Supuestos Clave Rotos, última respuesta y Dilema vinculado) y
- * tres respuestas: mantener (justificación con gate de crisis), reabrir (Dilema vinculado nuevo) y
- * revertir (con diálogo de confirmación; después se sincronizan los recordatorios de Check-in).
- * Nunca muestra Razonamiento Sellado ni la justificación guardada; sin cifras ni `%`.
+ * Reevaluation of a Stale Decision (`stale-reevaluation`, D10). Only shows the closed
+ * `ReevaluationView` data (header, Broken Key Assumptions, last answer and linked Dilemma) and
+ * three answers: maintain (justification with crisis gate), reopen (new linked Dilemma) and revert
+ * (with a confirmation dialog; the Check-in reminders are synced afterwards).
+ * Never shows Sealed Reasoning or the stored justification; no numbers or `%`.
  */
 export function ReevaluationScreen({ decisionId }: Props) {
   const { t } = useTranslation();
@@ -57,7 +57,7 @@ export function ReevaluationScreen({ decisionId }: Props) {
       const result = await loadReevaluation(getDatabase(), decisionId);
       return result.status === 'ready' ? { kind: 'ready', view: result.view } : { kind: 'unavailable' };
     } catch {
-      // Sin registrar el error: podría contener contenido del usuario.
+      // Do not log the error: it could contain user content.
       return { kind: 'error' };
     }
   }, [decisionId]);
@@ -73,10 +73,10 @@ export function ReevaluationScreen({ decisionId }: Props) {
   }, [load]);
 
   const view = state.kind === 'ready' ? state.view : null;
-  const showCrisisResources = () => router.push('/recursos-ayuda');
+  const showCrisisResources = () => router.push('/help-resources');
   const fail = (caught: unknown) => {
     if (caught instanceof CrisisSignalError) showCrisisResources();
-    // Solo el código: nunca contenido del usuario ni registro en consola.
+    // Code only: never user content or console logging.
     else setError(caught instanceof ReevaluationError ? caught.code : 'state_conflict');
   };
 
@@ -84,7 +84,7 @@ export function ReevaluationScreen({ decisionId }: Props) {
     if (!view || busy) return;
     setError(null);
     setMaintained(false);
-    // Gate de crisis antes de validar y de escribir (D5): navega sin guardar nada.
+    // Crisis gate before validating and writing (D5): navigates without saving anything.
     if (justificationHasCrisisSignal(justification)) {
       showCrisisResources();
       return;
@@ -112,7 +112,7 @@ export function ReevaluationScreen({ decisionId }: Props) {
     setBusy(true);
     try {
       const { dilemmaId } = await reopenDecision(getDatabase(), systemClock, view.decisionId);
-      router.replace({ pathname: '/dilema/[id]', params: { id: String(dilemmaId) } });
+      router.replace({ pathname: '/dilemma/[id]', params: { id: String(dilemmaId) } });
     } catch (caught) {
       fail(caught);
       setState(await load());
@@ -127,7 +127,7 @@ export function ReevaluationScreen({ decisionId }: Props) {
     setBusy(true);
     try {
       await revertDecision(getDatabase(), systemClock, view.decisionId);
-      // Nunca lanza: cancela `checkin-<id>` (una Revertida no es elegible).
+      // Never throws: cancels `checkin-<id>` (a reverted Decision is not eligible).
       await syncCheckinReminders(getDatabase(), systemClock);
       setState({ kind: 'reverted' });
     } catch (caught) {
@@ -148,7 +148,7 @@ export function ReevaluationScreen({ decisionId }: Props) {
   const openLinked = () => {
     const linked = view?.linkedDilemma;
     if (!linked) return;
-    const pathname = linked.status === 'evaluated' ? '/evaluacion/[id]' : '/dilema/[id]';
+    const pathname = linked.status === 'evaluated' ? '/evaluation/[id]' : '/dilemma/[id]';
     router.push({ pathname, params: { id: String(linked.id) } });
   };
 
@@ -166,7 +166,7 @@ export function ReevaluationScreen({ decisionId }: Props) {
           <Text style={styles.body}>{t('reevaluation.reverted.body')}</Text>
           <GhostButton
             label={t('reevaluation.reverted.back')}
-            onPress={() => router.dismissTo('/activas')}
+            onPress={() => router.dismissTo('/active')}
             testID="reevaluation-reverted-back"
           />
         </Card>
@@ -200,7 +200,7 @@ export function ReevaluationScreen({ decisionId }: Props) {
         <Chip label={t(`evaluation.class.${view.reversibilityClass}.chip`)} tone={CLASS_TONES[view.reversibilityClass]} />
         {view.chosenOption.isStatusQuo ? <Chip label={t('intake.statusQuoChip')} tone="neutral" /> : null}
       </View>
-      {/* Opción elegida y Dilema: contenido del usuario, no pasa por i18n. */}
+      {/* Chosen Option and Dilemma: user content, not routed through i18n. */}
       <Text style={styles.option} accessibilityRole="header" testID="reevaluation-option">
         {view.chosenOption.description}
       </Text>
@@ -209,16 +209,16 @@ export function ReevaluationScreen({ decisionId }: Props) {
       </Text>
       <View style={styles.validityRow}>
         <Text style={styles.label}>{t('reevaluation.validityLabel')}</Text>
-        <Chip label={t('activas.validity.stale')} tone={VALIDITY_TONES.stale} testID="reevaluation-validity" />
+        <Chip label={t('activeDecisions.validity.stale')} tone={VALIDITY_TONES.stale} testID="reevaluation-validity" />
       </View>
 
-      {/* Coral permitido: Alerta de una Decisión Stale (CONSTRAINTS.md). */}
+      {/* Coral allowed: Alert of a Stale Decision (CONSTRAINTS.md). */}
       <View style={styles.alert} accessibilityRole="alert" testID="reevaluation-alert">
         <Text style={styles.alertTitle}>{t('reevaluation.alertTitle')}</Text>
         <Text style={styles.body}>{t('reevaluation.alertBody')}</Text>
         <Text style={styles.label}>{t('reevaluation.brokenLabel')}</Text>
         {view.brokenKeyAssumptions.map((assumption) => (
-          // Texto del Supuesto: contenido del usuario (la causa de la Alerta), no pasa por i18n.
+          // Assumption text: user content (the cause of the Alert), not routed through i18n.
           <Text key={assumption.id} style={styles.body} testID={`reevaluation-broken-${assumption.id}`}>
             {assumption.text}
           </Text>
@@ -364,7 +364,7 @@ const styles = StyleSheet.create({
     ...typography.bodySm,
     color: colors.onSurfaceVariant,
   },
-  // Coral permitido: Alerta de Reevaluación de una Decisión Stale (D9/D10).
+  // Coral allowed: Reevaluation Alert of a Stale Decision (D9/D10).
   alert: {
     gap: spacing.sm,
     padding: spacing.md,

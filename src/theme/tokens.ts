@@ -1,7 +1,7 @@
-// Tokens del tema oscuro. Réplica tipada del front matter de DESIGN.md (vinculante).
-// `src/theme/__tests__/tokens.test.ts` los compara con DESIGN.md: si cambia un token,
-// se cambia primero DESIGN.md y después este archivo.
-// TypeScript puro: no importa React ni React Native.
+// Dark theme tokens. Typed replica of the DESIGN.md front matter (binding).
+// `src/theme/__tests__/tokens.test.ts` compares them with DESIGN.md: if a token changes,
+// change DESIGN.md first and then this file.
+// Pure TypeScript: does not import React or React Native.
 import type { LoadedFontFamily } from './fonts';
 
 export const colors = {
@@ -31,17 +31,17 @@ export const colors = {
   hairlineStrong: 'rgba(255,255,255,0.15)',
 } as const;
 
-/** Semántica del riesgo: el color codifica, no decora (DESIGN.md, Colors). */
+/** Risk semantics: color encodes, it does not decorate (DESIGN.md, Colors). */
 export const semantic = {
-  /** Canica, convexidad, Fresh, acción principal. */
+  /** Canica, convexity, Fresh, primary action. */
   convex: colors.primary,
-  /** Señales Heurísticas, Barbell, Aging. */
+  /** Heuristic Signals, Barbell, Aging. */
   heuristic: colors.secondary,
-  /** Ventana, Ruina, concavidad, Stale. Reservado: no usar fuera de esos casos. */
+  /** Ventana, Ruin, concavity, Stale. Reserved: do not use outside those cases. */
   ruin: colors.tertiary,
 } as const;
 
-/** Familias cargadas (ver `fonts.ts`), por familia de DESIGN.md y peso. */
+/** Loaded families (see `fonts.ts`), by DESIGN.md family and weight. */
 export const fontFamilies = {
   inter: {
     regular: 'Inter_400Regular',
@@ -57,8 +57,8 @@ export const fontFamilies = {
 const tabularNums: ['tabular-nums'] = ['tabular-nums'];
 
 /**
- * Estilos tipográficos. `letterSpacing` en px (= em × fontSize).
- * Sin `fontWeight`: el peso va en la familia. Las etiquetas mono usan `tabular-nums`.
+ * Typography styles. `letterSpacing` in px (= em × fontSize).
+ * No `fontWeight`: the weight lives in the family. Mono labels use `tabular-nums`.
  */
 export const typography = {
   display: { fontFamily: fontFamilies.inter.bold, fontSize: 34, lineHeight: 40, letterSpacing: -0.85 },
@@ -104,7 +104,7 @@ export const spacing = {
   screenMargin: 16,
 } as const;
 
-/** Tamaño mínimo de objetivo táctil (accesibilidad). */
+/** Minimum touch target size (accessibility). */
 export const MIN_TOUCH_TARGET = 44;
 
 export const components = {
@@ -118,7 +118,7 @@ export const components = {
     borderColor: colors.tertiary,
     textColor: colors.tertiary,
     borderRadius: radii.DEFAULT,
-    /** Confirmación por pulsación larga. */
+    /** Long-press confirmation. */
     confirmMs: 1200,
   },
   buttonGhost: {
@@ -135,19 +135,19 @@ export const components = {
   chip: {
     typography: typography.labelMd,
     borderRadius: radii.full,
-    /** Relleno: color del tono al 12 %. */
+    /** Fill: tone color at 12 %. */
     fillOpacity: 0.12,
-    /** Borde: color del tono al 25 %. */
+    /** Border: tone color at 25 %. */
     strokeOpacity: 0.25,
   },
 } as const;
 
-/** Convierte `#rrggbb` (o `#rgb`) en `rgba(r,g,b,alpha)`. */
+/** Converts `#rrggbb` (or `#rgb`) into `rgba(r,g,b,alpha)`. */
 export function withAlpha(hex: string, alpha: number): string {
   const raw = hex.replace('#', '');
   const full = raw.length === 3 ? raw.replace(/./g, (c) => c + c) : raw;
   if (!/^[0-9a-fA-F]{6}$/.test(full)) {
-    throw new Error(`withAlpha: color hex no válido "${hex}"`);
+    throw new Error(`withAlpha: invalid hex color "${hex}"`);
   }
   const r = parseInt(full.slice(0, 2), 16);
   const g = parseInt(full.slice(2, 4), 16);

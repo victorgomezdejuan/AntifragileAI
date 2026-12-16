@@ -1,13 +1,13 @@
-# Registro de sesiones archivado (021)
+# Archived session log (021)
 
-Copia literal de la sesión 021 de `PROGRESS.md` (2026-12-08), archivada el 2026-12-09 al superar el registro las 5 sesiones (integración de `llm-explanations` con `main`). Los riesgos que siguen abiertos están consolidados en `PROGRESS.md`, sección "Pendientes y riesgos abiertos".
+Verbatim copy of session 021 from `PROGRESS.md` (2026-12-08), archived on 2026-12-09 when the log exceeded 5 sessions (integration of `llm-explanations` with `main`). Risks that remain open are consolidated in `PROGRESS.md`, section "Open items and risks".
 
-### Sesión 021
+### Session 021
 
-- Fecha: 2026-12-08
-- Objetivo: `dilemma-discard` (implementer; spec `docs/specs/dilemma-discard.md`, D1–D8; worktree propio, issue #11).
-- Completado: `dilemmaRepository.discard`/`deleteDiscarded` con el estado en el `WHERE`; servicio `src/intake/discard.ts` (`discardDilemma`, `deleteDiscardedDilemma`, `listDiscarded`) y errores `DilemmaNotDiscardableError`/`DilemmaNotDeletableError`; tarjeta "Descartar Dilema" en el editor de Borradores; sección "Descartados" (`DiscardedList`) en Intake con "Borrar"; prop opcional `accessibilityLabel` en `GhostButton`; i18n ES/EN. Sin migración. Docs: `CONSTRAINTS.md` (1 regla), `ARCHITECTURE.md`, `modules.md`, `domain-model.md`, `docs/risks-and-open-questions.md` (D1–D8, Q6).
-- Verificación ejecutada: `./init.sh` exit 0 (34 suites / 723 tests); 9 negativas ejecutadas y revertidas (árbol idéntico); smoke en emulador Android ES y EN (capturas en `docs/evidence/dilemma-discard/`). Detalle en `docs/evidence/dilemma-discard/evidence.md`.
-- Riesgos sin resolver: los Dilemas `evaluated` no tienen entrada de UI para descartar hasta `evaluation-screen` (obligación registrada); `repos.dilemmas.delete` sigue borrando cualquier estado (reservado a `delete-all-data`). Conflictos probables con ramas paralelas en `es.ts`/`en.ts`, `PROGRESS.md` y `modules.md`.
-- Validación: validator (independiente) ACCEPT 2026-12-08 — `./init.sh` 34 suites / 723 tests; negativas N1, N3, N4, N5 re-ejecutadas y revertidas. Evidencia en `docs/evidence/dilemma-discard/evidence.md`.
-- Registro con 6 sesiones (016–021): archivado de la 016 en `docs/progress/` aplazado al merge para no generar conflictos con ramas paralelas.
+- Date: 2026-12-08
+- Goal: `dilemma-discard` (implementer; spec `docs/specs/dilemma-discard.md`, D1–D8; own worktree, issue #11).
+- Done: `dilemmaRepository.discard`/`deleteDiscarded` with the status in the `WHERE`; service `src/intake/discard.ts` (`discardDilemma`, `deleteDiscardedDilemma`, `listDiscarded`) and errors `DilemmaNotDiscardableError`/`DilemmaNotDeletableError`; "Descartar Dilema" card in the Draft editor; "Descartados" section (`DiscardedList`) in Intake with "Borrar"; optional `accessibilityLabel` prop on `GhostButton`; i18n ES/EN. No migration. Docs: `CONSTRAINTS.md` (1 rule), `ARCHITECTURE.md`, `modules.md`, `domain-model.md`, `docs/risks-and-open-questions.md` (D1–D8, Q6).
+- Verification run: `./init.sh` exit 0 (34 suites / 723 tests); 9 negative checks run and reverted (identical tree); smoke on the Android emulator in ES and EN (screenshots in `docs/evidence/dilemma-discard/`). Details in `docs/evidence/dilemma-discard/evidence.md`.
+- Unresolved risks: `evaluated` Dilemmas have no UI entry point for discarding until `evaluation-screen` (obligation recorded); `repos.dilemmas.delete` still deletes any status (reserved for `delete-all-data`). Likely conflicts with parallel branches in `es.ts`/`en.ts`, `PROGRESS.md` and `modules.md`.
+- Validation: validator (independent) ACCEPT 2026-12-08 — `./init.sh` 34 suites / 723 tests; negative checks N1, N3, N4, N5 re-run and reverted. Evidence in `docs/evidence/dilemma-discard/evidence.md`.
+- Log with 6 sessions (016–021): archiving of 016 into `docs/progress/` postponed until the merge to avoid conflicts with parallel branches.

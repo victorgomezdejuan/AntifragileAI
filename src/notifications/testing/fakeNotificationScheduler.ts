@@ -1,22 +1,22 @@
-// Planificador falso en memoria. Solo tests: nunca se importa desde código de la app.
+// In-memory fake scheduler. Tests only: never imported from app code.
 import type { NotificationPermission, NotificationScheduler, ScheduleRequest } from '../scheduler';
 
 export type FakeNotificationScheduler = NotificationScheduler & {
-  /** Simula programar una notificación con ese id (sin datos: p. ej. de otra feature). */
+  /** Simulates scheduling a notification with that id (no data: e.g. from another feature). */
   schedule(id: string): void;
-  /** Ids programados ahora mismo. */
+  /** Ids currently scheduled. */
   scheduled(): string[];
-  /** Peticiones programadas ahora mismo con `scheduleAt` (las de `schedule(id)` no aparecen). */
+  /** Requests currently scheduled with `scheduleAt` (those from `schedule(id)` do not appear). */
   requests(): ScheduleRequest[];
-  /** Fija el permiso actual. */
+  /** Sets the current permission. */
   setPermission(permission: NotificationPermission): void;
-  /** Resultado de `requestPermission` cuando el permiso está `undetermined` (por defecto `granted`). */
+  /** Result of `requestPermission` when the permission is `undetermined` (default `granted`). */
   setRequestOutcome(permission: 'granted' | 'denied'): void;
-  /** Veces que se ha pedido el permiso. */
+  /** Number of times the permission has been requested. */
   permissionRequests(): number;
-  /** Simula que el usuario toca una notificación con esos datos (app abierta o en segundo plano). */
+  /** Simulates the user tapping a notification with that data (app open or in the background). */
   emitResponse(data: unknown): void;
-  /** Fija la notificación que "abrió la app" (arranque en frío). */
+  /** Sets the notification that "opened the app" (cold start). */
   setLastResponse(data: unknown): void;
 };
 

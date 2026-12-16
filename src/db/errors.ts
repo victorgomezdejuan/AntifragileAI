@@ -1,4 +1,4 @@
-/** La base tiene una versión de esquema mayor que la última migración conocida (app antigua). */
+/** The database has a schema version higher than the latest known migration (old app). */
 export class DatabaseVersionError extends Error {
   constructor(
     readonly found: number,
@@ -9,7 +9,7 @@ export class DatabaseVersionError extends Error {
   }
 }
 
-/** Se pidió la base antes de que `initDatabase()` terminara. */
+/** The database was requested before `initDatabase()` finished. */
 export class DatabaseNotReadyError extends Error {
   constructor() {
     super('database not initialised: await initDatabase() first');
@@ -17,7 +17,7 @@ export class DatabaseNotReadyError extends Error {
   }
 }
 
-/** La lista de migraciones no es contigua desde 1. */
+/** The migration list is not contiguous from 1. */
 export class MigrationListError extends Error {
   constructor(message: string) {
     super(message);

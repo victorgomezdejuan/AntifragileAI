@@ -2,9 +2,9 @@
 export const es = {
   tabs: {
     index: 'Intake',
-    activas: 'Activas',
-    revision: 'Revisión',
-    calibracion: 'Calibración',
+    active: 'Activas',
+    review: 'Revisión',
+    calibration: 'Calibración',
   },
   intake: {
     intro: 'Escribe la decisión que te ronda y tus alternativas. Se guarda solo en este dispositivo.',
@@ -478,7 +478,7 @@ export const es = {
       back: 'Volver',
     },
   },
-  activas: {
+  activeDecisions: {
     validity: {
       fresh: 'FRESH',
       aging: 'AGING',

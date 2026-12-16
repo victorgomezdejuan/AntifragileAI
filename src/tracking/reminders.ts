@@ -1,8 +1,8 @@
 /**
- * Recordatorios locales de Check-in (`checkin-reminders`, D3/D4/D6/D7; sin React). Cada Decisión
- * `active` sin Resultado Real tiene una notificación `checkin-<id>` en el próximo múltiplo de 14 días
- * desde su ancla (último Check-in o compromiso). Toda programación pasa por `src/notifications`; el
- * texto es plantilla i18n (nunca contenido del usuario) y `data` solo lleva `kind` y el id numérico.
+ * Local Check-in reminders (`checkin-reminders`, D3/D4/D6/D7; no React). Every `active` Decision
+ * without an Actual Outcome has a `checkin-<id>` notification at the next multiple of 14 days from
+ * its anchor (last Check-in or commitment). All scheduling goes through `src/notifications`; the
+ * text is an i18n template (never user content) and `data` only carries `kind` and the numeric id.
  */
 import {
   createBlindReviewRepository,
@@ -22,20 +22,20 @@ import {
 
 import { CHECKIN_INTERVAL_DAYS, checkinAnchor, nextCheckinReminderAt } from './checkinSchedule';
 
-/** Prefijo de los ids de recordatorio de Check-in; la sincronización nunca toca otros ids. */
+/** Prefix of Check-in reminder ids; the sync never touches other ids. */
 export const CHECKIN_REMINDER_PREFIX = 'checkin-';
-/** Canal de Android de los recordatorios de Check-in. */
+/** Android channel for Check-in reminders. */
 export const CHECKIN_CHANNEL_ID = 'checkin';
 
 export const checkinReminderId = (decisionId: number): string => `${CHECKIN_REMINDER_PREFIX}${decisionId}`;
 
-// Las lecturas no usan el reloj; los repositorios lo piden en su constructor.
+// Reads do not use the clock; the repositories require it in their constructor.
 const READ_ONLY_CLOCK: Clock = { now: () => new Date(0) };
 
 /**
- * D3: solo Decisiones `active` sin Resultado Real registrado reciben recordatorio y marca de
- * pendiente. D7 de `blind-review-record`: tampoco si su Revisión a Ciegas ya venció
- * (`now >= scheduledFor`): ya es "Pendiente de revisión" aunque su `status` siga `active`.
+ * D3: only `active` Decisions without a recorded Actual Outcome get a reminder and a due mark.
+ * D7 of `blind-review-record`: not if their Blind Review is already due either
+ * (`now >= scheduledFor`): it is already "Pending review" even if its `status` is still `active`.
  */
 export async function isReminderEligible(db: SqlDatabase, decision: DecisionRecord, now: number): Promise<boolean> {
   if (decision.status !== 'active') return false;
@@ -44,13 +44,13 @@ export async function isReminderEligible(db: SqlDatabase, decision: DecisionReco
   return review.recordedAt === null && now < review.scheduledFor;
 }
 
-/** D2: ancla del calendario de la Decisión (último Check-in o compromiso). */
+/** D2: anchor of the Decision's schedule (last Check-in or commitment). */
 export async function loadCheckinAnchor(db: SqlDatabase, decision: DecisionRecord): Promise<number> {
   const last = await createCheckinRepository(db, READ_ONLY_CLOCK).lastCompletedAt(decision.id);
   return checkinAnchor(decision.committedAt, last);
 }
 
-/** Petición de notificación de una Decisión (D4): plantilla i18n del idioma activo, sin contenido. */
+/** Notification request for a Decision (D4): i18n template in the active language, no content. */
 export function buildCheckinReminder(decisionId: number, fireAt: number): ScheduleRequest {
   return {
     id: checkinReminderId(decisionId),
@@ -63,8 +63,8 @@ export function buildCheckinReminder(decisionId: number, fireAt: number): Schedu
 }
 
 /**
- * D7: acepta solo `{ kind: 'checkin', decisionId }` con `decisionId` entero seguro > 0 y devuelve el
- * id; cualquier otra cosa (otro `kind`, texto, decimales, negativos) → `null` (no se navega).
+ * D7: accepts only `{ kind: 'checkin', decisionId }` with `decisionId` a safe integer > 0 and
+ * returns the id; anything else (another `kind`, text, decimals, negatives) → `null` (no navigation).
  */
 export function parseCheckinReminderData(data: unknown): number | null {
   if (typeof data !== 'object' || data === null) return null;
@@ -76,7 +76,7 @@ export function parseCheckinReminderData(data: unknown): number | null {
 
 const isCheckinReminderId = (id: string): boolean => id.startsWith(CHECKIN_REMINDER_PREFIX);
 
-// Firma en varias líneas: la guarda de literales de UI es por línea y confunde `>(...)<` con JSX.
+// Multi-line signature: the UI literal guard works per line and mistakes `>(...)<` for JSX.
 async function cancelCheckinReminders(
   scheduler: NotificationScheduler,
   keep: ReadonlySet<string>,
@@ -95,7 +95,7 @@ async function runSync(db: SqlDatabase, clock: Clock, scheduler: NotificationSch
   }
 
   if (eligible.length === 0) {
-    // Sin Decisiones elegibles nunca se pide el permiso.
+    // Without eligible Decisions the permission is never requested.
     await cancelCheckinReminders(scheduler, new Set());
     return scheduler.getPermission();
   }
@@ -118,15 +118,16 @@ async function runSync(db: SqlDatabase, clock: Clock, scheduler: NotificationSch
   return permission;
 }
 
-// Cola en módulo: dos sincronizaciones nunca se intercalan (p. ej. arranque y foco de Activas).
+// Module-level queue: two syncs never interleave (e.g. startup and Active focus).
 let queue: Promise<unknown> = Promise.resolve();
 
 /**
- * Sincroniza los recordatorios de Check-in (D6), idempotente y serializada: sin elegibles cancela
- * los `checkin-*` (sin pedir permiso); con permiso `undetermined` lo pide; sin `granted` cancela los
- * `checkin-*`; con `granted` programa uno por elegible y cancela los sobrantes. Nunca toca ids sin
- * prefijo `checkin-`. Devuelve el permiso resultante, o `null` si algo falló (nunca lanza ni
- * registra contenido: en desarrollo, solo un código).
+ * Syncs the Check-in reminders (D6), idempotent and serialized: without eligible ones it cancels
+ * the `checkin-*` (without requesting permission); with an `undetermined` permission it requests
+ * it; without `granted` it cancels the `checkin-*`; with `granted` it schedules one per eligible
+ * Decision and cancels the leftovers. Never touches ids without the `checkin-` prefix. Returns the
+ * resulting permission, or `null` if something failed (never throws or logs content: in
+ * development, only a code).
  */
 export function syncCheckinReminders(
   db: SqlDatabase,

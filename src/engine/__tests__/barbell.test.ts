@@ -1,6 +1,6 @@
-// Regla 3 (Barbell): tabla literal de 36 combinaciones, propiedades, Dilema, negativos,
-// determinismo e independencia. Los esperados de la tabla están escritos a mano, no derivados de
-// la implementación.
+// Rule 3 (Barbell): literal table of 36 combinations, properties, Dilemma, negatives,
+// determinism and independence. The table's expected values are hand-written, not derived from
+// the implementation.
 import {
   classifyAsymmetry,
   classifyBarbell,
@@ -13,7 +13,7 @@ import {
   type BarbellReason,
   type Boundedness,
   type EngineInputErrorCode,
-  type HechosExtraidos,
+  type DilemmaFacts,
   type Level,
   type OptionFacts,
   type UpsideShape,
@@ -39,7 +39,7 @@ function option(overrides: Partial<OptionFacts> = {}): OptionFacts {
   };
 }
 
-function hechos(options: OptionFacts[], overrides: Partial<HechosExtraidos> = {}): HechosExtraidos {
+function dilemmaFacts(options: OptionFacts[], overrides: Partial<DilemmaFacts> = {}): DilemmaFacts {
   return { options, candidateAssumptions: [], confirmedByUser: true, ...overrides };
 }
 
@@ -81,7 +81,7 @@ const TABLE: Row[] = [
   ['bounded', null, 'bounded', true, true, ['l_max_bounded', 'l_max_magnitude_unknown', 'upside_bounded']],
   ['bounded', null, 'open', false, false, ['upside_open']],
   ['bounded', null, null, true, true, ['l_max_bounded', 'l_max_magnitude_unknown', 'upside_unknown']],
-  // boundedness = unbounded (la magnitud no se lee)
+  // boundedness = unbounded (magnitude is not read)
   ['unbounded', 'low', 'bounded', false, false, ['l_max_unbounded']],
   ['unbounded', 'low', 'open', false, false, ['l_max_unbounded', 'upside_open']],
   ['unbounded', 'low', null, false, false, ['l_max_unbounded']],
@@ -136,12 +136,12 @@ function classify([b, m, s]: Combo, overrides: Partial<OptionFacts> = {}) {
   return classifyOptionBarbell(facts(b, m, s, overrides));
 }
 
-/** Firme según la letra de la regla: L_max acotada, magnitud media o alta, Upside acotado. */
+/** Firm per the letter of the rule: bounded L_max, medium or high magnitude, bounded Upside. */
 function isFirmCombo([b, m, s]: Combo): boolean {
   return b === 'bounded' && (m === 'medium' || m === 'high') && s === 'bounded';
 }
 
-/** Todas las formas de completar los `null` de una combinación con valores conocidos. */
+/** All the ways to complete a combination's `null`s with known values. */
 function completions([b, m, s]: Combo): Combo[] {
   const bs: Boundedness[] = b === null ? ['bounded', 'unbounded'] : [b];
   const ms: Level[] = m === null ? ['low', 'medium', 'high'] : [m];
@@ -149,8 +149,8 @@ function completions([b, m, s]: Combo): Combo[] {
   return bs.flatMap((bv) => ms.flatMap((mv) => ss.map((sv): Combo => [bv, mv, sv])));
 }
 
-describe('regla 3: tabla de decisión literal', () => {
-  it('cubre las 36 combinaciones sin repetir', () => {
+describe('rule 3: literal decision table', () => {
+  it('covers the 36 combinations without repetition', () => {
     expect(TABLE).toHaveLength(36);
     const keys = TABLE.map(([b, m, s]) => JSON.stringify([b, m, s]));
     expect(new Set(keys).size).toBe(36);
@@ -171,7 +171,7 @@ describe('regla 3: tabla de decisión literal', () => {
     },
   );
 
-  it('recuento: 12 con Señal (2 firmes + 10 por duda) y 24 sin Señal', () => {
+  it('count: 12 with Signal (2 firm + 10 by doubt) and 24 without Signal', () => {
     expect(TABLE.filter((row) => row[3])).toHaveLength(12);
     expect(TABLE.filter((row) => row[3] && !row[4])).toHaveLength(2);
     expect(TABLE.filter((row) => row[3] && row[4])).toHaveLength(10);
@@ -179,21 +179,21 @@ describe('regla 3: tabla de decisión literal', () => {
   });
 });
 
-describe('regla 3: propiedades sobre las 36 combinaciones', () => {
-  it('(a) firme (signal y no byDoubt) sii bounded / medium|high / bounded', () => {
+describe('rule 3: properties over the 36 combinations', () => {
+  it('(a) firm (signal and not byDoubt) iff bounded / medium|high / bounded', () => {
     for (const combo of COMBOS) {
       const { signal, byDoubt } = classify(combo);
       expect(signal && !byDoubt).toBe(isFirmCombo(combo));
     }
   });
 
-  it('(b) signal sii alguna completación sin null es firme', () => {
+  it('(b) signal iff some completion without null is firm', () => {
     for (const combo of COMBOS) {
       expect(classify(combo).signal).toBe(completions(combo).some(isFirmCombo));
     }
   });
 
-  it('(c) byDoubt sii signal y no firme; byDoubt implica signal', () => {
+  it('(c) byDoubt iff signal and not firm; byDoubt implies signal', () => {
     for (const combo of COMBOS) {
       const { signal, byDoubt } = classify(combo);
       expect(byDoubt).toBe(signal && !isFirmCombo(combo));
@@ -201,7 +201,7 @@ describe('regla 3: propiedades sobre las 36 combinaciones', () => {
     }
   });
 
-  it('(d) monotonía: cambiar un hecho conocido por null nunca quita la Señal', () => {
+  it('(d) monotonicity: changing a known fact to null never removes the Signal', () => {
     const toNull: ((c: Combo) => Combo | null)[] = [
       ([b, m, s]) => (b === null ? null : [null, m, s]),
       ([b, m, s]) => (m === null ? null : [b, null, s]),
@@ -220,7 +220,7 @@ describe('regla 3: propiedades sobre las 36 combinaciones', () => {
     expect(checked).toBeGreaterThan(0);
   });
 
-  it('(e) reasons no vacío, sin duplicados, orden canónico; contenido según haya Señal', () => {
+  it('(e) reasons non-empty, no duplicates, canonical order; content depends on whether there is a Signal', () => {
     for (const combo of COMBOS) {
       const { signal, byDoubt, reasons } = classify(combo);
       expect(reasons.length).toBeGreaterThan(0);
@@ -238,7 +238,7 @@ describe('regla 3: propiedades sobre las 36 combinaciones', () => {
     }
   });
 
-  it('(f) ruinRisk, isStatusQuo y campos de R1 y R4-R6 no alteran la salida', () => {
+  it('(f) ruinRisk, isStatusQuo and fields of R1 and R4-R6 do not alter the output', () => {
     for (const combo of COMBOS) {
       const base = classify(combo);
       for (const ruinRisk of [false, true, null]) {
@@ -262,7 +262,7 @@ describe('regla 3: propiedades sobre las 36 combinaciones', () => {
     }
   });
 
-  it('(g) coherencia con R2: signal implica perfil no convexo; firme sin Ruina implica lineal', () => {
+  it('(g) consistency with R2: signal implies non-convex profile; firm without Ruin implies linear', () => {
     for (const combo of COMBOS) {
       for (const ruinRisk of [false, true, null]) {
         const f = facts(combo[0], combo[1], combo[2], { ruinRisk });
@@ -278,10 +278,10 @@ describe('regla 3: propiedades sobre las 36 combinaciones', () => {
   });
 });
 
-describe('regla 3: Dilema', () => {
-  it('escenario 1: Opción intermedia firme y statu quo de pérdida pequeña', () => {
+describe('rule 3: Dilemma', () => {
+  it('scenario 1: firm middle-ground Option and small-loss status quo', () => {
     const result = classifyBarbell(
-      hechos([
+      dilemmaFacts([
         facts('bounded', 'high', 'bounded', { optionId: 1 }),
         facts('bounded', 'low', 'bounded', { optionId: 2, isStatusQuo: true }),
       ]),
@@ -302,9 +302,9 @@ describe('regla 3: Dilema', () => {
     });
   });
 
-  it('escenario 2: Upside abierto, L_max no acotada o magnitud baja no tienen Señal', () => {
+  it('scenario 2: open Upside, unbounded L_max or low magnitude have no Signal', () => {
     const result = classifyBarbell(
-      hechos([
+      dilemmaFacts([
         facts('bounded', 'low', 'open', { optionId: 1 }),
         facts('unbounded', 'high', 'bounded', { optionId: 2 }),
         facts('bounded', 'low', 'bounded', { optionId: 3 }),
@@ -320,9 +320,9 @@ describe('regla 3: Dilema', () => {
     expect(result.signals).toEqual([]);
   });
 
-  it('escenario 3: la duda nunca descarta la Señal', () => {
+  it('scenario 3: doubt never discards the Signal', () => {
     const result = classifyBarbell(
-      hechos([
+      dilemmaFacts([
         facts('bounded', null, 'bounded', { optionId: 1 }),
         facts(null, 'medium', null, { optionId: 2 }),
         facts('bounded', null, 'open', { optionId: 3 }),
@@ -349,9 +349,9 @@ describe('regla 3: Dilema', () => {
     ]);
   });
 
-  it('una Señal por Opción con signal en orden de entrada, incluido el statu quo; orden conservado', () => {
+  it('one Signal per Option with signal in input order, including the status quo; order preserved', () => {
     const result = classifyBarbell(
-      hechos([
+      dilemmaFacts([
         facts('bounded', 'medium', null, { optionId: 9 }),
         facts('bounded', 'medium', 'open', { optionId: 4 }),
         facts('bounded', 'high', 'bounded', { optionId: 2, isStatusQuo: true }),
@@ -365,9 +365,9 @@ describe('regla 3: Dilema', () => {
     ]);
   });
 
-  it('claves exactas y sin números (ni 90/10 ni %) salvo optionId y engineVersion', () => {
+  it('exact keys and no numbers (no 90/10 or %) except optionId and engineVersion', () => {
     const result = classifyBarbell(
-      hechos([
+      dilemmaFacts([
         facts('bounded', 'high', 'bounded', { optionId: 1 }),
         facts(null, null, null, { optionId: 2 }),
         facts('unbounded', 'low', 'open', { optionId: 3 }),
@@ -388,7 +388,7 @@ describe('regla 3: Dilema', () => {
   });
 });
 
-describe('regla 3: entrada rechazada', () => {
+describe('rule 3: rejected input', () => {
   function expectError(fn: () => unknown, code: EngineInputErrorCode, field?: string): void {
     let caught: unknown;
     try {
@@ -402,34 +402,34 @@ describe('regla 3: entrada rechazada', () => {
     expect(error.message).toBe(field ? `${code}: ${field}` : code);
   }
 
-  it('Hechos no confirmados', () => {
+  it('Facts not confirmed', () => {
     expectError(
-      () => classifyBarbell(hechos([option()], { confirmedByUser: false })),
+      () => classifyBarbell(dilemmaFacts([option()], { confirmedByUser: false })),
       'facts_not_confirmed',
     );
   });
 
-  it('sin Opciones', () => {
-    expectError(() => classifyBarbell(hechos([])), 'no_options');
+  it('no Options', () => {
+    expectError(() => classifyBarbell(dilemmaFacts([])), 'no_options');
   });
 
-  it('hechos no objeto', () => {
+  it('facts not an object', () => {
     expectError(
-      () => classifyBarbell(null as unknown as HechosExtraidos),
+      () => classifyBarbell(null as unknown as DilemmaFacts),
       'invalid_fact_value',
-      'hechos',
+      'facts',
     );
   });
 
-  it('optionId duplicado', () => {
+  it('duplicate optionId', () => {
     expectError(
-      () => classifyBarbell(hechos([option({ optionId: 2 }), option({ optionId: 2 })])),
+      () => classifyBarbell(dilemmaFacts([option({ optionId: 2 }), option({ optionId: 2 })])),
       'duplicate_option',
       'optionId',
     );
   });
 
-  it.each([0, 1.5, -2, '1'])('optionId inválido %p', (optionId) => {
+  it.each([0, 1.5, -2, '1'])('invalid optionId %p', (optionId) => {
     expectError(
       () => classifyOptionBarbell(option({ optionId: optionId as number })),
       'invalid_fact_value',
@@ -437,9 +437,9 @@ describe('regla 3: entrada rechazada', () => {
     );
   });
 
-  it('Opción no objeto', () => {
+  it('Option not an object', () => {
     expectError(
-      () => classifyBarbell(hechos([null as unknown as OptionFacts])),
+      () => classifyBarbell(dilemmaFacts([null as unknown as OptionFacts])),
       'invalid_fact_value',
       'option',
     );
@@ -455,9 +455,9 @@ describe('regla 3: entrada rechazada', () => {
     ['upside', { upside: undefined as unknown as OptionFacts['upside'] }, 'undefined'],
   ];
 
-  it.each(invalidFields)('campo %s inválido (%#): nombra el campo y no el valor', (field, overrides, value) => {
+  it.each(invalidFields)('invalid field %s (%#): names the field and not the value', (field, overrides, value) => {
     expectError(() => classifyOptionBarbell(option(overrides)), 'invalid_fact_value', field);
-    expectError(() => classifyBarbell(hechos([option(overrides)])), 'invalid_fact_value', field);
+    expectError(() => classifyBarbell(dilemmaFacts([option(overrides)])), 'invalid_fact_value', field);
     let message = '';
     try {
       classifyOptionBarbell(option(overrides));
@@ -467,7 +467,7 @@ describe('regla 3: entrada rechazada', () => {
     expect(message.replace(field, '')).not.toContain(value);
   });
 
-  it('magnitud inválida con L_max no acotada también se rechaza (se valida aunque no se lea)', () => {
+  it('invalid magnitude with unbounded L_max is also rejected (validated even if not read)', () => {
     expectError(
       () =>
         classifyOptionBarbell(
@@ -478,7 +478,7 @@ describe('regla 3: entrada rechazada', () => {
     );
   });
 
-  it('no valida campos que no usa (ruinRisk, reversibility, reversalCost, ruinDomains)', () => {
+  it('does not validate fields it does not use (ruinRisk, reversibility, reversalCost, ruinDomains)', () => {
     const odd = option({
       ruinRisk: 'yes' as unknown as boolean,
       reversibility: 'maybe' as unknown as OptionFacts['reversibility'],
@@ -489,15 +489,15 @@ describe('regla 3: entrada rechazada', () => {
   });
 });
 
-describe('regla 3: determinismo, independencia y no regresión de R1 y R2', () => {
-  const input = (): HechosExtraidos =>
-    hechos([
+describe('rule 3: determinism, independence and no R1 and R2 regression', () => {
+  const input = (): DilemmaFacts =>
+    dilemmaFacts([
       facts('bounded', 'high', 'bounded', { optionId: 1 }),
       facts(null, null, null, { optionId: 2, isStatusQuo: true }),
       facts('bounded', 'medium', 'open', { optionId: 3, ruinDomains: ['health'] }),
     ]);
 
-  it('misma entrada congelada -> misma salida, sin mutar la entrada', () => {
+  it('same frozen input -> same output, without mutating the input', () => {
     const frozen = deepFreeze(input());
     const snapshot = JSON.stringify(frozen);
     const first = classifyBarbell(frozen);
@@ -506,9 +506,9 @@ describe('regla 3: determinismo, independencia y no regresión de R1 y R2', () =
     expect(JSON.stringify(frozen)).toBe(snapshot);
   });
 
-  it('variar campos que R3 no usa no cambia su salida', () => {
+  it('varying fields R3 does not use does not change its output', () => {
     const base = classifyBarbell(input());
-    const varied = hechos(
+    const varied = dilemmaFacts(
       input().options.map((o) => ({
         ...o,
         isStatusQuo: !o.isStatusQuo,
@@ -516,8 +516,8 @@ describe('regla 3: determinismo, independencia y no regresión de R1 y R2', () =
         reversibility: 'no' as const,
         reversalCost: 'high' as const,
         ruinDomains: ['legal', 'reputation'] as const,
-        lMax: { ...o.lMax, text: 'texto libre' },
-        upside: { ...o.upside, text: 'otro texto' },
+        lMax: { ...o.lMax, text: 'free text' },
+        upside: { ...o.upside, text: 'other text' },
         affectsOthers: true,
         reliesOnAdviceWithoutSkin: true,
         reliesOnUntestedNovelty: false,
@@ -525,20 +525,20 @@ describe('regla 3: determinismo, independencia y no regresión de R1 y R2', () =
         addsComplexity: true,
         subtractiveAlternativeExists: false,
       })),
-      { candidateAssumptions: ['supuesto'] },
+      { candidateAssumptions: ['assumption'] },
     );
     expect(classifyBarbell(varied)).toEqual(base);
   });
 
-  it('R1 y R2 no validan lMax.magnitude y no cambian salvo engineVersion', () => {
+  it('R1 and R2 do not validate lMax.magnitude and do not change except engineVersion', () => {
     const odd = option({
       optionId: 1,
       lMax: { text: '', boundedness: 'bounded', magnitude: 'huge' as Level },
       upside: { text: '', shape: 'open' },
     });
     expect(classifyOptionReversibility(odd).class).toBe('canica');
-    expect(classifyReversibility(hechos([odd])).engineVersion).toBe('0.6.0');
-    expect(classifyAsymmetry(hechos([odd]))).toEqual({
+    expect(classifyReversibility(dilemmaFacts([odd])).engineVersion).toBe('0.6.0');
+    expect(classifyAsymmetry(dilemmaFacts([odd]))).toEqual({
       engineVersion: '0.6.0',
       options: [
         {

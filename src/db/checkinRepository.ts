@@ -18,16 +18,16 @@ const toRecord = (row: CheckinRow): CheckinRecord => ({
 });
 
 /**
- * Registro de Check-ins completados (`checkin-reminders`, D1; tabla `checkin`, v4). Append-only
- * (trigger `checkin_append_only`): no hay funciones de edición. Solo escribe `saveCheckin` /
- * `recordUnchangedCheckin` (`src/tracking/checkin.ts`) dentro de su transacción. `_clock` mantiene
- * la firma común: el instante lo fija el llamante para compartirlo con `assumption_change`.
+ * Log of completed Check-ins (`checkin-reminders`, D1; table `checkin`, v4). Append-only
+ * (trigger `checkin_append_only`): there are no edit functions. Only `saveCheckin` /
+ * `recordUnchangedCheckin` (`src/tracking/checkin.ts`) write, inside their transaction. `_clock` keeps
+ * the common signature: the caller sets the instant so it is shared with `assumption_change`.
  */
 export function createCheckinRepository(db: SqlDatabase, _clock: Clock) {
   return {
     /**
-     * Inserta un Check-in solo si la Decisión está en curso (`active`/`pending_review`) y sin
-     * Resultado Real registrado (guarda en el propio `INSERT … SELECT … WHERE`). Devuelve si escribió.
+     * Inserts a Check-in only if the Decision is in progress (`active`/`pending_review`) with no
+     * Actual Outcome recorded (guard in the `INSERT … SELECT … WHERE` itself). Returns whether it wrote.
      */
     async insert(input: NewCheckin): Promise<boolean> {
       const { changes } = await db.run(
@@ -39,7 +39,7 @@ export function createCheckinRepository(db: SqlDatabase, _clock: Clock) {
       );
       return changes === 1;
     },
-    /** Instante del último Check-in de la Decisión, o `null` si no hubo ninguno. */
+    /** Instant of the Decision's last Check-in, or `null` if there was none. */
     async lastCompletedAt(decisionId: number): Promise<number | null> {
       const row = await db.getFirst<{ last: number | null }>(
         'SELECT MAX(completed_at) AS last FROM checkin WHERE decision_id = ?',
@@ -47,7 +47,7 @@ export function createCheckinRepository(db: SqlDatabase, _clock: Clock) {
       );
       return row?.last ?? null;
     },
-    /** Check-ins de la Decisión en orden cronológico. */
+    /** The Decision's Check-ins in chronological order. */
     async listByDecision(decisionId: number): Promise<CheckinRecord[]> {
       const rows = await db.getAll<CheckinRow>(
         'SELECT * FROM checkin WHERE decision_id = ? ORDER BY completed_at, id',

@@ -4,18 +4,18 @@ import { colors, MIN_TOUCH_TARGET, radii, spacing, typography } from '@/theme';
 
 export type FactChoice<T> = {
   value: T;
-  /** Texto ya traducido. */
+  /** Already translated text. */
   label: string;
-  /** Sufijo estable del testID (`fact-<optionId>-<field>-<testKey>`). */
+  /** Stable testID suffix (`fact-<optionId>-<field>-<testKey>`). */
   testKey: string;
 };
 
 type BaseProps = {
-  /** Prefijo de testID (`fact-<optionId>-<field>`). */
+  /** testID prefix (`fact-<optionId>-<field>`). */
   testID: string;
   label: string;
   hint?: string;
-  /** Texto del aviso de pregunta pendiente; si se pasa, la pregunta se marca. */
+  /** Pending-question notice text; if passed, the question is marked. */
   missingText?: string | null;
 };
 
@@ -28,8 +28,8 @@ type SingleProps<T> = BaseProps & {
 const INDICATOR_SIZE = 14;
 
 /**
- * Pregunta de opción única (radiogroup accesible) con "No lo sé" entre sus opciones. La selección se
- * marca con forma (punto) y borde `primary`, no solo con color.
+ * Single-choice question (accessible radiogroup) with "I don't know" among its choices. Selection is
+ * marked by shape (dot) and a `primary` border, not only by color.
  */
 export function FactQuestion<T>({ testID, label, hint, missingText, choices, value, onChange }: SingleProps<T>) {
   return (
@@ -71,7 +71,7 @@ type MultiProps<T> = BaseProps & {
   onToggle: (value: T) => void;
 };
 
-/** Pregunta de selección múltiple opcional (casillas accesibles), p. ej. ámbitos de Ruina. */
+/** Optional multiple-choice question (accessible checkboxes), e.g. Ruin domains. */
 export function FactMultiQuestion<T>({ testID, label, hint, choices, values, onToggle }: MultiProps<T>) {
   return (
     <View style={styles.container} testID={testID}>

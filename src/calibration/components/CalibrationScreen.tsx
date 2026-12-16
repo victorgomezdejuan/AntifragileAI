@@ -14,9 +14,9 @@ import { OverconfidenceIndicator } from './OverconfidenceIndicator';
 type LoadState = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; view: CalibrationView };
 
 /**
- * Pestaña Calibración (`overconfidence-index`, D9): al enfocarse recalcula el Índice de
- * Sobreconfianza desde las Revisiones reveladas (`loadCalibration`, nunca persistido). Solo lee:
- * no promueve Revisiones ni toca recordatorios. Solo muestra lo de `CalibrationView`.
+ * Calibration tab (`overconfidence-index`, D9): on focus it recomputes the Overconfidence Index
+ * from the revealed Reviews (`loadCalibration`, never persisted). Read-only: it does not promote
+ * Reviews or touch reminders. It only shows what `CalibrationView` contains.
  */
 export function CalibrationScreen() {
   const { t } = useTranslation();
@@ -30,7 +30,7 @@ export function CalibrationScreen() {
           const view = await loadCalibration(getDatabase());
           if (active) setState({ kind: 'ready', view });
         } catch {
-          // Sin registrar el error.
+          // Without logging the error.
           if (active) setState({ kind: 'error' });
         }
       })();
@@ -43,7 +43,7 @@ export function CalibrationScreen() {
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} testID="calibration-screen">
       <Text style={styles.title} accessibilityRole="header">
-        {t(TAB_TITLE_KEYS.calibracion)}
+        {t(TAB_TITLE_KEYS.calibration)}
       </Text>
       <Text style={styles.body}>{t('calibration.explainer')}</Text>
       {state.kind === 'error' ? (

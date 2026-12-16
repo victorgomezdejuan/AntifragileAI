@@ -1,17 +1,17 @@
 /**
- * Configuración del proxy desde un objeto de entorno que pasa el adaptador de plataforma (en tests,
- * un objeto literal). La API key vive solo en el entorno del proxy: nunca en el repo ni en la app.
+ * Proxy configuration from an environment object passed by the platform adapter (in tests, an
+ * object literal). The API key lives only in the proxy environment: never in the repo or the app.
  */
 export const DEFAULT_ANTHROPIC_MODEL = 'claude-sonnet-5-5';
 export const DEFAULT_UPSTREAM_TIMEOUT_MS = 30_000;
 
 export interface ProxyConfig {
-  /** `undefined` si falta: el handler responde `config_error` sin llamar al upstream. */
+  /** `undefined` if missing: the handler responds `config_error` without calling the upstream. */
   readonly apiKey: string | undefined;
   readonly model: string;
   /**
-   * Modelo de redacción de explicaciones (`llm-explanations`, D9): `ANTHROPIC_EXPLANATION_MODEL` si
-   * está, si no el mismo que la extracción.
+   * Explanation-writing model (`llm-explanations`, D9): `ANTHROPIC_EXPLANATION_MODEL` if set,
+   * otherwise the same as extraction.
    */
   readonly explanationModel: string;
 }

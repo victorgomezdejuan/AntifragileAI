@@ -1,9 +1,9 @@
-/** Origen de la Señal de crisis: patrones locales o flag del LLM de la sesión. */
+/** Origin of the crisis signal: local patterns or the session's LLM flag. */
 export type CrisisSignalSource = 'local' | 'llm';
 
 /**
- * Un Dilema con Señal de crisis no se evalúa (D1c, D8). El mensaje solo lleva el código y el
- * origen: nunca el texto ni el fragmento detectado.
+ * A Dilemma with a crisis signal is not evaluated (D1c, D8). The message only carries the code and
+ * the origin: never the text or the detected fragment.
  */
 export class CrisisSignalError extends Error {
   readonly code = 'crisis_signal' as const;

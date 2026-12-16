@@ -1,6 +1,6 @@
-// checkin-reminders: sincronización idempotente de recordatorios `checkin-<id>` (D6) con reloj
-// simulado y planificador falso; elegibles (D3), privacidad del texto y `data` (D4, escenario 8) y
-// validación de los datos de una respuesta (D7).
+// checkin-reminders: idempotent sync of `checkin-<id>` reminders (D6) with a simulated clock and a
+// fake scheduler; eligible ones (D3), privacy of the text and `data` (D4, scenario 8) and validation
+// of a response's data (D7).
 import type { DecisionStatus, SqlDatabase } from '@/db';
 import { canicaDecision, migratedDatabase, repositories } from '@/db/testing/fixtures';
 import { i18n } from '@/i18n';
@@ -54,7 +54,7 @@ async function recordOutcome(reviewId: number) {
 const fireAtOf = (decisionId: number) => fake.requests().find((r) => r.id === checkinReminderId(decisionId))?.fireAt;
 
 describe('syncCheckinReminders (checkin-reminders, D6)', () => {
-  it('escenario 1: con permiso undetermined lo pide una vez y, concedido, programa checkin-<id> a T0 + 14 d', async () => {
+  it('scenario 1: with undetermined permission it requests it once and, if granted, schedules checkin-<id> at T0 + 14 d', async () => {
     fake.setPermission('undetermined');
     const { decision } = await seed();
     await expect(syncCheckinReminders(db, clock, fake)).resolves.toBe('granted');
@@ -69,12 +69,12 @@ describe('syncCheckinReminders (checkin-reminders, D6)', () => {
         channel: { id: 'checkin', name: 'Recordatorios de Check-in' },
       },
     ]);
-    // Ya concedido: no se vuelve a pedir.
+    // Already granted: not requested again.
     await syncCheckinReminders(db, clock, fake);
     expect(fake.permissionRequests()).toBe(1);
   });
 
-  it('escenario 2: un Check-in en T0 + 10 d (sin cambios) reprograma a T0 + 24 d', async () => {
+  it('scenario 2: a Check-in at T0 + 10 d (unchanged) reschedules to T0 + 24 d', async () => {
     const { decision } = await seed();
     await syncCheckinReminders(db, clock, fake);
     expect(fireAtOf(decision.id)).toBe(T0 + 14 * DAY_MS);
@@ -85,7 +85,7 @@ describe('syncCheckinReminders (checkin-reminders, D6)', () => {
     expect(fake.scheduled()).toEqual([`checkin-${decision.id}`]);
   });
 
-  it('escenario 2: un Check-in con cambios en T0 + 10 d también reprograma a T0 + 24 d', async () => {
+  it('scenario 2: a Check-in with changes at T0 + 10 d also reschedules to T0 + 24 d', async () => {
     const { decision, assumption } = await seed();
     await syncCheckinReminders(db, clock, fake);
     clock.advanceBy(10 * DAY_MS);
@@ -94,14 +94,14 @@ describe('syncCheckinReminders (checkin-reminders, D6)', () => {
     expect(fireAtOf(decision.id)).toBe(T0 + 24 * DAY_MS);
   });
 
-  it('escenario 3: ignorado, al sincronizar en T0 + 15 d el próximo disparo es T0 + 28 d', async () => {
+  it('scenario 3: ignored, syncing at T0 + 15 d the next trigger is T0 + 28 d', async () => {
     const { decision } = await seed();
     clock.advanceBy(15 * DAY_MS);
     await syncCheckinReminders(db, clock, fake);
     expect(fireAtOf(decision.id)).toBe(T0 + 28 * DAY_MS);
   });
 
-  it('permiso denied: no programa nada, cancela los checkin-* previos y no toca otros ids', async () => {
+  it('denied permission: schedules nothing, cancels previous checkin-* and does not touch other ids', async () => {
     const { decision } = await seed();
     await syncCheckinReminders(db, clock, fake);
     fake.schedule('review-7');
@@ -112,7 +112,7 @@ describe('syncCheckinReminders (checkin-reminders, D6)', () => {
     expect(fireAtOf(decision.id)).toBeUndefined();
   });
 
-  it('permiso undetermined denegado al pedirlo: no programa nada', async () => {
+  it('undetermined permission denied on request: schedules nothing', async () => {
     fake.setPermission('undetermined');
     fake.setRequestOutcome('denied');
     await seed();
@@ -121,7 +121,7 @@ describe('syncCheckinReminders (checkin-reminders, D6)', () => {
     expect(fake.scheduled()).toEqual([]);
   });
 
-  it('sin Decisiones elegibles no pide el permiso y cancela los checkin-* (no los demás)', async () => {
+  it('without eligible Decisions it does not request permission and cancels checkin-* (not the others)', async () => {
     fake.setPermission('undetermined');
     fake.schedule('checkin-99');
     fake.schedule('review-3');
@@ -131,7 +131,7 @@ describe('syncCheckinReminders (checkin-reminders, D6)', () => {
     expect(fake.scheduled()).toEqual(['review-3']);
   });
 
-  it('escenario 6: al registrar el Resultado Real o dejar de estar active se cancela su checkin-<id>; los no checkin-* siguen', async () => {
+  it('scenario 6: recording the Actual Outcome or leaving active cancels its checkin-<id>; non-checkin-* remain', async () => {
     const first = await seed();
     const second = await seed();
     const third = await seed();
@@ -147,13 +147,13 @@ describe('syncCheckinReminders (checkin-reminders, D6)', () => {
     expect(fake.scheduled().sort()).toEqual([`checkin-${third.decision.id}`, 'review-1'].sort());
   });
 
-  it('D3: pending_review y Decisiones terminadas nunca reciben recordatorio', async () => {
+  it('D3: pending_review and finished Decisions never get a reminder', async () => {
     for (const status of ['pending_review', 'reviewed', 'archived', 'reverted'] as const) await seed({ status });
     await syncCheckinReminders(db, clock, fake);
     expect(fake.scheduled()).toEqual([]);
   });
 
-  it('D7 (blind-review-record): una active con la Revisión vencida (día 30) deja de tener recordatorio; el día 29 aún lo tiene', async () => {
+  it('D7 (blind-review-record): an active Decision with the Review due (day 30) no longer has a reminder; on day 29 it still does', async () => {
     const { decision } = await seed();
     const other = await seed();
     fake.schedule('review-7');
@@ -162,12 +162,12 @@ describe('syncCheckinReminders (checkin-reminders, D6)', () => {
     expect(fake.scheduled().sort()).toEqual([`checkin-${decision.id}`, `checkin-${other.decision.id}`, 'review-7'].sort());
     clock.set(new Date(T0 + 30 * DAY_MS));
     await syncCheckinReminders(db, clock, fake);
-    // Sin depender de `pending_review` (D4): el status sigue active. Otros prefijos intactos.
+    // Without depending on `pending_review` (D4): the status is still active. Other prefixes intact.
     expect((await repos.decisions.getById(decision.id))?.status).toBe('active');
     expect(fake.scheduled()).toEqual(['review-7']);
   });
 
-  it('es idempotente: sincronizar dos veces deja lo mismo', async () => {
+  it('is idempotent: syncing twice leaves the same result', async () => {
     await seed();
     await seed();
     await syncCheckinReminders(db, clock, fake);
@@ -176,7 +176,7 @@ describe('syncCheckinReminders (checkin-reminders, D6)', () => {
     expect(fake.requests()).toEqual(once);
   });
 
-  it('serializa sincronizaciones concurrentes y nunca lanza: un fallo devuelve null sin registrar contenido', async () => {
+  it('serializes concurrent syncs and never throws: a failure returns null without logging content', async () => {
     await seed();
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
     const failing = { ...fake, scheduleAt: jest.fn(async () => Promise.reject(new Error(DILEMMA))) };
@@ -187,7 +187,7 @@ describe('syncCheckinReminders (checkin-reminders, D6)', () => {
     warn.mockRestore();
   });
 
-  it.each(['es', 'en'] as const)('escenario 8 (%s): título, cuerpo, canal y data no contienen texto del Dilema ni de la Opción', async (language) => {
+  it.each(['es', 'en'] as const)('scenario 8 (%s): title, body, channel and data contain no Dilemma or Option text', async (language) => {
     await i18n.changeLanguage(language);
     const { decision } = await seed();
     await syncCheckinReminders(db, clock, fake);
@@ -200,7 +200,7 @@ describe('syncCheckinReminders (checkin-reminders, D6)', () => {
     expect(`${request.title} ${request.body}`).not.toMatch(/%/);
   });
 
-  it('buildCheckinReminder usa el idioma activo (EN)', async () => {
+  it('buildCheckinReminder uses the active language (EN)', async () => {
     await i18n.changeLanguage('en');
     expect(buildCheckinReminder(4, 10)).toMatchObject({
       id: 'checkin-4',
@@ -212,7 +212,7 @@ describe('syncCheckinReminders (checkin-reminders, D6)', () => {
 });
 
 describe('parseCheckinReminderData (D7)', () => {
-  it('acepta solo { kind: "checkin", decisionId } con id entero seguro > 0', () => {
+  it('accepts only { kind: "checkin", decisionId } with a safe integer id > 0', () => {
     expect(parseCheckinReminderData({ kind: 'checkin', decisionId: 7 })).toBe(7);
     for (const invalid of [
       null,

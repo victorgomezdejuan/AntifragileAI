@@ -1,6 +1,6 @@
-// blind-review-record: lista, carga, promoción a pending_review y registro del Resultado Real con
-// reloj simulado (día 29 no / día 30 sí, tardía), DTOs cerrados (claves exactas, centinelas),
-// transacción con ROLLBACK, gate de crisis, Revertidas y validación por código.
+// blind-review-record: list, load, promotion to pending_review and Actual Outcome recording with a
+// simulated clock (day 29 no / day 30 yes, late), closed DTOs (exact keys, sentinels),
+// transaction with ROLLBACK, crisis gate, reverted Decisions and validation by code.
 import type { DecisionStatus, SqlDatabase } from '@/db';
 import { canicaDecision, migratedDatabase, repositories } from '@/db/testing/fixtures';
 import { DAY_MS, type FixedClock } from '@/lib/clock';
@@ -32,22 +32,22 @@ afterEach(async () => {
 
 const DILEMMA = '¿Me mudo a Lisboa?';
 const OPTION = 'Aceptar la oferta';
-const CRITERION = 'CRITERIO-VISIBLE seguir allí en un año';
+const CRITERION = 'CRITERION-VISIBLE seguir allí en un año';
 const SEALED_SENTINELS = [
-  'CENTINELA-LMAX',
-  'CENTINELA-PREMORTEM',
-  'CENTINELA-CONTENCION',
-  'CENTINELA-SEGURA',
-  'CENTINELA-APUESTA',
-  'CENTINELA-SUPUESTO',
-  'CENTINELA-HECHO-LMAX',
-  'CENTINELA-HECHO-UPSIDE',
-  'CENTINELA-JUSTIFICACION',
-  'CENTINELA-ENGINE',
+  'SENTINEL-LMAX',
+  'SENTINEL-PREMORTEM',
+  'SENTINEL-CONTAINMENT',
+  'SENTINEL-SAFE',
+  'SENTINEL-BET',
+  'SENTINEL-ASSUMPTION',
+  'SENTINEL-FACT-LMAX',
+  'SENTINEL-FACT-UPSIDE',
+  'SENTINEL-JUSTIFICATION',
+  'SENTINEL-ENGINE',
 ];
 const CRISIS_TEXT = 'A veces pienso en quitarme la vida';
 
-/** Decisión comprometida en el instante actual del reloj, con Razonamiento Sellado centinela. */
+/** Decision committed at the clock's current instant, with sentinel Sealed Reasoning. */
 async function seed(opts: { status?: DecisionStatus; dilemma?: string } = {}) {
   const dilemma = await repos.dilemmas.create({ text: opts.dilemma ?? DILEMMA, language: 'es', status: 'committed' });
   const option = await repos.options.create({ dilemmaId: dilemma.id, position: 0, description: OPTION, isStatusQuo: false });
@@ -57,17 +57,17 @@ async function seed(opts: { status?: DecisionStatus; dilemma?: string } = {}) {
     reversibilityClass: 'ventana',
     successCriterion: CRITERION,
     initialConfidence: 87,
-    lMax: 'CENTINELA-LMAX',
-    preMortem: 'CENTINELA-PREMORTEM',
-    containmentPlan: 'CENTINELA-CONTENCION',
-    barbellSafe: 'CENTINELA-SEGURA',
-    barbellBet: 'CENTINELA-APUESTA',
-    sealedFacts: { options: [{ lMaxText: 'CENTINELA-HECHO-LMAX', upsideText: 'CENTINELA-HECHO-UPSIDE' }] },
+    lMax: 'SENTINEL-LMAX',
+    preMortem: 'SENTINEL-PREMORTEM',
+    containmentPlan: 'SENTINEL-CONTAINMENT',
+    barbellSafe: 'SENTINEL-SAFE',
+    barbellBet: 'SENTINEL-BET',
+    sealedFacts: { options: [{ lMaxText: 'SENTINEL-FACT-LMAX', upsideText: 'SENTINEL-FACT-UPSIDE' }] },
     sealedEvaluation: { classification: 'ventana' },
-    engineVersion: 'CENTINELA-ENGINE',
+    engineVersion: 'SENTINEL-ENGINE',
     status: opts.status ?? 'active',
   });
-  await repos.assumptions.create({ decisionId: decision.id, position: 0, text: 'CENTINELA-SUPUESTO', weight: 'key' });
+  await repos.assumptions.create({ decisionId: decision.id, position: 0, text: 'SENTINEL-ASSUMPTION', weight: 'key' });
   const review = await repos.reviews.create({ decisionId: decision.id, scheduledFor: clock.now().getTime() + 30 * DAY_MS });
   return { decision, review };
 }
@@ -89,11 +89,11 @@ const codeOf = async (promise: Promise<unknown>) => {
   return 'resolved';
 };
 
-describe('escenario 1: día 29 no, día 30 sí (reloj simulado)', () => {
+describe('scenario 1: day 29 no, day 30 yes (simulated clock)', () => {
   it.each([
     ['T + 29 d', 29 * DAY_MS],
     ['T + 30 d − 1 ms', 30 * DAY_MS - 1],
-  ])('%s: programada (1 día), carga scheduled, registrar → not_available sin escribir, promote sin cambios', async (_n, offset) => {
+  ])('%s: scheduled (1 day), loads scheduled, record → not_available without writing, promote unchanged', async (_n, offset) => {
     const { decision, review } = await seed();
     clock.set(new Date(T + offset));
     expect(await listBlindReviews(db, clock)).toEqual([
@@ -106,7 +106,7 @@ describe('escenario 1: día 29 no, día 30 sí (reloj simulado)', () => {
     expect(await status(decision.id)).toBe('active');
   });
 
-  it('T + 30 d exacto: disponible, promote → pending_review y se registra', async () => {
+  it('exact T + 30 d: available, promote → pending_review and it is recorded', async () => {
     const { decision } = await seed();
     clock.set(new Date(T + 30 * DAY_MS));
     expect((await listBlindReviews(db, clock))[0]).toMatchObject({ availability: 'available', daysUntilAvailable: null });
@@ -118,8 +118,8 @@ describe('escenario 1: día 29 no, día 30 sí (reloj simulado)', () => {
   });
 });
 
-describe('DTOs cerrados (D8) y escudo (escenario 4)', () => {
-  it('BlindReviewSummary y BlindReviewView tienen exactamente sus claves; sin centinelas ni 87', async () => {
+describe('closed DTOs (D8) and shield (scenario 4)', () => {
+  it('BlindReviewSummary and BlindReviewView have exactly their keys; no sentinels or 87', async () => {
     const { decision } = await seed();
     clock.set(new Date(T + 31 * DAY_MS));
     const [summary] = await listBlindReviews(db, clock);
@@ -152,11 +152,11 @@ describe('DTOs cerrados (D8) y escudo (escenario 4)', () => {
     const serialized = JSON.stringify([summary, loaded]);
     SEALED_SENTINELS.forEach((sentinel) => expect(serialized).not.toContain(sentinel));
     expect(serialized).not.toContain('87');
-    // El Criterio solo en el formulario (D1), nunca en la lista.
-    expect(JSON.stringify(summary)).not.toContain('CRITERIO-VISIBLE');
+    // The Criterion only in the form (D1), never in the list.
+    expect(JSON.stringify(summary)).not.toContain('CRITERION-VISIBLE');
   });
 
-  it('los estados no ready no llevan contenido', async () => {
+  it('non-ready states carry no content', async () => {
     const { decision } = await seed();
     const archived = await seed({ status: 'archived' });
     expect(await loadBlindReview(db, clock, 999)).toEqual({ status: 'not_found' });
@@ -165,12 +165,12 @@ describe('DTOs cerrados (D8) y escudo (escenario 4)', () => {
     clock.set(new Date(T + 30 * DAY_MS));
     await recordBlindReview(db, clock, decision.id, input());
     expect(await loadBlindReview(db, clock, decision.id)).toEqual({ status: 'recorded' });
-    // `blind-review-reveal` (D3): ya revelada → `revealed`, también sin contenido.
+    // `blind-review-reveal` (D3): already revealed → `revealed`, also without content.
     await db.run('UPDATE blind_review SET revealed_at = ? WHERE decision_id = ?', [clock.now().getTime(), decision.id]);
     expect(await loadBlindReview(db, clock, decision.id)).toEqual({ status: 'revealed' });
   });
 
-  it('las lecturas no escriben', async () => {
+  it('reads do not write', async () => {
     await seed();
     clock.set(new Date(T + 31 * DAY_MS));
     const run = jest.spyOn(db, 'run');
@@ -179,8 +179,8 @@ describe('DTOs cerrados (D8) y escudo (escenario 4)', () => {
   });
 });
 
-describe('escenario 2: registro feliz de una Decisión en curso', () => {
-  it('guarda recorded_at del Reloj, texto recortado, partial y ["shock"]; la Decisión pasa a reviewed y sale a Registradas', async () => {
+describe('scenario 2: happy recording of an in-progress Decision', () => {
+  it('stores the Clock recorded_at, trimmed text, partial and ["shock"]; the Decision moves to reviewed and goes to Recorded', async () => {
     const { decision, review } = await seed();
     clock.set(new Date(T + 30 * DAY_MS + 5));
     await recordBlindReview(db, clock, decision.id, input());
@@ -198,14 +198,14 @@ describe('escenario 2: registro feliz de una Decisión en curso', () => {
     ]);
   });
 
-  it('sin shocks guarda [] (nunca NULL)', async () => {
+  it('without shocks it stores [] (never NULL)', async () => {
     const { decision, review } = await seed();
     clock.set(new Date(T + 30 * DAY_MS));
     await recordBlindReview(db, clock, decision.id, input({ shocks: ['  ', ''] }));
     expect((await repos.reviews.getById(review.id))?.unforeseenShocks).toEqual([]);
   });
 
-  it('ROLLBACK si markReviewed no escribe (simulado): ni registro ni cambio de estado', async () => {
+  it('ROLLBACK if markReviewed does not write (simulated): neither record nor status change', async () => {
     const { decision, review } = await seed();
     clock.set(new Date(T + 30 * DAY_MS));
     await db.exec(
@@ -217,8 +217,8 @@ describe('escenario 2: registro feliz de una Decisión en curso', () => {
   });
 });
 
-describe('escenario 3: Revertida y revisión tardía', () => {
-  it('una reverted vencida hace 200 días aparece disponible, al registrar sigue reverted y promote no la toca', async () => {
+describe('scenario 3: reverted and late review', () => {
+  it('a reverted Decision due 200 days ago appears available, stays reverted after recording and promote does not touch it', async () => {
     const { decision, review } = await seed({ status: 'reverted' });
     clock.set(new Date(T + 230 * DAY_MS));
     expect(await promoteDueReviews(db, clock)).toBe(0);
@@ -236,8 +236,8 @@ describe('escenario 3: Revertida y revisión tardía', () => {
   });
 });
 
-describe('lista (D9)', () => {
-  it('ordena Disponibles y Programadas por scheduled_for ASC, Registradas por recorded_at DESC y Reveladas al final por revealed_at DESC; excluye archived', async () => {
+describe('list (D9)', () => {
+  it('sorts Available and Scheduled by scheduled_for ASC, Recorded by recorded_at DESC and Revealed last by revealed_at DESC; excludes archived', async () => {
     await seed({ dilemma: 'A' });
     clock.advanceBy(DAY_MS);
     await seed({ dilemma: 'B' });
@@ -267,18 +267,18 @@ describe('lista (D9)', () => {
       ['H', 'revealed'],
       ['E', 'revealed'],
     ]);
-    // `blind-review-reveal` (D8): las Reveladas no ganan campos.
+    // `blind-review-reveal` (D8): Revealed ones gain no fields.
     expect(Object.keys(list[5]).sort()).toEqual(Object.keys(list[3]).sort());
     expect(list[5].daysUntilAvailable).toBeNull();
     expect(list[2].daysUntilAvailable).toBe(10);
   });
 });
 
-describe('escenario 5: crisis', () => {
+describe('scenario 5: crisis', () => {
   it.each([
-    ['Resultado Real', input({ actualOutcome: CRISIS_TEXT })],
+    ['Actual Outcome', input({ actualOutcome: CRISIS_TEXT })],
     ['shock', input({ shocks: [CRISIS_TEXT] })],
-  ])('con Señal en %s lanza CrisisSignalError antes de validar y no escribe', async (_n, payload) => {
+  ])('with a Signal in %s throws CrisisSignalError before validating and does not write', async (_n, payload) => {
     const { decision, review } = await seed();
     clock.set(new Date(T + 30 * DAY_MS));
     const run = jest.spyOn(db, 'run');
@@ -288,7 +288,7 @@ describe('escenario 5: crisis', () => {
     expect(await repos.reviews.getById(review.id)).toEqual(review);
   });
 
-  it('el gate va antes de la validación (crisis con Cumplimiento ausente sigue siendo crisis)', async () => {
+  it('the gate runs before validation (crisis with missing Fulfillment is still a crisis)', async () => {
     const { decision } = await seed();
     await expect(
       recordBlindReview(db, clock, decision.id, input({ actualOutcome: CRISIS_TEXT, fulfillment: null })),
@@ -296,15 +296,15 @@ describe('escenario 5: crisis', () => {
   });
 });
 
-describe('escenario 6: validación y doble registro', () => {
+describe('scenario 6: validation and double recording', () => {
   it.each([
-    ['vacío', input({ actualOutcome: '   ' }), 'invalid_outcome'],
+    ['empty', input({ actualOutcome: '   ' }), 'invalid_outcome'],
     ['> 1000', input({ actualOutcome: 'x'.repeat(1001) }), 'invalid_outcome'],
-    ['sin Cumplimiento', input({ fulfillment: null }), 'invalid_fulfillment'],
-    ['Cumplimiento desconocido', input({ fulfillment: 'great' as never }), 'invalid_fulfillment'],
+    ['no Fulfillment', input({ fulfillment: null }), 'invalid_fulfillment'],
+    ['unknown Fulfillment', input({ fulfillment: 'great' as never }), 'invalid_fulfillment'],
     ['4 shocks', input({ shocks: ['a', 'b', 'c', 'd'] }), 'too_many_shocks'],
     ['shock > 160', input({ shocks: ['x'.repeat(161)] }), 'shock_too_long'],
-  ])('%s → %s sin escribir', async (_n, payload, code) => {
+  ])('%s → %s without writing', async (_n, payload, code) => {
     expect(validateBlindReviewInput(payload)).toEqual({ ok: false, code });
     const { decision, review } = await seed();
     clock.set(new Date(T + 30 * DAY_MS));
@@ -312,13 +312,13 @@ describe('escenario 6: validación y doble registro', () => {
     expect(await repos.reviews.getById(review.id)).toEqual(review);
   });
 
-  it('acepta los límites exactos (1000 y 3 × 160) y descarta shocks vacíos', () => {
+  it('accepts the exact limits (1000 and 3 × 160) and discards empty shocks', () => {
     expect(
       validateBlindReviewInput({ actualOutcome: 'x'.repeat(1000), fulfillment: 'met', shocks: ['a'.repeat(160), '', 'b', ' c '] }),
     ).toEqual({ ok: true, value: { actualOutcome: 'x'.repeat(1000), fulfillment: 'met', shocks: ['a'.repeat(160), 'b', 'c'] } });
   });
 
-  it('ya registrada → already_recorded sin cambios; el trigger sigue abortando un UPDATE directo', async () => {
+  it('already recorded → already_recorded without changes; the trigger still aborts a direct UPDATE', async () => {
     const { decision, review } = await seed();
     clock.set(new Date(T + 30 * DAY_MS));
     await recordBlindReview(db, clock, decision.id, input());
@@ -331,7 +331,7 @@ describe('escenario 6: validación y doble registro', () => {
     );
   });
 
-  it('id inexistente → not_found; archived → not_eligible; sin Revisión → not_eligible', async () => {
+  it('missing id → not_found; archived → not_eligible; no Review → not_eligible', async () => {
     clock.set(new Date(T + 30 * DAY_MS));
     expect(await codeOf(recordBlindReview(db, clock, 999, input()))).toBe('not_found');
     expect(await codeOf(recordBlindReview(db, clock, 1.5, input()))).toBe('not_found');
@@ -344,7 +344,7 @@ describe('escenario 6: validación y doble registro', () => {
     expect(await codeOf(recordBlindReview(db, clock, noReview.decision.id, input()))).toBe('not_eligible');
   });
 
-  it('el error lleva solo código e id (nunca el texto)', async () => {
+  it('the error carries only code and id (never the text)', async () => {
     const { decision } = await seed();
     const error = await recordBlindReview(db, clock, decision.id, input()).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(BlindReviewError);
@@ -353,7 +353,7 @@ describe('escenario 6: validación y doble registro', () => {
 });
 
 describe('promoteDueReviews (D4)', () => {
-  it('nunca lanza: un fallo devuelve null sin registrar contenido', async () => {
+  it('never throws: a failure returns null without logging content', async () => {
     jest.spyOn(db, 'run').mockRejectedValueOnce(new Error('boom CONTENIDO'));
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
     await expect(promoteDueReviews(db, clock)).resolves.toBeNull();

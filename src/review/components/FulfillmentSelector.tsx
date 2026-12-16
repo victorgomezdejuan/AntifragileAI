@@ -13,8 +13,8 @@ type Props = {
 };
 
 /**
- * Selector segmentado del Cumplimiento (D10): radios accesibles, sin valor por defecto ni cifras
- * (nunca 1 / 0,5 / 0) y en neutros: "No cumplido" no es coral (no es Ruina ni irreversible).
+ * Segmented Fulfillment selector (D10): accessible radios, no default value and no numbers
+ * (never 1 / 0.5 / 0), in neutrals: "Not met" is not coral (it is neither Ruin nor irreversible).
  */
 export function FulfillmentSelector({ value, onChange, disabled = false }: Props) {
   const { t } = useTranslation();
@@ -62,7 +62,7 @@ const styles = StyleSheet.create({
     borderColor: colors.outlineVariant,
     backgroundColor: colors.surfaceContainerLow,
   },
-  // Selección en neutros (como el Check-in): el color no juzga el resultado.
+  // Selection in neutrals (like the Check-in): color does not judge the outcome.
   selected: {
     borderColor: colors.onSurface,
     backgroundColor: colors.surfaceContainerHighest,

@@ -29,7 +29,7 @@ Use this skill to turn one harness feature into an implementation-ready contract
 6. Product/discovery docs as needed:
    - `../../../CONTEXT.md` (domain language: use its terms in code, UI keys and the spec)
    - `../../../docs/build-brief.md`
-   - `../../../docs/domain-model.md` (entities, Motor Heurístico rules, state machines)
+   - `../../../docs/domain-model.md` (entities, Heuristic Engine rules, state machines)
    - `../../../docs/technical-discovery.md` when the feature touches stack, persistence, LLM proxy, notifications, i18n, tests or observability
    - `../../../DESIGN.md` and `../../../docs/design/source/stitch/` when the selected feature has UI or visual behavior
    - `../../../docs/risks-and-open-questions.md` (open questions the feature must decide or leave explicit)
@@ -66,7 +66,7 @@ Record inspected files in the spec. Do not pretend to have inspected files that 
 
 ### 3. Write The Feature Implementation Spec
 
-Create or update `../../../docs/specs/<feature-id>.md` using `references/spec-template.md`. For a sense of the right level of detail, look at an existing accepted spec such as `../../../docs/specs/dilemma-draft-capture.md` (UI + persistence) or `../../../docs/specs/engine-reversibility-rule.md` (pure Motor rule). Write the spec in Spanish, the repository's document language.
+Create or update `../../../docs/specs/<feature-id>.md` using `references/spec-template.md`. For a sense of the right level of detail, look at an existing accepted spec such as `../../../docs/specs/dilemma-draft-capture.md` (UI + persistence) or `../../../docs/specs/engine-reversibility-rule.md` (pure engine rule). Write the spec in English, the repository's document language.
 
 The spec must include:
 
@@ -100,7 +100,7 @@ Before finishing, check:
 - The tasks are ordered and executable.
 - Verification includes commands or manual checks available in the repo's current state.
 - If the feature changes user-visible behavior, navigation or a data flow, the verification plan adds/updates a `renderRouter` integration test for the flow and names the emulator smoke steps and screenshots to capture, or explicitly justifies why unit coverage is enough.
-- The product rules impact is explicit: Motor determinism, Ventana gate, sealed reasoning, no invented probabilities, on-device Dilema content, crisis interruption and i18n are each marked applies/not applicable.
+- The product rules impact is explicit: engine determinism, Ventana gate, sealed reasoning, no invented probabilities, on-device Dilemma content, crisis interruption and i18n are each marked applies/not applicable.
 - For shell scripts such as `init.sh`, the spec states whether the script must execute checks, print guidance, start services, or provide modes. The default harness rule is: `init.sh` executes non-blocking startup/verification checks and must not start long-running processes (`expo start`, Metro, emulators).
 - Durable documentation impact is explicit: `../../../ARCHITECTURE.md`, `../../../CONSTRAINTS.md`, `../../../AGENTS.md`, and other durable docs are each marked create/update/not needed with a reason.
 - Non-goals prevent scope creep.

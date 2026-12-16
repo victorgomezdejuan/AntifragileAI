@@ -24,18 +24,18 @@ import { ArchetypeChips } from './ArchetypeChips';
 import { OptionRow, StatusQuoRow } from './OptionRow';
 
 type Props = {
-  /** `undefined` = Dilema nuevo; `null` = id inválido (no disponible); número = editar ese Borrador. */
+  /** `undefined` = new Dilemma; `null` = invalid id (unavailable); number = edit that Draft. */
   dilemmaId?: number | null;
 };
 
-/** `optionId`: id de la Opción guardada (conserva sus Hechos al guardar); ausente = Opción nueva. */
+/** `optionId`: id of the saved Option (keeps its Facts on save); absent = new Option. */
 type OptionField = { key: number; value: string; optionId?: number };
 type FormState = { text: string; archetype: Archetype | null; options: OptionField[] };
 type ErrorCode = DraftValidationCode | 'save_failed';
 
 const NEW_FORM_EMPTY_OPTIONS = 2;
 
-// Claves de las filas de Opción (solo para React; no se guardan): únicas dentro del formulario.
+// Option row keys (React only; not stored): unique within the form.
 const toOptionFields = (values: readonly string[]): OptionField[] => values.map((value, key) => ({ key, value }));
 const toSavedOptionFields = (options: readonly { id: number; description: string }[]): OptionField[] =>
   options.map((option, key) => ({ key, value: option.description, optionId: option.id }));
@@ -52,7 +52,7 @@ const sameContent = (a: FormState, b: FormState) =>
 
 const currentLanguage = (): Language => (i18n.resolvedLanguage === 'es' ? 'es' : 'en');
 
-/** Editor de Borradores: texto del Dilema, arquetipo, Opciones propias y statu quo fijo. */
+/** Draft editor: Dilemma text, archetype, user Options and a fixed status quo. */
 export function DilemmaDraftEditor({ dilemmaId }: Props) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -66,16 +66,16 @@ export function DilemmaDraftEditor({ dilemmaId }: Props) {
     options: isNew ? toOptionFields(Array.from({ length: NEW_FORM_EMPTY_OPTIONS }, () => '')) : [],
   }));
   const [form, setForm] = useState<FormState>(initial);
-  // Statu quo de un Borrador existente: el texto guardado (no se re-traduce).
+  // Status quo of an existing Draft: the stored text (not re-translated).
   const [savedStatusQuo, setSavedStatusQuo] = useState<string | null>(null);
   const [error, setError] = useState<ErrorCode | null>(null);
   const [saving, setSaving] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [discarding, setDiscarding] = useState(false);
   const [discardFailed, setDiscardFailed] = useState(false);
-  // Estado de los Hechos del Borrador guardado (se refresca al volver del formulario de Hechos).
+  // Facts state of the saved Draft (refreshed when returning from the Facts form).
   const [factsConfirmed, setFactsConfirmed] = useState(false);
-  // Borrador que reabre una Decisión Stale (`stale-reevaluation`, D4): solo se muestra una nota.
+  // Draft that reopens a Stale Decision (`stale-reevaluation`, D4): only a note is shown.
   const [replacesDecision, setReplacesDecision] = useState(false);
 
   useEffect(() => {
@@ -155,7 +155,7 @@ export function DilemmaDraftEditor({ dilemmaId }: Props) {
   };
 
   const selectArchetype = (archetype: Archetype | null) => {
-    // Con el texto vacío se inserta la plantilla del arquetipo; con texto escrito solo se etiqueta.
+    // With empty text the archetype template is inserted; with text already written it is only tagged.
     if (archetype && form.text.trim() === '') {
       update({ archetype, text: t(`intake.archetypes.${archetype}.template`) });
     } else {
@@ -173,15 +173,15 @@ export function DilemmaDraftEditor({ dilemmaId }: Props) {
       options: form.options.map((o) => (o.optionId === undefined ? o.value : { id: o.optionId, description: o.value })),
     };
     const language = currentLanguage();
-    // Para un Dilema nuevo el statu quo se guarda en el idioma del Dilema.
+    // For a new Dilemma the status quo is stored in the Dilemma's language.
     const label = isNew ? i18n.getFixedT(language)('intake.statusQuoOption') : statusQuoLabel;
     const code = validateDraftInput(input, label);
     if (code) {
       setError(code);
       return;
     }
-    // Señal de crisis (`crisis-signal-interruption`, D2): el Borrador se guarda igual (solo en el
-    // dispositivo) y después se muestran los Recursos de ayuda en lugar de volver.
+    // Crisis signal (`crisis-signal-interruption`, D2): the Draft is saved anyway (on the device
+    // only) and then the help resources are shown instead of going back.
     const crisis = hasCrisisSignal([form.text, ...form.options.map((option) => option.value)]);
     setSaving(true);
     try {
@@ -195,7 +195,7 @@ export function DilemmaDraftEditor({ dilemmaId }: Props) {
       disablePrevention();
       if (crisis) {
         router.dismissTo('/');
-        router.push('/recursos-ayuda');
+        router.push('/help-resources');
       } else {
         goBack();
       }
@@ -217,7 +217,7 @@ export function DilemmaDraftEditor({ dilemmaId }: Props) {
     setDiscardFailed(false);
     try {
       await discardDilemma(getDatabase(), systemClock, dilemmaId);
-      // Descartado: se sale sin el diálogo "¿Salir sin guardar?" (lo sin guardar se pierde a propósito).
+      // Discarded: leaves without the "Leave without saving?" dialog (unsaved changes are lost on purpose).
       setLeaving(true);
       disablePrevention();
       goBack();
@@ -334,7 +334,7 @@ export function DilemmaDraftEditor({ dilemmaId }: Props) {
             ) : null}
             <GhostButton
               label={factsConfirmed ? t('intake.facts.review') : t('intake.facts.open')}
-              onPress={() => router.push({ pathname: '/hechos/[id]', params: { id: String(dilemmaId) } })}
+              onPress={() => router.push({ pathname: '/facts/[id]', params: { id: String(dilemmaId) } })}
               disabled={dirty || saving}
               accessibilityHint={dirty ? t('intake.facts.saveFirst') : undefined}
               testID="open-facts"
@@ -353,9 +353,9 @@ export function DilemmaDraftEditor({ dilemmaId }: Props) {
           </Card>
         )}
       </ScrollView>
-      {/* Botón fijo abajo, por encima de la barra de gestos. */}
+      {/* Button pinned to the bottom, above the gesture bar. */}
       <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.footer}>
-        {/* El error va junto al botón para que se vea sin desplazar el formulario. */}
+        {/* The error sits next to the button so it is visible without scrolling the form. */}
         {error ? (
           <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite" testID="draft-error">
             {t(`intake.errors.${error}`, { max: errorMax })}

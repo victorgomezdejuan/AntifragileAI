@@ -7,7 +7,7 @@ import { colors, spacing, typography } from '@/theme';
 import { COMMIT_LIMITS } from '../commit';
 
 type Props = {
-  /** La Señal Barbell de la Opción elegida es por duda (cambia el texto introductorio). */
+  /** The chosen Option's Barbell Signal is by doubt (changes the intro text). */
   byDoubt: boolean;
   safe: string;
   onChangeSafe: (text: string) => void;
@@ -16,9 +16,9 @@ type Props = {
 };
 
 /**
- * Sección opcional "Estructura Barbell" (`decision-barbell-structure`, D8): solo se monta si la
- * Opción elegida tiene Señal Barbell. Chip ámbar `BARBELL ~90/10`, introducción firme o por duda,
- * Barra Barbell de plantilla y dos textos libres (parte segura y apuesta convexa), ambos opcionales.
+ * Optional "Barbell structure" section (`decision-barbell-structure`, D8): only mounted if the
+ * chosen Option has a Barbell Signal. Amber `BARBELL ~90/10` chip, firm or by-doubt intro,
+ * template Barbell Bar and two free texts (safe part and convex bet), both optional.
  */
 export function BarbellFields({ byDoubt, safe, onChangeSafe, bet, onChangeBet }: Props) {
   const { t } = useTranslation();

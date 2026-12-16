@@ -1,8 +1,8 @@
 /**
- * Calibración (`overconfidence-index`, sin React). Lee las muestras de las Revisiones **reveladas**
- * (`listRevealedCalibrationSamples`, única lectura) y deriva el Índice de Sobreconfianza cada vez
- * (nunca se persiste ni se cachea). Devuelve el DTO cerrado `CalibrationView` (D5): solo agregados,
- * nunca ids, textos, fechas ni datos por Decisión. Sin escrituras y sin Clock.
+ * Calibration (`overconfidence-index`, no React). Reads the samples of the **revealed** Reviews
+ * (`listRevealedCalibrationSamples`, the only read) and derives the Overconfidence Index every time
+ * (never persisted or cached). Returns the closed DTO `CalibrationView` (D5): aggregates only,
+ * never ids, texts, dates or per-Decision data. No writes and no Clock.
  */
 import { createBlindReviewRepository, type SqlDatabase } from '@/db';
 import type { Clock } from '@/lib/clock';
@@ -11,36 +11,36 @@ import { computeOverconfidenceIndex, type OverconfidenceIndex } from './overconf
 
 export type CalibrationDirection = 'over' | 'under' | 'none';
 
-/** Vista cerrada de la pestaña Calibración (D5). Cifras en puntos sobre 100 (D4), sin `%`. */
+/** Closed view of the Calibration tab (D5). Figures in points out of 100 (D4), no `%`. */
 export type CalibrationView =
   | { status: 'empty' }
   | {
       status: 'ready';
       reviewCount: number;
       provisional: boolean;
-      /** Confianza media redondeada, 0–100. */
+      /** Rounded mean confidence, 0–100. */
       confidencePoints: number;
-      /** Cumplimiento medio redondeado, 0–100. */
+      /** Rounded mean fulfillment, 0–100. */
       fulfillmentPoints: number;
-      /** `confidencePoints − fulfillmentPoints` (la resta visible cuadra), −100–100. */
+      /** `confidencePoints − fulfillmentPoints` (the visible subtraction adds up), −100–100. */
       indexPoints: number;
       direction: CalibrationDirection;
     };
 
-/** El repositorio exige un Clock, pero este lector no lo usa. */
+/** The repository requires a Clock, but this reader does not use it. */
 const UNUSED_CLOCK: Clock = { now: () => new Date(0) };
 
-/** Dirección solo por signo (D4), sin umbrales. */
+/** Direction by sign only (D4), no thresholds. */
 const DIRECTION_BY_SIGN: Record<number, CalibrationDirection> = { 1: 'over', 0: 'none', [-1]: 'under' };
 
 const toPoints = (mean: number): number => {
-  // `toFixed(9)` absorbe el error de coma flotante de `suma / (100·n) · 100` (p. ej. 0,145 · 100 =
-  // 14,499…): las medias son racionales con denominador ≤ 100·n, así que el ,5 exacto redondea arriba.
+  // `toFixed(9)` absorbs the floating-point error of `sum / (100·n) · 100` (e.g. 0.145 · 100 =
+  // 14.499…): the means are rationals with denominator ≤ 100·n, so an exact .5 rounds up.
   const points = Math.round(Number((mean * 100).toFixed(9)));
-  return points === 0 ? 0 : points; // normaliza -0
+  return points === 0 ? 0 : points; // normalizes -0
 };
 
-/** Convierte el índice en la vista (D4): medias redondeadas e I_s como su resta. */
+/** Converts the index into the view (D4): rounded means and I_s as their difference. */
 export function toCalibrationView(index: OverconfidenceIndex | null): CalibrationView {
   if (index === null) return { status: 'empty' };
   const confidencePoints = toPoints(index.meanConfidence);
@@ -59,7 +59,7 @@ export function toCalibrationView(index: OverconfidenceIndex | null): Calibratio
   };
 }
 
-/** Lee las Revisiones reveladas y devuelve la vista. Puede lanzar (la pantalla muestra el error sin registrarlo). */
+/** Reads the revealed Reviews and returns the view. May throw (the screen shows the error without logging it). */
 export async function loadCalibration(db: SqlDatabase): Promise<CalibrationView> {
   const samples = await createBlindReviewRepository(db, UNUSED_CLOCK).listRevealedCalibrationSamples();
   return toCalibrationView(computeOverconfidenceIndex(samples));

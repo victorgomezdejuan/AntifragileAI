@@ -1,30 +1,30 @@
-# Feature Implementation Spec: El Motor clasifica un Dilema como Ventana o Canica
+# Feature Implementation Spec: The Engine classifies a Dilemma as Ventana or Canica
 
 ## Source Feature
 
 - `id`: engine-reversibility-rule
 - `area`: engine
 - `depends_on`: [`bootstrap-expo-app`] (`accepted`, HEAD 5819d4c)
-- `status`: not_started (al planificar, 2026-11-23)
-- `source`: `feature_list.json` (nota: "Paquete TypeScript puro, sin UI ni red, con versión del motor exportada. Define aquí el tipo HechosExtraidos.")
+- `status`: not_started (at planning time, 2026-11-23)
+- `source`: `feature_list.json` (note: "Pure TypeScript package, no UI or network, with an exported engine version. Define the DilemmaFacts type here.")
 
 ## Goal
 
-Crear el núcleo del **Motor Heurístico** en `src/engine/`: TypeScript puro, determinista y versionado. Define el tipo canónico **Hechos Extraídos** (`HechosExtraidos`) que consumirán todas las reglas, el formulario (`facts-manual-form`), el prefill del LLM y el sellado (`decision.sealed_facts_json`), e implementa la **regla 1 (Reversibilidad)** de `docs/domain-model.md`: cada Opción y el Dilema reciben clase `ventana` o `canica` con códigos de motivo legibles por máquina. Ante cualquier duda, Ventana (error conservador); el Motor nunca adivina un hecho desconocido.
+Create the core of the **Heuristic Engine** in `src/engine/`: pure, deterministic and versioned TypeScript. It defines the canonical **Extracted Facts** type (`DilemmaFacts`) that all rules, the form (`facts-manual-form`), the LLM prefill and sealing (`decision.sealed_facts_json`) will consume, and implements **rule 1 (Reversibility)** of `docs/domain-model.md`: each Option and the Dilemma get the class `ventana` or `canica` with machine-readable reason codes. When in doubt, Ventana (conservative error); the Engine never guesses an unknown fact.
 
-## Decisiones
+## Decisions
 
-- **Ubicación**: `src/engine/`. Ningún archivo de producción del directorio importa nada fuera de `src/engine/` (ni `react`, `react-native`, `expo*`, `@/db`, `@/i18n`, `@/lib`, `node:*`), ni usa `Date`, `Math.random`, `fetch`, `console`, `setTimeout` o `globalThis`. Lo vigila un test de guarda (patrón de `no-hardcoded-colors.test.ts`). No se toca `eslint.config.js`.
-- **Convención de nombres**: igual que `src/db/records.ts`: códigos ingleses en minúscula, salvo los nombres propios `ventana`/`canica`. El tipo raíz se llama `HechosExtraidos` (lo exige la nota de la feature); el resto, en inglés.
-- **Desconocido = `null`**: todo hecho categórico admite `null` ("no declarado / no lo sé"). El Motor nunca sustituye `null` por un valor por defecto; lo trata como duda.
-- **Canica solo con hechos positivos**: `canica` ⟺ reversibilidad ∈ {`yes`,`partial`} ∧ riesgo de Ruina = `false` ∧ coste de reversión ∈ {`low`,`medium`}. Cualquier otra combinación → `ventana`. Generaliza "ante duda (parcial sin dato de coste) → Ventana" de la regla 1 a todos sus hechos desconocidos (incluido `yes` sin coste y Ruina desconocida). Se documenta en `docs/domain-model.md`.
-- **Sin clase intermedia**: el dominio solo tiene Ventana y Canica. La "duda" se expresa con `byDoubt: true` (Ventana causada solo por hechos desconocidos) y con códigos `*_unknown`, para que la UI pueda explicar "Ventana por falta de datos".
-- **Agregación al Dilema**: el Dilema es `ventana` si alguna Opción recibida es `ventana` (incluido el statu quo: no actuar también puede ser irreversible). El llamador decide qué Opciones pasa (p. ej. excluir una Opción oculta). Se conserva la clase por Opción para features posteriores.
-- **Entrada inválida → excepción** `EngineInputError` con `code` (`facts_not_confirmed`, `no_options`, `duplicate_option`, `invalid_fact_value`). Nunca se evalúan Hechos no confirmados. Validación en tiempo de ejecución solo de los campos que usa la regla 1 más `optionId`, `confirmedByUser` y `ruinDomains` (los JSON del LLM y los sellados llegan como `unknown` en origen).
-- **Versión**: `ENGINE_VERSION = '0.1.0'` (semver, `string` como `decision.engine_version`) en `src/engine/version.ts`, incluida en la salida. Cualquier cambio de salida de una regla para la misma entrada sube la versión.
-- **Sin persistencia**: no hay migración ni tabla; `facts-manual-form` añadirá la tabla del borrador de Hechos (v2+) usando este tipo.
+- **Location**: `src/engine/`. No production file in the directory imports anything outside `src/engine/` (no `react`, `react-native`, `expo*`, `@/db`, `@/i18n`, `@/lib`, `node:*`), nor uses `Date`, `Math.random`, `fetch`, `console`, `setTimeout` or `globalThis`. A guard test enforces it (pattern of `no-hardcoded-colors.test.ts`). `eslint.config.js` is not touched.
+- **Naming convention**: same as `src/db/records.ts`: lowercase English codes, except the proper nouns `ventana`/`canica`. The root type is called `DilemmaFacts`; everything else in English.
+- **Unknown = `null`**: every categorical fact admits `null` ("not declared / I don't know"). The Engine never replaces `null` with a default value; it treats it as doubt.
+- **Canica only with positive facts**: `canica` ⟺ reversibility ∈ {`yes`,`partial`} ∧ Ruin risk = `false` ∧ reversal cost ∈ {`low`,`medium`}. Any other combination → `ventana`. Generalizes rule 1's "when in doubt (partial without cost data) → Ventana" to all its unknown facts (including `yes` without cost and unknown Ruin). Documented in `docs/domain-model.md`.
+- **No intermediate class**: the domain only has Ventana and Canica. "Doubt" is expressed with `byDoubt: true` (Ventana caused only by unknown facts) and with `*_unknown` codes, so the UI can explain "Ventana due to missing data".
+- **Aggregation to the Dilemma**: the Dilemma is `ventana` if any received Option is `ventana` (including the status quo: not acting can also be irreversible). The caller decides which Options to pass (e.g. exclude a hidden Option). The per-Option class is kept for later features.
+- **Invalid input → exception** `EngineInputError` with `code` (`facts_not_confirmed`, `no_options`, `duplicate_option`, `invalid_fact_value`). Unconfirmed Facts are never evaluated. Runtime validation only of the fields rule 1 uses plus `optionId`, `confirmedByUser` and `ruinDomains` (LLM JSON and sealed data arrive as `unknown` at the source).
+- **Version**: `ENGINE_VERSION = '0.1.0'` (semver, a `string` like `decision.engine_version`) in `src/engine/version.ts`, included in the output. Any change in a rule's output for the same input bumps the version.
+- **No persistence**: no migration or table; `facts-manual-form` will add the Facts draft table (v2+) using this type.
 
-### Tipo `HechosExtraidos` (`src/engine/facts.ts`)
+### `DilemmaFacts` type (`src/engine/facts.ts`)
 
 ```ts
 export type Reversibility = 'yes' | 'partial' | 'no';
@@ -34,15 +34,15 @@ export type Boundedness = 'bounded' | 'unbounded';   // L_max
 export type UpsideShape = 'open' | 'bounded';
 
 export interface OptionFacts {
-  readonly optionId: number;                      // id de la Opción (entero > 0, único)
+  readonly optionId: number;                      // Option id (integer > 0, unique)
   readonly isStatusQuo: boolean;
   readonly reversibility: Reversibility | null;   // R1
   readonly reversalCost: Level | null;            // R1
-  readonly ruinRisk: boolean | null;              // R1 (y R2)
-  readonly ruinDomains: readonly RuinDomain[];    // informativo; R1 no lo usa para clasificar
+  readonly ruinRisk: boolean | null;              // R1 (and R2)
+  readonly ruinDomains: readonly RuinDomain[];    // informational; R1 does not use it to classify
   readonly lMax: { readonly text: string; readonly boundedness: Boundedness | null; readonly magnitude: Level | null }; // R2, R3
   readonly upside: { readonly text: string; readonly shape: UpsideShape | null };  // R2, R3
-  readonly affectsOthers: boolean | null;                 // R6: afectados ≠ decisor
+  readonly affectsOthers: boolean | null;                 // R6: affected people ≠ decision maker
   readonly reliesOnAdviceWithoutSkin: boolean | null;     // R6
   readonly reliesOnUntestedNovelty: boolean | null;       // R5
   readonly longStandingAlternativeExists: boolean | null; // R5
@@ -50,55 +50,55 @@ export interface OptionFacts {
   readonly subtractiveAlternativeExists: boolean | null;  // R4
 }
 
-export interface HechosExtraidos {
+export interface DilemmaFacts {
   readonly options: readonly OptionFacts[];
-  readonly candidateAssumptions: readonly string[];  // Supuestos candidatos (texto del usuario)
+  readonly candidateAssumptions: readonly string[];  // candidate Assumptions (user text)
   readonly confirmedByUser: boolean;
 }
 ```
 
-Esta feature usa solo `optionId`, `confirmedByUser`, `options`, `reversibility`, `reversalCost`, `ruinRisk` (y valida `ruinDomains`). Los campos de R2–R6 son **provisionales**: sus features pueden ajustarlos (cambio de versión si altera salidas), pero no deben cambiar los campos de R1. Los textos (`lMax.text`, `upside.text`, `candidateAssumptions`) son contenido del usuario: el Motor nunca los lee para clasificar. Exportar además constantes `REVERSIBILITY_VALUES`, `LEVEL_VALUES`, `RUIN_DOMAIN_VALUES` (`as const`) para validación y para el futuro formulario.
+This feature uses only `optionId`, `confirmedByUser`, `options`, `reversibility`, `reversalCost`, `ruinRisk` (and validates `ruinDomains`). The R2–R6 fields are **provisional**: their features may adjust them (version change if outputs change), but must not change the R1 fields. Texts (`lMax.text`, `upside.text`, `candidateAssumptions`) are user content: the Engine never reads them to classify. Also export the constants `REVERSIBILITY_VALUES`, `LEVEL_VALUES`, `RUIN_DOMAIN_VALUES` (`as const`) for validation and for the future form.
 
-### Salida (`src/engine/reversibility.ts`)
+### Output (`src/engine/reversibility.ts`)
 
 ```ts
 export type ReversibilityClass = 'ventana' | 'canica';
 export type ReversibilityReason =
-  | 'irreversible' | 'ruin_risk' | 'reversal_cost_high'                      // disparadores firmes
-  | 'reversibility_unknown' | 'ruin_risk_unknown' | 'reversal_cost_unknown'  // duda
+  | 'irreversible' | 'ruin_risk' | 'reversal_cost_high'                      // firm triggers
+  | 'reversibility_unknown' | 'ruin_risk_unknown' | 'reversal_cost_unknown'  // doubt
   | 'reversible' | 'partially_reversible' | 'reversal_cost_low' | 'reversal_cost_medium' | 'no_ruin_risk'; // canica
 
 export interface OptionReversibility {
   readonly optionId: number;
   readonly class: ReversibilityClass;
   readonly byDoubt: boolean;
-  readonly reasons: readonly ReversibilityReason[];  // orden canónico, sin duplicados, nunca vacío
+  readonly reasons: readonly ReversibilityReason[];  // canonical order, no duplicates, never empty
 }
 export interface ReversibilityEvaluation {
   readonly engineVersion: string;
-  readonly class: ReversibilityClass;          // del Dilema
-  readonly byDoubt: boolean;                   // ventana y todas sus Opciones ventana son byDoubt
-  readonly options: readonly OptionReversibility[];  // mismo orden que la entrada
+  readonly class: ReversibilityClass;          // the Dilemma's
+  readonly byDoubt: boolean;                   // ventana and all its ventana Options are byDoubt
+  readonly options: readonly OptionReversibility[];  // same order as the input
 }
 export function classifyOptionReversibility(facts: OptionFacts): OptionReversibility;
-export function classifyReversibility(hechos: HechosExtraidos): ReversibilityEvaluation;
+export function classifyReversibility(facts: DilemmaFacts): ReversibilityEvaluation;
 ```
 
-Sin prosa, sin números, sin probabilidades. Los códigos serán claves i18n en `evaluation-screen` (no aquí).
+No prose, no numbers, no probabilities. The codes will be i18n keys in `evaluation-screen` (not here).
 
-### Tabla de decisión por Opción
+### Per-Option decision table
 
-Algoritmo (orden canónico de `reasons`):
-1. Validar valores; si alguno no está en su conjunto (o no es `null`) → `EngineInputError('invalid_fact_value')`.
+Algorithm (canonical order of `reasons`):
+1. Validate values; if any is not in its set (and is not `null`) → `EngineInputError('invalid_fact_value')`.
 2. `reversibility`: `no` → `irreversible`; `null` → `reversibility_unknown`.
 3. `ruinRisk`: `true` → `ruin_risk`; `null` → `ruin_risk_unknown`.
-4. Solo si `reversibility !== 'no'`: `reversalCost`: `high` → `reversal_cost_high`; `null` → `reversal_cost_unknown`. (Si es irreversible el coste no aplica y se ignora.)
-5. Sin motivos → `canica`, `byDoubt: false`, `reasons = [reversible|partially_reversible, reversal_cost_low|reversal_cost_medium, no_ruin_risk]`.
-6. Con motivos → `ventana`; `byDoubt` = ninguno de `irreversible`, `ruin_risk`, `reversal_cost_high` presente.
+4. Only if `reversibility !== 'no'`: `reversalCost`: `high` → `reversal_cost_high`; `null` → `reversal_cost_unknown`. (If irreversible, the cost does not apply and is ignored.)
+5. No reasons → `canica`, `byDoubt: false`, `reasons = [reversible|partially_reversible, reversal_cost_low|reversal_cost_medium, no_ruin_risk]`.
+6. With reasons → `ventana`; `byDoubt` = none of `irreversible`, `ruin_risk`, `reversal_cost_high` present.
 
-Filas representativas (el test cubre las 48 combinaciones 4×3×4):
+Representative rows (the test covers the 48 combinations 4×3×4):
 
-| reversibility | ruinRisk | reversalCost | clase | reasons | byDoubt |
+| reversibility | ruinRisk | reversalCost | class | reasons | byDoubt |
 | --- | --- | --- | --- | --- | --- |
 | yes | false | low | canica | reversible, reversal_cost_low, no_ruin_risk | false |
 | partial | false | medium | canica | partially_reversible, reversal_cost_medium, no_ruin_risk | false |
@@ -114,150 +114,150 @@ Filas representativas (el test cubre las 48 combinaciones 4×3×4):
 | no | true | high | ventana | irreversible, ruin_risk | false |
 | partial | null | high | ventana | ruin_risk_unknown, reversal_cost_high | false |
 
-Dilema: `class = ventana` sii alguna Opción es `ventana`; `byDoubt = class === 'ventana' && todas las Opciones ventana tienen byDoubt`.
+Dilemma: `class = ventana` iff some Option is `ventana`; `byDoubt = class === 'ventana' && all ventana Options have byDoubt`.
 
 ## Non-Goals
 
-- Reglas 2–6 (Asimetría, Barbell, Via Negativa, Lindy, Skin in the Game) y el tipo completo `Evaluacion`.
-- UI, textos i18n de motivos, formulario de Hechos, pantalla de Evaluación.
-- LLM, proxy, esquema JSON del LLM, detección de crisis.
-- Persistencia: sin migración, sin repositorio, sin cambios en `src/db/`.
-- Validación completa de los campos de R2–R6 (la añade cada regla).
-- Dependencias nuevas (nada de zod, fast-check, etc.).
+- Rules 2–6 (Asymmetry, Barbell, Via Negativa, Lindy, Skin in the Game) and the full `Evaluation` type.
+- UI, i18n texts for reasons, Facts form, Evaluation screen.
+- LLM, proxy, LLM JSON schema, crisis detection.
+- Persistence: no migration, no repository, no changes in `src/db/`.
+- Full validation of the R2–R6 fields (each rule adds it).
+- New dependencies (no zod, fast-check, etc.).
 
 ## Job Story
 
-Cuando he confirmado los Hechos de mi Dilema,
-quiero que el sistema distinga de forma fija y explicable si es una Ventana o una Canica,
-para frenar donde puedo arruinarme y moverme rápido donde fallar es barato.
+When I have confirmed the Facts of my Dilemma,
+I want the system to distinguish in a fixed and explainable way whether it is a Ventana or a Canica,
+so I slow down where I could be ruined and move fast where failing is cheap.
 
 ## Users And Permissions
 
-- Usuario único sin cuenta; el Motor corre en el dispositivo, sin red. No hay roles.
+- Single user without an account; the Engine runs on the device, without network. No roles.
 
 ## Acceptance Scenarios
 
-### Scenario 1: Canica rápida
-Given Hechos confirmados con una Opción `yes`/`low`/`ruinRisk false` y un statu quo `yes`/`low`/`false`
-When se llama `classifyReversibility`
-Then `class = 'canica'`, `byDoubt = false`, cada Opción con `reasons = ['reversible','reversal_cost_low','no_ruin_risk']` y `engineVersion = ENGINE_VERSION`.
+### Scenario 1: Quick Canica
+Given confirmed Facts with an Option `yes`/`low`/`ruinRisk false` and a status quo `yes`/`low`/`false`
+When `classifyReversibility` is called
+Then `class = 'canica'`, `byDoubt = false`, each Option with `reasons = ['reversible','reversal_cost_low','no_ruin_risk']` and `engineVersion = ENGINE_VERSION`.
 
-### Scenario 2: Ventana firme
-Given una Opción `no`, `ruinRisk true` (ámbito `finances`) y el statu quo Canica
-When se clasifica
-Then el Dilema es `ventana`, `byDoubt false`; la Opción tiene `['irreversible','ruin_risk']` y el statu quo sigue `canica`.
+### Scenario 2: Firm Ventana
+Given an Option `no`, `ruinRisk true` (domain `finances`) and a Canica status quo
+When it is classified
+Then the Dilemma is `ventana`, `byDoubt false`; the Option has `['irreversible','ruin_risk']` and the status quo stays `canica`.
 
-### Scenario 3: Duda → Ventana
-Given una Opción `partial` con `reversalCost null` y `ruinRisk false`
-When se clasifica
-Then es `ventana` con `['reversal_cost_unknown']` y `byDoubt true`; si es la única Ventana, el Dilema tiene `byDoubt true`.
+### Scenario 3: Doubt → Ventana
+Given an Option `partial` with `reversalCost null` and `ruinRisk false`
+When it is classified
+Then it is `ventana` with `['reversal_cost_unknown']` and `byDoubt true`; if it is the only Ventana, the Dilemma has `byDoubt true`.
 
-### Scenario 4: Entrada rechazada (negativo)
-Given `confirmedByUser false`, o `options` vacío, o dos Opciones con el mismo `optionId`, o `reversibility: 'maybe'` (forzado con cast)
-When se clasifica
-Then lanza `EngineInputError` con `code` `facts_not_confirmed` / `no_options` / `duplicate_option` / `invalid_fact_value`; nunca devuelve `canica`.
+### Scenario 4: Rejected input (negative)
+Given `confirmedByUser false`, or empty `options`, or two Options with the same `optionId`, or `reversibility: 'maybe'` (forced with a cast)
+When it is classified
+Then it throws `EngineInputError` with `code` `facts_not_confirmed` / `no_options` / `duplicate_option` / `invalid_fact_value`; it never returns `canica`.
 
-### Scenario 5: Determinismo y aislamiento
-Given la misma entrada congelada en profundidad (`Object.freeze` recursivo)
-When se clasifica dos veces y variando solo campos de R2–R6, textos o `ruinDomains`
-Then las salidas son `toEqual` idénticas, la entrada no se muta y no hay lectura de reloj, azar ni IO (test de guarda).
+### Scenario 5: Determinism and isolation
+Given the same deeply frozen input (recursive `Object.freeze`)
+When it is classified twice and varying only R2–R6 fields, texts or `ruinDomains`
+Then the outputs are `toEqual`-identical, the input is not mutated and there is no clock, randomness or IO access (guard test).
 
 ## Repository Research
 
 ### Files Inspected
 
-- `AGENTS.md`, `CONTEXT.md`, `PROGRESS.md`, `feature_list.json` — alcance, términos, estado (5 features `accepted`, 191 tests).
-- `docs/domain-model.md` — regla 1 y atributos de Hechos Extraídos; `docs/risks-and-open-questions.md` — umbrales cualitativos bajo/medio/alto; Hechos diferidos de `local-db-schema`.
-- `docs/technical-discovery.md` — Motor como paquete puro versionado; flujo LLM + reglas; tests de tabla.
-- `docs/build-brief.md`, `ARCHITECTURE.md` ("Futuro: el Motor … en `src/`"), `CONSTRAINTS.md`.
-- `src/db/records.ts` — `ReversibilityClass = 'ventana' | 'canica'`, `engineVersion: string`, `sealedFacts: unknown`, convención de códigos ingleses.
-- `src/theme/__tests__/no-hardcoded-colors.test.ts`, `src/i18n/__tests__/no-hardcoded-ui-strings.test.ts` — patrón de test de guarda que recorre ficheros.
-- `src/lib/clock.ts` — estilo de módulo TS puro; `package.json`, `tsconfig.json` (`strict`, alias `@/`), `eslint.config.js`.
+- `AGENTS.md`, `CONTEXT.md`, `PROGRESS.md`, `feature_list.json` — scope, terms, status (5 features `accepted`, 191 tests).
+- `docs/domain-model.md` — rule 1 and Extracted Facts attributes; `docs/risks-and-open-questions.md` — qualitative low/medium/high thresholds; Facts deferred from `local-db-schema`.
+- `docs/technical-discovery.md` — Engine as a pure versioned package; LLM + rules flow; table tests.
+- `docs/build-brief.md`, `ARCHITECTURE.md` ("Future: the Engine … in `src/`"), `CONSTRAINTS.md`.
+- `src/db/records.ts` — `ReversibilityClass = 'ventana' | 'canica'`, `engineVersion: string`, `sealedFacts: unknown`, English code convention.
+- `src/theme/__tests__/no-hardcoded-colors.test.ts`, `src/i18n/__tests__/no-hardcoded-ui-strings.test.ts` — pattern of a guard test that walks files.
+- `src/lib/clock.ts` — pure TS module style; `package.json`, `tsconfig.json` (`strict`, alias `@/`), `eslint.config.js`.
 
 ### Existing Patterns To Follow
 
-- TS puro con comentario de cabecera en español; tests en `src/<módulo>/__tests__/`; guardas por escaneo de ficheros con `fs`/`path` y `/// <reference types="node" />`.
+- Pure TS with a file header comment; tests in `src/<module>/__tests__/`; guards by scanning files with `fs`/`path` and `/// <reference types="node" />`.
 - Jest `jest-expo`; `npm run verify` = typecheck + lint + test.
 
 ### Current Gaps
 
-- No existe `src/engine/`. `ReversibilityClass` vive en `src/db/records.ts`; el Motor define el suyo (no puede importar `@/db`) y un test comprueba que ambos son mutuamente asignables.
+- `src/engine/` does not exist. `ReversibilityClass` lives in `src/db/records.ts`; the Engine defines its own (it cannot import `@/db`) and a test checks that both are mutually assignable.
 
 ## Technical Approach
 
-Módulos pequeños sin estado: `facts.ts` (tipos + constantes), `errors.ts` (`EngineInputError extends Error` con `readonly code` y `name = 'EngineInputError'`, mensaje sin contenido del usuario), `version.ts`, `reversibility.ts` (validación + tabla), `index.ts` (re-exporta la API pública). Validación con comprobaciones `includes` sobre las constantes; `switch` exhaustivos con `never`. Construir `reasons` empujando en el orden canónico del algoritmo. Funciones puras: sin mutar la entrada, sin cachés.
+Small stateless modules: `facts.ts` (types + constants), `errors.ts` (`EngineInputError extends Error` with `readonly code` and `name = 'EngineInputError'`, message without user content), `version.ts`, `reversibility.ts` (validation + table), `index.ts` (re-exports the public API). Validation with `includes` checks over the constants; exhaustive `switch`es with `never`. Build `reasons` by pushing in the algorithm's canonical order. Pure functions: no input mutation, no caches.
 
 ## Expected File Changes
 
-- `src/engine/facts.ts` — create; `HechosExtraidos`, `OptionFacts`, tipos y constantes de categorías.
+- `src/engine/facts.ts` — create; `DilemmaFacts`, `OptionFacts`, category types and constants.
 - `src/engine/errors.ts` — create; `EngineInputError`, `EngineInputErrorCode`.
 - `src/engine/version.ts` — create; `ENGINE_VERSION`.
-- `src/engine/reversibility.ts` — create; tipos de salida, `classifyOptionReversibility`, `classifyReversibility`.
-- `src/engine/index.ts` — create; API pública.
-- `src/engine/__tests__/reversibility.test.ts` — create; tabla de 48 filas literales, escenarios de Dilema, negativos, determinismo, propiedades.
-- `src/engine/__tests__/purity.test.ts` — create; guarda de imports/globales.
-- `src/engine/__tests__/facts.test.ts` — create; asignabilidad con `ReversibilityClass` de `@/db/records` (solo tipos, en test), constantes, `ENGINE_VERSION` semver.
-- `ARCHITECTURE.md`, `CONSTRAINTS.md`, `docs/domain-model.md`, `docs/risks-and-open-questions.md` — modify (ver abajo).
-- `feature_list.json`, `PROGRESS.md` — modify por el implementador (estado/evidencia).
+- `src/engine/reversibility.ts` — create; output types, `classifyOptionReversibility`, `classifyReversibility`.
+- `src/engine/index.ts` — create; public API.
+- `src/engine/__tests__/reversibility.test.ts` — create; literal 48-row table, Dilemma scenarios, negatives, determinism, properties.
+- `src/engine/__tests__/purity.test.ts` — create; imports/globals guard.
+- `src/engine/__tests__/facts.test.ts` — create; assignability with `ReversibilityClass` from `@/db/records` (types only, in the test), constants, semver `ENGINE_VERSION`.
+- `ARCHITECTURE.md`, `CONSTRAINTS.md`, `docs/domain-model.md`, `docs/risks-and-open-questions.md` — modify (see below).
+- `feature_list.json`, `PROGRESS.md` — modified by the implementer (status/evidence).
 
 ## Visual Design Impact
 
-- UI involved: no. Design source: no aplica. New design artifact required: no.
+- UI involved: no. Design source: n/a. New design artifact required: no.
 
 ## Durable Documentation Impact
 
-- `ARCHITECTURE.md`: update — sustituir "Futuro: el Motor…" por la sección `src/engine/` (módulos, API, `ENGINE_VERSION`, pureza, desconocido = `null`).
-- `CONSTRAINTS.md`: update — añadir: (1) **MUST NOT** importar fuera de `src/engine/` ni usar reloj/azar/IO en el código de producción de `src/engine/` (lo vigila `purity.test.ts`); (2) **MUST** subir `ENGINE_VERSION` si cambia la salida de una regla para la misma entrada; (3) **MUST NOT** sustituir un hecho `null` por un valor por defecto: la duda resuelve hacia la opción conservadora.
-- `AGENTS.md`: not needed — no cambia flujo ni arranque.
-- `docs/domain-model.md`: update regla 1 — Canica solo con reversibilidad sí/parcial, sin Ruina y coste bajo/medio declarados; cualquier hecho desconocido → Ventana; agregación del Dilema (alguna Opción Ventana); claves de enumeración.
-- `docs/risks-and-open-questions.md`: update "Decided" (umbrales de R1 = categorías `low/medium/high`, alto → Ventana; desconocido → Ventana; agregación) y "Umbrales del Motor" queda abierto solo para Barbell.
+- `ARCHITECTURE.md`: update — replace "Future: the Engine…" with the `src/engine/` section (modules, API, `ENGINE_VERSION`, purity, unknown = `null`).
+- `CONSTRAINTS.md`: update — add: (1) **MUST NOT** import from outside `src/engine/` nor use clock/randomness/IO in `src/engine/` production code (enforced by `purity.test.ts`); (2) **MUST** bump `ENGINE_VERSION` if a rule's output changes for the same input; (3) **MUST NOT** replace a `null` fact with a default value: doubt resolves towards the conservative option.
+- `AGENTS.md`: not needed — neither workflow nor startup changes.
+- `docs/domain-model.md`: update rule 1 — Canica only with declared yes/partial reversibility, no Ruin and low/medium cost; any unknown fact → Ventana; Dilemma aggregation (some Option Ventana); enumeration keys.
+- `docs/risks-and-open-questions.md`: update "Decided" (R1 thresholds = `low/medium/high` categories, high → Ventana; unknown → Ventana; aggregation) and "Engine thresholds" stays open only for Barbell.
 
 ## Implementation Plan
 
-1. Crear `facts.ts`, `errors.ts`, `version.ts`.
-2. Implementar `reversibility.ts` según el algoritmo y la tabla.
-3. Exportar en `index.ts`.
-4. Escribir los tres ficheros de test; ejecutar `npm run verify`.
-5. Actualizar docs duraderos, `feature_list.json` (evidencia) y `PROGRESS.md`.
+1. Create `facts.ts`, `errors.ts`, `version.ts`.
+2. Implement `reversibility.ts` per the algorithm and the table.
+3. Export in `index.ts`.
+4. Write the three test files; run `npm run verify`.
+5. Update durable docs, `feature_list.json` (evidence) and `PROGRESS.md`.
 
 ## Implementation Tasks
 
-- [ ] Tipos y constantes de `HechosExtraidos` con comentarios que marquen la regla que usa cada campo.
-- [ ] `EngineInputError` con los cuatro códigos.
-- [ ] `classifyOptionReversibility`: validación + pasos 1–6.
-- [ ] `classifyReversibility`: confirmado, no vacío, `optionId` entero > 0 y único, agregación y `byDoubt`.
-- [ ] Test de tabla literal con las 48 filas `[reversibility, ruinRisk, reversalCost, class, reasons, byDoubt]` (no generar los esperados con la misma lógica que la implementación).
-- [ ] Propiedades sin dependencias (bucles sobre las 48 combinaciones): `canica` ⟺ predicado de Decisiones; monotonía (empeorar un valor — `yes→partial→no`, `false→true`, `low→medium→high`, o cambiar a `null` — nunca convierte Ventana en Canica); `reasons` no vacío, sin duplicados, en orden canónico; `byDoubt ⇒ ventana`.
-- [ ] Tests de Dilema (escenarios 1–3, statu quo Ventana hace Ventana al Dilema, orden de Opciones conservado), negativos (escenario 4, `ruinDomains` con valor inválido, `optionId` 0/1.5) y determinismo (escenario 5).
-- [ ] Guarda de pureza: en ficheros `.ts` de `src/engine/` fuera de `__tests__`, todo `import`/`require`/`export … from` es relativo (`./`) y no aparecen `\bDate\b`, `Math.random`, `fetch(`, `console.`, `setTimeout`, `globalThis`; `files.length > 0`.
-- [ ] Docs duraderos.
+- [ ] `DilemmaFacts` types and constants with comments marking which rule uses each field.
+- [ ] `EngineInputError` with the four codes.
+- [ ] `classifyOptionReversibility`: validation + steps 1–6.
+- [ ] `classifyReversibility`: confirmed, non-empty, `optionId` integer > 0 and unique, aggregation and `byDoubt`.
+- [ ] Literal table test with the 48 rows `[reversibility, ruinRisk, reversalCost, class, reasons, byDoubt]` (do not generate the expected values with the same logic as the implementation).
+- [ ] Properties without dependencies (loops over the 48 combinations): `canica` ⟺ the predicate from Decisions; monotonicity (worsening a value — `yes→partial→no`, `false→true`, `low→medium→high`, or changing to `null` — never turns Ventana into Canica); `reasons` non-empty, no duplicates, in canonical order; `byDoubt ⇒ ventana`.
+- [ ] Dilemma tests (scenarios 1–3, a Ventana status quo makes the Dilemma Ventana, Option order preserved), negatives (scenario 4, `ruinDomains` with an invalid value, `optionId` 0/1.5) and determinism (scenario 5).
+- [ ] Purity guard: in `.ts` files of `src/engine/` outside `__tests__`, every `import`/`require`/`export … from` is relative (`./`) and `\bDate\b`, `Math.random`, `fetch(`, `console.`, `setTimeout`, `globalThis` do not appear; `files.length > 0`.
+- [ ] Durable docs.
 
 ## Verification Plan
 
-- `npx jest src/engine` — todas las pruebas del Motor en verde.
-- `./init.sh` (o `npm run verify`) exit 0: typecheck, lint (`--max-warnings=0`) y los 191 tests previos + los nuevos.
-- Comprobación negativa de la guarda: añadir temporalmente `import { Platform } from 'react-native';` o `Date.now()` a `src/engine/reversibility.ts`, ver fallar `purity.test.ts`, revertir (registrar en `PROGRESS.md`).
-- E2E: no aplica (no hay harness E2E ni comportamiento de UI/ruta).
+- `npx jest src/engine` — all Engine tests green.
+- `./init.sh` (or `npm run verify`) exit 0: typecheck, lint (`--max-warnings=0`) and the previous 191 tests + the new ones.
+- Negative check of the guard: temporarily add `import { Platform } from 'react-native';` or `Date.now()` to `src/engine/reversibility.ts`, see `purity.test.ts` fail, revert (record in `PROGRESS.md`).
+- E2E: n/a (no E2E harness nor UI/route behavior).
 
 ## Evidence To Capture
 
-- Salida resumida de `./init.sh` (nº de suites/tests) y de `npx jest src/engine`.
-- Resultado de la comprobación negativa de la guarda.
-- Valor de `ENGINE_VERSION` registrado en `PROGRESS.md`.
+- Summarized output of `./init.sh` (number of suites/tests) and of `npx jest src/engine`.
+- Result of the guard's negative check.
+- Value of `ENGINE_VERSION` recorded in `PROGRESS.md`.
 
 ## Validator Checklist
 
-- [ ] Solo hay cambios en `src/engine/`, docs duraderos, `feature_list.json` y `PROGRESS.md`; nada en `app/`, `src/db/`, `src/i18n/`, `package.json`.
-- [ ] `HechosExtraidos` coincide con esta spec; desconocido = `null`; sin valores por defecto inventados.
-- [ ] La tabla de 48 filas existe con esperados literales y coincide con el algoritmo; caso "parcial sin coste → Ventana" presente.
-- [ ] Ninguna salida contiene prosa, números ni probabilidades; `engineVersion` presente.
-- [ ] Negativos lanzan `EngineInputError` con el código correcto.
-- [ ] Guarda de pureza presente y verificada en negativo.
-- [ ] `ARCHITECTURE.md`, `CONSTRAINTS.md`, `docs/domain-model.md`, `docs/risks-and-open-questions.md` actualizados.
-- [ ] `./init.sh` exit 0; evidencia en `feature_list.json`/`PROGRESS.md`.
+- [ ] Changes only in `src/engine/`, durable docs, `feature_list.json` and `PROGRESS.md`; nothing in `app/`, `src/db/`, `src/i18n/`, `package.json`.
+- [ ] `DilemmaFacts` matches this spec; unknown = `null`; no invented default values.
+- [ ] The 48-row table exists with literal expected values and matches the algorithm; the "partial without cost → Ventana" case is present.
+- [ ] No output contains prose, numbers or probabilities; `engineVersion` present.
+- [ ] Negatives throw `EngineInputError` with the right code.
+- [ ] Purity guard present and verified negatively.
+- [ ] `ARCHITECTURE.md`, `CONSTRAINTS.md`, `docs/domain-model.md`, `docs/risks-and-open-questions.md` updated.
+- [ ] `./init.sh` exit 0; evidence in `feature_list.json`/`PROGRESS.md`.
 
-## Open Questions (no bloqueantes)
+## Open Questions (non-blocking)
 
-- Agregación: ¿debería el gate de compromiso usar la clase de la Opción elegida en lugar de la del Dilema? Esta spec conserva ambas; lo decide `commit-ventana-gate`/`evaluation-screen`.
-- `yes` + coste desconocido → Ventana es más estricto que la letra de la regla 1; si en beta resulta molesto, `facts-manual-form` puede hacer obligatorio el coste en vez de relajar el Motor.
-- Los campos de R2–R6 son provisionales y pueden ajustarse en sus features.
+- Aggregation: should the commitment gate use the class of the chosen Option instead of the Dilemma's? This spec keeps both; `commit-ventana-gate`/`evaluation-screen` decide.
+- `yes` + unknown cost → Ventana is stricter than the letter of rule 1; if it turns out annoying in beta, `facts-manual-form` can make the cost mandatory instead of relaxing the Engine.
+- The R2–R6 fields are provisional and can be adjusted in their features.

@@ -1,22 +1,22 @@
 /**
- * Calendario de la Revisión a Ciegas (`blind-review-record`, D3; funciones puras, sin React ni
- * base). La disponibilidad se **deriva** de `scheduled_for` (sellado al comprometer:
- * `committed_at + 30·DAY_MS`) y del "ahora" del Reloj, nunca de `decision.status`. Sin límite
- * posterior: la revisión tardía siempre está disponible.
+ * Blind Review schedule (`blind-review-record`, D3; pure functions, no React or database).
+ * Availability is **derived** from `scheduled_for` (sealed at commit:
+ * `committed_at + 30·DAY_MS`) and the Clock's "now", never from `decision.status`. No upper
+ * bound: a late review is always available.
  */
 import { DAY_MS } from '@/lib/clock';
 
-/** Disponible ⇔ sin Resultado Real y `now >= scheduledFor` (día 30 exacto incluido). */
+/** Available ⇔ no Actual Outcome and `now >= scheduledFor` (exact day 30 included). */
 export function isReviewAvailable(scheduledFor: number, recordedAt: number | null, now: number): boolean {
   return recordedAt === null && now >= scheduledFor;
 }
 
-/** Días enteros que faltan (`ceil`); 0 o menos si ya está disponible. */
+/** Whole days remaining (`ceil`); 0 or less if already available. */
 export function daysUntilAvailable(scheduledFor: number, now: number): number {
   return Math.ceil((scheduledFor - now) / DAY_MS);
 }
 
-/** Día desde el compromiso (`floor`, entero): el día 30 es el primero disponible. */
+/** Day since commitment (`floor`, integer): day 30 is the first available one. */
 export function dayNumber(committedAt: number, now: number): number {
   return Math.floor((now - committedAt) / DAY_MS);
 }

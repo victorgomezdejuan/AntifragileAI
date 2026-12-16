@@ -1,34 +1,34 @@
 /**
- * Regla 3 del Motor Heurístico (Barbell): Señal Barbell por Opción "intermedia", es decir, con
- * L_max acotada pero no pequeña (magnitud `medium` o `high`) y Upside acotado: el "centro
- * moderado" que conviene partir en un núcleo ultra-seguro y una apuesta pequeña convexa.
- * Ante la duda (`null`) se emite la Señal si alguna forma de completar los hechos desconocidos la
- * dispararía (nunca se pierde un aviso de prudencia por duda). Barbell a nivel de decisión, nunca
- * de cartera: la Señal es estructural, sin cifras de reparto (el "~90/10" es texto de la UI).
- * Pura y determinista: no muta la entrada, sin reloj, azar ni IO. Independiente de R1 y R2.
+ * Heuristic Engine rule 3 (Barbell): Barbell Signal per "middle-ground" Option, i.e. one with a
+ * bounded but not small L_max (magnitude `medium` or `high`) and a bounded Upside: the "moderate
+ * middle" that is better split into an ultra-safe core and a small convex bet.
+ * When in doubt (`null`) the Signal is emitted if some way of completing the unknown facts would
+ * trigger it (a prudence warning is never lost to doubt). Barbell at the decision level, never at
+ * the portfolio level: the Signal is structural, with no allocation figures (the "~90/10" is UI text).
+ * Pure and deterministic: does not mutate the input, no clock, randomness or IO. Independent of R1 and R2.
  */
 import { EngineInputError } from './errors';
 import {
   BOUNDEDNESS_VALUES,
   LEVEL_VALUES,
   UPSIDE_SHAPE_VALUES,
-  type HechosExtraidos,
+  type DilemmaFacts,
   type OptionFacts,
 } from './facts';
 import { createDuplicateGuard, isOneOf, validateEnvelope, validateOptionBase } from './validation';
 import { ENGINE_VERSION } from './version';
 
 export type BarbellReason =
-  // L_max acotada o no
+  // L_max bounded or not
   | 'l_max_bounded'
   | 'l_max_unbounded'
   | 'l_max_unknown'
-  // magnitud de L_max (solo si L_max no es no acotada)
+  // L_max magnitude (only if L_max is not unbounded)
   | 'l_max_magnitude_low'
   | 'l_max_magnitude_medium'
   | 'l_max_magnitude_high'
   | 'l_max_magnitude_unknown'
-  // forma del Upside
+  // Upside shape
   | 'upside_bounded'
   | 'upside_open'
   | 'upside_unknown';
@@ -36,9 +36,9 @@ export type BarbellReason =
 export interface OptionBarbell {
   readonly optionId: number;
   readonly signal: boolean;
-  /** Señal emitida solo porque algún hecho es desconocido. Siempre false si no hay Señal. */
+  /** Signal emitted only because some fact is unknown. Always false if there is no Signal. */
   readonly byDoubt: boolean;
-  /** Orden canónico (L_max acotada, magnitud, Upside), sin duplicados, nunca vacío. */
+  /** Canonical order (L_max bounded, magnitude, Upside), no duplicates, never empty. */
   readonly reasons: readonly BarbellReason[];
 }
 
@@ -50,13 +50,13 @@ export interface BarbellSignal {
 
 export interface BarbellEvaluation {
   readonly engineVersion: string;
-  /** Mismo orden que la entrada. */
+  /** Same order as the input. */
   readonly options: readonly OptionBarbell[];
-  /** Una Señal por cada Opción con `signal`, en el orden de entrada. */
+  /** One Signal per Option with `signal`, in input order. */
   readonly signals: readonly BarbellSignal[];
 }
 
-/** Valida en tiempo de ejecución los campos que usa la regla 3 (la entrada puede venir de JSON). */
+/** Validates at runtime the fields used by rule 3 (the input may come from JSON). */
 function validateBarbellOption(facts: unknown): asserts facts is OptionFacts {
   const { lMax, upside } = validateOptionBase(facts);
   if (lMax === null || typeof lMax !== 'object') {
@@ -78,7 +78,7 @@ function validateBarbellOption(facts: unknown): asserts facts is OptionFacts {
   }
 }
 
-/** Señal Barbell de una Opción según la regla 3. Lanza `EngineInputError` si no es válida. */
+/** Barbell Signal of one Option per rule 3. Throws `EngineInputError` if it is invalid. */
 export function classifyOptionBarbell(facts: OptionFacts): OptionBarbell {
   validateBarbellOption(facts);
   const { optionId } = facts;
@@ -86,7 +86,7 @@ export function classifyOptionBarbell(facts: OptionFacts): OptionBarbell {
   const magnitude = facts.lMax.magnitude;
   const shape = facts.upside.shape;
 
-  // Hechos declarados que excluyen la Señal (la magnitud de una L_max no acotada no se lee).
+  // Declared facts that exclude the Signal (the magnitude of an unbounded L_max is not read).
   const excluding: BarbellReason[] = [];
   if (boundedness === 'unbounded') excluding.push('l_max_unbounded');
   else if (magnitude === 'low') excluding.push('l_max_magnitude_low');
@@ -96,7 +96,7 @@ export function classifyOptionBarbell(facts: OptionFacts): OptionBarbell {
     return { optionId, signal: false, byDoubt: false, reasons: excluding };
   }
 
-  // Ningún hecho declarado la excluye: Señal, por duda si algún hecho es desconocido.
+  // No declared fact excludes it: Signal, by doubt if some fact is unknown.
   const reasons: BarbellReason[] = [
     boundedness === 'bounded' ? 'l_max_bounded' : 'l_max_unknown',
     magnitude === 'medium'
@@ -111,16 +111,16 @@ export function classifyOptionBarbell(facts: OptionFacts): OptionBarbell {
 }
 
 /**
- * Señal Barbell de cada Opción recibida (incluido el statu quo, sin caso especial) y la lista de
- * Señales en el orden de entrada. Solo evalúa Hechos confirmados por el usuario. Sin agregación
- * al Dilema: "la Opción elegida" la resuelve quien consuma la Señal de esa Opción.
+ * Barbell Signal of each received Option (including the status quo, with no special case) and the
+ * list of Signals in input order. Only evaluates Facts confirmed by the user. No aggregation to the
+ * Dilemma: "the chosen Option" is resolved by whoever consumes that Option's Signal.
  */
-export function classifyBarbell(hechos: HechosExtraidos): BarbellEvaluation {
-  validateEnvelope(hechos);
+export function classifyBarbell(facts: DilemmaFacts): BarbellEvaluation {
+  validateEnvelope(facts);
 
   const checkDuplicate = createDuplicateGuard();
-  const options = hechos.options.map((facts) => {
-    const result = classifyOptionBarbell(facts);
+  const options = facts.options.map((option) => {
+    const result = classifyOptionBarbell(option);
     checkDuplicate(result.optionId);
     return result;
   });

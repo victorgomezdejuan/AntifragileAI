@@ -1,8 +1,8 @@
 /**
- * Llamada a la Messages API de Anthropic con tool use forzado (`record_extraction` o
- * `record_explanations`), sin SDK:
- * construye la petición para un `fetch` inyectado y extrae el `input` del bloque `tool_use`.
- * Nunca devuelve ni registra el cuerpo de la respuesta: solo el `input` y el uso de tokens.
+ * Call to Anthropic's Messages API with forced tool use (`record_extraction` or
+ * `record_explanations`), without the SDK:
+ * builds the request for an injected `fetch` and extracts the `input` of the `tool_use` block.
+ * Never returns or logs the response body: only the `input` and the token usage.
  */
 import type { ExplanationRequest } from '../src/llm/explanation/contract';
 import type { ExtractionRequest } from '../src/llm/extraction/contract';
@@ -17,7 +17,7 @@ export const ANTHROPIC_VERSION = '2023-06-01';
 export const EXTRACTION_MAX_TOKENS = 2048;
 export const EXPLANATION_MAX_TOKENS = 2048;
 
-/** Subconjunto de `fetch` que usa el proxy (inyectado; en tests, un doble con respuestas grabadas). */
+/** Subset of `fetch` used by the proxy (injected; in tests, a double with recorded responses). */
 export type ProxyFetch = (
   url: string,
   init: { method: 'POST'; headers: Record<string, string>; body: string; signal: AbortSignal },
@@ -35,7 +35,7 @@ export function buildAnthropicBody(model: string, request: ExtractionRequest): R
   };
 }
 
-/** Cuerpo de la llamada de explicación (`llm-explanations`): tool use forzado `record_explanations`. */
+/** Body of the explanation call (`llm-explanations`): forced tool use `record_explanations`. */
 export function buildExplanationBody(model: string, request: ExplanationRequest): Record<string, unknown> {
   return {
     model,
@@ -69,9 +69,9 @@ const tokenCount = (value: unknown): number | undefined =>
   typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : undefined;
 
 /**
- * `input` del bloque `tool_use` de `toolName` (por defecto `record_extraction`), o `null` si falta,
- * si la respuesta se cortó (`stop_reason: 'max_tokens'`) o si no tiene la forma de una respuesta de
- * la Messages API.
+ * `input` of the `tool_use` block for `toolName` (default `record_extraction`), or `null` if it is
+ * missing, if the response was cut off (`stop_reason: 'max_tokens'`) or if it does not have the
+ * shape of a Messages API response.
  */
 export function readToolUse(response: unknown, toolName: string = EXTRACTION_TOOL_NAME): ToolUseOutput | null {
   if (!isObject(response) || !Array.isArray(response.content)) return null;

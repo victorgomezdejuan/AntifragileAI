@@ -1,14 +1,14 @@
 /// <reference types="node" />
-// Guarda: ningún texto de UI literal en `app/` y `src/` fuera de `src/i18n/`.
-// Todo texto visible o accesible sale de `t('clave')` con la clave en `es.ts` y `en.ts`.
+// Guard: no literal UI text in `app/` and `src/` outside `src/i18n/`.
+// All visible or accessible text comes from `t('key')` with the key in `es.ts` and `en.ts`.
 //
-// Es una heurística por línea. Detecta:
-//   (a) texto JSX entre etiquetas en la misma línea con alguna letra: `<Text>Hola</Text>`;
-//   (b) literales de cadena con letras asignados a props/opciones de UI conocidas
+// It is a per-line heuristic. It detects:
+//   (a) JSX text between tags on the same line with at least one letter: `<Text>Hello</Text>`;
+//   (b) string literals with letters assigned to known UI props/options
 //       (`title`, `label`, `headerTitle`, `tabBarLabel`, `accessibilityLabel`,
-//       `accessibilityHint`, `placeholder`): `title: 'Activas'`, `label="Hola"`.
-// Límites conocidos: no ve texto JSX partido en varias líneas, cadenas pasadas a props con
-// otros nombres, ni plantillas construidas en variables. Los comentarios `//` y ` * ` se ignoran.
+//       `accessibilityHint`, `placeholder`): `title: 'Active'`, `label="Hello"`.
+// Known limits: it does not see JSX text split across several lines, strings passed to props with
+// other names, or templates built in variables. `//` and ` * ` comments are ignored.
 import fs from 'fs';
 import path from 'path';
 
@@ -16,9 +16,9 @@ const ROOT = path.resolve(__dirname, '../../..');
 const SCANNED_DIRS = ['app', 'src'];
 const EXCLUDED = [path.join(ROOT, 'src', 'i18n')];
 
-// (a) `>` que cierra una etiqueta (no `=>`), texto sin llaves ni etiquetas con una letra, y `<`.
+// (a) `>` closing a tag (not `=>`), text without braces or tags containing a letter, and `<`.
 const JSX_TEXT = /(?<![=-])>[^<>{}]*\p{L}[^<>{}]*</u;
-// (b) prop/opción de UI con un literal de cadena que contiene letras.
+// (b) UI prop/option with a string literal that contains letters.
 const UI_PROP_LITERAL =
   /\b(title|label|headerTitle|tabBarLabel|accessibilityLabel|accessibilityHint|placeholder)\s*[:=]\s*\{?\s*['"`][^'"`]*\p{L}/u;
 const COMMENT_LINE = /^\s*(\/\/|\*|\/\*)/;
@@ -47,23 +47,23 @@ function findHardcodedUiStrings(files: string[]): string[] {
   );
 }
 
-describe('texto de UI literal', () => {
-  it('no hay texto de UI literal en app/ y src/ fuera de src/i18n/', () => {
+describe('literal UI text', () => {
+  it('there is no literal UI text in app/ and src/ outside src/i18n/', () => {
     const files = SCANNED_DIRS.flatMap((dir) => sourceFiles(path.join(ROOT, dir)));
     expect(files.length).toBeGreaterThan(0);
     expect(findHardcodedUiStrings(files)).toEqual([]);
   });
 
   it.each([
-    ['<Text>Hola</Text>', true],
-    ["title: 'Activas',", true],
-    ['<PrimaryButton label="Plantear" />', true],
-    ["accessibilityLabel={'Cerrar'}", true],
+    ['<Text>Hello</Text>', true],
+    ["title: 'Active',", true],
+    ['<PrimaryButton label="Pose" />', true],
+    ["accessibilityLabel={'Close'}", true],
     ["<Text>{t('placeholder.body')}</Text>", false],
     ["options={{ title: t('settings.title') }}", false],
     ['const noIcon = () => <View />;', false],
-    ["// <Text>Comentario</Text>", false],
-  ])('heurística: %s -> %s', (line, flagged) => {
+    ["// <Text>Comment</Text>", false],
+  ])('heuristic: %s -> %s', (line, flagged) => {
     expect(!COMMENT_LINE.test(line) && (JSX_TEXT.test(line) || UI_PROP_LITERAL.test(line))).toBe(flagged);
   });
 });

@@ -1,17 +1,18 @@
 /**
- * Flag de crisis del LLM, solo en memoria de sesión (D4 de `crisis-signal-interruption`).
+ * LLM crisis flag, in session memory only (D4 of `crisis-signal-interruption`).
  *
- * Cuando la extracción devuelve `crisisSignal: true` se guarda `dilemmaId -> huella` del texto y las
- * Opciones de ese momento; `confirmFacts` rechaza el Dilema mientras la huella actual coincida.
- * Editar el texto o las Opciones cambia la huella y libera el bloqueo. La huella es un hash (no el
- * texto) y nunca se registra ni se persiste; `deleteAllData` vacía el mapa. Tras reiniciar la app el
- * flag se pierde (riesgo residual registrado en `docs/risks-and-open-questions.md`).
+ * When extraction returns `crisisSignal: true`, `dilemmaId -> fingerprint` of the text and Options
+ * at that moment is stored; `confirmFacts` rejects the Dilemma while the current fingerprint
+ * matches. Editing the text or the Options changes the fingerprint and releases the block. The
+ * fingerprint is a hash (not the text) and is never logged or persisted; `deleteAllData` empties
+ * the map. After restarting the app the flag is lost (residual risk recorded in
+ * `docs/risks-and-open-questions.md`).
  */
 import { normalizeForDetection } from './detection';
 
 const flags = new Map<number, string>();
 
-/** Hash no criptográfico de 53 bits (cyrb53): basta para comparar huellas en memoria. */
+/** Non-cryptographic 53-bit hash (cyrb53): enough to compare fingerprints in memory. */
 function hash53(value: string): string {
   let h1 = 0xdeadbeef;
   let h2 = 0x41c6ce57;
@@ -25,22 +26,22 @@ function hash53(value: string): string {
   return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
 }
 
-/** Huella del contenido (texto del Dilema y descripciones de sus Opciones, en orden). */
+/** Content fingerprint (Dilemma text and its Options' descriptions, in order). */
 export function crisisFingerprint(texts: readonly string[]): string {
   return hash53(texts.map(normalizeForDetection).join('\u0000'));
 }
 
-/** Marca un Dilema como señalado por el LLM para esa huella (sustituye la anterior). */
+/** Marks a Dilemma as flagged by the LLM for that fingerprint (replaces the previous one). */
 export function flagLlmCrisis(dilemmaId: number, fingerprint: string): void {
   flags.set(dilemmaId, fingerprint);
 }
 
-/** `true` si el LLM señaló este Dilema con exactamente esta huella en la sesión actual. */
+/** `true` if the LLM flagged this Dilemma with exactly this fingerprint in the current session. */
 export function isLlmCrisisFlagged(dilemmaId: number, fingerprint: string): boolean {
   return flags.get(dilemmaId) === fingerprint;
 }
 
-/** Vacía todos los flags (paso de estado en memoria de `deleteAllData`). */
+/** Clears all flags (in-memory state step of `deleteAllData`). */
 export function clearLlmCrisisFlags(): void {
   flags.clear();
 }

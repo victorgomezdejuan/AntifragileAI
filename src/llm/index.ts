@@ -1,7 +1,7 @@
 /**
- * API pública de la extracción LLM en la app: contrato, validador, cliente del proxy, mapeo al
- * formulario de Hechos, configuración, token de instalación y puerta inyectable (`gateway`). El
- * proxy (`proxy/`) importa solo `./extraction/*`, nunca este índice.
+ * Public API of LLM extraction in the app: contract, validator, proxy client, mapping to the Facts
+ * form, configuration, installation token and injectable gateway (`gateway`). The proxy
+ * (`proxy/`) only imports `./extraction/*`, never this index.
  */
 export * from './extraction/contract';
 export * from './extraction/validate';
@@ -10,7 +10,7 @@ export * from './mapping';
 export * from './config';
 export * from './installationToken';
 export * from './gateway';
-// Explicaciones redactadas por el LLM (`llm-explanations`). El proxy importa solo `./explanation/*`.
+// LLM-written explanations (`llm-explanations`). The proxy only imports `./explanation/*`.
 export * from './explanation/contract';
 export * from './explanation/validate';
 export * from './explanationClient';

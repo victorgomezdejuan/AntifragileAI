@@ -1,61 +1,41 @@
-# Proxy LLM (extracción y explicaciones)
+# LLM proxy (extraction and explanations)
 
-Handler TypeScript independiente de plataforma (`createExtractionHandler` en `handler.ts`) que recibe el texto de un Dilema, llama a Claude (Messages API, tool use forzado `record_extraction`) y devuelve Hechos Extraídos validados (`{ "result": ExtractionResult }`) o un error `{ "error": "<code>" }` sin contenido. Spec: `docs/specs/llm-proxy-extraction.md`.
+Platform-independent TypeScript handler (`createExtractionHandler` in `handler.ts`) that receives the text of a Dilemma, calls Claude (Messages API, forced tool use `record_extraction`) and returns validated Extracted Facts (`{ "result": ExtractionResult }`) or a content-free error `{ "error": "<code>" }`. Spec: `docs/specs/llm-proxy-extraction.md`.
 
-Segundo handler (`llm-explanations`): `createExplanationHandler` en `explanationHandler.ts` recibe el texto del Dilema, sus Opciones con la clase y el perfil que ya decidió el Motor y una lista cerrada de huecos (Avisos y Señales), llama a Claude (tool use forzado `record_explanations`, `temperature` 0) y devuelve `{ "result": { "explanations": [{ id, text }] } }` validado contra los huecos pedidos. Spec: `docs/specs/llm-explanations.md`. Cada endpoint se expone con su propia ruta en el adaptador.
+Second handler (`llm-explanations`): `createExplanationHandler` in `explanationHandler.ts` receives the Dilemma text, its Options with the class and profile the Engine has already decided, and a closed list of slots (Warnings and Signals), calls Claude (forced tool use `record_explanations`, `temperature` 0) and returns `{ "result": { "explanations": [{ id, text }] } }` validated against the requested slots. Spec: `docs/specs/llm-explanations.md`. Each endpoint is exposed on its own route in the adapter.
 
-La app no importa este directorio. Los contratos compartidos (tipos, límites, validadores) viven en `src/llm/extraction/` y `src/llm/explanation/`.
+The app does not import this directory. The shared contracts (types, limits, validators) live in `src/llm/extraction/` and `src/llm/explanation/`.
 
-## Variables de entorno
+## Environment variables
 
-El adaptador de plataforma pasa el entorno como objeto (`env`). Nunca se versionan valores ni se crean ficheros `.env` en el repo.
+The platform adapter passes the environment as an object (`env`). Values are never committed and no `.env` files are created in the repo.
 
-| Variable | Obligatoria | Uso |
+| Variable | Required | Use |
 | --- | --- | --- |
-| `ANTHROPIC_API_KEY` | Sí | API key de Anthropic. Sin ella, el handler responde `500 config_error` sin llamar al upstream. Solo en el entorno del proxy (secreto gestionado), nunca en la app ni como `EXPO_PUBLIC_*`. |
-| `ANTHROPIC_MODEL` | No | Modelo de extracción. Por defecto `claude-sonnet-5-5`. |
-| `ANTHROPIC_EXPLANATION_MODEL` | No | Modelo de redacción de explicaciones. Por defecto, el mismo que `ANTHROPIC_MODEL`. |
+| `ANTHROPIC_API_KEY` | Yes | Anthropic API key. Without it, the handler responds `500 config_error` without calling the upstream. Only in the proxy environment (managed secret), never in the app or as `EXPO_PUBLIC_*`. |
+| `ANTHROPIC_MODEL` | No | Extraction model. Defaults to `claude-sonnet-5-5`. |
+| `ANTHROPIC_EXPLANATION_MODEL` | No | Explanation-writing model. Defaults to the same as `ANTHROPIC_MODEL`. |
 
-## Petición y respuesta
+## Request and response
 
-- Extracción: `POST` con `Authorization: Bearer <token de instalación>` (`^[A-Za-z0-9_-]{22,128}# Proxy LLM (extracción y explicaciones)
+- Extraction: `POST` with `Authorization: Bearer <installation token>` (`^[A-Za-z0-9_-]{22,128}$`) and JSON body `{ language: 'es' | 'en', text, options? }` (≤ 16 KB).
+- Explanations: same token and size limit; body `{ language, text, options: [{ key: 'o1'…'o6', description, isStatusQuo, class, profile }], items: [{ id, kind, option, code, byDoubt }] }` with no extra keys. A model response with an unrequested or duplicated `id`, an extra key or a text with digits, `%` or `‰` is `502 invalid_upstream_response` (it is never repaired).
+- Errors (both handlers): 405 `method_not_allowed`, 401 `unauthorized`, 413 `payload_too_large`, 400 `invalid_request`, 429 `rate_limited` (+ `Retry-After`), 500 `config_error`, 502 `upstream_error`, 502 `invalid_upstream_response`, 504 `upstream_timeout`.
 
-Handler TypeScript independiente de plataforma (`createExtractionHandler` en `handler.ts`) que recibe el texto de un Dilema, llama a Claude (Messages API, tool use forzado `record_extraction`) y devuelve Hechos Extraídos validados (`{ "result": ExtractionResult }`) o un error `{ "error": "<code>" }` sin contenido. Spec: `docs/specs/llm-proxy-extraction.md`.
+## Privacy
 
-Segundo handler (`llm-explanations`): `createExplanationHandler` en `explanationHandler.ts` recibe el texto del Dilema, sus Opciones con la clase y el perfil que ya decidió el Motor y una lista cerrada de huecos (Avisos y Señales), llama a Claude (tool use forzado `record_explanations`, `temperature` 0) y devuelve `{ "result": { "explanations": [{ id, text }] } }` validado contra los huecos pedidos. Spec: `docs/specs/llm-explanations.md`. Cada endpoint se expone con su propia ruta en el adaptador.
-
-La app no importa este directorio. Los contratos compartidos (tipos, límites, validadores) viven en `src/llm/extraction/` y `src/llm/explanation/`.
-
-## Variables de entorno
-
-El adaptador de plataforma pasa el entorno como objeto (`env`). Nunca se versionan valores ni se crean ficheros `.env` en el repo.
-
-| Variable | Obligatoria | Uso |
-| --- | --- | --- |
-| `ANTHROPIC_API_KEY` | Sí | API key de Anthropic. Sin ella, el handler responde `500 config_error` sin llamar al upstream. Solo en el entorno del proxy (secreto gestionado), nunca en la app ni como `EXPO_PUBLIC_*`. |
-| `ANTHROPIC_MODEL` | No | Modelo de extracción. Por defecto `claude-sonnet-5-5`. |
-| `ANTHROPIC_EXPLANATION_MODEL` | No | Modelo de redacción de explicaciones. Por defecto, el mismo que `ANTHROPIC_MODEL`. |
-
-## Petición y respuesta
-
-) y cuerpo JSON `{ language: 'es' | 'en', text, options? }` (≤ 16 KB).
-- Explicaciones: mismo token y límite de tamaño; cuerpo `{ language, text, options: [{ key: 'o1'…'o6', description, isStatusQuo, class, profile }], items: [{ id, kind, option, code, byDoubt }] }` sin claves extra. Una respuesta del modelo con un `id` no pedido, duplicado, una clave extra o un texto con dígitos, `%` o `‰` es `502 invalid_upstream_response` (nunca se repara).
-- Errores (ambos handlers): 405 `method_not_allowed`, 401 `unauthorized`, 413 `payload_too_large`, 400 `invalid_request`, 429 `rate_limited` (+ `Retry-After`), 500 `config_error`, 502 `upstream_error`, 502 `invalid_upstream_response`, 504 `upstream_timeout`.
-
-## Privacidad
-
-- No persiste nada (sin disco ni caché de contenido).
-- Cada petición emite un único `ProxyLogEvent` (`event`: `extraction` o `explanation`, `status`, `errorCode`, `latencyMs`, `model`, `inputTokens`, `outputTokens`). Nunca se registran el cuerpo, el token, la IP ni la respuesta del modelo; `console` solo se usa en `logger.ts`.
-- El cuerpo de un error del upstream no se lee ni se reenvía.
+- Nothing is persisted (no disk, no content cache).
+- Each request emits a single `ProxyLogEvent` (`event`: `extraction` or `explanation`, `status`, `errorCode`, `latencyMs`, `model`, `inputTokens`, `outputTokens`). The body, the token, the IP and the model response are never logged; `console` is only used in `logger.ts`.
+- The body of an upstream error is neither read nor forwarded.
 
 ## Rate limiting
 
-Ventana fija en memoria por instancia: 10 peticiones/hora por token y 30/hora por IP (si el adaptador la pasa), con limitadores separados para cada handler. Un despliegue con varias instancias necesitará un almacén compartido (riesgo registrado en `docs/risks-and-open-questions.md`).
+In-memory fixed window per instance: 10 requests/hour per token and 30/hour per IP (if the adapter passes it), with separate limiters for each handler. A deployment with several instances will need a shared store (risk recorded in `docs/risks-and-open-questions.md`).
 
-## Pendiente (fuera de esta feature)
+## Pending (outside this feature)
 
-Adaptador de plataforma y despliegue (región UE recomendada, secretos gestionados). Cada handler se expone con su propia ruta; al desplegar, fijar las URL públicas (`https://`) en `app.json` → `expo.extra.extractionEndpoint` (extracción) y `expo.extra.explanationEndpoint` (explicaciones). Las lee `src/llm/config.ts` (`getExtractionEndpoint`, `getExplanationEndpoint`); sin ellas la app responde `not_configured` sin red y la Evaluación muestra plantillas. El token de instalación ya lo genera y guarda la app (`src/llm/installationToken.ts`, UUID de `expo-crypto` en `antifragile.installationToken`) con el mismo `INSTALLATION_TOKEN_PATTERN` del contrato y lo envían las dos puertas (`llm-facts-prefill`, `llm-explanations`). Pendiente de mantenimiento: consolidar la llamada al upstream de `handler.ts` con `upstream.ts`.
+Platform adapter and deployment (EU region recommended, managed secrets). Each handler is exposed on its own route; when deploying, set the public URLs (`https://`) in `app.json` → `expo.extra.extractionEndpoint` (extraction) and `expo.extra.explanationEndpoint` (explanations). They are read by `src/llm/config.ts` (`getExtractionEndpoint`, `getExplanationEndpoint`); without them the app responds `not_configured` without network access and the Evaluation shows templates. The installation token is already generated and stored by the app (`src/llm/installationToken.ts`, `expo-crypto` UUID in `antifragile.installationToken`) with the same `INSTALLATION_TOKEN_PATTERN` from the contract, and both gateways send it (`llm-facts-prefill`, `llm-explanations`). Pending maintenance: consolidate the upstream call in `handler.ts` with `upstream.ts`.
 
 ## Tests
 
-`npx jest src/llm proxy/__tests__`. Las respuestas del modelo son fixtures redactadas a mano en `__tests__/fixtures/` con la forma real de la Messages API; ningún test llama a la red ni usa una key real (`'test-key'`). Una regrabación contra la API sería manual, fuera de CI y con Dilemas ficticios.
+`npx jest src/llm proxy/__tests__`. Model responses are hand-written fixtures in `__tests__/fixtures/` with the real Messages API shape; no test calls the network or uses a real key (`'test-key'`). Re-recording against the API would be manual, outside CI and with fictitious Dilemmas.

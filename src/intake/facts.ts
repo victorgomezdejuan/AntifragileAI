@@ -1,12 +1,11 @@
 /**
- * Servicio de Hechos Extraídos (sin React): el formulario manual de Hechos por Opción, su
- * validación, la confirmación y la lectura para el Motor Heurístico. Funciona sin conexión: solo
- * lee y escribe `antifragile.db`. El contenido (textos de L_max y Upside) nunca se registra ni va
- * en errores.
+ * Extracted Facts service (no React): the manual per-Option Facts form, its validation, the
+ * confirmation and the read for the Heuristic Engine. Works offline: it only reads and writes
+ * `antifragile.db`. Content (L_max and Upside texts) is never logged or included in errors.
  *
- * "No lo sé" es una respuesta explícita (`'unknown'`) que llega al Motor como `null`; una pregunta
- * sin responder (`undefined`) bloquea la confirmación. Las preguntas condicionales (D5 de la spec)
- * solo se piden cuando pueden cambiar la salida del Motor; si no aplican se guardan como `null`.
+ * "I don't know" is an explicit answer (`'unknown'`) that reaches the Engine as `null`; an
+ * unanswered question (`undefined`) blocks confirmation. Conditional questions (D5 of the spec)
+ * are only asked when they can change the Engine output; when they do not apply they are stored as `null`.
  */
 import {
   createDilemmaRepository,
@@ -27,7 +26,7 @@ import {
   UPSIDE_SHAPE_VALUES,
   evaluate,
   type Boundedness,
-  type HechosExtraidos,
+  type DilemmaFacts,
   type Level,
   type OptionFacts,
   type Reversibility,
@@ -39,27 +38,27 @@ import { crisisFingerprint, CrisisSignalError, hasCrisisSignal, isLlmCrisisFlagg
 
 import { DraftNotEditableError, FactsValidationError, type FactsValidationCode } from './errors';
 
-/** Límites del formulario (fuente de verdad para la UI y el servicio). Longitudes tras `trim`. */
+/** Form limits (source of truth for the UI and the service). Lengths after `trim`. */
 export const FACTS_LIMITS = {
   textMax: 200,
 } as const;
 
-/** Respuesta explícita "No lo sé": llega al Motor como `null`. */
+/** Explicit "I don't know" answer: reaches the Engine as `null`. */
 export const UNKNOWN = 'unknown' as const;
 export type FactAnswer<T> = T | typeof UNKNOWN;
 
-/** Respuestas de una Opción. Un campo `undefined` = pregunta sin responder. */
+/** Answers for one Option. An `undefined` field = unanswered question. */
 export interface OptionFactsAnswers {
   reversibility?: FactAnswer<Reversibility>;
   reversalCost?: FactAnswer<Level>;
   ruinRisk?: FactAnswer<boolean>;
-  /** Opcional; solo se guarda si `ruinRisk === true`. */
+  /** Optional; only stored if `ruinRisk === true`. */
   ruinDomains: RuinDomain[];
-  /** Texto libre opcional (contenido del usuario; el Motor no lo lee). */
+  /** Optional free text (user content; the Engine does not read it). */
   lMaxText: string;
   lMaxBoundedness?: FactAnswer<Boundedness>;
   lMaxMagnitude?: FactAnswer<Level>;
-  /** Texto libre opcional (contenido del usuario; el Motor no lo lee). */
+  /** Optional free text (user content; the Engine does not read it). */
   upsideText: string;
   upsideShape?: FactAnswer<UpsideShape>;
   addsComplexity?: FactAnswer<boolean>;
@@ -70,7 +69,7 @@ export interface OptionFactsAnswers {
   reliesOnAdviceWithoutSkin?: FactAnswer<boolean>;
 }
 
-/** Preguntas de opción única que lee el Motor, en orden R1 → R6. */
+/** Single-choice questions read by the Engine, in order R1 → R6. */
 export const FACT_FIELDS = [
   'reversibility',
   'reversalCost',
@@ -90,7 +89,7 @@ export type FactField = (typeof FACT_FIELDS)[number];
 
 const BOOLEAN_VALUES = [true, false] as const;
 
-/** Valores declarables de cada pregunta (sin "No lo sé", que se añade siempre). */
+/** Declarable values of each question (without "I don't know", which is always added). */
 export const FACT_FIELD_VALUES: {
   readonly [K in FactField]: readonly Exclude<NonNullable<OptionFactsAnswers[K]>, typeof UNKNOWN>[];
 } = {
@@ -108,27 +107,27 @@ export const FACT_FIELD_VALUES: {
   reliesOnAdviceWithoutSkin: BOOLEAN_VALUES,
 };
 
-/** Respuestas vacías de una Opción (todas las preguntas sin responder). */
+/** Empty answers for one Option (every question unanswered). */
 export const emptyAnswers = (): OptionFactsAnswers => ({ ruinDomains: [], lMaxText: '', upsideText: '' });
 
 /**
- * Preguntas que aplican a unas respuestas (D5), en orden. Las condicionales solo aparecen cuando
- * pueden cambiar la salida del Motor. Pura.
+ * Questions that apply to a set of answers (D5), in order. Conditional ones only appear when they
+ * can change the Engine output. Pure.
  */
 export function applicableFields(answers: OptionFactsAnswers): FactField[] {
   return FACT_FIELDS.filter((field) => {
     switch (field) {
       case 'reversalCost':
-        // R1: con `no` el coste no aplica; con "No lo sé" ya es Ventana por duda.
+        // R1: with `no` the cost does not apply; with "I don't know" it is already a Ventana by doubt.
         return answers.reversibility === 'yes' || answers.reversibility === 'partial';
       case 'lMaxMagnitude':
-        // R3: una magnitud `low` excluye Barbell aunque la acotación sea desconocida.
+        // R3: a `low` magnitude rules out Barbell even if the boundedness is unknown.
         return answers.lMaxBoundedness === 'bounded' || answers.lMaxBoundedness === UNKNOWN;
       case 'subtractiveAlternativeExists':
-        // R4: `addsComplexity = false` ya excluye la Señal.
+        // R4: `addsComplexity = false` already rules out the Signal.
         return answers.addsComplexity === true || answers.addsComplexity === UNKNOWN;
       case 'longStandingAlternativeExists':
-        // R5: igual.
+        // R5: same.
         return answers.reliesOnUntestedNovelty === true || answers.reliesOnUntestedNovelty === UNKNOWN;
       default:
         return true;
@@ -136,10 +135,10 @@ export function applicableFields(answers: OptionFactsAnswers): FactField[] {
   });
 }
 
-/** Los ámbitos de Ruina (opcionales, informativos) solo se piden si hay riesgo de Ruina. */
+/** Ruin domains (optional, informative) are only asked for when there is Ruin risk. */
 export const showsRuinDomains = (answers: OptionFactsAnswers): boolean => answers.ruinRisk === true;
 
-/** Preguntas aplicables sin responder, en orden. Pura. */
+/** Applicable unanswered questions, in order. Pure. */
 export function missingAnswers(answers: OptionFactsAnswers): FactField[] {
   return applicableFields(answers).filter((field) => answers[field] === undefined);
 }
@@ -163,8 +162,8 @@ const sameIds = (options: readonly OptionRef[], answers: AnswersByOptionId): boo
 };
 
 /**
- * Valida las respuestas de todas las Opciones del Dilema. Devuelve el primer error (con la Opción
- * afectada si aplica) o `null`. Pura.
+ * Validates the answers of every Option of the Dilemma. Returns the first error (with the affected
+ * Option, if any) or `null`. Pure.
  */
 export function validateFactsInput(
   options: readonly OptionRef[],
@@ -193,13 +192,13 @@ export function validateFactsInput(
   return null;
 }
 
-// "No lo sé" y las preguntas que no aplican se guardan como NULL.
+// "I don't know" and non-applicable questions are stored as NULL.
 const toStored = <T>(answers: OptionFactsAnswers, applicable: readonly FactField[], field: FactField): T | null => {
   const value = answers[field];
   return applicable.includes(field) && value !== undefined && value !== UNKNOWN ? (value as T) : null;
 };
 
-/** Respuestas completas -> fila de `option_facts` (`null` = "No lo sé" o no aplica). */
+/** Complete answers -> `option_facts` row (`null` = "I don't know" or not applicable). */
 function toNewOptionFacts(optionId: number, answers: OptionFactsAnswers): NewOptionFacts {
   const applicable = applicableFields(answers);
   return {
@@ -239,7 +238,7 @@ const RECORD_FIELD: { readonly [K in FactField]: keyof OptionFactsRecord } = {
 
 const isRuinDomain = (value: string): value is RuinDomain => (RUIN_DOMAIN_VALUES as readonly string[]).includes(value);
 
-/** Fila guardada -> respuestas del formulario: `NULL` en una pregunta aplicable = "No lo sé". */
+/** Stored row -> form answers: `NULL` in an applicable question = "I don't know". */
 export function answersFromRecord(record: OptionFactsRecord): OptionFactsAnswers {
   const all: OptionFactsAnswers = {
     ruinDomains: record.ruinDomains.filter(isRuinDomain),
@@ -251,7 +250,7 @@ export function answersFromRecord(record: OptionFactsRecord): OptionFactsAnswers
     const value = record[RECORD_FIELD[field]];
     writable[field] = value === null ? UNKNOWN : value;
   }
-  // Las condicionales dependen solo de preguntas siempre visibles: se quitan las que no aplican.
+  // Conditional questions depend only on always-visible ones: non-applicable ones are removed.
   const applicable = applicableFields(all);
   for (const field of FACT_FIELDS) {
     if (!applicable.includes(field)) delete writable[field];
@@ -266,13 +265,13 @@ export interface FactsFormOption {
 
 export interface FactsForm {
   dilemma: DilemmaRecord;
-  /** Opciones propias por `position` y el statu quo al final. */
+  /** User Options by `position`, with the status quo last. */
   options: FactsFormOption[];
-  /** `facts_confirmed_at`; `null` si los Hechos no están confirmados. */
+  /** `facts_confirmed_at`; `null` if the Facts are not confirmed. */
   confirmedAt: number | null;
 }
 
-// Las lecturas no usan el reloj; los repositorios lo piden en su constructor.
+// Reads do not use the clock; the repositories require one in their constructor.
 const READ_ONLY_CLOCK: Clock = { now: () => new Date(0) };
 
 const formOrder = (options: readonly OptionRecord[]): OptionRecord[] => [
@@ -280,12 +279,12 @@ const formOrder = (options: readonly OptionRecord[]): OptionRecord[] => [
   ...options.filter((option) => option.isStatusQuo),
 ];
 
-/** Estados en los que se pueden (re)confirmar los Hechos: Borrador o Evaluado ("Corregir Hechos"). */
+/** Statuses in which Facts can be (re)confirmed: Draft or Evaluated ("Correct Facts"). */
 const FACTS_EDITABLE_STATUSES: readonly DilemmaRecord['status'][] = ['draft', 'evaluated'];
 
 /**
- * Carga el formulario de Hechos de un Dilema `draft` o `evaluated`: sus Opciones con las respuestas
- * guardadas (vacías si nunca se confirmaron). `null` si no existe o está `committed`/`discarded`.
+ * Loads the Facts form of a `draft` or `evaluated` Dilemma: its Options with the stored answers
+ * (empty if never confirmed). `null` if it does not exist or is `committed`/`discarded`.
  */
 export async function loadFactsForm(db: SqlDatabase, dilemmaId: number): Promise<FactsForm | null> {
   const dilemma = await createDilemmaRepository(db, READ_ONLY_CLOCK).getById(dilemmaId);
@@ -303,15 +302,15 @@ export async function loadFactsForm(db: SqlDatabase, dilemmaId: number): Promise
 }
 
 /**
- * Contenido de un Dilema para la detección de crisis y su huella (`crisis-signal-interruption`): su
- * texto y las descripciones de todas sus Opciones, en el orden del formulario.
+ * A Dilemma's content for crisis detection and its fingerprint (`crisis-signal-interruption`): its
+ * text and the descriptions of all its Options, in form order.
  */
 export const dilemmaContentTexts = (form: FactsForm): string[] => [
   form.dilemma.text,
   ...form.options.map(({ option }) => option.description),
 ];
 
-/** Fila (guardada o por guardar) de `option_facts` -> Hechos de una Opción para el Motor. */
+/** `option_facts` row (stored or about to be stored) -> one Option's Facts for the Engine. */
 const toOptionFacts = (option: OptionRecord, record: NewOptionFacts): OptionFacts => ({
   optionId: option.id,
   isStatusQuo: option.isStatusQuo,
@@ -330,15 +329,15 @@ const toOptionFacts = (option: OptionRecord, record: NewOptionFacts): OptionFact
 });
 
 /**
- * Confirma los Hechos y evalúa el Dilema (D1 de `evaluation-screen`): valida las respuestas y
- * ejecuta el Motor Heurístico (`evaluate`, puro) **antes** de escribir; después, en una única
- * transacción, pasa el Dilema a `evaluated` (`markEvaluated`, solo desde `draft`/`evaluated`) y
- * guarda una fila completa por Opción. La Evaluación no se persiste: se recalcula al mostrarla.
- * Lanza `DraftNotEditableError` si no existe o está `committed`/`discarded`, `FactsValidationError`
- * si las respuestas no son válidas o no corresponden a las Opciones actuales, `CrisisSignalError` si
- * el texto, las Opciones o los textos libres tienen una Señal de crisis (o el LLM señaló este mismo
- * contenido en la sesión) y `EngineInputError` si el Motor rechaza los Hechos; en todos los casos no
- * escribe nada.
+ * Confirms the Facts and evaluates the Dilemma (D1 of `evaluation-screen`): validates the answers and
+ * runs the Heuristic Engine (`evaluate`, pure) **before** writing; then, in a single transaction,
+ * moves the Dilemma to `evaluated` (`markEvaluated`, only from `draft`/`evaluated`) and stores one
+ * complete row per Option. The Evaluation is not persisted: it is recomputed when shown.
+ * Throws `DraftNotEditableError` if it does not exist or is `committed`/`discarded`,
+ * `FactsValidationError` if the answers are invalid or do not match the current Options,
+ * `CrisisSignalError` if the text, the Options or the free texts contain a crisis signal (or the LLM
+ * flagged this same content in the session) and `EngineInputError` if the Engine rejects the Facts;
+ * in every case it writes nothing.
  */
 export async function confirmFacts(
   db: SqlDatabase,
@@ -351,7 +350,7 @@ export async function confirmFacts(
   const refs = form.options.map(({ option }) => option);
   const invalid = validateFactsInput(refs, answersByOptionId);
   if (invalid) throw new FactsValidationError(invalid.code, invalid.optionId);
-  // Gate de crisis (`crisis-signal-interruption`, D1c/D4): antes del Motor y de abrir la transacción.
+  // Crisis gate (`crisis-signal-interruption`, D1c/D4): before the Engine and before opening the transaction.
   const content = dilemmaContentTexts(form);
   const freeTexts = form.options.flatMap(({ option }) => [
     answersByOptionId[option.id].lMaxText,
@@ -359,7 +358,7 @@ export async function confirmFacts(
   ]);
   if (hasCrisisSignal([...content, ...freeTexts])) throw new CrisisSignalError('local');
   if (isLlmCrisisFlagged(dilemmaId, crisisFingerprint(content))) throw new CrisisSignalError('llm');
-  // El Motor se ejecuta sobre exactamente lo que se va a guardar; si lanza, no se escribe nada.
+  // The Engine runs on exactly what is about to be stored; if it throws, nothing is written.
   evaluate({
     options: form.options.map(({ option }) =>
       toOptionFacts(option, toNewOptionFacts(option.id, answersByOptionId[option.id])),
@@ -372,10 +371,10 @@ export async function confirmFacts(
   const optionsRepo = createOptionRepository(db, clock);
   const factsRepo = createOptionFactsRepository(db, clock);
   await withTransaction(db, async () => {
-    // El estado se comprueba en el propio UPDATE antes de tocar `option_facts` (D10).
+    // The status is checked in the UPDATE itself before touching `option_facts` (D10).
     const marked = await dilemmas.markEvaluated(dilemmaId);
     if (!marked) throw new DraftNotEditableError(dilemmaId);
-    // Las Opciones pueden haber cambiado entre la carga y la transacción.
+    // The Options may have changed between the load and the transaction.
     const current = await optionsRepo.listByDilemma(dilemmaId);
     if (!sameIds(current, answersByOptionId)) throw new FactsValidationError('option_mismatch');
     for (const option of current) {
@@ -385,11 +384,12 @@ export async function confirmFacts(
 }
 
 /**
- * Hechos Extraídos confirmados de un Dilema, listos para el Motor (los lee `evaluation.ts`): "No lo
- * sé" y lo que no aplica llegan como `null`, `confirmedByUser: true`, sin Supuestos candidatos. `null` si no existe, si los Hechos no están confirmados o si alguna
- * Opción no tiene fila (estado incoherente: se pide confirmar de nuevo).
+ * A Dilemma's confirmed Extracted Facts, ready for the Engine (read by `evaluation.ts`): "I don't
+ * know" and non-applicable answers arrive as `null`, `confirmedByUser: true`, with no candidate
+ * Assumptions. `null` if it does not exist, if the Facts are not confirmed or if some Option has no
+ * row (inconsistent state: the user is asked to confirm again).
  */
-export async function loadConfirmedFacts(db: SqlDatabase, dilemmaId: number): Promise<HechosExtraidos | null> {
+export async function loadConfirmedFacts(db: SqlDatabase, dilemmaId: number): Promise<DilemmaFacts | null> {
   const dilemma = await createDilemmaRepository(db, READ_ONLY_CLOCK).getById(dilemmaId);
   if (!dilemma || dilemma.factsConfirmedAt === null) return null;
   const options = formOrder(await createOptionRepository(db, READ_ONLY_CLOCK).listByDilemma(dilemmaId));

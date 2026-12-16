@@ -1,5 +1,5 @@
-// llm-facts-prefill: "Pedir análisis" prerrellena el formulario de Hechos con la extracción del LLM
-// (proxy simulado con `setExtractDilemma`); nada se evalúa sin "Confirmar Hechos". Sin red real.
+// llm-facts-prefill: "Pedir análisis" prefills the Facts form with the LLM extraction
+// (proxy simulated with `setExtractDilemma`); nothing is evaluated without "Confirmar Hechos". No real network.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { router } from 'expo-router';
@@ -63,7 +63,7 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   await saveDisclaimerAcceptance(0);
   await i18n.changeLanguage('es');
-  // La red real nunca se usa: el proxy es siempre un doble.
+  // The real network is never used: the proxy is always a double.
   fetchMock = jest.fn(() => Promise.reject(new Error('offline')));
   global.fetch = fetchMock;
 });
@@ -107,7 +107,7 @@ const anyChecked = (optionId: number, field: string) =>
 const progress = () => screen.getByTestId('facts-progress').props.children as string;
 const requestButton = (name = 'Pedir análisis') => screen.getByRole('button', { name });
 
-/** La base la abre el layout de la app: se renderiza antes de sembrar. */
+/** The database is opened by the app layout: render before seeding. */
 async function start() {
   await renderRouter('./app', { initialUrl: '/' });
   await screen.findByTestId('drafts-empty');
@@ -127,7 +127,7 @@ async function seed(options: string[] = [CAFE], language: 'es' | 'en' = 'es') {
 }
 
 async function openFacts(id: number, testID = 'facts-form') {
-  await act(async () => router.push({ pathname: '/hechos/[id]', params: { id: String(id) } }));
+  await act(async () => router.push({ pathname: '/facts/[id]', params: { id: String(id) } }));
   await screen.findByTestId(testID);
 }
 
@@ -149,26 +149,26 @@ const full = (overrides: Partial<OptionFactsAnswers> = {}): OptionFactsAnswers =
   ...overrides,
 });
 
-describe('prefill del formulario de Hechos', () => {
-  it('escenario 1: éxito prerrellena ambas Opciones (null = sin responder) sin escribir ni evaluar', async () => {
+describe('Facts form prefill', () => {
+  it('scenario 1: success prefills both Options (null = unanswered) without writing or evaluating', async () => {
     const proxy = fakeProxy(ok());
     const { id, own, sq } = await seed();
     await openFacts(id);
     expect(screen.getByTestId('prefill-card')).toBeTruthy();
     expect(progress()).toBe('0/16 respuestas');
-    // No se pide nada al abrir el formulario (D1).
+    // Nothing is requested when the form opens (D1).
     expect(proxy).not.toHaveBeenCalled();
 
     await requestAnalysis();
     expect(proxy).toHaveBeenCalledTimes(1);
     expect(proxy).toHaveBeenCalledWith({ language: 'es', text: TEXT_ES, options: [CAFE] });
 
-    // Opción propia (casada por descripción): valores del LLM; la Opción extra del LLM se ignora.
+    // Own Option (matched by description): LLM values; the LLM's extra Option is ignored.
     expect(isChecked(own[0], 'reversibility', 'partial')).toBe(true);
     expect(isChecked(own[0], 'reversalCost', 'high')).toBe(true);
     expect(isChecked(own[0], 'addsComplexity', 'yes')).toBe(true);
     expect(screen.getByTestId(`fact-${own[0]}-lMaxText`).props.value).toBe('Perder los ahorros del local tostador');
-    // Statu quo: casado por `isStatusQuo`; los `null` quedan sin responder, nunca "No lo sé".
+    // Status quo: matched by `isStatusQuo`; `null` values stay unanswered, never "No lo sé".
     expect(isChecked(sq, 'reversibility', 'yes')).toBe(true);
     expect(anyChecked(sq, 'lMaxBoundedness')).toBe(false);
     expect(anyChecked(sq, 'affectsOthers')).toBe(false);
@@ -178,7 +178,7 @@ describe('prefill del formulario de Hechos', () => {
     expect(screen.queryByTestId('prefill-error')).toBeNull();
     expect(progress()).not.toBe('0/16 respuestas');
 
-    expect(screen).toHavePathname(`/hechos/${id}`);
+    expect(screen).toHavePathname(`/facts/${id}`);
     await expectUntouched(id);
   });
 
@@ -188,7 +188,7 @@ describe('prefill del formulario de Hechos', () => {
     ['rate_limited', ERRORS_ES.rateLimited],
     ['invalid_response', ERRORS_ES.generic],
     ['server_error', ERRORS_ES.generic],
-  ] as const)('escenario 2: error %s deja el formulario vacío con su aviso; reintentar prerrellena', async (code, text) => {
+  ] as const)('scenario 2: error %s leaves the form empty with its notice; retrying prefills', async (code, text) => {
     const proxy = fakeProxy({ ok: false, code }, ok());
     const { id, own } = await seed();
     await openFacts(id);
@@ -208,7 +208,7 @@ describe('prefill del formulario de Hechos', () => {
     await expectUntouched(id);
   });
 
-  it('escenario 2: cuerpo fuera de esquema a través de requestExtraction real -> aviso genérico, sin contenido en console', async () => {
+  it('scenario 2: off-schema body through the real requestExtraction -> generic notice, no content in console', async () => {
     const consoleSpies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((m) =>
       spy(jest.spyOn(console, m).mockImplementation(() => undefined)),
     );
@@ -229,19 +229,19 @@ describe('prefill del formulario de Hechos', () => {
     expect(logged.filter((line) => line.includes('consultora') || line.includes('cafetería'))).toEqual([]);
   });
 
-  it('escenario 3: nunca se evalúa sin confirmación; salir no escribe; solo "Confirmar Hechos" evalúa', async () => {
+  it('scenario 3: never evaluates without confirmation; leaving writes nothing; only "Confirmar Hechos" evaluates', async () => {
     const alert = spy(jest.spyOn(Alert, 'alert').mockImplementation(() => undefined));
     fakeProxy(ok());
     const { id, own } = await seed();
     await openFacts(id);
     await requestAnalysis();
 
-    // Esperar y re-renderizar no cambia nada.
+    // Waiting and re-rendering changes nothing.
     for (let i = 0; i < 5; i += 1) await act(async () => undefined);
-    expect(screen).toHavePathname(`/hechos/${id}`);
+    expect(screen).toHavePathname(`/facts/${id}`);
     await expectUntouched(id);
 
-    // Las respuestas prerrellenadas cuentan como cambios sin confirmar.
+    // Prefilled answers count as unconfirmed changes.
     await act(async () => router.back());
     expect(alert).toHaveBeenCalledTimes(1);
     const [title, , buttons] = alert.mock.calls[0] as [string, string, AlertButton[]];
@@ -250,12 +250,12 @@ describe('prefill del formulario de Hechos', () => {
     await waitFor(() => expect(screen).toHavePathname('/'));
     await expectUntouched(id);
 
-    // Otra vez: completar lo pendiente y confirmar evalúa y abre la Evaluación.
-    await act(async () => router.push({ pathname: '/hechos/[id]', params: { id: String(id) } }));
+    // Again: completing what is pending and confirming evaluates and opens the Evaluation.
+    await act(async () => router.push({ pathname: '/facts/[id]', params: { id: String(id) } }));
     await screen.findByTestId('facts-form');
     await requestAnalysis();
     expect(isChecked(own[0], 'reversibility', 'partial')).toBe(true);
-    // Confirmar con preguntas sin responder solo las marca (no evalúa); se responden con "No lo sé".
+    // Confirming with unanswered questions only marks them (does not evaluate); they are answered with "No lo sé".
     for (let round = 0; round < 4; round += 1) {
       await fireEvent.press(screen.getByRole('button', { name: 'Confirmar Hechos' }));
       if (!screen.queryByTestId('facts-form')) break;
@@ -263,16 +263,16 @@ describe('prefill del formulario de Hechos', () => {
         .queryAllByTestId(/^fact-\d+-\w+-missing$/)
         .map((node) => /^fact-(\d+)-(\w+)-missing$/.exec(node.props.testID as string)!);
       if (missing.length === 0) break;
-      expect(screen).toHavePathname(`/hechos/${id}`);
+      expect(screen).toHavePathname(`/facts/${id}`);
       await expectUntouched(id);
       for (const [, optionId, field] of missing) await answer(Number(optionId), field, 'unknown');
     }
-    await waitFor(() => expect(screen).toHavePathname(`/evaluacion/${id}`));
+    await waitFor(() => expect(screen).toHavePathname(`/evaluation/${id}`));
     expect((await dilemmaRow(id))?.status).toBe('evaluated');
     expect(await count('option_facts')).toBe(2);
   });
 
-  it('escenario 4: no sobrescribe una Opción con respuestas; solo cambia la Opción en blanco', async () => {
+  it('scenario 4: does not overwrite an Option with answers; only changes the blank Option', async () => {
     fakeProxy(ok());
     const { id, own, sq } = await seed([CAFE, MARKET]);
     await openFacts(id);
@@ -287,10 +287,10 @@ describe('prefill del formulario de Hechos', () => {
     await expectUntouched(id);
   });
 
-  it('escenario 4: Opciones con respuestas guardadas (Borrador editado) no se tocan', async () => {
+  it('scenario 4: Options with saved answers (edited Draft) are not touched', async () => {
     fakeProxy(ok());
     const { id, own, sq } = await seed([CAFE, MARKET]);
-    // Hechos confirmados y después el Borrador se edita (respuestas conservadas, sin confirmar).
+    // Facts confirmed and then the Draft is edited (answers kept, unconfirmed).
     await confirmFacts(db(), PAST, id, { [own[0]]: full(), [own[1]]: full(), [sq]: full() });
     await db().run("UPDATE dilemma SET status = 'draft', facts_confirmed_at = NULL WHERE id = ?", [id]);
     await db().run('DELETE FROM option_facts WHERE option_id = ?', [own[1]]);
@@ -304,7 +304,7 @@ describe('prefill del formulario de Hechos', () => {
     expect((await dilemmaRow(id))?.status).toBe('draft');
   });
 
-  it('escenario 5: una Opción que el LLM no devuelve queda en blanco con aviso parcial; el statu quo se prerrellena', async () => {
+  it('scenario 5: an Option the LLM does not return stays blank with a partial notice; the status quo is prefilled', async () => {
     fakeProxy(ok());
     const { id, own, sq } = await seed([CAFE, 'Pedir una excedencia de un año']);
     await openFacts(id);
@@ -313,12 +313,12 @@ describe('prefill del formulario de Hechos', () => {
     expect(anyChecked(own[1], 'reversibility')).toBe(false);
     expect(isChecked(sq, 'reversibility', 'yes')).toBe(true);
     expect(screen.getByTestId('prefill-partial').props.children).toBe(PARTIAL_ES);
-    // Sigue habiendo una Opción en blanco: se puede volver a pedir.
+    // There is still a blank Option: it can be requested again.
     expect(requestButton()).toBeTruthy();
     await expectUntouched(id);
   });
 
-  it('escenario 6: sin Opciones propias propone Opciones; añadir las seleccionadas las prerrellena sin otra llamada', async () => {
+  it('scenario 6: without own Options it proposes Options; adding the selected ones prefills them without another call', async () => {
     const proxy = fakeProxy(ok());
     const { id, sq } = await seed([]);
     await openFacts(id, 'facts-needs-options');
@@ -329,7 +329,7 @@ describe('prefill del formulario de Hechos', () => {
     expect(screen.getByTestId('prefill-proposals-1').props.accessibilityState?.checked).toBe(true);
     expect(screen.getByText(CAFE)).toBeTruthy();
     expect(screen.getByText(MARKET)).toBeTruthy();
-    // El statu quo del LLM no se propone.
+    // The LLM's status quo is not proposed.
     expect(screen.queryByText('Seguir como ahora en la consultora')).toBeNull();
     await expectUntouched(id);
     expect(await count('option')).toBe(1);
@@ -347,11 +347,11 @@ describe('prefill del formulario de Hechos', () => {
     expect(isChecked(draft.options[0].id, 'reversibility', 'partial')).toBe(true);
     expect(isChecked(sq, 'reversibility', 'yes')).toBe(true);
     expect(screen.getByTestId('prefill-applied')).toBeTruthy();
-    expect(screen).toHavePathname(`/hechos/${id}`);
+    expect(screen).toHavePathname(`/facts/${id}`);
     await expectUntouched(id);
   });
 
-  it('escenario 6: sin propuestas válidas muestra el aviso y no escribe', async () => {
+  it('scenario 6: without valid proposals it shows the notice and writes nothing', async () => {
     fakeProxy(ok({ ...VALID_ES, options: [VALID_ES.options[2]] }));
     const { id } = await seed([]);
     await openFacts(id, 'facts-needs-options');
@@ -363,7 +363,7 @@ describe('prefill del formulario de Hechos', () => {
     expect(await count('option')).toBe(1);
   });
 
-  it('escenario 8: sin endpoint configurado (extracción real por defecto) -> aviso genérico, sin fetch', async () => {
+  it('scenario 8: without a configured endpoint (real extraction by default) -> generic notice, no fetch', async () => {
     const { id, own } = await seed();
     await openFacts(id);
     await requestAnalysis();
@@ -373,7 +373,7 @@ describe('prefill del formulario de Hechos', () => {
     await expectUntouched(id);
   });
 
-  it('un Dilema evaluado ("Corregir Hechos") no ofrece el análisis', async () => {
+  it('an evaluated Dilemma ("Corregir Hechos") does not offer the analysis', async () => {
     const proxy = fakeProxy(ok());
     const { id, own, sq } = await seed();
     await confirmFacts(db(), PAST, id, { [own[0]]: full(), [sq]: full() });
@@ -383,11 +383,11 @@ describe('prefill del formulario de Hechos', () => {
     expect(proxy).not.toHaveBeenCalled();
   });
 
-  it('escenario 9: en inglés la petición usa el idioma del Dilema y los textos nuevos salen en inglés', async () => {
+  it('scenario 9: in English the request uses the Dilemma language and the new texts are in English', async () => {
     const proxy = fakeProxy({ ok: false, code: 'rate_limited' }, ok(VALID_EN));
     const { id, own, sq } = await seed([LISBON], 'en');
     await act(async () => applyLanguagePreference('en'));
-    await act(async () => router.push({ pathname: '/hechos/[id]', params: { id: String(id) } }));
+    await act(async () => router.push({ pathname: '/facts/[id]', params: { id: String(id) } }));
     await screen.findByTestId('facts-form');
 
     expect(screen.getByRole('header', { name: 'Analysis of your text' })).toBeTruthy();
@@ -402,26 +402,26 @@ describe('prefill del formulario de Hechos', () => {
     );
     expect(isChecked(own[0], 'reversibility', 'partial')).toBe(true);
     expect(isChecked(sq, 'reversibility', 'yes')).toBe(true);
-    // Las descripciones de las Opciones no se traducen.
+    // Option descriptions are not translated.
     expect(screen.getByRole('header', { name: LISBON })).toBeTruthy();
     expect(screen.getByRole('header', { name: SQ_EN })).toBeTruthy();
     expect(screen.queryByText('Pedir análisis')).toBeNull();
     await expectUntouched(id);
   });
 
-  it('privacidad: el prefill no escribe contenido en console.*, AsyncStorage ni la ruta', async () => {
+  it('privacy: the prefill writes no content to console.*, AsyncStorage or the route', async () => {
     const consoleSpies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((m) =>
       spy(jest.spyOn(console, m).mockImplementation(() => undefined)),
     );
-    const secret = 'CONTENIDO-PRIVADO-789';
+    const secret = 'PRIVATE-CONTENT-789';
     fakeProxy(
       ok({
         ...VALID_ES,
-        options: [{ ...VALID_ES.options[0], description: `${secret} opción` }, VALID_ES.options[2]],
+        options: [{ ...VALID_ES.options[0], description: `${secret} option` }, VALID_ES.options[2]],
       }),
       { ok: false, code: 'invalid_response' },
     );
-    const { id } = await seed([`${secret} opción`]);
+    const { id } = await seed([`${secret} option`]);
     await openFacts(id);
     await requestAnalysis();
     expect(screen.getByTestId('prefill-applied')).toBeTruthy();
@@ -431,6 +431,6 @@ describe('prefill del formulario de Hechos', () => {
     const keys = await AsyncStorage.getAllKeys();
     const values = await AsyncStorage.multiGet(keys);
     expect(values.filter(([, value]) => value?.includes(secret) || value?.includes('tostador'))).toEqual([]);
-    expect(screen).toHavePathname(`/hechos/${id}`);
+    expect(screen).toHavePathname(`/facts/${id}`);
   });
 });

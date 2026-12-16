@@ -22,24 +22,24 @@ import {
 import { loadExplanations, signalItemId, warningItemId, type ExplanationTexts } from '../explanations';
 
 type Props = {
-  /** `null` = id inválido (no disponible). */
+  /** `null` = invalid id (unavailable). */
   dilemmaId: number | null;
 };
 
-// Coral solo para Ventana y perfil cóncavo; esmeralda para Canica y convexo (CONSTRAINTS).
+// Coral only for Ventana and the concave profile; emerald for Canica and convex (CONSTRAINTS).
 const CLASS_TONE: Record<ReversibilityClass, ChipTone> = { ventana: 'ruin', canica: 'convex' };
 const PROFILE_TONE: Record<AsymmetryProfile, ChipTone> = { convex: 'convex', linear: 'neutral', concave: 'ruin' };
 
 /**
- * Pantalla de Evaluación de un Dilema `evaluated`: clase Ventana/Canica, Avisos cóncavos y una
- * tarjeta por Opción con su clase, su Perfil de Asimetría y sus Señales Heurísticas (D4). Todo el
- * texto es plantilla i18n a partir de los códigos del Motor; sin cifras. La clase no se edita: se
- * corrigen los Hechos. Se recalcula al recibir el foco (p. ej. al volver de "Corregir Hechos").
+ * Evaluation screen of an `evaluated` Dilemma: Ventana/Canica class, concave Warnings and one card
+ * per Option with its class, its Asymmetry Profile and its Heuristic Signals (D4). All text is an
+ * i18n template built from the Engine codes; no figures. The class is not edited: the Facts are
+ * corrected instead. Recomputed on focus (e.g. when returning from "Correct Facts").
  *
- * `llm-explanations`: el cuerpo de cada Aviso cóncavo y de cada Señal puede sustituirse por el
- * texto validado del LLM (`loadExplanations`, sin bloquear la render: mientras tanto, plantillas).
- * Chips, clase, perfil y motivos siguen siendo plantilla. Con texto del LLM se muestra una nota.
- * Una Canica ofrece "Comprometer Decisión" (`/compromiso/[id]`); una Ventana, solo una nota.
+ * `llm-explanations`: the body of each concave Warning and each Signal may be replaced by the
+ * validated LLM text (`loadExplanations`, without blocking the render: templates meanwhile).
+ * Chips, class, profile and reasons remain templates. A note is shown when LLM text is used.
+ * A Canica offers "Commit decision" (`/commit/[id]`); a Ventana, only a note.
  */
 export function EvaluationScreen({ dilemmaId }: Props) {
   const { t, i18n } = useTranslation();
@@ -63,13 +63,13 @@ export function EvaluationScreen({ dilemmaId }: Props) {
           setLoaded(result);
           setStatus(result ? 'ready' : 'unavailable');
           if (!result) return;
-          // Nunca lanza: ante cualquier fallo, mapa vacío (plantillas).
+          // Never throws: on any failure, an empty map (templates).
           void loadExplanations(getDatabase(), systemClock, result, language).then((texts) => {
             if (active) setExplained({ language, texts });
           });
         },
         () => {
-          // Sin registrar el error: no debe acabar contenido del usuario en los logs.
+          // The error is not logged: user content must never end up in the logs.
           if (active) setStatus('unavailable');
         },
       );
@@ -92,7 +92,7 @@ export function EvaluationScreen({ dilemmaId }: Props) {
       await discardDilemma(getDatabase(), systemClock, dilemmaId);
       router.dismissTo('/');
     } catch (caught) {
-      // Sin registrar el error: no debe acabar contenido del usuario en los logs.
+      // The error is not logged: user content must never end up in the logs.
       setDiscarding(false);
       if (caught instanceof DilemmaNotDiscardableError) setStatus('unavailable');
       else setDiscardFailed(true);
@@ -128,7 +128,7 @@ export function EvaluationScreen({ dilemmaId }: Props) {
   const description = (optionId: number) => options.find((o) => o.id === optionId)?.description ?? '';
   const isStatusQuo = (optionId: number) => options.find((o) => o.id === optionId)?.isStatusQuo ?? false;
   const doubtChip = (testID?: string) => <Chip label={t('evaluation.byDoubtChip')} tone="neutral" testID={testID} />;
-  // Texto del LLM (contenido, no pasa por i18n) solo si es del idioma activo; si no, plantilla.
+  // LLM text (content, not routed through i18n) only if it is in the active language; otherwise the template.
   const texts = explained && explained.language === language ? explained.texts : null;
   const explanation = (id: string | null): string | undefined => (id === null ? undefined : texts?.get(id));
 
@@ -142,7 +142,7 @@ export function EvaluationScreen({ dilemmaId }: Props) {
   const renderOption = (option: EvaluationOptionView) => (
     <Card key={option.optionId} style={styles.card} testID={`evaluation-option-${option.optionId}`}>
       <View style={styles.optionHeader}>
-        {/* Descripción de la Opción: contenido del usuario, no pasa por i18n. */}
+        {/* Option description: user content, not routed through i18n. */}
         <Text style={styles.optionTitle} accessibilityRole="header">
           {description(option.optionId)}
         </Text>
@@ -204,7 +204,7 @@ export function EvaluationScreen({ dilemmaId }: Props) {
   return (
     <View style={styles.screen} testID="evaluation-screen">
       <ScrollView contentContainerStyle={styles.content}>
-        {/* Texto del Dilema: contenido del usuario, no pasa por i18n. */}
+        {/* Dilemma text: user content, not routed through i18n. */}
         <Text style={styles.dilemma} testID="evaluation-dilemma">
           {dilemma.text}
         </Text>
@@ -257,7 +257,7 @@ export function EvaluationScreen({ dilemmaId }: Props) {
 
         {view.options.map(renderOption)}
 
-        {/* Descartar no es Ruina: GhostButton, no coral (decisión de `dilemma-discard`). */}
+        {/* Discarding is not Ruin: GhostButton, not coral (decision from `dilemma-discard`). */}
         <Card style={styles.card} testID="evaluation-discard">
           <GhostButton
             label={t('intake.discard.action')}
@@ -267,20 +267,20 @@ export function EvaluationScreen({ dilemmaId }: Props) {
           />
         </Card>
       </ScrollView>
-      {/* Acción fija abajo, por encima de la barra de gestos. */}
+      {/* Action pinned to the bottom, above the gesture bar. */}
       <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.footer}>
         {discardFailed ? (
           <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite" testID="evaluation-discard-error">
             {t('intake.discard.failed')}
           </Text>
         ) : null}
-        {/* Canica: "Comprometer Decisión". Ventana: entrada al gate (commit-ventana-gate, D9); sin coral,
-            que queda para la acción irreversible (Botón Ventana). */}
+        {/* Canica: "Commit decision". Ventana: entry to the gate (commit-ventana-gate, D9); no coral,
+            which is reserved for the irreversible action (Ventana Button). */}
         {view.dilemmaClass === 'canica' ? (
           <PrimaryButton
             label={t('evaluation.commit.action')}
             accessibilityHint={t('evaluation.commit.hint')}
-            onPress={() => router.push({ pathname: '/compromiso/[id]', params: { id: String(dilemma.id) } })}
+            onPress={() => router.push({ pathname: '/commit/[id]', params: { id: String(dilemma.id) } })}
             disabled={discarding}
             testID="evaluation-commit"
           />
@@ -288,7 +288,7 @@ export function EvaluationScreen({ dilemmaId }: Props) {
           <GhostButton
             label={t('evaluation.commit.ventanaAction')}
             accessibilityHint={t('evaluation.commit.ventanaHint')}
-            onPress={() => router.push({ pathname: '/compromiso/[id]', params: { id: String(dilemma.id) } })}
+            onPress={() => router.push({ pathname: '/commit/[id]', params: { id: String(dilemma.id) } })}
             disabled={discarding}
             testID="evaluation-commit-ventana"
           />
@@ -296,7 +296,7 @@ export function EvaluationScreen({ dilemmaId }: Props) {
         <GhostButton
           label={t('evaluation.correctFacts')}
           accessibilityHint={t('evaluation.correctFactsHint')}
-          onPress={() => router.push({ pathname: '/hechos/[id]', params: { id: String(dilemma.id) } })}
+          onPress={() => router.push({ pathname: '/facts/[id]', params: { id: String(dilemma.id) } })}
           disabled={discarding}
           testID="evaluation-correct-facts"
         />

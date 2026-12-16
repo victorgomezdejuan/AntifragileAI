@@ -8,7 +8,7 @@ import { colors, semantic, spacing, typography } from '@/theme';
 import { COMMIT_LIMITS } from '../commit';
 
 type FieldsProps = {
-  /** `undefined` = sin Opción elegida; `null` = "No lo sé" en los Hechos. */
+  /** `undefined` = no chosen Option; `null` = "I don't know" in the Facts. */
   lMaxBoundedness: Boundedness | null | undefined;
   lMaxText: string;
   onChangeLMax: (text: string) => void;
@@ -20,10 +20,10 @@ type FieldsProps = {
 };
 
 /**
- * Tarjetas del gate Ventana (`commit-ventana-gate`), tras "Opción elegida" y en el orden de la
- * validación (D5): L_max de la Opción elegida (campo prerrellenado o bloqueo con explicación si en
- * los Hechos no está acotada, D2), Pre-mortem y Plan de Contención (D4). Coral solo en el chip
- * `VENTANA` y en el bloqueo por L_max no acotada.
+ * Ventana gate cards (`commit-ventana-gate`), after "Chosen option" and in validation order (D5):
+ * L_max of the chosen Option (prefilled field, or a block with an explanation if it is not bounded
+ * in the Facts, D2), Pre-mortem and Containment Plan (D4). Coral only on the `VENTANA` chip and on
+ * the unbounded-L_max block.
  */
 export function VentanaGateFields({
   lMaxBoundedness,
@@ -112,7 +112,7 @@ export function VentanaGateFields({
 }
 
 type ActionsProps = {
-  /** Botones deshabilitados (L_max no acotada o enviando). */
+  /** Buttons disabled (unbounded L_max or submitting). */
   disabled: boolean;
   showHoldHint: boolean;
   onConfirm: () => void;
@@ -121,9 +121,9 @@ type ActionsProps = {
 };
 
 /**
- * Acción del gate Ventana (D8): Botón Ventana (pulsación larga) con su pista de pulsación corta y la
- * confirmación alternativa visible ("Confirmar con un diálogo"), que abre el mismo diálogo que la
- * acción accesible `activate` del botón.
+ * Ventana gate action (D8): Ventana Button (long press) with its short-press hint and the visible
+ * alternative confirmation ("Confirm with a dialog"), which opens the same dialog as the button's
+ * accessible `activate` action.
  */
 export function VentanaCommitActions({ disabled, showHoldHint, onConfirm, onShortPress, onAlternative }: ActionsProps) {
   const { t } = useTranslation();

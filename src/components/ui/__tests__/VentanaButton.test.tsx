@@ -1,5 +1,5 @@
-// commit-ventana-gate (D8): Botón Ventana. Confirma solo con pulsación larga (1,2 s del token);
-// la pulsación corta no confirma; la acción accesible `activate` abre la confirmación alternativa.
+// commit-ventana-gate (D8): Ventana button. Confirms only with a long press (1.2 s from the token);
+// a short press does not confirm; the accessible `activate` action opens the alternative confirmation.
 import { fireEvent, render, screen, userEvent } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 
@@ -11,9 +11,9 @@ const handlers = () => ({ onConfirm: jest.fn(), onShortPress: jest.fn(), onAlter
 async function renderButton(props: ReturnType<typeof handlers>, disabled = false) {
   await render(
     <VentanaButton
-      label="Mantén pulsado para sellar"
-      accessibilityHint="Pista"
-      alternativeLabel="Sellar con confirmación"
+      label="Hold to seal"
+      accessibilityHint="Hint"
+      alternativeLabel="Seal with confirmation"
       disabled={disabled}
       testID="ventana"
       {...props}
@@ -23,7 +23,7 @@ async function renderButton(props: ReturnType<typeof handlers>, disabled = false
 }
 
 describe('VentanaButton', () => {
-  it('una pulsación de 1,2 s (confirmMs del token) confirma; una de 0,6 s no', async () => {
+  it('a 1.2 s press (token confirmMs) confirms; a 0.6 s one does not', async () => {
     expect(components.buttonVentana.confirmMs).toBe(1200);
     const props = handlers();
     const button = await renderButton(props);
@@ -36,7 +36,7 @@ describe('VentanaButton', () => {
     expect(props.onShortPress).toHaveBeenCalledTimes(1);
   });
 
-  it('el evento longPress llama onConfirm y nada más', async () => {
+  it('the longPress event calls onConfirm and nothing else', async () => {
     const props = handlers();
     const button = await renderButton(props);
     await fireEvent(button, 'longPress');
@@ -45,7 +45,7 @@ describe('VentanaButton', () => {
     expect(props.onAlternative).not.toHaveBeenCalled();
   });
 
-  it('la pulsación corta no confirma: llama onShortPress', async () => {
+  it('a short press does not confirm: calls onShortPress', async () => {
     const props = handlers();
     const button = await renderButton(props);
     await fireEvent.press(button);
@@ -53,18 +53,18 @@ describe('VentanaButton', () => {
     expect(props.onConfirm).not.toHaveBeenCalled();
   });
 
-  it('es un botón accesible con pista y la acción `activate` etiquetada, que abre la alternativa', async () => {
+  it('is an accessible button with a hint and a labeled `activate` action that opens the alternative', async () => {
     const props = handlers();
     const button = await renderButton(props);
-    expect(screen.getByRole('button', { name: 'Mantén pulsado para sellar' })).toBe(button);
-    expect(button.props.accessibilityHint).toBe('Pista');
-    expect(button.props.accessibilityActions).toEqual([{ name: 'activate', label: 'Sellar con confirmación' }]);
+    expect(screen.getByRole('button', { name: 'Hold to seal' })).toBe(button);
+    expect(button.props.accessibilityHint).toBe('Hint');
+    expect(button.props.accessibilityActions).toEqual([{ name: 'activate', label: 'Seal with confirmation' }]);
     await fireEvent(button, 'accessibilityAction', { nativeEvent: { actionName: 'activate' } });
     expect(props.onAlternative).toHaveBeenCalledTimes(1);
     expect(props.onConfirm).not.toHaveBeenCalled();
   });
 
-  it('deshabilitado no llama a nada', async () => {
+  it('disabled calls nothing', async () => {
     const props = handlers();
     const button = await renderButton(props, true);
     expect(button).toBeDisabled();
@@ -76,7 +76,7 @@ describe('VentanaButton', () => {
     expect(props.onAlternative).not.toHaveBeenCalled();
   });
 
-  it('usa los tokens del Botón Ventana (fondo surface, borde y texto coral) y alto >= 44', async () => {
+  it('uses the Ventana button tokens (surface background, coral border and text) and height >= 44', async () => {
     await renderButton(handlers());
     expect(StyleSheet.flatten(screen.getByTestId('ventana').props.style)).toMatchObject({
       backgroundColor: components.buttonVentana.backgroundColor,
@@ -84,7 +84,7 @@ describe('VentanaButton', () => {
       borderRadius: components.buttonVentana.borderRadius,
       minHeight: MIN_TOUCH_TARGET,
     });
-    expect(StyleSheet.flatten(screen.getByText('Mantén pulsado para sellar').props.style)).toMatchObject({
+    expect(StyleSheet.flatten(screen.getByText('Hold to seal').props.style)).toMatchObject({
       color: components.buttonVentana.textColor,
     });
   });

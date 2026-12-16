@@ -1,32 +1,32 @@
-# Feature Implementation Spec: El Motor emite la Señal Via Negativa
+# Feature Implementation Spec: The Engine emits the Via Negativa Signal
 
 ## Source Feature
 
 - `id`: engine-via-negativa-signal
 - `area`: engine
 - `depends_on`: [`engine-reversibility-rule`] (`accepted`)
-- `status`: not_started (al planificar, 2026-11-24; HEAD 91eb118, árbol limpio, `ENGINE_VERSION = '0.3.0'`)
-- `source`: `feature_list.json` (verificación: "Tests unitarios de la regla 4 de docs/domain-model.md"; nota: "La Opción de statu quo cuenta como posible alternativa por sustracción.")
-- Consumidores posteriores: `evaluation-screen` (muestra la Señal con texto de plantilla "¿qué puedes quitar primero?") y `llm-proxy-extraction`/`facts-manual-form` (rellenan los dos hechos). Esta feature **solo** produce la Señal.
+- `status`: not_started (at planning time, 2026-11-24; HEAD 91eb118, clean tree, `ENGINE_VERSION = '0.3.0'`)
+- `source`: `feature_list.json` (verification: "Unit tests for rule 4 of docs/domain-model.md"; note: "The status quo Option counts as a possible subtractive alternative.")
+- Later consumers: `evaluation-screen` (shows the Signal with template text "what can you remove first?") and `llm-proxy-extraction`/`facts-manual-form` (fill in the two facts). This feature **only** produces the Signal.
 
 ## Goal
 
-Implementar la **regla 4 (Via Negativa)** de `docs/domain-model.md` en `src/engine/`: para cada Opción, emitir una **Señal Via Negativa** cuando la Opción añade complejidad/compromisos y existe una alternativa por sustracción (incluido "statu quo + una eliminación"). La Señal es un código con motivos legibles por máquina. El Motor **nunca** redacta ni elige la alternativa sustractiva (p. ej. "reducir gastos fijos primero"): eso es texto del usuario/LLM y de la UI.
+Implement **rule 4 (Via Negativa)** of `docs/domain-model.md` in `src/engine/`: for each Option, emit a **Via Negativa Signal** when the Option adds complexity/commitments and a subtractive alternative exists (including "status quo + one removal"). The Signal is a code with machine-readable reasons. The Engine **never** writes or chooses the subtractive alternative (e.g. "cut fixed expenses first"): that is user/LLM and UI text.
 
-## Decisiones
+## Decisions
 
-- **Hechos que lee R4** (y solo estos, que pasan de provisionales a **estables**): `addsComplexity: boolean | null` y `subtractiveAlternativeExists: boolean | null`, ambos **por Opción**. Semántica (para docs y para `facts-manual-form`/prompt del LLM):
-  - `addsComplexity`: la Opción añade complejidad, compromisos, dependencias o puntos únicos de fallo respecto a la situación actual (`true`), no los añade (`false`), no declarado (`null`).
-  - `subtractiveAlternativeExists`: existe una vía por sustracción para esta Opción: quitar algo (gasto, dependencia, compromiso, punto único de fallo) que persigue el mismo objetivo o reduce la vulnerabilidad antes de o en lugar de la Opción. **Incluye "mantener el statu quo con una eliminación"** (p. ej. "reducir gastos fijos primero" frente a "dejar el empleo para emprender"). `true` / `false` / `null`.
-- **Predicado firme**: `fires = addsComplexity === true && subtractiveAlternativeExists === true`.
-- **Statu quo (ver Q1)**: R4 **no** lee `isStatusQuo` ni mira otras Opciones del Dilema. La mera presencia de la Opción de statu quo **no** cuenta como alternativa sustractiva; el statu quo cuenta solo si se declara "con una eliminación", y eso se captura en `subtractiveAlternativeExists = true` de la Opción que añade complejidad. El statu quo se evalúa como cualquier Opción (sin caso especial), igual que en R1–R3.
-- **Duda (`null`)**, nunca por defecto, misma semántica de completaciones que R3: la Señal es un aviso de prudencia barato, así que se emite si **alguna** forma de completar los `null` la dispararía; `byDoubt = true` si hay algún `null`. Si un hecho declarado la excluye (`false`), no hay Señal, haya o no `null`. `byDoubt ⇒ signal`. (Ver Q3: alternativa "solo con hechos firmes".)
-- **Independiente de R1–R3**: no llama a `classifyReversibility`/`classifyAsymmetry`/`classifyBarbell` ni consume su salida; no lee `reversibility`, `reversalCost`, `ruinRisk`, `ruinDomains`, `lMax`, `upside`, `isStatusQuo`, textos, `candidateAssumptions` ni campos R5–R6. Puede coexistir con Ventana, perfil cóncavo y Barbell; la composición y la prioridad de presentación quedan para `evaluation-screen`.
-- **Todas las Opciones recibidas**, en orden de entrada; sin agregación al Dilema.
-- **Errores**: sin códigos nuevos; nuevos nombres de campo `addsComplexity` y `subtractiveAlternativeExists` en `invalid_fact_value` (mensaje sin el valor).
-- **Versión**: `ENGINE_VERSION` `0.3.0` → **`0.4.0`** (minor: se añade una regla). R1–R3 no cambian salvo `engineVersion`.
+- **Facts R4 reads** (and only these, which move from provisional to **stable**): `addsComplexity: boolean | null` and `subtractiveAlternativeExists: boolean | null`, both **per Option**. Semantics (for docs and for `facts-manual-form`/the LLM prompt):
+  - `addsComplexity`: the Option adds complexity, commitments, dependencies or single points of failure relative to the current situation (`true`), does not add them (`false`), not declared (`null`).
+  - `subtractiveAlternativeExists`: there is a subtractive path for this Option: removing something (an expense, dependency, commitment, single point of failure) that pursues the same goal or reduces vulnerability before or instead of the Option. **Includes "keeping the status quo with one removal"** (e.g. "cut fixed expenses first" versus "quit my job to start a business"). `true` / `false` / `null`.
+- **Firm predicate**: `fires = addsComplexity === true && subtractiveAlternativeExists === true`.
+- **Status quo (see Q1)**: R4 does **not** read `isStatusQuo` nor look at other Options in the Dilemma. The mere presence of the status quo Option does **not** count as a subtractive alternative; the status quo only counts if declared "with one removal", and that is captured in `subtractiveAlternativeExists = true` of the Option that adds complexity. The status quo is evaluated like any Option (no special case), as in R1–R3.
+- **Doubt (`null`)**, never a default, same completion semantics as R3: the Signal is a cheap word of caution, so it is emitted if **any** way of filling in the `null`s would fire it; `byDoubt = true` if there is some `null`. If a declared fact excludes it (`false`), there is no Signal, with or without `null`s. `byDoubt ⇒ signal`. (See Q3: the "firm facts only" alternative.)
+- **Independent of R1–R3**: does not call `classifyReversibility`/`classifyAsymmetry`/`classifyBarbell` nor consume their output; does not read `reversibility`, `reversalCost`, `ruinRisk`, `ruinDomains`, `lMax`, `upside`, `isStatusQuo`, texts, `candidateAssumptions` or R5–R6 fields. It can coexist with Ventana, concave profile and Barbell; composition and presentation priority are left to `evaluation-screen`.
+- **All received Options**, in input order; no aggregation to the Dilemma.
+- **Errors**: no new codes; new field names `addsComplexity` and `subtractiveAlternativeExists` in `invalid_fact_value` (message without the value).
+- **Version**: `ENGINE_VERSION` `0.3.0` → **`0.4.0`** (minor: a rule is added). R1–R3 do not change except for `engineVersion`.
 
-### Salida (`src/engine/viaNegativa.ts`)
+### Output (`src/engine/viaNegativa.ts`)
 
 ```ts
 export type ViaNegativaReason =
@@ -36,9 +36,9 @@ export type ViaNegativaReason =
 export interface OptionViaNegativa {
   readonly optionId: number;
   readonly signal: boolean;
-  /** Señal emitida solo porque algún hecho es desconocido. Siempre false si no hay Señal. */
+  /** Signal emitted only because some fact is unknown. Always false if there is no Signal. */
   readonly byDoubt: boolean;
-  /** Orden canónico (complejidad, alternativa sustractiva), sin duplicados, nunca vacío. */
+  /** Canonical order (complexity, subtractive alternative), no duplicates, never empty. */
   readonly reasons: readonly ViaNegativaReason[];
 }
 export interface ViaNegativaSignal {
@@ -48,22 +48,22 @@ export interface ViaNegativaSignal {
 }
 export interface ViaNegativaEvaluation {
   readonly engineVersion: string;
-  readonly options: readonly OptionViaNegativa[]; // mismo orden que la entrada
-  readonly signals: readonly ViaNegativaSignal[]; // una por Opción con signal, mismo orden
+  readonly options: readonly OptionViaNegativa[]; // same order as the input
+  readonly signals: readonly ViaNegativaSignal[]; // one per Option with signal, same order
 }
 export function classifyOptionViaNegativa(facts: OptionFacts): OptionViaNegativa;
-export function classifyViaNegativa(hechos: HechosExtraidos): ViaNegativaEvaluation;
+export function classifyViaNegativa(facts: DilemmaFacts): ViaNegativaEvaluation;
 ```
 
-Exactamente esas claves (test con `Object.keys`). Sin números (salvo `optionId` y `engineVersion`), porcentajes, prosa, texto de alternativa ni referencia a otra Opción (no hay `alternativeOptionId`).
+Exactly those keys (test with `Object.keys`). No numbers (except `optionId` and `engineVersion`), percentages, prose, alternative text or reference to another Option (there is no `alternativeOptionId`).
 
-### Algoritmo por Opción
+### Per-Option algorithm
 
-1. Validar (ver Validación).
-2. Excluyentes en orden canónico: `addsComplexity === false` → `no_added_complexity`; `subtractiveAlternativeExists === false` → `no_subtractive_alternative`. Si hay alguno: `signal false`, `byDoubt false`, `reasons` = excluyentes.
-3. Si no: `signal true`; `reasons` = exactamente 2: `adds_complexity`|`adds_complexity_unknown`, `subtractive_alternative`|`subtractive_alternative_unknown`; `byDoubt` = alguno es `*_unknown`.
+1. Validate (see Validation).
+2. Excluding facts in canonical order: `addsComplexity === false` → `no_added_complexity`; `subtractiveAlternativeExists === false` → `no_subtractive_alternative`. If there is any: `signal false`, `byDoubt false`, `reasons` = excluding ones.
+3. Otherwise: `signal true`; `reasons` = exactly 2: `adds_complexity`|`adds_complexity_unknown`, `subtractive_alternative`|`subtractive_alternative_unknown`; `byDoubt` = some is `*_unknown`.
 
-### Tabla de decisión completa (9 filas = 3 × 3)
+### Full decision table (9 rows = 3 × 3)
 
 | addsComplexity | subtractiveAlternativeExists | signal | byDoubt | reasons |
 | --- | --- | --- | --- | --- |
@@ -77,87 +77,87 @@ Exactamente esas claves (test con `Object.keys`). Sin números (salvo `optionId`
 | null | false | false | false | no_subtractive_alternative |
 | false | false | false | false | no_added_complexity, no_subtractive_alternative |
 
-Recuento: 4 con Señal (1 firme + 3 por duda), 5 sin Señal.
+Count: 4 with Signal (1 firm + 3 by doubt), 5 without Signal.
 
-### Validación
+### Validation
 
-- Sobre y base con `validation.ts` (`validateEnvelope`, `validateOptionBase`, `createDuplicateGuard`) sin cambiar su comportamiento.
-- R4 por Opción, en este orden: base → `addsComplexity` ∈ {`true`, `false`, `null`} → `subtractiveAlternativeExists` ∈ {`true`, `false`, `null`}. `undefined`, `'true'`, `0`/`1` → `invalid_fact_value: <campo>`. Patrón igual al de `ruinRisk` en `reversibility.ts` (`!== null && typeof !== 'boolean'`), duplicado en `viaNegativa.ts` (no se toca `reversibility.ts`). Se permite añadir a `validation.ts` un helper nuevo (`isNullableBoolean`) solo si no cambia ninguna función existente.
-- R4 **no** valida `lMax`, `upside`, `ruinRisk`, `reversibility`, `reversalCost`, `ruinDomains` ni R5–R6. R1–R3 **no** pasan a validar los campos R4.
+- Envelope and base with `validation.ts` (`validateEnvelope`, `validateOptionBase`, `createDuplicateGuard`) without changing their behavior.
+- R4 per Option, in this order: base → `addsComplexity` ∈ {`true`, `false`, `null`} → `subtractiveAlternativeExists` ∈ {`true`, `false`, `null`}. `undefined`, `'true'`, `0`/`1` → `invalid_fact_value: <field>`. Same pattern as `ruinRisk` in `reversibility.ts` (`!== null && typeof !== 'boolean'`), duplicated in `viaNegativa.ts` (`reversibility.ts` is not touched). Adding a new helper to `validation.ts` (`isNullableBoolean`) is allowed only if no existing function changes.
+- R4 does **not** validate `lMax`, `upside`, `ruinRisk`, `reversibility`, `reversalCost`, `ruinDomains` or R5–R6. R1–R3 do **not** start validating the R4 fields.
 
 ## Non-Goals
 
-- Generar, elegir o redactar la alternativa sustractiva; textos "¿qué puedes quitar primero?"; claves i18n; UI (`evaluation-screen`).
-- Inferir la alternativa desde la Opción de statu quo u otras Opciones (Q1, opciones B/C).
-- Prompt/esquema del LLM, formulario de Hechos, persistencia (`src/db/` sin cambios).
-- Reglas 5–6; composición `evaluate()` de R1–R6; dependencias nuevas.
+- Generating, choosing or writing the subtractive alternative; "what can you remove first?" texts; i18n keys; UI (`evaluation-screen`).
+- Inferring the alternative from the status quo Option or other Options (Q1, options B/C).
+- LLM prompt/schema, Facts form, persistence (`src/db/` unchanged).
+- Rules 5–6; `evaluate()` composition of R1–R6; new dependencies.
 
 ## Job Story
 
-Cuando he confirmado los Hechos y una Opción me añade compromisos aunque podría conseguir algo parecido quitando algo,
-quiero que el Motor me lo señale,
-para preguntarme qué puedo quitar primero antes de añadir.
+When I have confirmed the Facts and an Option adds commitments even though I could get something similar by removing something,
+I want the Engine to point it out to me,
+so I ask myself what I can remove first before adding.
 
 ## Acceptance Scenarios
 
-### Scenario 1: Señal firme (ejemplo 2 del dominio)
-Given Hechos confirmados con Opción 2 "dejar el empleo para emprender" (`addsComplexity true`, `subtractiveAlternativeExists true`) y statu quo 1 (`false`, `null`)
-When se llama `classifyViaNegativa`
-Then Opción 2: `signal true`, `byDoubt false`, `['adds_complexity','subtractive_alternative']`; statu quo: `signal false`, `['no_added_complexity']`; `signals = [{ code: 'via_negativa', optionId: 2, byDoubt: false }]`; `engineVersion = '0.4.0'`.
+### Scenario 1: Firm Signal (domain example 2)
+Given confirmed Facts with Option 2 "quit my job to start a business" (`addsComplexity true`, `subtractiveAlternativeExists true`) and status quo 1 (`false`, `null`)
+When `classifyViaNegativa` is called
+Then Option 2: `signal true`, `byDoubt false`, `['adds_complexity','subtractive_alternative']`; status quo: `signal false`, `['no_added_complexity']`; `signals = [{ code: 'via_negativa', optionId: 2, byDoubt: false }]`; `engineVersion = '0.4.0'`.
 
-### Scenario 2: Negativos
-Given Opciones `true/false`, `false/true`, `false/false`
-When se clasifican
-Then ninguna tiene Señal, `reasons` según la tabla, `signals = []`.
+### Scenario 2: Negatives
+Given Options `true/false`, `false/true`, `false/false`
+When they are classified
+Then none has a Signal, `reasons` per the table, `signals = []`.
 
-### Scenario 3: Duda
-Given Opciones `null/null`, `true/null`, `null/false`
-When se clasifican
-Then las dos primeras tienen Señal con `byDoubt true`; la tercera no (`['no_subtractive_alternative']`).
+### Scenario 3: Doubt
+Given Options `null/null`, `true/null`, `null/false`
+When they are classified
+Then the first two have a Signal with `byDoubt true`; the third does not (`['no_subtractive_alternative']`).
 
-### Scenario 4: Entrada rechazada
-Given `confirmedByUser false`, `options` vacío, `optionId` duplicado/0/1.5/'1', `addsComplexity: 'yes'`/`1`/`undefined` (cast), `subtractiveAlternativeExists: 'no'`/`0`
-When se llama `classifyViaNegativa` / `classifyOptionViaNegativa`
-Then lanza `EngineInputError` con el código correcto y mensaje exacto `invalid_fact_value: <campo>`; y `lMax: null`, `upside.shape: 'huge'`, `ruinRisk: 'yes'` **no** lanzan en R4.
+### Scenario 4: Rejected input
+Given `confirmedByUser false`, empty `options`, `optionId` duplicate/0/1.5/'1', `addsComplexity: 'yes'`/`1`/`undefined` (cast), `subtractiveAlternativeExists: 'no'`/`0`
+When `classifyViaNegativa` / `classifyOptionViaNegativa` is called
+Then it throws `EngineInputError` with the right code and the exact message `invalid_fact_value: <field>`; and `lMax: null`, `upside.shape: 'huge'`, `ruinRisk: 'yes'` do **not** throw in R4.
 
-### Scenario 5: Independencia, determinismo, no regresión
-Given la misma entrada congelada en profundidad
-When se clasifica dos veces, o variando solo `isStatusQuo`, campos R1–R3, textos, `candidateAssumptions` o R5–R6, o reordenando las Opciones
-Then la salida de cada Opción es idéntica (y el orden sigue a la entrada), la entrada no se muta; R1–R3 devuelven lo mismo salvo `engineVersion '0.4.0'` y aceptan `addsComplexity: 'yes'`; `purity.test.ts` sigue verde.
+### Scenario 5: Independence, determinism, no regression
+Given the same deeply frozen input
+When it is classified twice, or varying only `isStatusQuo`, R1–R3 fields, texts, `candidateAssumptions` or R5–R6, or reordering the Options
+Then each Option's output is identical (and the order follows the input), the input is not mutated; R1–R3 return the same except `engineVersion '0.4.0'` and accept `addsComplexity: 'yes'`; `purity.test.ts` stays green.
 
 ## Repository Research
 
 ### Files Inspected
 
-- `AGENTS.md`, `PROGRESS.md` (8 `accepted`, 24 suites / 406 tests, motor `0.3.0`), `feature_list.json` (entrada, `evaluation-screen`, `facts-manual-form`, `llm-proxy-extraction`).
-- `CONTEXT.md` (Via Negativa, Opción de statu quo), `docs/domain-model.md` (regla 4, Hechos "complejidad añadida vs sustracción", ejemplo 2), `docs/build-brief.md`, `docs/risks-and-open-questions.md`, `ARCHITECTURE.md`, `CONSTRAINTS.md`, `DESIGN.md` (ámbar para Señales; solo referencia).
+- `AGENTS.md`, `PROGRESS.md` (8 `accepted`, 24 suites / 406 tests, engine `0.3.0`), `feature_list.json` (entry, `evaluation-screen`, `facts-manual-form`, `llm-proxy-extraction`).
+- `CONTEXT.md` (Via Negativa, status quo Option), `docs/domain-model.md` (rule 4, Facts "added complexity vs subtraction", example 2), `docs/build-brief.md`, `docs/risks-and-open-questions.md`, `ARCHITECTURE.md`, `CONSTRAINTS.md`, `DESIGN.md` (amber for Signals; reference only).
 - `docs/specs/engine-{reversibility-rule,asymmetry-profile,barbell-signal}.md`.
-- `src/engine/{facts,validation,errors,version,index,reversibility,barbell}.ts`; `src/engine/__tests__/{facts,purity,barbell}.test.ts` (literales de versión y tests de independencia).
+- `src/engine/{facts,validation,errors,version,index,reversibility,barbell}.ts`; `src/engine/__tests__/{facts,purity,barbell}.test.ts` (version literals and independence tests).
 
 ### Existing Patterns To Follow
 
-- Módulo por regla: `validateXOption` privada (`asserts facts is OptionFacts`), `classifyOptionX`, `classifyX` (sobre → map en orden → guarda de duplicados → `signals` filtradas). Cabecera de módulo en español; códigos en inglés minúscula. Ficheros en camelCase (`viaNegativa.ts`).
-- Tests: helpers `option()`, `hechos()`, `deepFreeze()` como en `barbell.test.ts`; tabla literal + bucles de propiedades.
+- One module per rule: private `validateXOption` (`asserts facts is OptionFacts`), `classifyOptionX`, `classifyX` (envelope → map in order → duplicate guard → filtered `signals`). Module header comment; lowercase English codes. camelCase files (`viaNegativa.ts`).
+- Tests: helpers `option()`, `dilemmaFacts()`, `deepFreeze()` as in `barbell.test.ts`; literal table + property loops.
 
 ### Current Gaps
 
-- Campos R4 provisionales y sin validar. Literales `'0.3.0'`: `facts.test.ts:40,42`, `asymmetry.test.ts:256,486`, `barbell.test.ts:289,540,542`.
+- R4 fields provisional and not validated. `'0.3.0'` literals: `facts.test.ts:40,42`, `asymmetry.test.ts:256,486`, `barbell.test.ts:289,540,542`.
 
 ## Technical Approach
 
-Nuevo módulo puro `src/engine/viaNegativa.ts` con condiciones explícitas (sin tablas en producción), sin estado; export en `index.ts`. Única modificación permitida en tests previos: los literales `'0.3.0'` → `'0.4.0'` (y el título del test en `facts.test.ts`). Escribir ficheros con el editor, no con heredocs/`sed` que puedan inyectar caracteres de control.
+New pure module `src/engine/viaNegativa.ts` with explicit conditions (no tables in production code), stateless; export in `index.ts`. The only allowed modification to previous tests: the `'0.3.0'` literals → `'0.4.0'` (and the test title in `facts.test.ts`). Write files with the editor, not with heredocs/`sed` that could inject control characters.
 
 ## Expected File Changes
 
 - `src/engine/viaNegativa.ts` — create.
-- `src/engine/facts.ts` — modify (solo comentarios): R4 estable con la semántica de arriba; provisionales solo R5–R6.
-- `src/engine/version.ts` — modify: `'0.4.0'`, comentario `0.4.0: + regla 4 (Via Negativa)`.
+- `src/engine/facts.ts` — modify (comments only): R4 stable with the semantics above; only R5–R6 provisional.
+- `src/engine/version.ts` — modify: `'0.4.0'`, comment `0.4.0: + rule 4 (Via Negativa)`.
 - `src/engine/index.ts` — modify: `export * from './viaNegativa'`.
-- `src/engine/validation.ts` — modify solo si se añade el helper opcional.
+- `src/engine/validation.ts` — modify only if the optional helper is added.
 - `src/engine/__tests__/viaNegativa.test.ts` — create.
-- `src/engine/__tests__/{facts,asymmetry,barbell}.test.ts` — modify, solo literales de versión.
+- `src/engine/__tests__/{facts,asymmetry,barbell}.test.ts` — modify, version literals only.
 - `ARCHITECTURE.md`, `CONSTRAINTS.md`, `docs/domain-model.md`, `docs/risks-and-open-questions.md` — modify.
-- `feature_list.json`, `PROGRESS.md` — modify por el implementador.
+- `feature_list.json`, `PROGRESS.md` — modified by the implementer.
 
 ## Visual Design Impact
 
@@ -165,51 +165,51 @@ Nuevo módulo puro `src/engine/viaNegativa.ts` con condiciones explícitas (sin 
 
 ## Durable Documentation Impact
 
-- `ARCHITECTURE.md`: update — `viaNegativa.ts`; `ENGINE_VERSION` `0.4.0`; campos R4 estables (provisionales solo R5–R6); estado "reglas 1–4".
-- `CONSTRAINTS.md`: update — ampliar la regla de `null` con R4 (Señal por duda si alguna completación la dispara) y añadir **MUST NOT** generar en el Motor texto de alternativas ni de preguntas (la alternativa sustractiva la redacta el usuario/LLM; la pregunta es plantilla de UI).
+- `ARCHITECTURE.md`: update — `viaNegativa.ts`; `ENGINE_VERSION` `0.4.0`; R4 fields stable (only R5–R6 provisional); status "rules 1–4".
+- `CONSTRAINTS.md`: update — extend the `null` rule with R4 (Signal by doubt if any completion fires it) and add **MUST NOT** generate alternative or question text in the Engine (the subtractive alternative is written by the user/LLM; the question is a UI template).
 - `AGENTS.md`: not needed.
-- `docs/domain-model.md`: update regla 4 con "Concreción (`engine-via-negativa-signal`, motor `0.4.0`)": hechos, semántica, statu quo, duda, códigos, Señal `via_negativa` por Opción sin agregación; aclarar en el ejemplo 2 que "(reducir gastos fijos primero)" es la alternativa declarada/redactada, no generada por el Motor (Q2).
-- `docs/risks-and-open-questions.md`: Decided "Hechos y duda de la regla 4" + decisión de Q1/Q3 tomada por el usuario; riesgo de Señales Via Negativa por duda ruidosas (mitigación en `facts-manual-form`/prompt y `byDoubt` en UI, no relajar el Motor).
+- `docs/domain-model.md`: update rule 4 with "Concretization (`engine-via-negativa-signal`, engine `0.4.0`)": facts, semantics, status quo, doubt, codes, `via_negativa` Signal per Option without aggregation; clarify in example 2 that "(cut fixed expenses first)" is the declared/written alternative, not generated by the Engine (Q2).
+- `docs/risks-and-open-questions.md`: Decided "Facts and doubt of rule 4" + the user's decision on Q1/Q3; risk of noisy by-doubt Via Negativa Signals (mitigation in `facts-manual-form`/prompt and `byDoubt` in the UI, do not relax the Engine).
 
 ## Implementation Plan
 
-1. `viaNegativa.ts` + export + `version.ts` `0.4.0`; actualizar literales de versión; `npx jest src/engine` con todos los previos en verde.
-2. `viaNegativa.test.ts` completo; `./init.sh`.
-3. Negativas temporales; revertir.
-4. Docs duraderos y evidencia.
+1. `viaNegativa.ts` + export + `version.ts` `0.4.0`; update version literals; `npx jest src/engine` with all previous ones green.
+2. Full `viaNegativa.test.ts`; `./init.sh`.
+3. Temporary negatives; revert.
+4. Durable docs and evidence.
 
 ## Implementation Tasks
 
-- [ ] `classifyOptionViaNegativa` / `classifyViaNegativa` con validación de R4.
-- [ ] Tabla literal de **9 filas** escrita a mano + cobertura de las 9 combinaciones sin repetir + recuento 4/5.
-- [ ] Propiedades en bucle: (a) firme ⟺ `true/true`; (b) `signal` ⟺ alguna completación sin `null` es firme; (c) `byDoubt` ⟺ `signal` y no firme; (d) monotonía: cambiar un hecho conocido por `null` nunca quita la Señal; (e) `reasons` no vacío, sin duplicados, orden canónico; con Señal exactamente 2; sin Señal solo `no_*`; (f) `isStatusQuo`, R1–R3, R5–R6 y textos no alteran la salida.
-- [ ] Dilema: escenarios 1–3, statu quo con Señal si sus hechos la disparan, orden de `options`/`signals`, `Object.keys` exactos, `JSON.stringify` sin dígitos ni `%` fuera de `optionId`/`engineVersion`.
-- [ ] Escenarios 4–5 (incluida la no regresión de R1–R3 con campo R4 inválido).
-- [ ] Docs duraderos.
+- [ ] `classifyOptionViaNegativa` / `classifyViaNegativa` with R4 validation.
+- [ ] Literal **9-row** table written by hand + coverage of the 9 combinations without repeats + 4/5 count.
+- [ ] Looping properties: (a) firm ⟺ `true/true`; (b) `signal` ⟺ some `null`-free completion is firm; (c) `byDoubt` ⟺ `signal` and not firm; (d) monotonicity: changing a known fact to `null` never removes the Signal; (e) `reasons` non-empty, no duplicates, canonical order; with Signal exactly 2; without Signal only `no_*`; (f) `isStatusQuo`, R1–R3, R5–R6 and texts do not alter the output.
+- [ ] Dilemma: scenarios 1–3, status quo with a Signal if its facts fire it, `options`/`signals` order, exact `Object.keys`, `JSON.stringify` without digits or `%` outside `optionId`/`engineVersion`.
+- [ ] Scenarios 4–5 (including no R1–R3 regression with an invalid R4 field).
+- [ ] Durable docs.
 
 ## Verification Plan
 
-- `npx jest src/engine` — 6 suites en verde; `reversibility.test.ts` y `purity.test.ts` sin diff; los demás solo con el cambio de versión (`git diff`).
-- `./init.sh` exit 0: typecheck, lint (`--max-warnings=0`), 406 tests previos + nuevos.
-- Negativas de lógica (temporales en `viaNegativa.ts`; revertir y registrar sha256 idéntico): (1) `null` tratado como `false` → fallan las 3 filas por duda y (b)/(d); (2) ignorar `subtractiveAlternativeExists` → fallan filas `*/false` y (a); (3) caso especial `if (facts.isStatusQuo) signal = false` → fallan (f) y el test de statu quo con Señal.
-- Negativa de pureza: `Date.now()` en `viaNegativa.ts` → `purity.test.ts` falla citando el fichero.
-- E2E/emulador: no aplica.
+- `npx jest src/engine` — 6 suites green; `reversibility.test.ts` and `purity.test.ts` without diff; the others only with the version change (`git diff`).
+- `./init.sh` exit 0: typecheck, lint (`--max-warnings=0`), 406 previous tests + new ones.
+- Logic negatives (temporary in `viaNegativa.ts`; revert and record identical sha256): (1) `null` treated as `false` → the 3 by-doubt rows and (b)/(d) fail; (2) ignore `subtractiveAlternativeExists` → rows `*/false` and (a) fail; (3) special case `if (facts.isStatusQuo) signal = false` → (f) and the status-quo-with-Signal test fail.
+- Purity negative: `Date.now()` in `viaNegativa.ts` → `purity.test.ts` fails citing the file.
+- E2E/emulator: n/a.
 
 ## Evidence To Capture
 
-- Recuentos de `./init.sh` y `npx jest src/engine`; resultado de las cuatro negativas con sha256; `git diff --stat` de tests previos; `ENGINE_VERSION = '0.4.0'` en `PROGRESS.md`.
+- Counts from `./init.sh` and `npx jest src/engine`; result of the four negatives with sha256; `git diff --stat` of previous tests; `ENGINE_VERSION = '0.4.0'` in `PROGRESS.md`.
 
 ## Validator Checklist
 
-- [ ] Cambios solo en `src/engine/`, docs duraderos, `feature_list.json`, `PROGRESS.md`.
-- [ ] Tabla de 9 filas literal y coincidente; propiedad de completaciones presente.
-- [ ] Salida solo códigos: sin texto de alternativa, prosa ni cifras; claves exactas.
-- [ ] R4 no lee `isStatusQuo` ni otras Opciones ni depende de R1–R3; R1–R3 intactos salvo versión.
-- [ ] `null` nunca descarta la Señal (negativa 1 falla); `EngineInputError` sin códigos nuevos.
-- [ ] Docs duraderos actualizados; `./init.sh` exit 0; evidencia registrada.
+- [ ] Changes only in `src/engine/`, durable docs, `feature_list.json`, `PROGRESS.md`.
+- [ ] Literal 9-row table matching; completion property present.
+- [ ] Output codes only: no alternative text, prose or figures; exact keys.
+- [ ] R4 does not read `isStatusQuo` or other Options nor depend on R1–R3; R1–R3 intact except for the version.
+- [ ] `null` never drops the Signal (negative 1 fails); `EngineInputError` without new codes.
+- [ ] Durable docs updated; `./init.sh` exit 0; evidence recorded.
 
-## Open Questions (para el usuario antes de implementar)
+## Open Questions (for the user before implementing)
 
-- **Q1 (conflicto, bloqueante suave) — ¿cuenta el statu quo como alternativa sustractiva?** La nota de la feature dice "La Opción de statu quo cuenta como **posible** alternativa por sustracción"; la regla 4 dice "(o el statu quo **con una eliminación**)". Como todo Dilema incluye siempre un statu quo, leer la nota literalmente haría `subtractiveAlternativeExists` redundante y la Señal equivaldría a `addsComplexity`. Opciones: **A (recomendada, la que fija esta spec)**: hecho por Opción declarado; el statu quo cuenta solo "con una eliminación" y se refleja en `subtractiveAlternativeExists = true`; el Motor no mira otras Opciones. **B**: la presencia de un statu quo basta → Señal ⟺ `addsComplexity` en Opciones no statu quo (contradice "con una eliminación" y genera Señal casi siempre). **C**: añadir un hecho al statu quo (`removalAvailable`) y disparar si la Opción añade complejidad y (su alternativa propia o el statu quo tiene eliminación) — dependencia entre Opciones y un campo nuevo. Si se elige A, corregir la nota de `feature_list.json` para alinearla.
-- **Q2 (redacción) — ejemplo 2**: "el Motor señala Via Negativa (reducir gastos fijos primero)" sugiere que el Motor nombra la alternativa. Con A la regla y el ejemplo son coherentes si los hechos se declaran, pero el texto entre paréntesis lo redacta el usuario/LLM. Recomendación: reformular el ejemplo ("…señala Via Negativa; la alternativa declarada, p. ej. reducir gastos fijos primero, se muestra como pregunta").
-- **Q3 (política de duda)** — esta spec fija "Señal por duda" (coherente con R3 y `CONSTRAINTS.md`). Efecto: sin los dos hechos declarados, toda Opción (también el statu quo) recibe Señal `byDoubt`. Alternativa: Señal solo con hechos firmes (menos ruido, pero `null` dejaría de ser conservador). Recomendación: mantener la duda y mitigar en `facts-manual-form`/prompt del LLM y con texto distinto para `byDoubt`.
+- **Q1 (conflict, soft blocker) — does the status quo count as a subtractive alternative?** The feature note says "The status quo Option counts as a **possible** subtractive alternative"; rule 4 says "(or the status quo **with one removal**)". Since every Dilemma always includes a status quo, reading the note literally would make `subtractiveAlternativeExists` redundant and the Signal would be equivalent to `addsComplexity`. Options: **A (recommended, the one this spec sets)**: a declared per-Option fact; the status quo only counts "with one removal" and is reflected in `subtractiveAlternativeExists = true`; the Engine does not look at other Options. **B**: the presence of a status quo is enough → Signal ⟺ `addsComplexity` on non-status-quo Options (contradicts "with one removal" and fires the Signal almost always). **C**: add a fact to the status quo (`removalAvailable`) and fire if the Option adds complexity and (its own alternative or the status quo has a removal) — a dependency between Options and a new field. If A is chosen, fix the `feature_list.json` note to align it.
+- **Q2 (wording) — example 2**: "the Engine flags Via Negativa (cut fixed expenses first)" suggests the Engine names the alternative. With A the rule and the example are consistent if the facts are declared, but the text in parentheses is written by the user/LLM. Recommendation: rephrase the example ("…flags Via Negativa; the declared alternative, e.g. cut fixed expenses first, is shown as a question").
+- **Q3 (doubt policy)** — this spec sets "Signal by doubt" (consistent with R3 and `CONSTRAINTS.md`). Effect: without both facts declared, every Option (also the status quo) gets a `byDoubt` Signal. Alternative: Signal only with firm facts (less noise, but `null` would stop being conservative). Recommendation: keep doubt and mitigate in `facts-manual-form`/the LLM prompt and with different text for `byDoubt`.

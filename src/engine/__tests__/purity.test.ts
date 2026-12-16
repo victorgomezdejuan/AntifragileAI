@@ -1,6 +1,6 @@
 /// <reference types="node" />
-// Guarda de pureza del Motor Heurístico: el código de producción de `src/engine/` solo importa
-// módulos relativos de `src/engine/` y no usa reloj, azar, red, consola, temporizadores ni globales.
+// Heuristic Engine purity guard: production code in `src/engine/` only imports relative
+// modules from `src/engine/` and uses no clock, randomness, network, console, timers or globals.
 import fs from 'fs';
 import path from 'path';
 
@@ -34,14 +34,14 @@ function isInsideEngine(file: string, specifier: string): boolean {
   return resolved === ENGINE_DIR || resolved.startsWith(ENGINE_DIR + path.sep);
 }
 
-describe('pureza del Motor Heurístico', () => {
+describe('Heuristic Engine purity', () => {
   const files = engineSourceFiles(ENGINE_DIR);
 
-  it('hay ficheros de producción que vigilar', () => {
+  it('there are production files to watch', () => {
     expect(files.length).toBeGreaterThan(0);
   });
 
-  it('todo import/require/export-from es relativo y dentro de src/engine/', () => {
+  it('every import/require/export-from is relative and inside src/engine/', () => {
     const violations = files.flatMap((file) => {
       const source = fs.readFileSync(file, 'utf8');
       return [...source.matchAll(IMPORT_SPECIFIER)]
@@ -52,7 +52,7 @@ describe('pureza del Motor Heurístico', () => {
     expect(violations).toEqual([]);
   });
 
-  it('no usa reloj, azar, red, consola, temporizadores ni globalThis', () => {
+  it('uses no clock, randomness, network, console, timers or globalThis', () => {
     const violations = files.flatMap((file) =>
       fs
         .readFileSync(file, 'utf8')
@@ -66,7 +66,7 @@ describe('pureza del Motor Heurístico', () => {
     expect(violations).toEqual([]);
   });
 
-  it('la guarda detecta imports externos y usos prohibidos (autocomprobación)', () => {
+  it('the guard detects external imports and forbidden uses (self-check)', () => {
     const sample = "import { Platform } from 'react-native';\nexport * from './facts';\nconst t = Date.now();";
     const specifiers = [...sample.matchAll(IMPORT_SPECIFIER)].map((m) => m[1]);
     expect(specifiers).toEqual(['react-native', './facts']);

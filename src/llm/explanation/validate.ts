@@ -1,8 +1,8 @@
 /**
- * Validador estricto (escrito a mano) del contrato de explicaciones. Lo usan el proxy y el
- * cliente. Devuelve códigos, nunca contenido. Rechaza claves extra en todos los niveles; una
- * respuesta con un `id` no pedido, duplicado, o con dígitos o `%` se descarta entera (nunca se
- * repara): el LLM no puede añadir conclusiones ni colar cifras.
+ * Strict (hand-written) validator of the explanations contract. Used by the proxy and the client.
+ * Returns codes, never content. Rejects extra keys at every level; a response with an unrequested
+ * or duplicated `id`, or with digits or `%`, is discarded entirely (never repaired): the LLM cannot
+ * add conclusions or slip in numbers.
  */
 import {
   EXPLAINED_CLASSES,
@@ -35,7 +35,7 @@ const hasAllKeys = (value: Record<string, unknown>, required: readonly string[])
 
 const includes = (values: readonly unknown[], value: unknown): boolean => values.includes(value);
 
-/** Texto tras `trim` con longitud en [min, max]; si no, `null`. */
+/** Text after `trim` with length in [min, max]; otherwise `null`. */
 const boundedText = (value: unknown, min: number, max: number): string | null => {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();
@@ -50,7 +50,7 @@ function parseOption(input: unknown, index: number): ExplanationParseResult<Expl
   if (!isPlainObject(input)) return { ok: false, code: 'invalid_options' };
   if (!hasOnlyKeys(input, OPTION_KEYS)) return { ok: false, code: 'unknown_key' };
   if (!hasAllKeys(input, OPTION_KEYS)) return { ok: false, code: 'missing_key' };
-  // Claves en orden de presentación: o1, o2, …
+  // Keys in presentation order: o1, o2, …
   if (input.key !== EXPLANATION_OPTION_KEYS[index]) return { ok: false, code: 'invalid_options' };
   if (typeof input.description !== 'string' || input.description.trim().length === 0) {
     return { ok: false, code: 'invalid_options' };
@@ -74,8 +74,8 @@ function parseOption(input: unknown, index: number): ExplanationParseResult<Expl
 }
 
 /**
- * Valida la forma de un hueco (sin comprobar que su Opción exista en la petición). Lo usa también
- * la caché de la app al releer los huecos guardados.
+ * Validates the shape of a slot (without checking that its Option exists in the request). Also
+ * used by the app cache when re-reading stored slots.
  */
 export function parseExplanationItem(input: unknown): ExplanationParseResult<ExplanationItem, 'invalid_item'> {
   if (!isPlainObject(input) || !hasOnlyKeys(input, ITEM_KEYS) || !hasAllKeys(input, ITEM_KEYS)) {
@@ -98,7 +98,7 @@ export function parseExplanationItem(input: unknown): ExplanationParseResult<Exp
   return { ok: false, code: 'invalid_item' };
 }
 
-/** Valida y normaliza (trim) una petición de explicación. */
+/** Validates and normalizes (trim) an explanation request. */
 export function parseExplanationRequest(
   input: unknown,
 ): ExplanationParseResult<ExplanationRequest, ExplanationRequestErrorCode> {
@@ -141,8 +141,8 @@ const RESULT_KEYS = ['explanations'] as const;
 const EXPLANATION_KEYS = ['id', 'text'] as const;
 
 /**
- * Valida y normaliza (trim) el resultado de una explicación (salida del LLM, del proxy o de la
- * caché) contra los huecos pedidos. Cualquier fallo invalida la respuesta entera.
+ * Validates and normalizes (trim) an explanation result (output of the LLM, the proxy or the
+ * cache) against the requested slots. Any failure invalidates the whole response.
  */
 export function parseExplanationResult(
   input: unknown,

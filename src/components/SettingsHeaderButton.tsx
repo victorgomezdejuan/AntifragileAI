@@ -4,13 +4,13 @@ import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { colors, MIN_TOUCH_TARGET, spacing, typography } from '@/theme';
 
-/** Botón de texto en el header de las pestañas que abre Ajustes. */
+/** Text button in the tabs header that opens Settings. */
 export function SettingsHeaderButton() {
   const { t } = useTranslation();
   return (
     <Pressable
       accessibilityRole="button"
-      onPress={() => router.push('/ajustes')}
+      onPress={() => router.push('/settings')}
       style={({ pressed }) => [styles.button, pressed && styles.pressed]}
       testID="settings-header-button"
     >
