@@ -1,6 +1,6 @@
 /// <reference types="node" />
-// Guarda: las fechas las escribe la app con `Clock` (epoch ms). Ningún default ni función de
-// tiempo de SQLite en las migraciones ni en el SQL de `src/db/`.
+// Guard: dates are written by the app with `Clock` (epoch ms). No SQLite time default or time
+// function in the migrations or in the SQL of `src/db/`.
 import fs from 'fs';
 import path from 'path';
 
@@ -16,15 +16,15 @@ function findTimeDefaults(source: string): string[] {
     .flatMap((line, i) => (FORBIDDEN.test(line) ? [`${i + 1}: ${line.trim()}`] : []));
 }
 
-describe('sin defaults de tiempo de SQLite', () => {
+describe('no SQLite time defaults', () => {
   it.each(MIGRATIONS.map((m) => [m.version, m.sql] as const))(
-    'la migración v%s no usa defaults ni funciones de tiempo',
+    'migration v%s uses no time defaults or time functions',
     (_version, sql) => {
       expect(findTimeDefaults(sql)).toEqual([]);
     },
   );
 
-  it('el SQL de los repositorios y adaptadores de src/db/ no usa funciones de tiempo', () => {
+  it('the SQL of the repositories and adapters in src/db/ uses no time functions', () => {
     const files = fs
       .readdirSync(DB_DIR)
       .filter((name) => /\.ts$/.test(name) && name !== 'migrations.ts')
@@ -43,7 +43,7 @@ describe('sin defaults de tiempo de SQLite', () => {
     ['created_at INTEGER NOT NULL', false],
     ['scheduled_for INTEGER NOT NULL', false],
     ['  const now = clock.now().getTime();', false],
-  ])('heurística: %s -> %s', (line, flagged) => {
+  ])('heuristic: %s -> %s', (line, flagged) => {
     expect(findTimeDefaults(line).length > 0).toBe(flagged);
   });
 });

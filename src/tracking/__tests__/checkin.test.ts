@@ -1,7 +1,7 @@
 /// <reference types="node" />
-// assumption-checkin: transiciones del Supuesto (D1), Decisiones que admiten Check-in (D2), DTO
-// cerrado (D3), escritura guardada en una transacción con historial (D4), errores con código (D5) y
-// Validez siempre derivada, nunca persistida ni editable (escenario 8).
+// assumption-checkin: Assumption transitions (D1), Decisions that admit a Check-in (D2), closed DTO
+// (D3), guarded write in one transaction with history (D4), errors with a code (D5) and Validity
+// always derived, never persisted or editable (scenario 8).
 import fs from 'fs';
 import path from 'path';
 
@@ -33,12 +33,12 @@ afterEach(async () => {
 });
 
 const SENTINELS = {
-  criterion: 'CENTINELA-CRITERIO',
-  lMax: 'CENTINELA-LMAX',
-  preMortem: 'CENTINELA-PREMORTEM',
-  containment: 'CENTINELA-CONTENCION',
-  safe: 'CENTINELA-SEGURA',
-  bet: 'CENTINELA-APUESTA',
+  criterion: 'SENTINEL-CRITERION',
+  lMax: 'SENTINEL-LMAX',
+  preMortem: 'SENTINEL-PREMORTEM',
+  containment: 'SENTINEL-CONTAINMENT',
+  safe: 'SENTINEL-SAFE',
+  bet: 'SENTINEL-BET',
 };
 
 async function seed(
@@ -69,7 +69,7 @@ async function seed(
     ['key', 'intact'],
     ['secondary', 'intact'],
   ];
-  // Insertados en orden inverso de `position` para comprobar el orden de lectura.
+  // Inserted in reverse `position` order to check the read order.
   const ids: number[] = new Array(specs.length);
   for (let position = specs.length - 1; position >= 0; position -= 1) {
     const [weight, state] = specs[position];
@@ -126,13 +126,13 @@ describe('isAllowedTransition (D1)', () => {
     expect(isAllowedTransition(from, to)).toBe(allowed);
   });
 
-  it('los estados del selector son los tres del dominio, en orden', () => {
+  it('the selector states are the three domain ones, in order', () => {
     expect(ASSUMPTION_STATES).toEqual(['intact', 'weakened', 'broken']);
   });
 });
 
 describe('loadCheckin (D2, D3)', () => {
-  it('devuelve exactamente las claves del DTO cerrado, Supuestos por position y ningún texto sellado', async () => {
+  it('returns exactly the closed DTO keys, Assumptions by position and no sealed text', async () => {
     const { decisionId, ids } = await seed({
       klass: 'ventana',
       assumptions: [
@@ -166,26 +166,26 @@ describe('loadCheckin (D2, D3)', () => {
     expect(json).not.toContain('%');
   });
 
-  it('admite pending_review sin Resultado Real', async () => {
+  it('admits pending_review without an Actual Outcome', async () => {
     const { decisionId } = await seed({ status: 'pending_review' });
     expect((await loadCheckin(db, decisionId)).status).toBe('ready');
   });
 
-  it.each(['reviewed', 'archived', 'reverted'] as const)('una Decisión %s no está disponible y no trae datos', async (status) => {
+  it.each(['reviewed', 'archived', 'reverted'] as const)('a %s Decision is not available and carries no data', async (status) => {
     const { decisionId } = await seed({ status });
     expect(await loadCheckin(db, decisionId)).toEqual({ status: 'unavailable' });
   });
 
-  it('una Decisión pending_review con Resultado Real registrado no está disponible', async () => {
+  it('a pending_review Decision with a recorded Actual Outcome is not available', async () => {
     const { decisionId } = await seed({ status: 'pending_review', recorded: true });
     expect(await loadCheckin(db, decisionId)).toEqual({ status: 'unavailable' });
   });
 
-  it('un id inexistente es not_found', async () => {
+  it('a missing id is not_found', async () => {
     expect(await loadCheckin(db, 999)).toEqual({ status: 'not_found' });
   });
 
-  it('no escribe en la base', async () => {
+  it('does not write to the database', async () => {
     const { decisionId } = await seed();
     const run = jest.spyOn(db, 'run');
     const exec = jest.spyOn(db, 'exec');
@@ -196,7 +196,7 @@ describe('loadCheckin (D2, D3)', () => {
 });
 
 describe('saveCheckin (D4, D5)', () => {
-  it('escenario 1: la Validez derivada de lo guardado sigue la tabla', async () => {
+  it('scenario 1: the Validity derived from what was saved follows the table', async () => {
     const cases: [[AssumptionState, AssumptionState], string][] = [
       [['intact', 'intact'], 'fresh'],
       [['intact', 'weakened'], 'aging'],
@@ -216,7 +216,7 @@ describe('saveCheckin (D4, D5)', () => {
     }
   });
 
-  it('escenario 2: Clave Roto deja el Supuesto broken, una fila de historial checkin y Validez STALE', async () => {
+  it('scenario 2: Key Broken leaves the Assumption broken, one checkin history row and Validity STALE', async () => {
     const { decisionId, ids } = await seed();
     clock.advanceBy(14 * DAY_MS);
     const now = clock.now().getTime();
@@ -229,11 +229,11 @@ describe('saveCheckin (D4, D5)', () => {
       { assumption_id: ids[0], from_state: 'intact', to_state: 'broken', source: 'checkin', changed_at: now },
     ]);
     expect(await validityOf(decisionId)).toBe('stale');
-    // No toca la Decisión.
+    // Does not touch the Decision.
     expect((await repos.decisions.getById(decisionId))?.updatedAt).toBe(FIXED_NOW.getTime());
   });
 
-  it('escenario 3: varios cambios en una transacción con el mismo changed_at; sin fila para lo no cambiado', async () => {
+  it('scenario 3: several changes in one transaction with the same changed_at; no row for unchanged ones', async () => {
     const { decisionId, ids } = await seed({
       assumptions: [
         ['key', 'intact'],
@@ -257,7 +257,7 @@ describe('saveCheckin (D4, D5)', () => {
     expect(await validityOf(decisionId)).toBe('aging');
   });
 
-  it.each(['intact', 'weakened'] as const)('escenario 4: broken -> %s es invalid_transition y no escribe nada', async (to) => {
+  it.each(['intact', 'weakened'] as const)('scenario 4: broken -> %s is invalid_transition and writes nothing', async (to) => {
     const { decisionId, ids } = await seed({ assumptions: [['key', 'broken'], ['secondary', 'intact']] });
     await expectCode(
       saveCheckin(db, clock, decisionId, [
@@ -270,28 +270,28 @@ describe('saveCheckin (D4, D5)', () => {
     expect(await history()).toEqual([]);
   });
 
-  it('escenario 5: lista vacía o solo cambios a mismo estado es empty', async () => {
+  it('scenario 5: empty list or only same-state changes is empty', async () => {
     const { decisionId, ids } = await seed();
     await expectCode(saveCheckin(db, clock, decisionId, []), 'empty');
     await expectCode(saveCheckin(db, clock, decisionId, [{ assumptionId: ids[0], state: 'intact' }]), 'empty');
     expect(await history()).toEqual([]);
   });
 
-  it.each(['reviewed', 'archived', 'reverted'] as const)('escenario 6: una Decisión %s es not_in_progress', async (status) => {
+  it.each(['reviewed', 'archived', 'reverted'] as const)('scenario 6: a %s Decision is not_in_progress', async (status) => {
     const { decisionId, ids } = await seed({ status });
     await expectCode(saveCheckin(db, clock, decisionId, [{ assumptionId: ids[0], state: 'weakened' }]), 'not_in_progress');
     expect(await states(decisionId)).toEqual(['intact', 'intact']);
     expect(await history()).toEqual([]);
   });
 
-  it('escenario 6: pending_review con Resultado Real es not_in_progress; id inexistente es not_found', async () => {
+  it('scenario 6: pending_review with an Actual Outcome is not_in_progress; missing id is not_found', async () => {
     const { decisionId, ids } = await seed({ status: 'pending_review', recorded: true });
     await expectCode(saveCheckin(db, clock, decisionId, [{ assumptionId: ids[0], state: 'weakened' }]), 'not_in_progress');
     await expectCode(saveCheckin(db, clock, 999, [{ assumptionId: ids[0], state: 'weakened' }]), 'not_found');
     expect(await history()).toEqual([]);
   });
 
-  it('escenario 7: un Supuesto de otra Decisión es invalid_input y nada cambia', async () => {
+  it('scenario 7: an Assumption of another Decision is invalid_input and nothing changes', async () => {
     const { decisionId, ids } = await seed();
     const other = await seed();
     await expectCode(
@@ -306,10 +306,10 @@ describe('saveCheckin (D4, D5)', () => {
     expect(await history()).toEqual([]);
   });
 
-  it('escenario 7: un conflicto de estado en el segundo cambio es state_conflict con ROLLBACK de todo', async () => {
+  it('scenario 7: a state conflict on the second change is state_conflict with ROLLBACK of everything', async () => {
     const { decisionId, ids } = await seed();
-    // Simula que el segundo Supuesto cambió entre la lectura y el UPDATE: la lectura lo ve `intact`
-    // pero en la base ya está `weakened`.
+    // Simulates that the second Assumption changed between the read and the UPDATE: the read sees it
+    // `intact` but in the database it is already `weakened`.
     await db.run("UPDATE assumption SET state = 'weakened' WHERE id = ?", [ids[1]]);
     const realGetAll = db.getAll.bind(db);
     jest.spyOn(db, 'getAll').mockImplementationOnce(async (sql, params) => {
@@ -329,7 +329,7 @@ describe('saveCheckin (D4, D5)', () => {
     expect(await history()).toEqual([]);
   });
 
-  it('valida la entrada antes de abrir la transacción: ids repetidos o estados desconocidos son invalid_input', async () => {
+  it('validates the input before opening the transaction: repeated ids or unknown states are invalid_input', async () => {
     const { decisionId, ids } = await seed();
     const exec = jest.spyOn(db, 'exec');
     await expectCode(
@@ -346,7 +346,7 @@ describe('saveCheckin (D4, D5)', () => {
     expect(exec).not.toHaveBeenCalled();
   });
 
-  it('los errores llevan solo código e id numérico, nunca texto del usuario', async () => {
+  it('errors carry only a code and numeric id, never user text', async () => {
     const { decisionId, ids } = await seed({ assumptions: [['key', 'broken'], ['secondary', 'intact']] });
     const error = await expectCode(
       saveCheckin(db, clock, decisionId, [{ assumptionId: ids[0], state: 'intact' }]),
@@ -356,7 +356,7 @@ describe('saveCheckin (D4, D5)', () => {
     expect(error.message).not.toContain('Supuesto');
   });
 
-  it('acepta solo { assumptionId, state }: un campo validity extra se ignora y no se persiste en ningún sitio', async () => {
+  it('accepts only { assumptionId, state }: an extra validity field is ignored and persisted nowhere', async () => {
     const { decisionId, ids } = await seed();
     await saveCheckin(db, clock, decisionId, [
       { assumptionId: ids[1], state: 'weakened', validity: 'fresh' } as unknown as { assumptionId: number; state: AssumptionState },
@@ -365,13 +365,13 @@ describe('saveCheckin (D4, D5)', () => {
   });
 });
 
-describe('registro de Check-in (checkin-reminders, D1/D8)', () => {
+describe('Check-in log (checkin-reminders, D1/D8)', () => {
   const checkinRows = () =>
     db.getAll<{ decision_id: number; completed_at: number; changed_count: number }>(
       'SELECT decision_id, completed_at, changed_count FROM checkin ORDER BY id',
     );
 
-  it('saveCheckin inserta una fila checkin con el número de cambios y el mismo instante que el historial', async () => {
+  it('saveCheckin inserts a checkin row with the number of changes and the same instant as the history', async () => {
     const { decisionId, ids } = await seed();
     clock.advanceBy(3 * DAY_MS);
     await saveCheckin(db, clock, decisionId, [
@@ -383,7 +383,7 @@ describe('registro de Check-in (checkin-reminders, D1/D8)', () => {
     expect((await history()).map((r) => r.changed_at)).toEqual([at, at]);
   });
 
-  it('saveCheckin sin cambios (empty) o con error no deja fila checkin', async () => {
+  it('saveCheckin without changes (empty) or with an error leaves no checkin row', async () => {
     const { decisionId, ids } = await seed({ assumptions: [['key', 'broken'], ['secondary', 'intact']] });
     await expectCode(saveCheckin(db, clock, decisionId, [{ assumptionId: ids[1], state: 'intact' }]), 'empty');
     await expectCode(
@@ -396,7 +396,7 @@ describe('registro de Check-in (checkin-reminders, D1/D8)', () => {
     expect(await checkinRows()).toEqual([]);
   });
 
-  it('si la fila checkin no se escribe, saveCheckin es state_conflict con ROLLBACK de los cambios de estado', async () => {
+  it('if the checkin row is not written, saveCheckin is state_conflict with ROLLBACK of the state changes', async () => {
     const { decisionId, ids } = await seed();
     const realRun = db.run.bind(db);
     jest.spyOn(db, 'run').mockImplementation(async (sql, params) =>
@@ -409,7 +409,7 @@ describe('registro de Check-in (checkin-reminders, D1/D8)', () => {
     expect(await history()).toEqual([]);
   });
 
-  it('recordUnchangedCheckin inserta changed_count 0 en una transacción sin tocar los Supuestos', async () => {
+  it('recordUnchangedCheckin inserts changed_count 0 in one transaction without touching the Assumptions', async () => {
     const { decisionId } = await seed();
     clock.advanceBy(5 * DAY_MS);
     const exec = jest.spyOn(db, 'exec');
@@ -420,19 +420,19 @@ describe('registro de Check-in (checkin-reminders, D1/D8)', () => {
     expect(await history()).toEqual([]);
   });
 
-  it('recordUnchangedCheckin admite pending_review sin Resultado Real', async () => {
+  it('recordUnchangedCheckin admits pending_review without an Actual Outcome', async () => {
     const { decisionId } = await seed({ status: 'pending_review' });
     await recordUnchangedCheckin(db, clock, decisionId);
     expect(await checkinRows()).toHaveLength(1);
   });
 
-  it.each(['reviewed', 'archived', 'reverted'] as const)('recordUnchangedCheckin con una Decisión %s es not_in_progress', async (status) => {
+  it.each(['reviewed', 'archived', 'reverted'] as const)('recordUnchangedCheckin with a %s Decision is not_in_progress', async (status) => {
     const { decisionId } = await seed({ status });
     await expectCode(recordUnchangedCheckin(db, clock, decisionId), 'not_in_progress');
     expect(await checkinRows()).toEqual([]);
   });
 
-  it('recordUnchangedCheckin con Resultado Real es not_in_progress; id inexistente es not_found', async () => {
+  it('recordUnchangedCheckin with an Actual Outcome is not_in_progress; missing id is not_found', async () => {
     const { decisionId } = await seed({ status: 'pending_review', recorded: true });
     await expectCode(recordUnchangedCheckin(db, clock, decisionId), 'not_in_progress');
     await expectCode(recordUnchangedCheckin(db, clock, 999), 'not_found');
@@ -440,8 +440,8 @@ describe('registro de Check-in (checkin-reminders, D1/D8)', () => {
   });
 });
 
-describe('Validez nunca persistida ni editable (escenario 8)', () => {
-  it('ninguna tabla tiene una columna de Validez', async () => {
+describe('Validity never persisted or editable (scenario 8)', () => {
+  it('no table has a Validity column', async () => {
     const tables = await db.getAll<{ name: string }>(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
     );
@@ -453,8 +453,8 @@ describe('Validez nunca persistida ni editable (escenario 8)', () => {
     }
   });
 
-  // Solo el identificador inglés: el comentario de `records.ts` explica en español que la Validez es derivada.
-  it('el código de producción de src/db/ no contiene "validity"', () => {
+  // Identifiers only: comments are stripped because `records.ts` documents that Validity is derived.
+  it('the production code of src/db/ does not contain "validity"', () => {
     const dbDir = path.resolve(__dirname, '../../db');
     const walk = (dir: string): string[] =>
       fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -464,7 +464,8 @@ describe('Validez nunca persistida ni editable (escenario 8)', () => {
       });
     const files = walk(dbDir);
     expect(files.length).toBeGreaterThan(5);
-    const hits = files.filter((file) => /validity/i.test(fs.readFileSync(file, 'utf8')));
+    const stripComments = (source: string): string => source.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+    const hits = files.filter((file) => /validity/i.test(stripComments(fs.readFileSync(file, 'utf8'))));
     expect(hits.map((file) => path.relative(dbDir, file))).toEqual([]);
   });
 });

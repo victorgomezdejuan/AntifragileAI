@@ -1,6 +1,6 @@
-// llm-explanations: servicio de explicaciones (huecos cerrados, presupuesto de una llamada por
-// confirmación de Hechos, fallback a plantilla) sobre node:sqlite con migraciones reales, reloj fijo
-// y una puerta doble (sin red).
+// llm-explanations: explanation service (closed slots, a budget of one call per Facts
+// confirmation, template fallback) on node:sqlite with real migrations, a fixed clock and a
+// gateway double (no network).
 import { createExplanationRepository, runMigrations, type SqlDatabase } from '@/db';
 import { createNodeSqliteDatabase } from '@/db/testing/nodeSqliteDatabase';
 import { ENGINE_VERSION } from '@/engine';
@@ -25,7 +25,7 @@ import {
 const NOW = new Date('2026-12-09T09:00:00.000Z');
 const TEXT = '¿Dejo la consultora para abrir una cafetería con Marta?';
 
-/** Ventana firme, cóncava firme y Via Negativa firme. */
+/** Firm Ventana, firm concave and firm Via Negativa. */
 const CAFE: OptionFactsAnswers = {
   ...emptyAnswers(),
   reversibility: 'no',
@@ -38,7 +38,7 @@ const CAFE: OptionFactsAnswers = {
   affectsOthers: false,
   reliesOnAdviceWithoutSkin: false,
 };
-/** Canica convexa con Lindy por duda. */
+/** Convex Canica with Lindy by doubt. */
 const STATUS_QUO: OptionFactsAnswers = {
   ...emptyAnswers(),
   reversibility: 'yes',
@@ -100,8 +100,8 @@ afterEach(async () => {
   await db.close();
 });
 
-describe('huecos y petición (puras)', () => {
-  it('huecos derivados de la vista con claves de posición, nunca ids de SQLite', async () => {
+describe('slots and request (pure)', () => {
+  it('slots derived from the view with position keys, never SQLite ids', async () => {
     const items = explanationItemsFromView((await loaded()).view);
     expect(items).toEqual([
       { id: 'warning:o1', kind: 'warning', option: 'o1', code: 'concave_profile', byDoubt: false },
@@ -110,7 +110,7 @@ describe('huecos y petición (puras)', () => {
     ]);
   });
 
-  it('la petición lleva idioma, texto, Opciones con las conclusiones del Motor y los huecos', async () => {
+  it('the request carries language, text, Options with the Engine conclusions and the slots', async () => {
     const built = buildExplanationRequest(await loaded(), 'en')!;
     expect(built.request).toEqual({
       language: 'en',
@@ -128,14 +128,14 @@ describe('huecos y petición (puras)', () => {
     expect(JSON.stringify(built.request)).not.toMatch(new RegExp(`"(optionId|id)":${ids.cafe}\\b`));
   });
 
-  it('sin Avisos ni Señales no hay petición', async () => {
+  it('with no Warnings or Signals there is no request', async () => {
     const result = await loaded();
     expect(buildExplanationRequest({ ...result, view: { ...result.view, warnings: [], options: result.view.options.map((o) => ({ ...o, signals: [] })) } }, 'es')).toBeNull();
   });
 });
 
-describe('loadExplanations: respuesta válida y presupuesto (escenarios 1 y 2)', () => {
-  it('llama una vez, guarda la fila ready y devuelve los textos de los huecos devueltos', async () => {
+describe('loadExplanations: valid response and budget (scenarios 1 and 2)', () => {
+  it('calls once, stores the ready row and returns the texts of the returned slots', async () => {
     const explain = ok();
     const texts = await loadExplanations(db, clock, await loaded(), 'es', explain);
 
@@ -148,7 +148,7 @@ describe('loadExplanations: respuesta válida y presupuesto (escenarios 1 y 2)',
     expect(await row()).toMatchObject({ state: 'ready', language: 'es', engineVersion: ENGINE_VERSION, updatedAt: clock.now().getTime() });
   });
 
-  it('volver a cargar (nueva instancia, mismo foco o reabrir) no vuelve a llamar', async () => {
+  it('loading again (new instance, same focus or reopening) does not call again', async () => {
     await loadExplanations(db, clock, await loaded(), 'es', ok());
     const again = ok();
     const texts = await loadExplanations(db, clock, await loaded(), 'es', again);
@@ -156,7 +156,7 @@ describe('loadExplanations: respuesta válida y presupuesto (escenarios 1 y 2)',
     expect(texts.get('warning:o1')).toBe(W);
   });
 
-  it('dos cargas concurrentes comparten una sola llamada', async () => {
+  it('two concurrent loads share a single call', async () => {
     const explain = ok();
     const result = await loaded();
     const [a, b] = await Promise.all([
@@ -168,7 +168,7 @@ describe('loadExplanations: respuesta válida y presupuesto (escenarios 1 y 2)',
     expect(b.get('warning:o1')).toBe(W);
   });
 
-  it('reconfirmar los Hechos habilita una llamada nueva', async () => {
+  it('reconfirming the Facts enables a new call', async () => {
     await loadExplanations(db, clock, await loaded(), 'es', ok());
     clock.advanceBy(60_000);
     await confirm();
@@ -178,7 +178,7 @@ describe('loadExplanations: respuesta válida y presupuesto (escenarios 1 y 2)',
     expect(await row()).toMatchObject({ state: 'ready', factsConfirmedAt: clock.now().getTime() });
   });
 
-  it('la reserva requested se escribe antes de llamar', async () => {
+  it('the requested reservation is written before calling', async () => {
     let seen: unknown = null;
     const explain = gateway(async () => {
       seen = await row();
@@ -188,7 +188,7 @@ describe('loadExplanations: respuesta válida y presupuesto (escenarios 1 y 2)',
     expect(seen).toMatchObject({ state: 'requested', explanationsJson: null });
   });
 
-  it('una fila requested huérfana (cierre de la app) deja plantillas sin llamar', async () => {
+  it('an orphaned requested row (app closed) leaves templates without calling', async () => {
     const { dilemma } = await loaded();
     await createExplanationRepository(db, clock).markRequested(dilemmaId, dilemma.factsConfirmedAt!, 'es', ENGINE_VERSION);
     const explain = ok();
@@ -197,15 +197,15 @@ describe('loadExplanations: respuesta válida y presupuesto (escenarios 1 y 2)',
   });
 });
 
-describe('loadExplanations: fallback a plantilla (escenario 3)', () => {
+describe('loadExplanations: template fallback (scenario 3)', () => {
   const NO_CALL = ['not_configured', 'token_unavailable', 'insecure_endpoint', 'invalid_input', 'network', 'rate_limited', 'unauthorized'] as const;
   const MAY_HAVE_CALLED = ['timeout', 'server_error', 'invalid_response'] as const;
 
-  it('los códigos sin llamada al LLM son exactamente los de D4', () => {
+  it('the no-LLM-call codes are exactly those of D4', () => {
     expect([...NO_CALL_ERROR_CODES].sort()).toEqual([...NO_CALL].sort());
   });
 
-  it.each(NO_CALL)('%s: plantillas, se libera la reserva y se reintenta al reabrir', async (code) => {
+  it.each(NO_CALL)('%s: templates, the reservation is released and retried on reopen', async (code) => {
     const failing = gateway({ ok: false, code: code as ExplainEvaluationErrorCode });
     expect((await loadExplanations(db, clock, await loaded(), 'es', failing)).size).toBe(0);
     expect(await row()).toBeNull();
@@ -214,7 +214,7 @@ describe('loadExplanations: fallback a plantilla (escenario 3)', () => {
     expect(retry).toHaveBeenCalledTimes(1);
   });
 
-  it.each(MAY_HAVE_CALLED)('%s: plantillas, queda failed y no se reintenta', async (code) => {
+  it.each(MAY_HAVE_CALLED)('%s: templates, stays failed and is not retried', async (code) => {
     const failing = gateway({ ok: false, code });
     expect((await loadExplanations(db, clock, await loaded(), 'es', failing)).size).toBe(0);
     expect(await row()).toMatchObject({ state: 'failed', explanationsJson: null });
@@ -223,7 +223,7 @@ describe('loadExplanations: fallback a plantilla (escenario 3)', () => {
     expect(retry).not.toHaveBeenCalled();
   });
 
-  it('una puerta que lanza: plantillas, failed y sin reintento', async () => {
+  it('a gateway that throws: templates, failed and no retry', async () => {
     const throwing = gateway(async () => {
       throw new Error(`boom ${TEXT}`);
     });
@@ -232,16 +232,16 @@ describe('loadExplanations: fallback a plantilla (escenario 3)', () => {
   });
 
   it.each([
-    ['id no pedido', { explanations: [{ id: 'warning:o2', text: W }] }],
-    ['clave extra', { explanations: [], class: 'canica' }],
-    ['texto con 70%', { explanations: [{ id: 'warning:o1', text: 'Un 70% de las cafeterías cierran.' }] }],
-  ])('una puerta que devuelve ok con un resultado inválido (%s): failed y plantillas', async (_name, result) => {
+    ['unrequested id', { explanations: [{ id: 'warning:o2', text: W }] }],
+    ['extra key', { explanations: [], class: 'canica' }],
+    ['text with 70%', { explanations: [{ id: 'warning:o1', text: 'Un 70% de las cafeterías cierran.' }] }],
+  ])('a gateway that returns ok with an invalid result (%s): failed and templates', async (_name, result) => {
     const bad = gateway({ ok: true, result } as unknown as Outcome);
     expect((await loadExplanations(db, clock, await loaded(), 'es', bad)).size).toBe(0);
     expect(await row()).toMatchObject({ state: 'failed' });
   });
 
-  it('nunca lanza ni registra: con la base cerrada devuelve un mapa vacío', async () => {
+  it('never throws or logs: with the database closed it returns an empty map', async () => {
     const result = await loaded();
     const spies = (['log', 'info', 'warn', 'error'] as const).map((m) => jest.spyOn(console, m).mockImplementation(() => undefined));
     await db.close();
@@ -252,15 +252,15 @@ describe('loadExplanations: fallback a plantilla (escenario 3)', () => {
   });
 });
 
-describe('idioma y vista cambiada (escenario 5, D6)', () => {
-  it('fila ready en es y app en en: plantillas sin llamar', async () => {
+describe('language and changed view (scenario 5, D6)', () => {
+  it('ready row in es and app in en: templates without calling', async () => {
     await loadExplanations(db, clock, await loaded(), 'es', ok());
     const explain = ok();
     expect((await loadExplanations(db, clock, await loaded(), 'en', explain)).size).toBe(0);
     expect(explain).not.toHaveBeenCalled();
   });
 
-  it('un hueco guardado firme que hoy es por duda (o con otro código) usa plantilla', async () => {
+  it('a slot stored as firm that is now by doubt (or has another code) uses the template', async () => {
     const result = await loaded();
     const stored = {
       state: 'ready' as const,
@@ -279,7 +279,7 @@ describe('idioma y vista cambiada (escenario 5, D6)', () => {
     expect([...mergeExplanations(result.view, stored, 'es')]).toEqual([['warning:o1', W]]);
   });
 
-  it('una caché manipulada con cifras o JSON roto no llega a la UI', async () => {
+  it('a tampered cache with figures or broken JSON does not reach the UI', async () => {
     const result = await loaded();
     const items = explanationItemsFromView(result.view);
     const withDigits = JSON.stringify({ items, explanations: [{ id: 'warning:o1', text: 'Un 70% falla.' }] });
@@ -289,8 +289,8 @@ describe('idioma y vista cambiada (escenario 5, D6)', () => {
   });
 });
 
-describe('repositorio evaluation_explanation', () => {
-  it('markRequested reserva una sola vez por confirmación y las transiciones exigen la misma confirmación', async () => {
+describe('evaluation_explanation repository', () => {
+  it('markRequested reserves only once per confirmation and transitions require the same confirmation', async () => {
     const repo = createExplanationRepository(db, clock);
     await expect(repo.markRequested(dilemmaId, 10, 'es', ENGINE_VERSION)).resolves.toBe(true);
     await expect(repo.markRequested(dilemmaId, 10, 'en', ENGINE_VERSION)).resolves.toBe(false);

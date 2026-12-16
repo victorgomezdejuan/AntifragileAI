@@ -1,5 +1,5 @@
-// Regla 1 (Reversibilidad): tabla literal de 48 combinaciones, Dilema, negativos, determinismo y
-// propiedades. Los esperados de la tabla están escritos a mano, no derivados de la implementación.
+// Rule 1 (Reversibility): literal table of 48 combinations, Dilemma, negatives, determinism and
+// properties. The table's expected values are hand-written, not derived from the implementation.
 import {
   classifyOptionReversibility,
   classifyReversibility,
@@ -34,7 +34,7 @@ function option(overrides: Partial<OptionFacts> = {}): OptionFacts {
   };
 }
 
-function hechos(options: OptionFacts[], overrides: Partial<DilemmaFacts> = {}): DilemmaFacts {
+function dilemmaFacts(options: OptionFacts[], overrides: Partial<DilemmaFacts> = {}): DilemmaFacts {
   return { options, candidateAssumptions: [], confirmedByUser: true, ...overrides };
 }
 
@@ -55,7 +55,7 @@ type Row = [
   boolean,
 ];
 
-// [reversibility, ruinRisk, reversalCost, clase, reasons, byDoubt]
+// [reversibility, ruinRisk, reversalCost, class, reasons, byDoubt]
 const TABLE: Row[] = [
   // reversibility = yes
   ['yes', false, 'low', 'canica', ['reversible', 'reversal_cost_low', 'no_ruin_risk'], false],
@@ -83,7 +83,7 @@ const TABLE: Row[] = [
   ['partial', null, 'medium', 'ventana', ['ruin_risk_unknown'], true],
   ['partial', null, 'high', 'ventana', ['ruin_risk_unknown', 'reversal_cost_high'], false],
   ['partial', null, null, 'ventana', ['ruin_risk_unknown', 'reversal_cost_unknown'], true],
-  // reversibility = no (el coste de reversión no aplica)
+  // reversibility = no (the reversal cost does not apply)
   ['no', false, 'low', 'ventana', ['irreversible'], false],
   ['no', false, 'medium', 'ventana', ['irreversible'], false],
   ['no', false, 'high', 'ventana', ['irreversible'], false],
@@ -96,7 +96,7 @@ const TABLE: Row[] = [
   ['no', null, 'medium', 'ventana', ['irreversible', 'ruin_risk_unknown'], false],
   ['no', null, 'high', 'ventana', ['irreversible', 'ruin_risk_unknown'], false],
   ['no', null, null, 'ventana', ['irreversible', 'ruin_risk_unknown'], false],
-  // reversibility = null (desconocida)
+  // reversibility = null (unknown)
   [null, false, 'low', 'ventana', ['reversibility_unknown'], true],
   [null, false, 'medium', 'ventana', ['reversibility_unknown'], true],
   [null, false, 'high', 'ventana', ['reversibility_unknown', 'reversal_cost_high'], false],
@@ -129,8 +129,8 @@ function classify(r: Reversibility | null, ruin: boolean | null, c: Level | null
   );
 }
 
-describe('regla 1: tabla de decisión por Opción', () => {
-  it('la tabla cubre exactamente las 48 combinaciones, sin repetir', () => {
+describe('rule 1: per-Option decision table', () => {
+  it('the table covers exactly the 48 combinations, without repetition', () => {
     expect(TABLE).toHaveLength(48);
     const keys = new Set(TABLE.map(([r, ruin, c]) => JSON.stringify([r, ruin, c])));
     expect(keys.size).toBe(48);
@@ -151,7 +151,7 @@ describe('regla 1: tabla de decisión por Opción', () => {
     },
   );
 
-  it('caso de duda de la regla 1: parcial sin dato de coste -> Ventana por duda', () => {
+  it('rule 1 doubt case: partial without cost data -> Ventana by doubt', () => {
     expect(classify('partial', false, null)).toEqual({
       optionId: 1,
       class: 'ventana',
@@ -161,7 +161,7 @@ describe('regla 1: tabla de decisión por Opción', () => {
   });
 });
 
-describe('regla 1: propiedades sobre las 48 combinaciones', () => {
+describe('rule 1: properties over the 48 combinations', () => {
   const VENTANA_ORDER: ReversibilityReason[] = [
     'irreversible',
     'reversibility_unknown',
@@ -172,7 +172,7 @@ describe('regla 1: propiedades sobre las 48 combinaciones', () => {
   ];
   const FIRM: ReversibilityReason[] = ['irreversible', 'ruin_risk', 'reversal_cost_high'];
 
-  it('canica sii reversibilidad yes/partial, ruinRisk false y coste low/medium', () => {
+  it('canica iff reversibility yes/partial, ruinRisk false and cost low/medium', () => {
     combinations().forEach(([r, ruin, c]) => {
       const expected =
         (r === 'yes' || r === 'partial') && ruin === false && (c === 'low' || c === 'medium');
@@ -180,7 +180,7 @@ describe('regla 1: propiedades sobre las 48 combinaciones', () => {
     });
   });
 
-  it('reasons nunca vacío, sin duplicados y en orden canónico; byDoubt implica ventana', () => {
+  it('reasons never empty, no duplicates and in canonical order; byDoubt implies ventana', () => {
     combinations().forEach(([r, ruin, c]) => {
       const result = classify(r, ruin, c);
       expect(result.reasons.length).toBeGreaterThan(0);
@@ -201,7 +201,7 @@ describe('regla 1: propiedades sobre las 48 combinaciones', () => {
     });
   });
 
-  it('monotonía: empeorar un hecho (o volverlo desconocido) nunca convierte Ventana en Canica', () => {
+  it('monotonicity: worsening a fact (or making it unknown) never turns Ventana into Canica', () => {
     const worseReversibility: Record<string, (Reversibility | null)[]> = {
       yes: ['partial', 'no', null],
       partial: ['no', null],
@@ -239,10 +239,10 @@ describe('regla 1: propiedades sobre las 48 combinaciones', () => {
   });
 });
 
-describe('regla 1: clasificación del Dilema', () => {
-  it('escenario 1: Canica rápida', () => {
+describe('rule 1: Dilemma classification', () => {
+  it('scenario 1: quick Canica', () => {
     const result = classifyReversibility(
-      hechos([option({ optionId: 1 }), option({ optionId: 2, isStatusQuo: true })]),
+      dilemmaFacts([option({ optionId: 1 }), option({ optionId: 2, isStatusQuo: true })]),
     );
     expect(result).toEqual({
       engineVersion: ENGINE_VERSION,
@@ -255,9 +255,9 @@ describe('regla 1: clasificación del Dilema', () => {
     });
   });
 
-  it('escenario 2: Ventana firme; el statu quo sigue siendo Canica', () => {
+  it('scenario 2: firm Ventana; the status quo is still Canica', () => {
     const result = classifyReversibility(
-      hechos([
+      dilemmaFacts([
         option({ optionId: 1, reversibility: 'no', ruinRisk: true, ruinDomains: ['finances'] }),
         option({ optionId: 2, isStatusQuo: true }),
       ]),
@@ -273,9 +273,9 @@ describe('regla 1: clasificación del Dilema', () => {
     expect(result.options[1].class).toBe('canica');
   });
 
-  it('escenario 3: duda -> Ventana; si es la única Ventana, el Dilema es por duda', () => {
+  it('scenario 3: doubt -> Ventana; if it is the only Ventana, the Dilemma is by doubt', () => {
     const result = classifyReversibility(
-      hechos([
+      dilemmaFacts([
         option({ optionId: 1, reversibility: 'partial', reversalCost: null, ruinRisk: false }),
         option({ optionId: 2, isStatusQuo: true }),
       ]),
@@ -290,9 +290,9 @@ describe('regla 1: clasificación del Dilema', () => {
     expect(result.byDoubt).toBe(true);
   });
 
-  it('una Ventana firme junto a una por duda hace el Dilema Ventana no por duda', () => {
+  it('a firm Ventana next to one by doubt makes the Dilemma Ventana not by doubt', () => {
     const result = classifyReversibility(
-      hechos([
+      dilemmaFacts([
         option({ optionId: 1, reversalCost: null }),
         option({ optionId: 2, reversalCost: 'high' }),
       ]),
@@ -301,9 +301,9 @@ describe('regla 1: clasificación del Dilema', () => {
     expect(result.byDoubt).toBe(false);
   });
 
-  it('un statu quo Ventana hace Ventana al Dilema (no actuar también puede ser irreversible)', () => {
+  it('a Ventana status quo makes the Dilemma Ventana (not acting can also be irreversible)', () => {
     const result = classifyReversibility(
-      hechos([
+      dilemmaFacts([
         option({ optionId: 1 }),
         option({ optionId: 2, isStatusQuo: true, reversibility: 'no' }),
       ]),
@@ -312,21 +312,21 @@ describe('regla 1: clasificación del Dilema', () => {
     expect(result.byDoubt).toBe(false);
   });
 
-  it('conserva el orden de las Opciones de la entrada', () => {
+  it('preserves the input order of the Options', () => {
     const result = classifyReversibility(
-      hechos([option({ optionId: 9 }), option({ optionId: 3 }), option({ optionId: 5 })]),
+      dilemmaFacts([option({ optionId: 9 }), option({ optionId: 3 }), option({ optionId: 5 })]),
     );
     expect(result.options.map((o) => o.optionId)).toEqual([9, 3, 5]);
   });
 
-  it('la salida solo contiene códigos y la versión (sin prosa ni números salvo ids)', () => {
-    const result = classifyReversibility(hechos([option({ optionId: 1, ruinRisk: null })]));
+  it('the output only contains codes and the version (no prose or numbers except ids)', () => {
+    const result = classifyReversibility(dilemmaFacts([option({ optionId: 1, ruinRisk: null })]));
     expect(Object.keys(result).sort()).toEqual(['byDoubt', 'class', 'engineVersion', 'options']);
     expect(Object.keys(result.options[0]).sort()).toEqual(['byDoubt', 'class', 'optionId', 'reasons']);
   });
 });
 
-describe('regla 1: entrada rechazada', () => {
+describe('rule 1: rejected input', () => {
   function expectEngineError(fn: () => unknown, code: EngineInputErrorCode) {
     let caught: unknown;
     try {
@@ -339,20 +339,20 @@ describe('regla 1: entrada rechazada', () => {
     expect((caught as EngineInputError).name).toBe('EngineInputError');
   }
 
-  it('Hechos no confirmados -> facts_not_confirmed (aunque serían Canica)', () => {
+  it('Facts not confirmed -> facts_not_confirmed (even if they would be Canica)', () => {
     expectEngineError(
-      () => classifyReversibility(hechos([option()], { confirmedByUser: false })),
+      () => classifyReversibility(dilemmaFacts([option()], { confirmedByUser: false })),
       'facts_not_confirmed',
     );
   });
 
-  it('sin Opciones -> no_options', () => {
-    expectEngineError(() => classifyReversibility(hechos([])), 'no_options');
+  it('no Options -> no_options', () => {
+    expectEngineError(() => classifyReversibility(dilemmaFacts([])), 'no_options');
   });
 
-  it('optionId duplicado -> duplicate_option', () => {
+  it('duplicate optionId -> duplicate_option', () => {
     expectEngineError(
-      () => classifyReversibility(hechos([option({ optionId: 4 }), option({ optionId: 4 })])),
+      () => classifyReversibility(dilemmaFacts([option({ optionId: 4 }), option({ optionId: 4 })])),
       'duplicate_option',
     );
   });
@@ -361,31 +361,31 @@ describe('regla 1: entrada rechazada', () => {
     ['reversibility maybe', { reversibility: 'maybe' }],
     ['reversibility undefined', { reversibility: undefined }],
     ['reversalCost extreme', { reversalCost: 'extreme' }],
-    ['ruinRisk como texto', { ruinRisk: 'yes' }],
-    ['ruinDomains con valor inválido', { ruinDomains: ['finances', 'love'] }],
-    ['ruinDomains no array', { ruinDomains: 'finances' }],
+    ['ruinRisk as text', { ruinRisk: 'yes' }],
+    ['ruinDomains with invalid value', { ruinDomains: ['finances', 'love'] }],
+    ['ruinDomains not an array', { ruinDomains: 'finances' }],
     ['optionId 0', { optionId: 0 }],
     ['optionId 1.5', { optionId: 1.5 }],
-    ['optionId negativo', { optionId: -2 }],
-    ['optionId texto', { optionId: '1' }],
+    ['optionId negative', { optionId: -2 }],
+    ['optionId text', { optionId: '1' }],
   ])('%s -> invalid_fact_value', (_label, overrides) => {
     const bad = { ...option(), ...overrides } as unknown as OptionFacts;
     expectEngineError(() => classifyOptionReversibility(bad), 'invalid_fact_value');
-    expectEngineError(() => classifyReversibility(hechos([bad])), 'invalid_fact_value');
+    expectEngineError(() => classifyReversibility(dilemmaFacts([bad])), 'invalid_fact_value');
   });
 
-  it('una Opción inválida invalida todo el Dilema aunque el resto sea Canica', () => {
+  it('one invalid Option invalidates the whole Dilemma even if the rest is Canica', () => {
     const bad = option({ optionId: 2, reversibility: 'maybe' as unknown as Reversibility });
     expectEngineError(
-      () => classifyReversibility(hechos([option({ optionId: 1 }), bad])),
+      () => classifyReversibility(dilemmaFacts([option({ optionId: 1 }), bad])),
       'invalid_fact_value',
     );
   });
 
-  it('el mensaje del error no incluye contenido del usuario', () => {
+  it('the error message does not include user content', () => {
     const bad = option({
-      lMax: { text: 'SECRETO', boundedness: null, magnitude: null },
-      reversalCost: 'SECRETO' as unknown as Level,
+      lMax: { text: 'SECRET', boundedness: null, magnitude: null },
+      reversalCost: 'SECRET' as unknown as Level,
     });
     expect(() => classifyOptionReversibility(bad)).toThrow(
       new EngineInputError('invalid_fact_value', 'reversalCost'),
@@ -394,15 +394,15 @@ describe('regla 1: entrada rechazada', () => {
       classifyOptionReversibility(bad);
     } catch (error) {
       expect((error as Error).message).toBe('invalid_fact_value: reversalCost');
-      expect((error as Error).message).not.toContain('SECRETO');
+      expect((error as Error).message).not.toContain('SECRET');
     }
   });
 });
 
-describe('regla 1: determinismo y aislamiento', () => {
-  it('escenario 5: misma entrada congelada -> misma salida, sin mutar la entrada', () => {
+describe('rule 1: determinism and isolation', () => {
+  it('scenario 5: same frozen input -> same output, without mutating the input', () => {
     const input = deepFreeze(
-      hechos([
+      dilemmaFacts([
         option({ optionId: 1, reversibility: 'partial', reversalCost: null }),
         option({ optionId: 2, isStatusQuo: true, ruinRisk: true, ruinDomains: ['health'] }),
       ]),
@@ -414,7 +414,7 @@ describe('regla 1: determinismo y aislamiento', () => {
     expect(JSON.stringify(input)).toBe(snapshot);
   });
 
-  it('cambiar campos de R2–R6, textos o ruinDomains no altera la salida', () => {
+  it('changing R2–R6 fields, texts or ruinDomains does not alter the output', () => {
     combinations().forEach(([r, ruin, c]) => {
       const base = option({ reversibility: r, ruinRisk: ruin, reversalCost: c });
       const varied = option({
@@ -423,8 +423,8 @@ describe('regla 1: determinismo y aislamiento', () => {
         reversalCost: c,
         isStatusQuo: true,
         ruinDomains: ['health', 'legal', 'reputation'],
-        lMax: { text: 'perder 12 meses de ahorro', boundedness: 'unbounded', magnitude: 'high' },
-        upside: { text: 'aprender', shape: 'open' },
+        lMax: { text: 'lose 12 months of savings', boundedness: 'unbounded', magnitude: 'high' },
+        upside: { text: 'learn', shape: 'open' },
         affectsOthers: true,
         reliesOnAdviceWithoutSkin: true,
         reliesOnUntestedNovelty: false,
@@ -434,8 +434,8 @@ describe('regla 1: determinismo y aislamiento', () => {
       });
       expect(classifyOptionReversibility(varied)).toEqual(classifyOptionReversibility(base));
       expect(
-        classifyReversibility(hechos([varied], { candidateAssumptions: ['a', 'b'] })),
-      ).toEqual(classifyReversibility(hechos([base])));
+        classifyReversibility(dilemmaFacts([varied], { candidateAssumptions: ['a', 'b'] })),
+      ).toEqual(classifyReversibility(dilemmaFacts([base])));
     });
   });
 });

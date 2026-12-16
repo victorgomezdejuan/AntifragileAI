@@ -1,9 +1,9 @@
 /**
- * Configuración del proxy LLM en la app (D8 de `llm-facts-prefill`; `llm-explanations`). Las URL
- * del proxy no son secretos: van en `app.json` -> `expo.extra` (sin `.env` ni `EXPO_PUBLIC_*`).
- * Cada handler del proxy se expone con su propia ruta en el adaptador (`proxy/README.md`), así que
- * cada endpoint tiene su clave: `extractionEndpoint` y `explanationEndpoint`. Hoy no se fijan (no
- * hay proxy desplegado): sin valor, la petición acaba en `not_configured` sin red.
+ * LLM proxy configuration in the app (D8 of `llm-facts-prefill`; `llm-explanations`). The proxy
+ * URLs are not secrets: they go in `app.json` -> `expo.extra` (no `.env` or `EXPO_PUBLIC_*`).
+ * Each proxy handler is exposed on its own route in the adapter (`proxy/README.md`), so each
+ * endpoint has its own key: `extractionEndpoint` and `explanationEndpoint`. They are not set today
+ * (no proxy is deployed): without a value, the request ends in `not_configured` without network.
  */
 import Constants from 'expo-constants';
 
@@ -13,12 +13,12 @@ function readEndpoint(extra: unknown, key: 'extractionEndpoint' | 'explanationEn
   return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
 }
 
-/** URL del proxy de extracción o `null` si no está configurada. El cliente exige `https://`. */
+/** Extraction proxy URL, or `null` if not configured. The client requires `https://`. */
 export function getExtractionEndpoint(extra: unknown = Constants.expoConfig?.extra): string | null {
   return readEndpoint(extra, 'extractionEndpoint');
 }
 
-/** URL del endpoint de explicaciones del proxy o `null` si no está configurada. El cliente exige `https://`. */
+/** URL of the proxy's explanations endpoint, or `null` if not configured. The client requires `https://`. */
 export function getExplanationEndpoint(extra: unknown = Constants.expoConfig?.extra): string | null {
   return readEndpoint(extra, 'explanationEndpoint');
 }

@@ -1,7 +1,7 @@
-// active-decisions-list: la pestaña Activas lista las Decisiones en curso (`active`/`pending_review`)
-// como Tarjetas de Decisión con banda por clase, chip de clase, chip de Validez derivada, Opción
-// elegida y texto del Dilema; filtros por Validez en memoria y estado vacío. Nunca muestra
-// Razonamiento Sellado (D3) ni las partes del Barbell (D4), ni `%`. Sin red.
+// active-decisions-list: the Active tab lists in-flight Decisions (`active`/`pending_review`)
+// as Decision Cards with a per-class band, class chip, derived Validity chip, chosen Option
+// and Dilemma text; in-memory Validity filters and an empty state. Never shows
+// Sealed Reasoning (D3), the Barbell parts (D4), or `%`. No network.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 import { router } from 'expo-router';
@@ -24,13 +24,13 @@ import { semantic } from '@/theme';
 
 const SQ_ES = 'No actuar / mantener la situación actual';
 const SENTINELS = [
-  'CENTINELA-CRITERIO',
-  'CENTINELA-LMAX',
-  'CENTINELA-PREMORTEM',
-  'CENTINELA-CONTENCION',
-  'CENTINELA-SEGURA',
-  'CENTINELA-APUESTA',
-  'CENTINELA-SUPUESTO',
+  'SENTINEL-CRITERION',
+  'SENTINEL-LMAX',
+  'SENTINEL-PREMORTEM',
+  'SENTINEL-CONTAINMENT',
+  'SENTINEL-SAFE',
+  'SENTINEL-BET',
+  'SENTINEL-ASSUMPTION',
 ];
 
 const realFetch = global.fetch;
@@ -75,7 +75,7 @@ type SeedOptions = {
   option?: string;
 };
 
-/** Siembra un Dilema comprometido con su Decisión y Supuestos (con estado) y avanza el reloj un día. */
+/** Seeds a committed Dilemma with its Decision and Assumptions (with state) and advances the clock one day. */
 async function seedDecision(opts: SeedOptions = {}) {
   const repos = repositories(db(), clock);
   const dilemma = await repos.dilemmas.create({ text: opts.text ?? 'Mi Dilema', language: 'es', status: 'committed' });
@@ -90,13 +90,13 @@ async function seedDecision(opts: SeedOptions = {}) {
   const decision = await repos.decisions.create({
     ...canicaDecision(dilemma.id, own.id),
     reversibilityClass: opts.klass ?? 'canica',
-    successCriterion: 'CENTINELA-CRITERIO',
+    successCriterion: 'SENTINEL-CRITERION',
     initialConfidence: 73,
-    lMax: 'CENTINELA-LMAX',
-    preMortem: ventana ? 'CENTINELA-PREMORTEM' : null,
-    containmentPlan: ventana ? 'CENTINELA-CONTENCION' : null,
-    barbellSafe: opts.barbell ? 'CENTINELA-SEGURA' : null,
-    barbellBet: opts.barbell ? 'CENTINELA-APUESTA' : null,
+    lMax: 'SENTINEL-LMAX',
+    preMortem: ventana ? 'SENTINEL-PREMORTEM' : null,
+    containmentPlan: ventana ? 'SENTINEL-CONTAINMENT' : null,
+    barbellSafe: opts.barbell ? 'SENTINEL-SAFE' : null,
+    barbellBet: opts.barbell ? 'SENTINEL-BET' : null,
     status: opts.status ?? 'active',
   });
   const assumptions = opts.assumptions ?? [
@@ -104,7 +104,7 @@ async function seedDecision(opts: SeedOptions = {}) {
     ['secondary', 'intact'],
   ];
   for (const [position, [weight, state]] of assumptions.entries()) {
-    await repos.assumptions.create({ decisionId: decision.id, position, text: 'CENTINELA-SUPUESTO', weight, state });
+    await repos.assumptions.create({ decisionId: decision.id, position, text: 'SENTINEL-ASSUMPTION', weight, state });
   }
   clock.advanceBy(DAY_MS);
   return decision.id;
@@ -115,13 +115,13 @@ async function start() {
   await screen.findByTestId('drafts-empty');
 }
 
-async function openActivas(title = 'Activas') {
+async function openActive(title = 'Activas') {
   await fireEvent.press(tabButton(title));
   await waitFor(() => expect(screen).toHavePathname('/active'));
   await screen.findByTestId('active-decisions-screen');
 }
 
-/** Escenario 1: A Fresh (Canica), B Aging (Canica), C Stale (Ventana), en ese orden de compromiso. */
+/** Scenario 1: A Fresh (Canica), B Aging (Canica), C Stale (Ventana), in that commit order. */
 async function seedThree() {
   const a = await seedDecision({ text: 'Dilema A', option: 'Opción A', assumptions: [['key', 'intact'], ['secondary', 'intact']] });
   const b = await seedDecision({ text: 'Dilema B', option: 'Opción B', assumptions: [['key', 'intact'], ['secondary', 'weakened']] });
@@ -134,11 +134,11 @@ async function seedThree() {
   return { a, b, c };
 }
 
-describe('pestaña Activas (active-decisions-list)', () => {
-  it('escenario 1: tres Decisiones en los tres estados de Validez, con banda y chips; sin Razonamiento Sellado ni %', async () => {
+describe('Active tab (active-decisions-list)', () => {
+  it('scenario 1: three Decisions in the three Validity states, with band and chips; no Sealed Reasoning or %', async () => {
     await start();
     const { a, b, c } = await seedThree();
-    await openActivas();
+    await openActive();
 
     await waitFor(() => expect(cardIds()).toEqual([c, b, a]));
     expect(chipText(`active-decision-validity-${a}`)).toBe('FRESH');
@@ -162,8 +162,8 @@ describe('pestaña Activas (active-decisions-list)', () => {
     expect(texts.some((text) => text.includes('%'))).toBe(false);
     expect(texts.some((text) => text.includes('73'))).toBe(false);
     expect(screen.queryByTestId(/^active-decision-barbell-/)).toBeNull();
-    // `assumption-checkin` (D8): la tarjeta entera es un único botón que solo navega al Check-in;
-    // dentro no hay otros controles (la Validez no se edita).
+    // `assumption-checkin` (D8): the whole card is a single button that only navigates to the Check-in;
+    // there are no other controls inside (Validity is not editable).
     const card = screen.getByTestId(`active-decision-${a}`);
     expect(card.props.accessibilityRole).toBe('button');
     expect(card.props.accessibilityLabel).toBe('Abrir el Check-in de Supuestos de Opción A');
@@ -173,18 +173,18 @@ describe('pestaña Activas (active-decisions-list)', () => {
     await waitFor(() => expect(screen).toHavePathname(`/checkin/${a}`));
   });
 
-  it('escenario 2: Clave intacto + Secundario roto es AGING, no STALE', async () => {
+  it('scenario 2: Key intact + Secondary broken is AGING, not STALE', async () => {
     await start();
     const id = await seedDecision({ assumptions: [['key', 'intact'], ['secondary', 'broken']] });
-    await openActivas();
+    await openActive();
     await screen.findByTestId(`active-decision-${id}`);
     expect(chipText(`active-decision-validity-${id}`)).toBe('AGING');
   });
 
-  it('escenario 3: los filtros muestran recuentos y filtran en memoria', async () => {
+  it('scenario 3: filters show counts and filter in memory', async () => {
     await start();
     const { a, b, c } = await seedThree();
-    await openActivas();
+    await openActive();
     await waitFor(() => expect(cardIds()).toHaveLength(3));
 
     expect(screen.getByRole('button', { name: 'Todas (3)' })).toBeSelected();
@@ -210,11 +210,11 @@ describe('pestaña Activas (active-decisions-list)', () => {
     }
   });
 
-  it('escenario 4: un filtro sin resultados muestra el mensaje y ninguna tarjeta', async () => {
+  it('scenario 4: a filter with no results shows the message and no cards', async () => {
     await start();
     await seedDecision();
     await seedDecision();
-    await openActivas();
+    await openActive();
     await waitFor(() => expect(cardIds()).toHaveLength(2));
 
     await fireEvent.press(screen.getByRole('button', { name: 'Stale (0)' }));
@@ -222,14 +222,14 @@ describe('pestaña Activas (active-decisions-list)', () => {
     expect(screen.getByTestId('active-decisions-filter-empty').props.children).toBe('Ninguna Decisión activa en Stale.');
   });
 
-  it('escenario 5: sin Decisiones en curso hay estado vacío sin filtros; "Plantear un Dilema" abre /dilemma/new', async () => {
+  it('scenario 5: with no in-flight Decisions there is an empty state without filters; "Plantear un Dilema" opens /dilemma/new', async () => {
     await start();
-    // Solo Decisiones fuera de curso y un Dilema sin comprometer.
+    // Only out-of-flight Decisions and an uncommitted Dilemma.
     await seedDecision({ status: 'reviewed' });
     await seedDecision({ status: 'archived' });
     await seedDecision({ status: 'reverted' });
     await repositories(db(), clock).dilemmas.create({ text: 'Sin comprometer', language: 'es' });
-    await openActivas();
+    await openActive();
 
     expect(await screen.findByTestId('active-decisions-empty')).toBeTruthy();
     expect(screen.getByText('Aún no tienes Decisiones activas')).toBeTruthy();
@@ -241,18 +241,18 @@ describe('pestaña Activas (active-decisions-list)', () => {
     await waitFor(() => expect(screen).toHavePathname('/dilemma/new'));
   });
 
-  it('incluye las Decisiones pendientes de revisión', async () => {
+  it('includes Decisions pending review', async () => {
     await start();
     const pending = await seedDecision({ status: 'pending_review' });
-    await openActivas();
+    await openActive();
     await waitFor(() => expect(cardIds()).toEqual([pending]));
   });
 
-  it('escenario 6: con Barbell sellado muestra la Barra de plantilla y la nota, nunca el texto de las partes', async () => {
+  it('scenario 6: with a sealed Barbell shows the template Bar and the note, never the parts text', async () => {
     await start();
     const plain = await seedDecision();
     const withBarbell = await seedDecision({ barbell: true });
-    await openActivas();
+    await openActive();
     await screen.findByTestId(`active-decision-${withBarbell}`);
 
     expect(screen.getByTestId(`active-decision-barbell-${withBarbell}`)).toBeTruthy();
@@ -263,13 +263,13 @@ describe('pestaña Activas (active-decisions-list)', () => {
       screen.getByText('Estructura Barbell sellada: verás sus partes al registrar el Resultado Real.'),
     ).toBeTruthy();
     const texts = allText().join('\n');
-    expect(texts).not.toContain('CENTINELA-SEGURA');
-    expect(texts).not.toContain('CENTINELA-APUESTA');
+    expect(texts).not.toContain('SENTINEL-SAFE');
+    expect(texts).not.toContain('SENTINEL-BET');
   });
 
-  it('escenario 7: un compromiso real aparece como FRESH al volver a enfocar la pestaña', async () => {
+  it('scenario 7: a real commit shows up as FRESH when the tab is refocused', async () => {
     await start();
-    await openActivas();
+    await openActive();
     expect(await screen.findByTestId('active-decisions-empty')).toBeTruthy();
 
     const answers: OptionFactsAnswers = {
@@ -312,7 +312,7 @@ describe('pestaña Activas (active-decisions-list)', () => {
     await fireEvent.press(screen.getByTestId('commit-done-back'));
     await waitFor(() => expect(screen).toHavePathname('/'));
 
-    await openActivas();
+    await openActive();
     await waitFor(() => expect(cardIds()).toHaveLength(1));
     const [decisionId] = cardIds();
     expect(chipText(`active-decision-validity-${decisionId}`)).toBe('FRESH');
@@ -323,16 +323,16 @@ describe('pestaña Activas (active-decisions-list)', () => {
     expect(texts).not.toContain('Tengo libres los martes');
   });
 
-  it('escenario 8: en inglés filtros, chips, notas y estado vacío salen del catálogo EN; el texto del usuario no se traduce', async () => {
+  it('scenario 8: in English, filters, chips, notes and empty state come from the EN catalog; user text is not translated', async () => {
     await start();
     await act(async () => applyLanguagePreference('en'));
-    await openActivas('Active');
+    await openActive('Active');
     expect(await screen.findByText('No active Decisions yet')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Raise a Dilemma' })).toBeTruthy();
 
     const id = await seedDecision({ klass: 'ventana', barbell: true, text: 'Mi Dilema en español', option: 'Opción propia' });
     await fireEvent.press(tabButton('Intake'));
-    await openActivas('Active');
+    await openActive('Active');
     await screen.findByTestId(`active-decision-${id}`);
 
     expect(screen.getByRole('button', { name: 'All (1)' })).toBeSelected();
@@ -350,12 +350,12 @@ describe('pestaña Activas (active-decisions-list)', () => {
     expect(screen.getByTestId('active-decisions-filter-empty').props.children).toBe('No active Decisions in Aging.');
   });
 
-  it('un error de carga muestra un aviso, sin estado vacío ni registro en consola', async () => {
+  it('a load error shows a warning, with no empty state and no console logging', async () => {
     await start();
-    const getAll = jest.spyOn(db(), 'getAll').mockRejectedValueOnce(new Error('CENTINELA-ERROR'));
+    const getAll = jest.spyOn(db(), 'getAll').mockRejectedValueOnce(new Error('SENTINEL-ERROR'));
     const consoleSpies = (['log', 'info', 'warn', 'error'] as const).map((level) => jest.spyOn(console, level));
     try {
-      await openActivas();
+      await openActive();
       expect(await screen.findByRole('alert')).toBeTruthy();
       expect(screen.getByText('No se pudieron cargar tus Decisiones. Vuelve a abrir la pestaña.')).toBeTruthy();
       expect(screen.queryByTestId('active-decisions-empty')).toBeNull();

@@ -1,5 +1,5 @@
 /// <reference types="node" />
-// Escenario 6: los datos sobreviven a cerrar y reabrir el fichero (mismo SQL que en dispositivo).
+// Scenario 6: data survives closing and reopening the file (same SQL as on the device).
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -23,8 +23,8 @@ afterEach(() => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-describe('persistencia entre aperturas', () => {
-  it('un Dilema creado se lee igual tras cerrar, reabrir y migrar', async () => {
+describe('persistence across opens', () => {
+  it('a created Dilemma reads the same after closing, reopening and migrating', async () => {
     const clock = createFixedClock(FIXED_NOW);
     const first = await createNodeSqliteDatabase(file);
     await expect(runMigrations(first)).resolves.toEqual({ from: 0, to: 5 });

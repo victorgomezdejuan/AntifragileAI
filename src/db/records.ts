@@ -1,7 +1,7 @@
 /**
- * Registros de persistencia (camelCase, ids y fechas en epoch ms, booleanos `boolean`).
- * Los códigos guardados son ingleses salvo los nombres propios de Taleb (`ventana`/`canica`).
- * Validez, estado de Revisión e I_s son derivados: no se guardan.
+ * Persistence records (camelCase, ids and dates in epoch ms, booleans as `boolean`).
+ * Stored codes are English except for Taleb's proper nouns (`ventana`/`canica`).
+ * Validity, Review status and I_s are derived: they are not stored.
  */
 
 export type Language = 'es' | 'en';
@@ -22,7 +22,7 @@ export interface DilemmaRecord {
   replacesDecisionId: number | null;
   createdAt: number;
   updatedAt: number;
-  /** Momento (Clock) en que el usuario confirmó los Hechos; `null` si no están confirmados. */
+  /** Moment (Clock) when the user confirmed the Facts; `null` if they are not confirmed. */
   factsConfirmedAt: number | null;
 }
 
@@ -30,7 +30,7 @@ export interface NewDilemma {
   text: string;
   language: Language;
   archetype?: string | null;
-  /** Por defecto `draft`. */
+  /** Defaults to `draft`. */
   status?: DilemmaStatus;
   replacesDecisionId?: number | null;
 }
@@ -50,14 +50,14 @@ export interface NewOption {
   position: number;
   description: string;
   isStatusQuo: boolean;
-  /** Por defecto `false`. */
+  /** Defaults to `false`. */
   hidden?: boolean;
 }
 
 /**
- * Hechos Extraídos confirmados de una Opción (`option_facts`, v2). `null` = "No lo sé" o pregunta
- * no aplicable. Los códigos son los del Motor (`src/engine/facts.ts`); esta capa no los interpreta.
- * Los textos son contenido del usuario.
+ * Confirmed Extracted Facts of an Option (`option_facts`, v2). `null` = "I don't know" or a question
+ * that does not apply. The codes are the Engine's (`src/engine/facts.ts`); this layer does not interpret them.
+ * The texts are user content.
  */
 export interface OptionFactsRecord {
   optionId: number;
@@ -76,29 +76,29 @@ export interface OptionFactsRecord {
   longStandingAlternativeExists: boolean | null;
   addsComplexity: boolean | null;
   subtractiveAlternativeExists: boolean | null;
-  /** Epoch ms (Clock) de la última confirmación. */
+  /** Epoch ms (Clock) of the last confirmation. */
   updatedAt: number;
 }
 
 export type NewOptionFacts = Omit<OptionFactsRecord, 'updatedAt'>;
 
-/** Decisión comprometida: todo salvo `status`/`updatedAt` es Razonamiento Sellado (inmutable). */
+/** Committed Decision: everything except `status`/`updatedAt` is Sealed Reasoning (immutable). */
 export interface DecisionRecord {
   id: number;
   dilemmaId: number;
   chosenOptionId: number;
   reversibilityClass: ReversibilityClass;
   successCriterion: string;
-  /** Confianza Inicial del usuario, entero 0–100. */
+  /** The user's Initial Confidence, integer 0–100. */
   initialConfidence: number;
   lMax: string;
   preMortem: string | null;
   containmentPlan: string | null;
   barbellSafe: string | null;
   barbellBet: string | null;
-  /** Copia sellada de los Hechos Extraídos (JSON opaco para esta capa). */
+  /** Sealed copy of the Extracted Facts (JSON opaque to this layer). */
   sealedFacts: unknown;
-  /** Copia sellada de la Evaluación (JSON opaco para esta capa). */
+  /** Sealed copy of the Evaluation (JSON opaque to this layer). */
   sealedEvaluation: unknown;
   engineVersion: string;
   committedAt: number;
@@ -107,7 +107,7 @@ export interface DecisionRecord {
 }
 
 export type NewDecision = Omit<DecisionRecord, 'id' | 'committedAt' | 'updatedAt' | 'status'> & {
-  /** Por defecto `active`. */
+  /** Defaults to `active`. */
   status?: DecisionStatus;
 };
 
@@ -127,7 +127,7 @@ export interface NewAssumption {
   position: number;
   text: string;
   weight: AssumptionWeight;
-  /** Por defecto `intact`. */
+  /** Defaults to `intact`. */
   state?: AssumptionState;
 }
 
@@ -156,23 +156,23 @@ export interface NewBlindReview {
   scheduledFor: number;
 }
 
-/** Registro del Resultado Real (`blind-review-record`): una sola vez, inmutable después. */
+/** Recording of the Actual Outcome (`blind-review-record`): only once, immutable afterwards. */
 export interface BlindReviewRecording {
-  /** Epoch ms (Clock) del registro; también tardío. */
+  /** Epoch ms (Clock) of the recording; late ones too. */
   recordedAt: number;
   actualOutcome: string;
   fulfillment: Fulfillment;
-  /** Shocks imprevistos ya recortados; `[]` = ninguno (nunca `NULL` tras registrar). */
+  /** Unforeseen shocks, already trimmed; `[]` = none (never `NULL` after recording). */
   unforeseenShocks: string[];
 }
 
-/** Check-in completado (`checkin`, v4): append-only, también sin cambios (`changedCount = 0`). */
+/** Completed Check-in (`checkin`, v4): append-only, also with no changes (`changedCount = 0`). */
 export interface CheckinRecord {
   id: number;
   decisionId: number;
-  /** Epoch ms (Clock) en que se completó el Check-in. */
+  /** Epoch ms (Clock) when the Check-in was completed. */
   completedAt: number;
-  /** Supuestos que cambiaron de estado en ese Check-in (0 = "Todo sigue igual"). */
+  /** Assumptions that changed state in that Check-in (0 = "Everything stays the same"). */
   changedCount: number;
 }
 
@@ -182,17 +182,17 @@ export interface NewCheckin {
   changedCount: number;
 }
 
-/** Respuesta a la Alerta de Reevaluación (`reevaluation`, v5). */
+/** Response to the Reevaluation Alert (`reevaluation`, v5). */
 export type ReevaluationAction = 'maintain' | 'revert' | 'reopen';
 
-/** Fila del registro de Reevaluaciones (append-only). */
+/** Row of the Reevaluations log (append-only). */
 export interface ReevaluationRecord {
   id: number;
   decisionId: number;
   action: ReevaluationAction;
-  /** Solo en `maintain` (contenido del usuario, no se muestra en la UI). */
+  /** Only in `maintain` (user content, not shown in the UI). */
   justification: string | null;
-  /** Dilema vinculado de un `reopen`; `null` si se borró (descartado) o en otra acción. */
+  /** Linked Dilemma of a `reopen`; `null` if it was deleted (discarded) or for another action. */
   dilemmaId: number | null;
   createdAt: number;
 }

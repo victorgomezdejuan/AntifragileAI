@@ -15,8 +15,8 @@ const placeholders = (text: string) => (text.match(/\{\{\s*[\w.]+\s*\}\}/g) ?? [
 const flatEs = flatten(es);
 const flatEn = flatten(en);
 
-describe('catálogos ES y EN', () => {
-  it('tienen exactamente las mismas claves', () => {
+describe('ES and EN catalogs', () => {
+  it('have exactly the same keys', () => {
     const esKeys = Object.keys(flatEs).sort();
     const enKeys = Object.keys(flatEn).sort();
     expect({ missingInEn: esKeys.filter((k) => !(k in flatEn)), missingInEs: enKeys.filter((k) => !(k in flatEs)) }).toEqual({
@@ -26,7 +26,7 @@ describe('catálogos ES y EN', () => {
     expect(esKeys.length).toBeGreaterThan(0);
   });
 
-  it('ningún texto está vacío', () => {
+  it('no text is empty', () => {
     const empty = [
       ...Object.entries(flatEs).filter(([, v]) => v.trim() === '').map(([k]) => `es:${k}`),
       ...Object.entries(flatEn).filter(([, v]) => v.trim() === '').map(([k]) => `en:${k}`),
@@ -34,7 +34,7 @@ describe('catálogos ES y EN', () => {
     expect(empty).toEqual([]);
   });
 
-  it('cada clave usa los mismos placeholders {{x}} en ambos idiomas', () => {
+  it('each key uses the same {{x}} placeholders in both languages', () => {
     const mismatched = Object.keys(flatEs).filter(
       (key) => key in flatEn && placeholders(flatEs[key]).join() !== placeholders(flatEn[key]).join(),
     );

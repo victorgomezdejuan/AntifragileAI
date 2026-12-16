@@ -26,12 +26,12 @@ function setup(overrides: Partial<ExtractionHandlerDeps> = {}) {
 
 const errorBody = (code: string) => JSON.stringify({ error: code });
 
-describe('escenario 1: extracción válida', () => {
+describe('scenario 1: valid extraction', () => {
   it.each([
     ['es', DILEMMA_TEXT_ES, 'valid-es.json'],
     ['en', DILEMMA_TEXT_EN, 'valid-en.json'],
     ['es', DILEMMA_TEXT_ES, 'valid-crisis-es.json'],
-  ] as const)('%s (%s) -> 200 con resultado validado', async (language, text, fixture) => {
+  ] as const)('%s (%s) -> 200 with validated result', async (language, text, fixture) => {
     const fetchFn = fakeFetch(200, fixtureText(fixture));
     const { handler, logger } = setup({ fetchFn, env: { ...TEST_ENV, ANTHROPIC_MODEL: 'claude-test-model' } });
     const response = await handler(proxyRequest({ json: { language, text, options: ['Una opción'] } }));
@@ -63,7 +63,7 @@ describe('escenario 1: extracción válida', () => {
     ]);
   });
 
-  it('sin ANTHROPIC_MODEL usa el modelo por defecto', async () => {
+  it('without ANTHROPIC_MODEL uses the default model', async () => {
     const { handler, fetchFn } = setup();
     expect((await handler(proxyRequest())).status).toBe(200);
     expect(fetchFn.calls[0].body.model).toBe(DEFAULT_ANTHROPIC_MODEL);
@@ -71,7 +71,7 @@ describe('escenario 1: extracción válida', () => {
   });
 });
 
-describe('escenario 2: respuesta fuera de esquema -> error controlado', () => {
+describe('scenario 2: out-of-schema response -> controlled error', () => {
   it.each([
     'invalid-no-tool-use.json',
     'invalid-extra-field.json',
@@ -91,8 +91,8 @@ describe('escenario 2: respuesta fuera de esquema -> error controlado', () => {
   });
 });
 
-describe('escenario 3: petición inválida', () => {
-  it('GET -> 405 con Allow', async () => {
+describe('scenario 3: invalid request', () => {
+  it('GET -> 405 with Allow', async () => {
     const { handler, fetchFn } = setup();
     const response = await handler(proxyRequest({ method: 'GET' }));
     expect(response).toMatchObject({ status: 405, body: errorBody('method_not_allowed') });
@@ -101,18 +101,18 @@ describe('escenario 3: petición inválida', () => {
   });
 
   it.each([
-    ['sin cabecera', {}],
-    ['token corto', { authorization: 'Bearer short' }],
-    ['token con caracteres no permitidos', { authorization: 'Bearer install token with spaces!!!!' }],
-    ['sin Bearer', { authorization: 'install_token_ABCDEFGHIJKLMNOP_0123' }],
-  ])('token %s -> 401 sin llamar al upstream', async (_name, headers) => {
+    ['no header', {}],
+    ['short token', { authorization: 'Bearer short' }],
+    ['token with disallowed characters', { authorization: 'Bearer install token with spaces!!!!' }],
+    ['no Bearer', { authorization: 'install_token_ABCDEFGHIJKLMNOP_0123' }],
+  ])('token %s -> 401 without calling the upstream', async (_name, headers) => {
     const { handler, fetchFn } = setup();
     const response = await handler(proxyRequest({ headers }));
     expect(response).toMatchObject({ status: 401, body: errorBody('unauthorized') });
     expect(fetchFn.calls).toHaveLength(0);
   });
 
-  it('la cabecera se lee sin distinguir mayúsculas', async () => {
+  it('the header is read case-insensitively', async () => {
     const { handler } = setup();
     const response = await handler(
       proxyRequest({ headers: { Authorization: 'Bearer install_token_ABCDEFGHIJKLMNOP_0123' } }),
@@ -121,24 +121,24 @@ describe('escenario 3: petición inválida', () => {
   });
 
   it.each([
-    ['texto vacío', { language: 'es', text: '  ' }],
-    ['texto de 2001', { language: 'es', text: 'x'.repeat(2001) }],
-    ['idioma fr', { language: 'fr', text: 'Bonjour' }],
-    ['6 Opciones', { language: 'es', text: 'x', options: ['a', 'b', 'c', 'd', 'e', 'f'] }],
-    ['clave extra', { language: 'es', text: 'x', debug: true }],
-  ])('%s -> 400 sin llamar al upstream', async (_name, json) => {
+    ['empty text', { language: 'es', text: '  ' }],
+    ['text of 2001', { language: 'es', text: 'x'.repeat(2001) }],
+    ['language fr', { language: 'fr', text: 'Bonjour' }],
+    ['6 Options', { language: 'es', text: 'x', options: ['a', 'b', 'c', 'd', 'e', 'f'] }],
+    ['extra key', { language: 'es', text: 'x', debug: true }],
+  ])('%s -> 400 without calling the upstream', async (_name, json) => {
     const { handler, fetchFn } = setup();
     const response = await handler(proxyRequest({ json }));
     expect(response).toMatchObject({ status: 400, body: errorBody('invalid_request') });
     expect(fetchFn.calls).toHaveLength(0);
   });
 
-  it('JSON inválido -> 400', async () => {
+  it('invalid JSON -> 400', async () => {
     const { handler } = setup();
     expect((await handler(proxyRequest({ body: '{"language":' }))).status).toBe(400);
   });
 
-  it('cuerpo > 16 KB -> 413', async () => {
+  it('body > 16 KB -> 413', async () => {
     const { handler, fetchFn } = setup();
     const response = await handler(proxyRequest({ body: JSON.stringify({ language: 'es', text: 'x'.repeat(17_000) }) }));
     expect(response).toMatchObject({ status: 413, body: errorBody('payload_too_large') });
@@ -146,8 +146,8 @@ describe('escenario 3: petición inválida', () => {
   });
 });
 
-describe('escenario 4: rate limiting', () => {
-  it('3.ª petición en la ventana -> 429 con Retry-After; tras la ventana vuelve a 200', async () => {
+describe('scenario 4: rate limiting', () => {
+  it('3rd request in the window -> 429 with Retry-After; after the window it returns to 200', async () => {
     let clock = 0;
     const now = () => clock;
     const { handler, fetchFn } = setup({
@@ -164,7 +164,7 @@ describe('escenario 4: rate limiting', () => {
     expect((await handler(proxyRequest())).status).toBe(200);
   });
 
-  it('también limita por IP cuando el adaptador la pasa', async () => {
+  it('also limits by IP when the adapter passes it', async () => {
     let clock = 0;
     const now = () => clock;
     const { handler } = setup({ now, ipLimiter: createFixedWindowRateLimiter({ limit: 1, windowMs: 1000, now }) });
@@ -173,15 +173,15 @@ describe('escenario 4: rate limiting', () => {
     expect((await handler(proxyRequest({ clientIp: undefined }))).status).toBe(200);
   });
 
-  it('por defecto: 10 peticiones por token y hora', async () => {
+  it('default: 10 requests per token per hour', async () => {
     const { handler } = setup({ ipLimiter: { hit: () => ({ allowed: true }) } });
     for (let i = 0; i < 10; i += 1) expect((await handler(proxyRequest())).status).toBe(200);
     expect((await handler(proxyRequest())).status).toBe(429);
   });
 });
 
-describe('escenario 5: fallos del upstream y de configuración', () => {
-  it('500 del upstream con el texto en el cuerpo -> 502 upstream_error sin ese texto', async () => {
+describe('scenario 5: upstream and configuration failures', () => {
+  it('upstream 500 with the text in the body -> 502 upstream_error without that text', async () => {
     const upstreamBody = JSON.stringify({ type: 'error', error: { message: `echo: ${DILEMMA_TEXT_ES}` } });
     const { handler, logger } = setup({ fetchFn: fakeFetch(500, upstreamBody) });
     const response = await handler(proxyRequest());
@@ -190,19 +190,19 @@ describe('escenario 5: fallos del upstream y de configuración', () => {
     expect(JSON.stringify(logger.events)).not.toContain('Lavapiés');
   });
 
-  it('fetch que rechaza -> 502 upstream_error', async () => {
+  it('fetch that rejects -> 502 upstream_error', async () => {
     const { handler } = setup({ fetchFn: async () => Promise.reject(new Error('boom')) });
     expect(await handler(proxyRequest())).toMatchObject({ status: 502, body: errorBody('upstream_error') });
   });
 
-  it('fetch que nunca resuelve -> 504 tras el timeout', async () => {
+  it('fetch that never resolves -> 504 after the timeout', async () => {
     const { handler, logger } = setup({ fetchFn: hangingFetch, timeoutMs: 20 });
     const response = await handler(proxyRequest());
     expect(response).toMatchObject({ status: 504, body: errorBody('upstream_timeout') });
     expect(logger.events[0]).toMatchObject({ status: 504, errorCode: 'upstream_timeout' });
   });
 
-  it.each([{}, { ANTHROPIC_API_KEY: '  ' }])('sin API key -> 500 config_error sin llamar a fetch', async (env) => {
+  it.each([{}, { ANTHROPIC_API_KEY: '  ' }])('no API key -> 500 config_error without calling fetch', async (env) => {
     const { handler, fetchFn } = setup({ env });
     expect(await handler(proxyRequest())).toMatchObject({ status: 500, body: errorBody('config_error') });
     expect(fetchFn.calls).toHaveLength(0);

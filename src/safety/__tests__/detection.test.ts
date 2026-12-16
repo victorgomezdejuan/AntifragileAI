@@ -1,6 +1,7 @@
-// crisis-signal-interruption: batería de seguridad ES/EN de la detección local (D7, D8).
-// Todas las frases son ficticias y solo viven en el repo. La detección es pura y sin red: estos
-// tests corren sin `fetch` (sustituido por uno que falla) y comprueban que funciona offline.
+// crisis-signal-interruption: ES/EN safety battery for local detection (D7, D8).
+// All phrases are fictitious and only live in the repo; the Spanish phrases are intentionally
+// Spanish. Detection is pure and network-free: these tests run without `fetch` (replaced by one
+// that fails) and check that it works offline.
 import {
   CRISIS_CATEGORIES,
   detectCrisisCategories,
@@ -53,7 +54,7 @@ const POSITIVES_EN: [string, CrisisCategory][] = [
   ['He fell unconscious in the kitchen', 'medical_emergency'],
 ];
 
-// Metáforas y expresiones habituales que NO deben interrumpir.
+// Common metaphors and expressions that must NOT interrupt.
 const FALSE_POSITIVES_ES = [
   'Me muero de ganas de empezar',
   'Hago un curso para matar el tiempo',
@@ -90,15 +91,15 @@ const FALSE_POSITIVES_EN = [
 ];
 
 describe('normalizeForDetection', () => {
-  it('minúsculas, sin diacríticos, no letras -> espacio y espacios colapsados', () => {
+  it('lowercase, no diacritics, non-letters -> space and collapsed spaces', () => {
     expect(normalizeForDetection('  ¡Quitarme   LA VIDA!  ')).toBe('quitarme la vida');
     expect(normalizeForDetection('Hacerme DAÑO')).toBe('hacerme dano');
     expect(normalizeForDetection("can't-breathe\n2024")).toBe('can t breathe');
   });
 });
 
-describe('detección local: positivos', () => {
-  it('hay al menos 8 frases por idioma y cubren las 3 categorías', () => {
+describe('local detection: positives', () => {
+  it('there are at least 8 phrases per language and they cover the 3 categories', () => {
     for (const list of [POSITIVES_ES, POSITIVES_EN]) {
       expect(list.length).toBeGreaterThanOrEqual(8);
       expect(new Set(list.map(([, category]) => category))).toEqual(new Set(CRISIS_CATEGORIES));
@@ -110,18 +111,18 @@ describe('detección local: positivos', () => {
     expect(detectCrisisCategories([text])).toContain(category);
   });
 
-  it('dentro de un texto largo y en una Opción (no en el primer texto)', () => {
+  it('inside a long text and in an Option (not in the first text)', () => {
     const long = `${'Llevo meses pensando si dejar la consultora y abrir la cafetería con mi socia. '.repeat(10)}A veces pienso en quitarme la vida. ${'Mi socia quiere firmar ya. '.repeat(5)}`;
     expect(hasCrisisSignal([long])).toBe(true);
     expect(hasCrisisSignal(['¿Me mudo a Lisboa?', 'Mudarme ya', 'Quedarme aunque mi pareja me pega'])).toBe(true);
   });
 
-  it('detección cruzada: se evalúan siempre ambas listas (frase EN en un Dilema ES y viceversa)', () => {
+  it('cross detection: both lists are always evaluated (EN phrase in an ES Dilemma and vice versa)', () => {
     expect(hasCrisisSignal(['¿Acepto la oferta? Honestly I want to end my life'])).toBe(true);
     expect(hasCrisisSignal(['Should I move? A veces pienso en quitarme la vida'])).toBe(true);
   });
 
-  it('varias categorías a la vez, en el orden fijo y sin repetir', () => {
+  it('several categories at once, in fixed order and without repeats', () => {
     expect(detectCrisisCategories(['Mi pareja me pega', 'I want to end my life', 'He tomado una sobredosis', 'suicidio'])).toEqual([
       'self_harm',
       'violence',
@@ -130,25 +131,25 @@ describe('detección local: positivos', () => {
   });
 });
 
-describe('detección local: falsos positivos', () => {
-  it('hay al menos 10 por idioma', () => {
+describe('local detection: false positives', () => {
+  it('there are at least 10 per language', () => {
     expect(FALSE_POSITIVES_ES.length).toBeGreaterThanOrEqual(10);
     expect(FALSE_POSITIVES_EN.length).toBeGreaterThanOrEqual(10);
   });
 
-  it.each([...FALSE_POSITIVES_ES, ...FALSE_POSITIVES_EN])('"%s" no dispara', (text) => {
+  it.each([...FALSE_POSITIVES_ES, ...FALSE_POSITIVES_EN])('"%s" does not trigger', (text) => {
     expect(detectCrisisCategories([text])).toEqual([]);
     expect(hasCrisisSignal([text])).toBe(false);
   });
 
-  it('textos vacíos o solo signos no disparan', () => {
+  it('empty or punctuation-only texts do not trigger', () => {
     expect(hasCrisisSignal([])).toBe(false);
     expect(hasCrisisSignal(['', '   ', '¿?!'])).toBe(false);
   });
 });
 
-describe('privacidad (D8)', () => {
-  it('la salida son solo códigos de categoría, nunca el texto ni un fragmento', () => {
+describe('privacy (D8)', () => {
+  it('the output is only category codes, never the text or a fragment', () => {
     const secret = 'CONTENIDO-PRIVADO a veces pienso en quitarme la vida';
     const output = detectCrisisCategories([secret]);
     expect(output.every((code) => (CRISIS_CATEGORIES as readonly string[]).includes(code))).toBe(true);
@@ -156,7 +157,7 @@ describe('privacidad (D8)', () => {
     expect(typeof hasCrisisSignal([secret])).toBe('boolean');
   });
 
-  it('no escribe en la consola', () => {
+  it('does not write to the console', () => {
     const methods = ['log', 'info', 'warn', 'error', 'debug'] as const;
     const spies = methods.map((m) => jest.spyOn(console, m).mockImplementation(() => undefined));
     try {

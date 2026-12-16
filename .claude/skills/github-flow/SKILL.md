@@ -1,6 +1,6 @@
 ---
 name: github-flow
-description: "Orchestrate multi-feature GitHub delivery on top of feature-flow using git worktrees, headless Claude Code sessions, and gh issues/PRs. Use when the user asks to plan, execute, or publish feature ids of AntifragileAI in GitHub, to run several features in parallel isolated worktrees with one independent Claude Code session each, to reuse or create issues, branches, worktrees, or PRs for features, or to publish accepted features as PRs. Modes: plan (planificar, read-only), execute (ejecutar), publish (publicar). Never merges."
+description: "Orchestrate multi-feature GitHub delivery on top of feature-flow using git worktrees, headless Claude Code sessions, and gh issues/PRs. Use when the user asks to plan, execute, or publish feature ids of AntifragileAI in GitHub, to run several features in parallel isolated worktrees with one independent Claude Code session each, to reuse or create issues, branches, worktrees, or PRs for features, or to publish accepted features as PRs. Modes: plan (read-only), execute, publish. Never merges."
 ---
 
 # GitHub Flow
@@ -30,7 +30,7 @@ All four inputs are required. If any is missing, ask before doing anything.
 - A blocked feature is reported with its blocking dependency ids. Never silently skip it and never substitute a later feature.
 - `feature-flow` owns the role loop, the `accepted` status change and the `feat|docs|chore: complete <feature-id>` commit inside a worktree session; its commit and validation rules still apply there. The orchestrator never edits `feature_list.json` or `PROGRESS.md` itself.
 - Never install global tools, change git config, or log in to `gh` on the user's behalf. If `gh` is not authenticated, report it and stop.
-- Issue and PR text is written in Spanish (the repository's document language) and must not contain Dilemma content or personal data; it only references feature ids, titles, verification and evidence summaries.
+- Issue and PR text is written in English (the repository's document language) and must not contain Dilemma content or personal data; it only references feature ids, titles, verification and evidence summaries.
 
 ## Preconditions
 
@@ -69,7 +69,7 @@ claude -p \
   --permission-mode auto \
   --name "feature/<feature-id>" \
   --output-format json \
-  "Use the feature-flow skill for <feature-id> only, until accepted. You are on branch feature/<feature-id> in a dedicated worktree: follow AGENTS.md, run ./init.sh first, do not switch branches, do not push, do not touch other features. Finish with the feature-flow handoff (Qué se ha hecho, Cómo probarlo, Validación, Commit, Siguiente)." \
+  "Use the feature-flow skill for <feature-id> only, until accepted. You are on branch feature/<feature-id> in a dedicated worktree: follow AGENTS.md, run ./init.sh first, do not switch branches, do not push, do not touch other features. Finish with the feature-flow handoff (What was done, How to test, Validation, Commit, PR, Next)." \
   > "<worktrees-root>/<feature-id>.session.json" 2>&1
 ```
 
@@ -77,7 +77,7 @@ claude -p \
 - `--permission-mode auto` lets the session edit files and run `npm`/`git` without interactive prompts while keeping the classifier guardrails. If the user's environment does not allow it, use `--permission-mode acceptEdits` together with a project allowlist in `.claude/settings.json`; never use `bypassPermissions` unless the user explicitly asks for it.
 - The session command is part of the report (`session` field) so the human can rerun or resume it (`claude --resume` from the worktree).
 
-## Mode: plan (planificar)
+## Mode: plan
 
 Read-only. Produce the plan report only.
 
@@ -88,7 +88,7 @@ Read-only. Produce the plan report only.
 5. Warn about shared-file conflicts: every feature branch edits `feature_list.json` and `PROGRESS.md`, so parallel PRs will conflict on those files after the first merge (see Conflicts).
 6. Emit the output report with status `planned` and `pr: none` (or the existing PR URL if one is reused). Nothing is created.
 
-## Mode: execute (ejecutar)
+## Mode: execute
 
 1. Run the precondition gate. Split the request into ready and blocked features and report both lists; continue with ready features only.
 2. Fix the common base SHA: `git fetch origin <base_branch>` then `base_sha=$(git rev-parse origin/<base_branch>)`. Every new worktree branches from this exact SHA. Reused worktrees keep their branch; report their actual merge base.
@@ -101,12 +101,12 @@ Read-only. Produce the plan report only.
    6. If the feature ended `accepted`, publish it right away with the steps of Mode: publish (push + PR). Features that ended `revise`/`block` or with a dirty worktree are not published.
 4. Emit the output report. Features ending in `block` or with a dirty worktree are reported with the blocker and left as they are for the human.
 
-## Mode: publish (publicar)
+## Mode: publish
 
 1. Acceptance gate: every feature must be `accepted` in `git show feature/<feature-id>:feature_list.json`, with a `complete <feature-id>` commit on the branch and a clean worktree. If any is not, refuse that feature: without acceptance there is no publish. `passing` does not qualify.
 2. `git push -u origin feature/<feature-id>` (never `--force`, never to `base_branch`).
 3. Reuse or create the PR into `base_branch`:
-   - `gh pr create --base <base_branch> --head feature/<feature-id> --title "[<feature-id>] <title>" --body-file <tmp>` with a Spanish body: summary of the accepted behavior, `Cómo probarlo` (`./init.sh` plus manual steps from the feature-flow handoff), validator verdict and evidence, commit list, and `Closes #<issue>` so the human merge closes the issue.
+   - `gh pr create --base <base_branch> --head feature/<feature-id> --title "[<feature-id>] <title>" --body-file <tmp>` with an English body: summary of the accepted behavior, `How to test` (`./init.sh` plus manual steps from the feature-flow handoff), validator verdict and evidence, commit list, and `Closes #<issue>` so the human merge closes the issue.
    - The temporary body file lives outside the repository (scratchpad or `<worktrees-root>`).
 4. Check mergeability with `gh pr view <pr> --json mergeable,mergeStateStatus`; if it is `CONFLICTING`, apply Conflicts.
 5. Never merge. Report the PR URL per published feature.
@@ -119,7 +119,7 @@ Parallel features always touch `feature_list.json` and `PROGRESS.md` (and someti
 
 - The skill resolves conflicts itself so that the human only reviews and merges, and never by force push or rebase of a pushed branch:
   1. In the feature worktree: `git fetch origin <base_branch>` and `git merge origin/<base_branch>` (a normal merge commit).
-  2. Harness files: `feature_list.json` keeps every other feature's entry from `<base_branch>` and this feature's entry from the branch; `PROGRESS.md` keeps both session entries in date order and the "Estado verificado actual" / "Pendientes" content of both sides; `docs/evidence/` and specs never overlap between features.
+  2. Harness files: `feature_list.json` keeps every other feature's entry from `<base_branch>` and this feature's entry from the branch; `PROGRESS.md` keeps both session entries in date order and the "Current verified state" / "Open items and risks" content of both sides; `docs/evidence/` and specs never overlap between features.
   3. Product code conflicts (`src/`, `app/`, i18n catalogs, migrations): resolve them, then run the `feature-flow` validator role again for this feature before pushing; if it does not return `accept`, stop and report `published (conflict)`.
   4. Run `./init.sh`; only if it exits 0, push normally and report `published` with the merge commit.
 - If a conflict cannot be resolved with confidence, leave the branch unpushed and report `published (conflict)` with the files; that is the one case that needs the human beyond review.

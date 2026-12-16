@@ -10,10 +10,10 @@ import { getBetaEventsEndpoint } from '../config';
 import { grantBetaEventsConsent, loadBetaEventsConsent, revokeBetaEventsConsent } from '../consent';
 
 /**
- * Tarjeta de Ajustes del consentimiento de eventos anónimos de la beta (`beta-anonymous-events`, D9).
- * Apagada por defecto; activar guarda el consentimiento y crea el identificador, desactivar borra
- * ambos. Si el guardado falla, el switch vuelve al valor anterior y se muestra el error. Sin endpoint
- * configurado, avisa de que no se envía nada.
+ * Settings card for the beta anonymous events consent (`beta-anonymous-events`, D9).
+ * Off by default; turning it on stores the consent and creates the identifier, turning it off
+ * deletes both. If storing fails, the switch returns to the previous value and the error is shown.
+ * Without a configured endpoint, it warns that nothing is sent.
  */
 export function BetaEventsConsentCard() {
   const { t } = useTranslation();
@@ -44,7 +44,7 @@ export function BetaEventsConsentCard() {
       if (next) await grantBetaEventsConsent(systemClock);
       else await revokeBetaEventsConsent();
     } catch {
-      // Solo el estado: sin registro en consola.
+      // State only: no console logging.
       setGranted(previous);
       setFailed(true);
     } finally {

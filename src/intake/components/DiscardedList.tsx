@@ -15,8 +15,8 @@ const PREVIEW_LENGTH = 80;
 const preview = (text: string) => (text.length > PREVIEW_LENGTH ? `${text.slice(0, PREVIEW_LENGTH)}…` : text);
 
 /**
- * Sección "Descartados" de Intake: solo se muestra si hay al menos un Dilema descartado. Las filas
- * no navegan (un descartado no es editable); cada una ofrece "Borrar" con confirmación.
+ * Intake "Discarded" section: only shown if there is at least one discarded Dilemma. Rows do not
+ * navigate (a discarded Dilemma is not editable); each one offers "Delete" with confirmation.
  */
 export function DiscardedList() {
   const { t } = useTranslation();
@@ -31,7 +31,7 @@ export function DiscardedList() {
         if (active) setDiscarded(result);
       },
       () => {
-        // Sin registrar el error: podría contener contenido del usuario en el futuro.
+        // The error is not logged: it could contain user content in the future.
         if (active) setDiscarded([]);
       },
     );
@@ -40,7 +40,7 @@ export function DiscardedList() {
     };
   }, []);
 
-  // Se recarga cada vez que la pestaña recibe el foco (p. ej. al volver de descartar en el editor).
+  // Reloaded every time the tab gains focus (e.g. when returning after discarding in the editor).
   useFocusEffect(load);
 
   const remove = async (id: number) => {
@@ -49,7 +49,7 @@ export function DiscardedList() {
     try {
       await deleteDiscardedDilemma(getDatabase(), systemClock, id);
     } catch {
-      // Sin registrar el error: la política es no registrar nada de los Dilemas.
+      // The error is not logged: the policy is to log nothing about Dilemmas.
       setFailed(true);
     }
     setDeleting(null);

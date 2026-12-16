@@ -4,13 +4,13 @@ import { components, fontFamilies, MIN_TOUCH_TARGET, spacing, typography } from 
 
 type Props = {
   label: string;
-  /** Se llama solo al completar la pulsación larga (`components.buttonVentana.confirmMs`). */
+  /** Called only when the long press completes (`components.buttonVentana.confirmMs`). */
   onConfirm: () => void;
-  /** Pulsación corta: no confirma; la pantalla muestra una pista. */
+  /** Short press: does not confirm; the screen shows a hint. */
   onShortPress: () => void;
-  /** Confirmación alternativa accesible (acción `activate` del lector de pantalla): abre un diálogo. */
+  /** Accessible alternative confirmation (screen reader `activate` action): opens a dialog. */
   onAlternative: () => void;
-  /** Etiqueta de la acción accesible `activate`. */
+  /** Label of the accessible `activate` action. */
   alternativeLabel: string;
   disabled?: boolean;
   accessibilityHint?: string;
@@ -18,10 +18,10 @@ type Props = {
 };
 
 /**
- * Botón Ventana de DESIGN.md: fondo `surface`, borde y texto coral, radio 8, alto >= 44. Confirma
- * solo con pulsación larga (1,2 s, del token); la pulsación corta no confirma. Para lectores de
- * pantalla expone la acción `activate`, que abre la confirmación alternativa (diálogo) en lugar de
- * exigir la pulsación larga. Sin animación de progreso.
+ * Ventana button from DESIGN.md: `surface` background, coral border and text, radius 8, height >= 44.
+ * Confirms only with a long press (1.2 s, from the token); a short press does not confirm. For screen
+ * readers it exposes the `activate` action, which opens the alternative confirmation (dialog) instead
+ * of requiring the long press. No progress animation.
  */
 export function VentanaButton({
   label,

@@ -1,12 +1,12 @@
-# Registro de sesiones archivado (016)
+# Archived session log (016)
 
-Copia literal de la sesión 016 de `PROGRESS.md` (2026-12-02), archivada el 2026-12-08 al superar el registro las 5 sesiones. Los riesgos que siguen abiertos están consolidados en `PROGRESS.md`, sección "Pendientes y riesgos abiertos".
+Verbatim copy of session 016 from `PROGRESS.md` (2026-12-02), archived on 2026-12-08 when the log exceeded 5 sessions. Risks that remain open are consolidated in `PROGRESS.md`, section "Open items and risks".
 
-### Sesión 016
+### Session 016
 
-- Fecha: 2026-12-02
-- Objetivo: reducir el contexto que cargan los agentes en cada sesión (`PROGRESS.md` ~54 KB, `ARCHITECTURE.md` ~19 KB). Solo docs; ninguna feature cambia de estado.
-- Completado: sesiones 001–013 movidas literalmente a `docs/progress/sessions-001-013.md`, con un índice de una línea por sesión aquí; nueva sección "Pendientes y riesgos abiertos" que consolida los riesgos aún abiertos de todas las sesiones. `ARCHITECTURE.md` condensado a capas, fronteras y reglas; el detalle por módulo pasa literal a `docs/architecture/modules.md` (se lee solo al tocar ese módulo). Regla de rotación del registro en `AGENTS.md` y en las skills.
-- Verificación ejecutada: script que compara cada línea no vacía de `PROGRESS.md` y `ARCHITECTURE.md` de `main` con los ficheros nuevos: solo faltan las 5 reescritas a propósito (estado actual, encabezado y línea de estado de la arquitectura). `./init.sh` exit 0 (33 features, 599 tests). Tamaños: `PROGRESS.md` 54 -> 11 KB, `ARCHITECTURE.md` 19 -> 5 KB.
-- Riesgos sin resolver: `feature_list.json` (~73 KB) sigue siendo el fichero más grande que leen los agentes.
-- Siguiente paso: `facts-manual-form`.
+- Date: 2026-12-02
+- Goal: reduce the context the agents load in each session (`PROGRESS.md` ~54 KB, `ARCHITECTURE.md` ~19 KB). Docs only; no feature changes status.
+- Done: sessions 001–013 moved verbatim to `docs/progress/sessions-001-013.md`, with a one-line-per-session index here; new "Open items and risks" section consolidating the still-open risks from all sessions. `ARCHITECTURE.md` condensed to layers, boundaries and rules; the per-module detail moves verbatim to `docs/architecture/modules.md` (read only when touching that module). Log rotation rule in `AGENTS.md` and in the skills.
+- Verification run: script comparing every non-empty line of `PROGRESS.md` and `ARCHITECTURE.md` from `main` with the new files: only the 5 lines rewritten on purpose are missing (current status, heading and architecture status line). `./init.sh` exit 0 (33 features, 599 tests). Sizes: `PROGRESS.md` 54 -> 11 KB, `ARCHITECTURE.md` 19 -> 5 KB.
+- Unresolved risks: `feature_list.json` (~73 KB) is still the largest file the agents read.
+- Next step: `facts-manual-form`.

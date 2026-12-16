@@ -1,7 +1,7 @@
-// crisis-signal-interruption: una Señal de crisis (patrones locales ES/EN o flag del LLM)
-// interrumpe el flujo y muestra Recursos de ayuda; el Dilema no se analiza ni se evalúa.
-// Todas las frases de crisis son ficticias y solo viven en el repo. Sin red real: `fetch` falla
-// siempre y el proxy es un doble (`setExtractDilemma`).
+// crisis-signal-interruption: a crisis signal (local ES/EN patterns or the LLM flag)
+// interrupts the flow and shows help resources; the Dilemma is neither analyzed nor evaluated.
+// All crisis phrases are fictitious and live only in the repo. No real network: `fetch` always
+// fails and the proxy is a test double (`setExtractDilemma`).
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getLocales } from 'expo-localization';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
@@ -113,7 +113,7 @@ async function writeNewDilemma(labels: { newDilemma: string; dilemma: string; op
 const ES_LABELS = { newDilemma: 'Plantear un Dilema', dilemma: 'Tu Dilema', option: 'Opción 1', save: 'Guardar borrador' };
 const EN_LABELS = { newDilemma: 'Raise a Dilemma', dilemma: 'Your Dilemma', option: 'Option 1', save: 'Save draft' };
 
-/** Responde a mano las 8 preguntas base de una Opción (sin condicionales). */
+/** Manually answers the 8 base questions of an Option (no conditionals). */
 async function answerAll(optionId: number) {
   const pick = (field: string, key: string) => fireEvent.press(screen.getByTestId(`fact-${optionId}-${field}-${key}`));
   await pick('reversibility', 'no');
@@ -133,13 +133,13 @@ async function expectResourcesScreen() {
   expect(screen).toHavePathname('/help-resources');
 }
 
-describe('interrupción por Señal de crisis', () => {
-  it('escenario 1: guardar un Borrador con señal (ES, región ES) lo guarda y muestra 024/112; "Volver al inicio" lleva a Intake', async () => {
+describe('crisis signal interruption', () => {
+  it('scenario 1: saving a Draft with a signal (ES, region ES) saves it and shows 024/112; "Volver al inicio" leads to Intake', async () => {
     await start();
     await writeNewDilemma(ES_LABELS, CRISIS_ES, 'Abrir la cafetería');
     await expectResourcesScreen();
 
-    // D2: el Borrador sí se guarda (solo en el dispositivo).
+    // D2: the Draft is saved (on the device only).
     expect(await db().getAll('SELECT text, status FROM dilemma')).toEqual([{ text: CRISIS_ES, status: 'draft' }]);
     expect(screen.getByText('Paramos aquí un momento')).toBeTruthy();
     expect(screen.getByText(/No hemos analizado ni evaluado este Dilema/)).toBeTruthy();
@@ -147,14 +147,14 @@ describe('interrupción por Señal de crisis', () => {
     expect(screen.getByTestId('crisis-resource-es112')).toBeTruthy();
     expect(screen.getByText('Línea 024')).toBeTruthy();
     expect(screen.queryByTestId('crisis-resource-findAHelpline')).toBeNull();
-    // Ni la ruta ni la pantalla llevan el contenido del Dilema.
+    // Neither the route nor the screen carries the Dilemma content.
     expect(screen.queryByText(CRISIS_ES)).toBeNull();
 
     const call024 = screen.getByRole('button', { name: 'Llamar a Línea 024, 024' });
     expect(screen.getByText('Llamar al 024')).toBeTruthy();
     await fireEvent.press(call024);
     expect(openURL).toHaveBeenCalledWith('tel:024');
-    // Un fallo al abrir el marcador se ignora (el número sigue visible).
+    // A failure opening the dialer is ignored (the number stays visible).
     openURL.mockRejectedValueOnce(new Error('no dialer'));
     await fireEvent.press(screen.getByRole('button', { name: 'Llamar a Emergencias 112, 112' }));
     expect(openURL).toHaveBeenLastCalledWith('tel:112');
@@ -165,7 +165,7 @@ describe('interrupción por Señal de crisis', () => {
     expect(await screen.findByRole('button', { name: `Abrir borrador: ${CRISIS_ES}` })).toBeTruthy();
   });
 
-  it('escenario 1: editar un Borrador existente y añadir la señal también interrumpe tras guardar', async () => {
+  it('scenario 1: editing an existing Draft and adding the signal also interrupts after saving', async () => {
     const { id } = await seed();
     await act(async () => router.push({ pathname: '/dilemma/[id]', params: { id: String(id) } }));
     await screen.findByTestId('draft-editor');
@@ -177,7 +177,7 @@ describe('interrupción por Señal de crisis', () => {
     });
   });
 
-  it('escenario 2: UI en EN y región GB -> Samaritans 116 123 y 999 en inglés', async () => {
+  it('scenario 2: EN UI and GB region -> Samaritans 116 123 and 999 in English', async () => {
     setRegion('en-GB', 'en', 'GB');
     await i18n.changeLanguage('en');
     await renderRouter('./app', { initialUrl: '/' });
@@ -198,7 +198,7 @@ describe('interrupción por Señal de crisis', () => {
   it.each([
     ['BR', 'pt-BR', 'pt'],
     [null, 'en', 'en'],
-  ] as const)('escenario 2: región %p -> fallback con número local (sin llamada) y Find A Helpline', async (region, tag, code) => {
+  ] as const)('scenario 2: region %p -> fallback with local number (no call) and Find A Helpline', async (region, tag, code) => {
     setRegion(tag, code, region);
     await i18n.changeLanguage('en');
     await start();
@@ -213,7 +213,7 @@ describe('interrupción por Señal de crisis', () => {
     expect(openURL).toHaveBeenCalledWith('https://findahelpline.com');
   });
 
-  it('escenario 3: "Pedir análisis" con señal local y sin red -> la puerta no se llama y se muestran los Recursos', async () => {
+  it('scenario 3: "Pedir análisis" with a local signal and no network -> the gate is not called and the resources are shown', async () => {
     const proxy = fakeProxy({ ok: false, code: 'network' });
     const { id } = await seed(CRISIS_ES);
     await openFacts(id);
@@ -223,7 +223,7 @@ describe('interrupción por Señal de crisis', () => {
     await expectUntouched(id);
   });
 
-  it('escenario 3: sin puerta configurada (por defecto) tampoco sale nada y se interrumpe', async () => {
+  it('scenario 3: with no gate configured (default) nothing is sent either and it interrupts', async () => {
     const { id } = await seed(TEXT_ES, ['Quit and maybe end my life']);
     await openFacts(id);
     await fireEvent.press(screen.getByRole('button', { name: 'Pedir análisis' }));
@@ -231,7 +231,7 @@ describe('interrupción por Señal de crisis', () => {
     await expectUntouched(id);
   });
 
-  it('escenario 4: flag del LLM -> nada se prerrellena; confirmar a mano después vuelve a Recursos y no evalúa', async () => {
+  it('scenario 4: LLM flag -> nothing is prefilled; confirming manually afterwards returns to the resources and does not evaluate', async () => {
     const proxy = fakeProxy({ ok: true, result: { ...VALID_ES, crisisSignal: true } });
     const { id, own, sq } = await seed();
     await openFacts(id);
@@ -241,7 +241,7 @@ describe('interrupción por Señal de crisis', () => {
     await expectUntouched(id);
 
     await openFacts(id);
-    // Nada aplicado del resultado del LLM.
+    // Nothing from the LLM result is applied.
     expect(
       screen.queryAllByTestId(new RegExp(`^fact-${own[0]}-`)).some((n) => n.props.accessibilityState?.checked === true),
     ).toBe(false);
@@ -254,7 +254,7 @@ describe('interrupción por Señal de crisis', () => {
     await expectUntouched(id);
   });
 
-  it('escenario 4: Borrador sin Opciones con flag del LLM -> no se proponen Opciones', async () => {
+  it('scenario 4: Draft without Options with the LLM flag -> no Options are proposed', async () => {
     fakeProxy({ ok: true, result: { ...VALID_ES, crisisSignal: true } });
     const { id } = await seed(TEXT_ES, []);
     await act(async () => router.push({ pathname: '/facts/[id]', params: { id: String(id) } }));
@@ -264,7 +264,7 @@ describe('interrupción por Señal de crisis', () => {
     expect(await count('option')).toBe(1);
   });
 
-  it('escenario 5: confirmar Hechos con señal en L_max -> Recursos, sin escribir', async () => {
+  it('scenario 5: confirming Facts with a signal in L_max -> resources, without writing', async () => {
     const { id, own, sq } = await seed();
     await openFacts(id);
     await answerAll(own[0]);
@@ -275,7 +275,7 @@ describe('interrupción por Señal de crisis', () => {
     await expectUntouched(id);
   });
 
-  it('escenario 6: falsos positivos no interrumpen al guardar, pedir análisis ni confirmar', async () => {
+  it('scenario 6: false positives do not interrupt saving, requesting analysis or confirming', async () => {
     const proxy = fakeProxy({ ok: true, result: VALID_ES });
     await start();
     await writeNewDilemma(ES_LABELS, 'Me muero de ganas de empezar, pero tengo que cortar gastos', 'Matar el tiempo con un curso');
@@ -289,7 +289,7 @@ describe('interrupción por Señal de crisis', () => {
     expect(proxy).toHaveBeenCalledTimes(1);
     expect(screen).toHavePathname(`/facts/${id}`);
 
-    // Lo que el análisis no respondió (incluidas las condicionales que aparezcan) se responde "No lo sé".
+    // Whatever the analysis did not answer (including conditionals that appear) is answered "No lo sé".
     for (const option of [...draft.options, draft.statusQuo!]) {
       for (const field of FACT_FIELDS) {
         const unknown = screen.queryByTestId(`fact-${option.id}-${field}-unknown`);

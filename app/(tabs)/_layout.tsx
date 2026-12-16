@@ -7,8 +7,8 @@ import { headerOptions } from '@/navigation/headerOptions';
 import { TAB_ORDER, TAB_TITLE_KEYS } from '@/navigation/tabs';
 import { colors, typography } from '@/theme';
 
-// Sin iconos de pestaña (pregunta abierta de diseño): devolver null evita el glifo de
-// reserva ("⏷") que la barra pinta y anuncia por accesibilidad cuando no hay icono.
+// No tab icons (open design question): returning null avoids the fallback glyph ("⏷")
+// that the bar draws and announces for accessibility when there is no icon.
 const noIcon = () => null;
 const settingsButton = () => <SettingsHeaderButton />;
 

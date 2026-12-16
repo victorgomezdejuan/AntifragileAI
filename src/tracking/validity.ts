@@ -1,6 +1,6 @@
 import type { AssumptionState, AssumptionWeight } from '@/db';
 
-/** Validez de una Decisión (`docs/domain-model.md`): derivada de sus Supuestos, nunca guardada ni editable. */
+/** Validity of a Decision (`docs/domain-model.md`): derived from its Assumptions, never stored or editable. */
 export const VALIDITY_VALUES = ['fresh', 'aging', 'stale'] as const;
 export type Validity = (typeof VALIDITY_VALUES)[number];
 
@@ -10,9 +10,9 @@ export interface ValidityInput {
 }
 
 /**
- * Stale si algún Supuesto Clave está Roto; si no, Aging si alguno está Debilitado o algún
- * Secundario está Roto; si no, Fresh (también con lista vacía: "todos Intacto" es vacuamente cierto).
- * Pura, sin I/O.
+ * Stale if any Key Assumption is Broken; otherwise Aging if any is Weakened or any Secondary is
+ * Broken; otherwise Fresh (also with an empty list: "all Intact" is vacuously true).
+ * Pure, no I/O.
  */
 export function deriveValidity(assumptions: readonly ValidityInput[]): Validity {
   if (assumptions.some((a) => a.weight === 'key' && a.state === 'broken')) return 'stale';

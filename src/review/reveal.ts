@@ -1,10 +1,10 @@
 /**
- * Revelado de la Revisión a Ciegas (`blind-review-reveal`, sin React). Una Revisión **Registrada**
- * (Decisión `reviewed`/`reverted`) se revela una sola vez (`revealed_at` = Reloj, D1), sin cambiar
- * `decision.status`; revelar de nuevo es un éxito sin escritura. Solo tras revelar se devuelve el
- * DTO cerrado de la comparación (`BlindReviewRevealView`, D3/D4): nunca Supuestos, L_max, Barbell,
- * Hechos sellados, motivos, `engineVersion`, la Evaluación sellada cruda, la justificación de
- * mantener ni fechas absolutas. Nunca registra contenido del usuario: errores con código e id.
+ * Blind Review reveal (`blind-review-reveal`, no React). A **Recorded** Review (`reviewed`/`reverted`
+ * Decision) is revealed only once (`revealed_at` = Clock, D1), without changing `decision.status`;
+ * revealing again is a success with no write. Only after revealing is the closed comparison DTO
+ * returned (`BlindReviewRevealView`, D3/D4): never Assumptions, L_max, Barbell, sealed Facts,
+ * reasons, `engineVersion`, the raw sealed Evaluation, the keep justification, or absolute dates.
+ * Never logs user content: errors carry a code and an id.
  */
 import {
   createBlindReviewRepository,
@@ -21,26 +21,26 @@ import { BlindReviewError } from './errors';
 import { dayNumber } from './schedule';
 import { summarizeSealedEvaluation, type SealedEvaluationSummary } from './sealedEvaluation';
 
-/** Vista cerrada de la comparación (D4). Solo existe con `revealed_at` no nulo. */
+/** Closed comparison view (D4). Only exists with a non-null `revealed_at`. */
 export interface BlindReviewRevealView {
   decisionId: number;
   dilemmaText: string;
   chosenOption: { description: string; isStatusQuo: boolean };
   reversibilityClass: ReversibilityClass;
   isReverted: boolean;
-  /** Día del registro desde el compromiso (entero, `floor`). */
+  /** Day of recording since commitment (integer, `floor`). */
   recordedDayNumber: number;
-  /** Lo que pensabas (día 0): Razonamiento Sellado permitido. */
+  /** What you thought (day 0): allowed Sealed Reasoning. */
   original: {
     successCriterion: string;
-    /** Cifra escrita por el usuario (0–100); la UI la muestra como "N de 100", nunca con `%`. */
+    /** Number written by the user (0–100); the UI shows it as "N of 100", never with `%`. */
     initialConfidence: number;
     preMortem: string | null;
     containmentPlan: string | null;
-    /** `null` si la Evaluación sellada no se reconoce (D5). */
+    /** `null` if the sealed Evaluation is not recognized (D5). */
     evaluation: SealedEvaluationSummary | null;
   };
-  /** Lo que ocurrió (día N). */
+  /** What happened (day N). */
   outcome: {
     actualOutcome: string;
     fulfillment: Fulfillment;
@@ -58,12 +58,12 @@ export type RevealedReviewLoadResult =
 const isRecordedStatus = (status: string): boolean => (RECORDED_STATUSES as readonly string[]).includes(status);
 
 /**
- * Revela la Revisión (D1): id válido (`not_found`) y, en **una** transacción, Decisión existente
- * (`not_found`) y `markRevealed` guardado. Si no escribe, relee: sin Revisión → `not_eligible`; sin
- * registrar → `not_recorded`; ya revelada → éxito sin escribir (idempotente); otro caso →
- * `state_conflict`. No cambia `decision.status`. Sin gate de crisis: no hay texto nuevo.
- * Devuelve `{ revealed: true }` solo si esta llamada escribió `revealed_at` (D8 de
- * `beta-anonymous-events`: el evento `revision_revelada` se emite una vez); ya revelada → `false`.
+ * Reveals the Review (D1): valid id (`not_found`) and, in **one** transaction, existing Decision
+ * (`not_found`) and guarded `markRevealed`. If it does not write, re-reads: no Review → `not_eligible`;
+ * not recorded → `not_recorded`; already revealed → success without writing (idempotent); otherwise →
+ * `state_conflict`. Does not change `decision.status`. No crisis gate: there is no new text.
+ * Returns `{ revealed: true }` only if this call wrote `revealed_at` (D8 of
+ * `beta-anonymous-events`: the `revision_revelada` event is emitted once); already revealed → `false`.
  */
 export async function revealBlindReview(
   db: SqlDatabase,
@@ -87,9 +87,9 @@ export async function revealBlindReview(
 }
 
 /**
- * Carga la comparación (D3): `not_found`, `not_eligible` (sin Revisión o Decisión fuera de
- * `reviewed`/`reverted`), `not_recorded`, `not_revealed` o `ready` con la vista. **Solo** `ready`
- * lleva contenido y solo si `revealed_at` (y por tanto `recorded_at`) no es nulo.
+ * Loads the comparison (D3): `not_found`, `not_eligible` (no Review, or Decision outside
+ * `reviewed`/`reverted`), `not_recorded`, `not_revealed`, or `ready` with the view. **Only** `ready`
+ * carries content, and only if `revealed_at` (and therefore `recorded_at`) is not null.
  */
 export async function loadRevealedReview(db: SqlDatabase, decisionId: number): Promise<RevealedReviewLoadResult> {
   if (!Number.isSafeInteger(decisionId)) return { status: 'not_found' };

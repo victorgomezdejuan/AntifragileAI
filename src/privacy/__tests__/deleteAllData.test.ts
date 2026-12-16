@@ -1,5 +1,5 @@
-// delete-all-data: servicio `deleteAllData` (base en memoria con migraciones reales, AsyncStorage
-// en memoria y planificador de notificaciones falso).
+// delete-all-data: `deleteAllData` service (in-memory database with real migrations, in-memory
+// AsyncStorage and a fake notification scheduler).
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { getDatabase, initDatabase, MIGRATIONS, resetDatabaseForTests } from '@/db';
@@ -43,9 +43,9 @@ beforeEach(async () => {
   await saveDisclaimerAcceptance(0);
   await AsyncStorage.setItem(LANGUAGE_PREFERENCE_KEY, 'en');
   await AsyncStorage.setItem(THIRD_PARTY_KEY, 'keep');
-  // Token anónimo de instalación del proxy LLM (`llm-facts-prefill`).
+  // Anonymous install token of the LLM proxy (`llm-facts-prefill`).
   await getOrCreateInstallationToken(() => SEEDED_TOKEN);
-  // Consentimiento e identificador de los eventos anónimos de la beta (`beta-anonymous-events`, D10).
+  // Consent and identifier of the beta's anonymous events (`beta-anonymous-events`, D10).
   await grantBetaEventsConsent(createFixedClock(FIXED_NOW));
   await restoreLanguagePreference();
   await restoreDisclaimerAcceptance();
@@ -67,7 +67,7 @@ afterEach(async () => {
 const appKeys = async () => (await AsyncStorage.getAllKeys()).filter((key) => key.startsWith(APP_STORAGE_PREFIX));
 
 describe('deleteAllData', () => {
-  it('escenario 1: base vacía y migrada, sin notificaciones ni claves antifragile.*, idioma del sistema y aviso sin aceptar', async () => {
+  it('scenario 1: empty migrated database, no notifications or antifragile.* keys, system language and disclaimer not accepted', async () => {
     expect(await nonEmptyTables(getDatabase())).toEqual(
       expect.arrayContaining([
         'assumption',
@@ -98,14 +98,14 @@ describe('deleteAllData', () => {
 
     const db = getDatabase();
     expect(await nonEmptyTables(db)).toEqual([]);
-    // Escenario 7 de `llm-explanations`: la caché de explicaciones existe y está vacía.
+    // Scenario 7 of `llm-explanations`: the explanations cache exists and is empty.
     expect(await db.getFirst('SELECT COUNT(*) AS n FROM evaluation_explanation')).toEqual({ n: 0 });
     expect(await db.getFirst('PRAGMA user_version')).toEqual({ user_version: LATEST_VERSION });
     expect(jest.mocked(deleteExpoSqliteDatabase)).toHaveBeenCalledWith('antifragile.db');
     expect(scheduler.scheduled()).toEqual([]);
     expect(await appKeys()).toEqual([]);
     expect(await AsyncStorage.getItem(INSTALLATION_TOKEN_KEY)).toBeNull();
-    // beta-anonymous-events (escenario 6): borrar revoca; el siguiente evento es `no_consent` sin red.
+    // beta-anonymous-events (scenario 6): deleting revokes; the next event is `no_consent` with no network.
     expect(await AsyncStorage.getItem(BETA_EVENTS_CONSENT_KEY)).toBeNull();
     expect(await AsyncStorage.getItem(BETA_EVENTS_ID_KEY)).toBeNull();
     const fetchFn = jest.fn();
@@ -113,17 +113,17 @@ describe('deleteAllData', () => {
       createRecordBetaEvent({ getEndpoint: () => 'https://events.test/beta', fetchFn })({ name: 'dilema_evaluado' }),
     ).resolves.toEqual({ ok: false, code: 'no_consent' });
     expect(fetchFn).not.toHaveBeenCalled();
-    // La siguiente petición genera un token nuevo (sin caché en memoria).
+    // The next request generates a new token (no in-memory cache).
     expect(await getOrCreateInstallationToken(() => 'install_token_AFTER_DELETE_000_0002')).not.toBe(SEEDED_TOKEN);
     await AsyncStorage.removeItem(INSTALLATION_TOKEN_KEY);
     expect(await AsyncStorage.getItem(THIRD_PARTY_KEY)).toBe('keep');
-    // Idioma del sistema (es-ES en Jest) y aviso sin aceptar en memoria y en el almacenamiento.
+    // System language (es-ES in Jest) and disclaimer not accepted, in memory and in storage.
     expect(i18n.language).toBe('es');
     expect(await restoreLanguagePreference()).toBe('system');
     expect(await restoreDisclaimerAcceptance()).toBe(false);
   });
 
-  it('checkin-reminders (escenario 7): cancela los recordatorios programados por syncCheckinReminders y vacía checkin', async () => {
+  it('checkin-reminders (scenario 7): cancels the reminders scheduled by syncCheckinReminders and empties checkin', async () => {
     await syncCheckinReminders(getDatabase(), createFixedClock(FIXED_NOW), scheduler);
     expect(scheduler.requests().map((request) => request.id)).toEqual([expect.stringMatching(/^checkin-\d+$/)]);
     expect(scheduler.scheduled().length).toBeGreaterThan(1);
@@ -135,7 +135,7 @@ describe('deleteAllData', () => {
     expect(await getDatabase().getFirst('SELECT COUNT(*) AS n FROM checkin')).toEqual({ n: 0 });
   });
 
-  it('review-reminder (escenario 8): cancela los recordatorios programados por syncReviewReminders', async () => {
+  it('review-reminder (scenario 8): cancels the reminders scheduled by syncReviewReminders', async () => {
     await syncReviewReminders(getDatabase(), createFixedClock(FIXED_NOW), scheduler);
     expect(scheduler.requests().map((request) => request.id)).toEqual([expect.stringMatching(/^review-\d+$/)]);
     expect(scheduler.scheduled()).toEqual(expect.arrayContaining(['checkin-14']));
@@ -147,7 +147,7 @@ describe('deleteAllData', () => {
     expect(await getDatabase().getFirst('SELECT COUNT(*) AS n FROM blind_review')).toEqual({ n: 0 });
   });
 
-  it('stale-reevaluation (escenario 8): vacía reevaluation y borra el Dilema vinculado (base recreada en v5)', async () => {
+  it('stale-reevaluation (scenario 8): empties reevaluation and deletes the linked Dilemma (database recreated at v5)', async () => {
     const db = getDatabase();
     const clock = createFixedClock(FIXED_NOW);
     const repos = repositories(db, clock);
@@ -166,8 +166,8 @@ describe('deleteAllData', () => {
     expect(await fresh.getFirst('PRAGMA user_version')).toEqual({ user_version: 5 });
   });
 
-  it('crisis-signal-interruption (D4): vacía los flags de crisis del LLM de la sesión (estado en memoria)', async () => {
-    const fingerprint = crisisFingerprint(['texto ficticio', 'Opción ficticia']);
+  it("crisis-signal-interruption (D4): clears the session's LLM crisis flags (in-memory state)", async () => {
+    const fingerprint = crisisFingerprint(['fictitious text', 'fictitious Option']);
     flagLlmCrisis(1, fingerprint);
     flagLlmCrisis(2, fingerprint);
     try {
@@ -179,13 +179,13 @@ describe('deleteAllData', () => {
     }
   });
 
-  it('reintentar sobre datos ya borrados es idempotente', async () => {
+  it('retrying on already deleted data is idempotent', async () => {
     await deleteAllData();
     await expect(deleteAllData()).resolves.toBeUndefined();
     expect(await nonEmptyTables(getDatabase())).toEqual([]);
   });
 
-  it('escenario 4: si falla la base, no cambia nada más y la base sigue usable con sus datos', async () => {
+  it('scenario 4: if the database fails, nothing else changes and the database stays usable with its data', async () => {
     jest.mocked(deleteExpoSqliteDatabase).mockRejectedValueOnce(new Error(`disk error ${SEEDED_SECRET}`));
 
     const error = await deleteAllData().catch((e: unknown) => e);
@@ -195,14 +195,14 @@ describe('deleteAllData', () => {
     expect(scheduler.scheduled()).toEqual(['checkin-14', 'review-30']);
     expect(await appKeys()).toEqual(expect.arrayContaining([LANGUAGE_PREFERENCE_KEY, DISCLAIMER_ACCEPTANCE_KEY]));
     expect(await restoreDisclaimerAcceptance()).toBe(true);
-    // En memoria (Jest) reabrir da otra base; lo que importa es que hay conexión usable.
+    // In memory (Jest) reopening gives another database; what matters is that there is a usable connection.
     await expect(getDatabase().getFirst('SELECT 1 AS ok')).resolves.toEqual({ ok: 1 });
   });
 
   it.each([
     ['notifications', () => jest.spyOn(scheduler, 'cancelAll').mockRejectedValueOnce(new Error('boom'))],
     ['storage', () => jest.spyOn(AsyncStorage, 'multiRemove').mockRejectedValueOnce(new Error('boom'))],
-  ] as const)('escenario 5: si falla %s, la aceptación sigue y reintentar completa el borrado', async (step, breakStep) => {
+  ] as const)('scenario 5: if %s fails, the acceptance remains and retrying completes the deletion', async (step, breakStep) => {
     spies.push(breakStep());
 
     await expect(deleteAllData()).rejects.toMatchObject({ code: 'delete_failed', step });
@@ -216,7 +216,7 @@ describe('deleteAllData', () => {
     expect(await restoreDisclaimerAcceptance()).toBe(false);
   });
 
-  it('privacidad: el error y el log no contienen contenido del usuario ni el error original', async () => {
+  it('privacy: the error and the log contain neither user content nor the original error', async () => {
     jest.mocked(deleteExpoSqliteDatabase).mockRejectedValueOnce(new Error(`disk error ${SEEDED_SECRET}`));
     const warn = spies[1];
 

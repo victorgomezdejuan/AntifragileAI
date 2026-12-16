@@ -8,16 +8,16 @@ import { colors, components, spacing, typography } from '@/theme';
 
 import type { BlindReviewSummary } from '../blindReview';
 
-/** Chip de clase: esmeralda Canica, coral Ventana (único coral permitido en Revisión). */
+/** Class chip: emerald Canica, coral Ventana (the only coral allowed in Review). */
 export const REVIEW_CLASS_TONES: Record<ReversibilityClass, ChipTone> = { canica: 'convex', ventana: 'ruin' };
 
 type Props = { item: BlindReviewSummary };
 
 /**
- * Tarjeta de la lista de Revisión (D10). Solo muestra lo que trae `BlindReviewSummary` (clase,
- * statu quo, Opción elegida, Dilema y chip `REVERTIDA` neutro): nunca Razonamiento Sellado ni
- * Barra Barbell (D2). Disponible, Registrada y Revelada (`blind-review-reveal`) abren
- * `/blind-review/[id]`; Programada no es pulsable y muestra los días enteros que faltan.
+ * Review list card (D10). Only shows what `BlindReviewSummary` provides (class, status quo,
+ * chosen Option, Dilemma, and a neutral `REVERTED` chip): never Sealed Reasoning or the Barbell
+ * Bar (D2). Available, Recorded and Revealed (`blind-review-reveal`) open `/blind-review/[id]`;
+ * Scheduled is not pressable and shows the whole days remaining.
  */
 export function BlindReviewCard({ item }: Props) {
   const { t } = useTranslation();
@@ -35,7 +35,7 @@ export function BlindReviewCard({ item }: Props) {
         {item.isReverted ? <Chip label={t('review.card.reverted')} tone="neutral" testID={`review-item-reverted-${id}`} /> : null}
       </View>
       <Text style={styles.label}>{t('review.card.chosenOption')}</Text>
-      {/* Opción elegida y Dilema: contenido del usuario, no pasa por i18n. */}
+      {/* Chosen Option and Dilemma: user content, not routed through i18n. */}
       <Text style={styles.option} testID={`review-item-option-${id}`}>
         {item.chosenOption.description}
       </Text>

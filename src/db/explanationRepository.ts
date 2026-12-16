@@ -5,14 +5,14 @@ import type { SqlDatabase } from './types';
 export type ExplanationState = 'requested' | 'ready' | 'failed';
 export type ExplanationLanguageCode = 'es' | 'en';
 
-/** Fila de `evaluation_explanation` (v3, `llm-explanations`). */
+/** Row of `evaluation_explanation` (v3, `llm-explanations`). */
 export interface EvaluationExplanationRecord {
   dilemmaId: number;
   factsConfirmedAt: number;
   language: ExplanationLanguageCode;
   engineVersion: string;
   state: ExplanationState;
-  /** JSON guardado solo en `ready` (huecos pedidos + explicaciones validadas). */
+  /** JSON stored only in `ready` (requested slots + validated explanations). */
   explanationsJson: string | null;
   updatedAt: number;
 }
@@ -38,11 +38,11 @@ const toRecord = (row: Row): EvaluationExplanationRecord => ({
 });
 
 /**
- * Caché de explicaciones LLM por Dilema (`evaluation_explanation`). Una fila por Dilema, ligada a
- * una confirmación de Hechos (`facts_confirmed_at`); se borra en cascada con el Dilema y la borra
- * entera `wipeDatabase`. Las transiciones `requested -> ready | failed` y el borrado para reintentar
- * llevan `facts_confirmed_at` y `state = 'requested'` en el `WHERE`: una confirmación nueva no se
- * pisa con el resultado de una llamada antigua.
+ * Cache of LLM explanations per Dilemma (`evaluation_explanation`). One row per Dilemma, tied to
+ * a Facts confirmation (`facts_confirmed_at`); it is cascade-deleted with the Dilemma and wiped
+ * entirely by `wipeDatabase`. The `requested -> ready | failed` transitions and the delete-to-retry
+ * carry `facts_confirmed_at` and `state = 'requested'` in the `WHERE`: a new confirmation is never
+ * overwritten by the result of an old call.
  */
 export function createExplanationRepository(db: SqlDatabase, clock: Clock) {
   return {
@@ -51,8 +51,8 @@ export function createExplanationRepository(db: SqlDatabase, clock: Clock) {
       return row ? toRecord(row) : null;
     },
     /**
-     * Reserva la única llamada de esta confirmación: crea la fila en `requested` o reemplaza la de
-     * otra confirmación. `false` si ya hay una fila para esta misma confirmación (no se llama).
+     * Reserves the single call for this confirmation: creates the row in `requested` or replaces the one
+     * from another confirmation. `false` if there is already a row for this same confirmation (no call).
      */
     async markRequested(
       dilemmaId: number,
@@ -90,7 +90,7 @@ export function createExplanationRepository(db: SqlDatabase, clock: Clock) {
         [clock.now().getTime(), dilemmaId, factsConfirmedAt],
       );
     },
-    /** Libera la reserva (error sin llamada al LLM): se podrá reintentar. */
+    /** Releases the reservation (error without an LLM call): it can be retried. */
     async clear(dilemmaId: number, factsConfirmedAt: number): Promise<void> {
       await db.run(
         `DELETE FROM evaluation_explanation

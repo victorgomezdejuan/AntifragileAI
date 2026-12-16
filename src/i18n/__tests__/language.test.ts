@@ -25,23 +25,23 @@ describe('resolveSystemLanguage', () => {
 });
 
 describe('resolveLanguage', () => {
-  it('la preferencia fijada manda sobre el sistema', () => {
+  it('a fixed preference overrides the system', () => {
     expect(resolveLanguage('en', locales('es'))).toBe('en');
     expect(resolveLanguage('es', locales('en'))).toBe('es');
   });
 
-  it('system resuelve con los locales del sistema', () => {
+  it('system resolves with the system locales', () => {
     expect(resolveLanguage('system', locales('es'))).toBe('es');
     expect(resolveLanguage('system', locales('fr'))).toBe('en');
   });
 });
 
 describe('isLanguagePreference', () => {
-  it.each(['system', 'es', 'en'])('acepta %s', (value) => {
+  it.each(['system', 'es', 'en'])('accepts %s', (value) => {
     expect(isLanguagePreference(value)).toBe(true);
   });
 
-  it.each(['fr', 'ES', '', null, undefined, 1])('rechaza %p', (value) => {
+  it.each(['fr', 'ES', '', null, undefined, 1])('rejects %p', (value) => {
     expect(isLanguagePreference(value)).toBe(false);
   });
 });

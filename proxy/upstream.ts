@@ -1,15 +1,15 @@
 /**
- * Llamada genérica a la Messages API con timeout (`llm-explanations`). El cuerpo de un error del
- * upstream nunca se lee, reenvía ni registra: solo se distingue error, timeout o éxito.
+ * Generic Messages API call with a timeout (`llm-explanations`). The body of an upstream error is
+ * never read, forwarded or logged: only error, timeout or success are distinguished.
  *
- * `handler.ts` (extracción) conserva su propia copia: consolidarla en este módulo es un pendiente
- * de mantenimiento (`PROGRESS.md`), fuera de la integración con `llm-facts-prefill`.
+ * `handler.ts` (extraction) keeps its own copy: consolidating it into this module is a pending
+ * maintenance item (`PROGRESS.md`), outside the `llm-facts-prefill` integration.
  */
 import { ANTHROPIC_MESSAGES_URL, buildAnthropicHeaders, type ProxyFetch } from './anthropic';
 
 export type UpstreamFailureCode = 'upstream_error' | 'upstream_timeout';
 
-/** Fallo del upstream sin contenido (solo un código). */
+/** Content-free upstream failure (only a code). */
 export class UpstreamFailure {
   constructor(readonly code: UpstreamFailureCode) {}
 }
@@ -23,7 +23,7 @@ export interface UpstreamCall {
   readonly timeoutMs: number;
 }
 
-/** Texto de una respuesta 2xx del upstream. Lanza `UpstreamFailure` en cualquier otro caso. */
+/** Text of a 2xx upstream response. Throws `UpstreamFailure` in any other case. */
 export async function callAnthropic({ fetchFn, apiKey, body, timeoutMs }: UpstreamCall): Promise<string> {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -43,7 +43,7 @@ export async function callAnthropic({ fetchFn, apiKey, body, timeoutMs }: Upstre
     if (response.status < 200 || response.status >= 300) throw new UpstreamFailure('upstream_error');
     return response.text();
   })();
-  // Un rechazo tardío (tras el timeout) no debe quedar sin capturar.
+  // A late rejection (after the timeout) must not go uncaught.
   call.catch(() => undefined);
   try {
     const outcome = await Promise.race([call, timeout]);

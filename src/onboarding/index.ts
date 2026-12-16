@@ -1,5 +1,5 @@
-// Estado de la aceptación del aviso (onboarding). Store de módulo + `useSyncExternalStore`, sin
-// Provider (mismo patrón que la preferencia de idioma en `@/i18n`).
+// Disclaimer acceptance state (onboarding). Module store + `useSyncExternalStore`, without a
+// Provider (same pattern as the language preference in `@/i18n`).
 import { useSyncExternalStore } from 'react';
 
 import type { Clock } from '@/lib/clock';
@@ -22,8 +22,8 @@ function setAccepted(value: boolean) {
 }
 
 /**
- * Lee la aceptación guardada y fija el estado (al arrancar). Siempre sobrescribe el estado en
- * memoria. Nunca lanza: si falla la lectura, no aceptado.
+ * Reads the stored acceptance and sets the state (at startup). Always overwrites the in-memory
+ * state. Never throws: if reading fails, not accepted.
  */
 export async function restoreDisclaimerAcceptance(): Promise<boolean> {
   const value = isAcceptanceCurrent(await loadDisclaimerAcceptance());
@@ -32,8 +32,8 @@ export async function restoreDisclaimerAcceptance(): Promise<boolean> {
 }
 
 /**
- * Acepta el aviso: entra en la app al momento y persiste `{version, acceptedAt}` con la hora del
- * `Clock`. Si la escritura falla, la aceptación vale solo para esta sesión.
+ * Accepts the disclaimer: enters the app immediately and persists `{version, acceptedAt}` with the
+ * `Clock` time. If the write fails, the acceptance is valid for this session only.
  */
 export async function acceptDisclaimer(clock: Clock): Promise<void> {
   setAccepted(true);
@@ -52,7 +52,7 @@ function subscribe(listener: () => void) {
 
 const getSnapshot = () => accepted;
 
-/** `true` si hay una aceptación vigente (o aceptada en esta sesión). */
+/** `true` if there is a current acceptance (or one accepted in this session). */
 export function useDisclaimerAccepted(): boolean {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }

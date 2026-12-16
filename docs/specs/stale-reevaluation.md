@@ -1,190 +1,190 @@
-# Feature Implementation Spec: Una Decisión Stale ofrece mantener, revertir o reabrir
+# Feature Implementation Spec: A Stale Decision offers to keep, revert or reopen
 
 ## Source Feature
 
 - `id`: stale-reevaluation
 - `area`: tracking
 - `depends_on`: assumption-checkin (accepted)
-- `status`: not_started (al planificar)
-- `source`: `feature_list.json` — "Al pasar a Stale aparece la Alerta de Reevaluación; el usuario mantiene (con justificación), revierte (→ Revertida) o reabre (crea un Dilema vinculado)." Verificación: "Tests de las tres transiciones y del vínculo 'reemplaza a'". Notas: "La Decisión original sigue su ciclo hasta la Revisión."
+- `status`: not_started (at planning time)
+- `source`: `feature_list.json` — "On becoming Stale the Reevaluation Alert appears; the user keeps (with a justification), reverts (→ Reverted) or reopens (creates a linked Dilemma)." Verification: "Tests of the three transitions and of the 'replaces' link". Notes: "The original Decision continues its lifecycle until the Review."
 
 ## Goal
 
-Cuando una Decisión en curso (`active`/`pending_review`, sin Resultado Real) tiene la Validez derivada **Stale** (algún Supuesto Clave Roto), la app muestra la **Alerta de Reevaluación** (Activas y Check-in) y una pantalla `/reevaluacion/[id]` con tres respuestas: **mantener** (justificación obligatoria, pasa el gate de crisis; la Decisión sigue Stale con aviso atenuado), **revertir** (Decisión → `reverted`, sale de Activas, se cancela su recordatorio de Check-in; la Revisión a Ciegas sigue programada) o **reabrir** (crea un Dilema `draft` vinculado con `replaces_decision_id`; la Decisión original sigue `active` hasta su Revisión). Cada respuesta queda en un registro append-only `reevaluation` (migración v5).
+When an ongoing Decision (`active`/`pending_review`, without an Actual Outcome) has the derived Validity **Stale** (some Key Assumption Broken), the app shows the **Reevaluation Alert** (Active and Check-in) and a `/reevaluation/[id]` screen with three responses: **keep** (mandatory justification, goes through the crisis gate; the Decision stays Stale with a muted notice), **revert** (Decision → `reverted`, leaves Active, its Check-in reminder is canceled; the Blind Review stays scheduled) or **reopen** (creates a `draft` Dilemma linked with `replaces_decision_id`; the original Decision stays `active` until its Review). Each response is stored in an append-only `reevaluation` log (migration v5).
 
 ## Non-Goals
 
-- Revertir o reabrir Decisiones que no estén Stale (el dominio permite revertir desde `active`/`pending_review`, pero esta feature solo lo ofrece desde Stale; ver D3).
-- Mostrar la justificación guardada, el historial de Reevaluaciones o el Razonamiento Sellado (Criterio, Confianza, L_max, Pre-mortem, Contención, Barbell, Hechos/Evaluación sellados).
-- Copiar Hechos, Evaluación o Supuestos al Dilema reabierto; navegar del Dilema nuevo a la Decisión original.
-- Revisión a Ciegas, pestaña Revisión, recordatorio del día 30, Calibración (las Revertidas se revisarán allí: obligación para `blind-review-record`/`review-reminder`).
-- Notificación de "pasó a Stale" (la Alerta es en la app); deshacer una Reversión; borrar Decisiones.
+- Reverting or reopening Decisions that are not Stale (the domain allows reverting from `active`/`pending_review`, but this feature only offers it from Stale; see D3).
+- Showing the stored justification, the Reevaluation history or the Sealed Reasoning (Criterion, Confidence, L_max, Pre-mortem, Containment, Barbell, sealed Facts/Evaluation).
+- Copying Facts, Evaluation or Assumptions to the reopened Dilemma; navigating from the new Dilemma to the original Decision.
+- Blind Review, Review tab, day-30 reminder, Calibration (Reverted ones will be reviewed there: obligation for `blind-review-record`/`review-reminder`).
+- "Became Stale" notification (the Alert is in-app); undoing a Reversal; deleting Decisions.
 
 ## Job Story
 
-Cuando un Supuesto Clave de una decisión comprometida se rompe,
-quiero decidir conscientemente si la mantengo, la deshago o la replanteo como un Dilema nuevo,
-para no seguir por inercia una decisión cuyo fundamento ya no existe, sin reescribir lo que pensé al comprometerla.
+When a Key Assumption of a committed decision breaks,
+I want to consciously decide whether to keep it, undo it or rethink it as a new Dilemma,
+so I do not follow by inertia a decision whose foundation no longer exists, without rewriting what I thought when committing it.
 
 ## Users And Permissions
 
-- Usuario único local, con el aviso aceptado (ruta dentro de `Stack.Protected`).
+- Single local user, with the disclaimer accepted (route inside `Stack.Protected`).
 
-## Decisiones del planner
+## Planner decisions
 
-Sesión no interactiva: opción recomendada; las **[revisión humana]** conviene confirmarlas en la PR.
+Non-interactive session: recommended option; those marked **[human review]** should be confirmed in the PR.
 
-- **D1 [revisión humana] — Registro v5.** Tabla `reevaluation` (`id`, `decision_id` FK `ON DELETE CASCADE`, `action` CHECK `('maintain','revert','reopen')`, `justification TEXT` (no nula y `trim <> ''` solo si `maintain`, nula en otro caso, CHECK), `dilemma_id` FK a `dilemma` `ON DELETE SET NULL` (CHECK `action = 'reopen' OR dilemma_id IS NULL`; que un `reopen` lleve id al insertar lo exige el repositorio, porque borrar un vinculado descartado lo anula), `created_at` INTEGER; índice `(decision_id, created_at)`; trigger `reevaluation_append_only` que aborta todo `UPDATE` **salvo** el que solo pone `dilemma_id` a `NULL` (el `SET NULL` de la FK al borrar un Dilema descartado desde Intake; sin esa excepción `deleteDiscarded` fallaría — test obligatorio). Más un índice único parcial `dilemma_one_active_replacement ON dilemma (replaces_decision_id) WHERE replaces_decision_id IS NOT NULL AND status <> 'discarded'`. La columna `dilemma.replaces_decision_id` ya existe (v1) y nadie la escribe hoy. Si otra rama mergea antes una v5, renumerar a v6.
-- **D2 — Elegibilidad (Stale en curso).** Una Decisión admite Reevaluación si `status IN ('active','pending_review')`, sin `blind_review.recorded_at` y con algún Supuesto `weight='key' AND state='broken'` (equivale a `deriveValidity === 'stale'`; la Validez se sigue derivando, nunca se guarda). Se comprueba en la pantalla y, **dentro de la transacción**, en el `WHERE` de la escritura guardada.
-- **D3 [revisión humana] — Las tres acciones solo desde Stale**, repetibles mientras siga Stale y en curso: mantener puede registrarse varias veces (cada una con su justificación); revertir es terminal; reabrir solo si no hay un Dilema vinculado no descartado (si lo hay, la pantalla ofrece abrirlo: `draft` → `/dilema/[id]`, `evaluated` → `/evaluacion/[id]`; `committed` → nota sin botón). Un Dilema vinculado descartado permite reabrir otro.
-- **D4 [revisión humana] — Contenido del Dilema reabierto.** Copia del original: texto, arquetipo, idioma y Opciones con su descripción y posición (statu quo incluido, `is_status_quo` y `hidden` iguales, sin traducir). **No** copia Hechos (`facts_confirmed_at` nulo): el contexto ha cambiado y hay que redeclararlos. Tras crearlo se navega a `/dilema/[nuevoId]` (editor de Borradores), que muestra la nota `draft-replaces-note`.
-- **D5 [revisión humana] — Justificación de mantener**: 1–500 caracteres tras `trim`; pasa por `hasCrisisSignal` (servicio y pantalla) **antes** de validar y de abrir la transacción: con señal, `CrisisSignalError('local')`, nada se escribe y la pantalla navega a `/recursos-ayuda`. No se vuelve a mostrar en la UI (solo el código de estado).
-- **D6 — Escrituras guardadas en una transacción** (`src/tracking/reevaluation.ts`, sin React): `maintainDecision(db, clock, id, justification)`, `revertDecision(db, clock, id)`, `reopenDecision(db, clock, id) → { dilemmaId }`. Primero `reevaluationRepository.insert` guardado (`INSERT … SELECT … WHERE` D2 en SQL, devuelve si escribió; si no, `ReevaluationError('not_eligible')` y ROLLBACK). Revertir: además `decisionRepository.markReverted(id)` (`UPDATE decision SET status='reverted', updated_at WHERE id = ? AND status IN ('active','pending_review') AND NOT EXISTS (blind_review con recorded_at)`; `false` → `state_conflict`). Reabrir: comprueba que no hay vinculado no descartado (`already_reopened`), crea Dilema (`dilemmaRepository.create` con `replacesDecisionId`) y Opciones, e inserta la fila con su `dilemma_id` (el insert de la fila va tras crear el Dilema; su guarda sigue en el `WHERE`). Mismo `created_at` del Clock. Errores `ReevaluationError` con código (`not_found | not_eligible | invalid_justification | already_reopened | state_conflict`) e id, sin contenido.
-- **D7 — Efectos colaterales.** Tras revertir, la pantalla llama a `syncCheckinReminders` (cancela `checkin-<id>`: solo `active` es elegible). El Dilema original sigue `committed` (terminal; el trigger lo impide y no hace falta tocarlo). Una Revertida no admite Check-in (ya lo garantiza `admitsCheckin`) y desaparece de Activas (no está en `ACTIVE_DECISION_STATUSES`). Su `blind_review` queda intacta.
-- **D8 [revisión humana] — DTOs cerrados.** `ActiveDecisionSummary` gana `reevaluation: 'none' | 'pending' | 'maintained' | 'reopened'` (`none` si no es Stale; si es Stale, la última acción registrada o `pending`). Nuevo `ReevaluationView = { decisionId, dilemmaText, chosenOption, reversibilityClass, brokenKeyAssumptions: { id, text }[], lastAction: 'maintain' | 'reopen' | null, linkedDilemma: { id, status } | null }`: el texto de los Supuestos Clave Rotos es la causa de la Alerta (misma excepción que el Check-in). Ambos exigen actualizar antes la regla del escudo en `CONSTRAINTS.md`.
-- **D9 — UI.** Tarjeta de Activas: con `reevaluation !== 'none'` muestra dentro de la tarjeta el bloque `active-decision-reevaluation-<id>` (coral si `pending`: "ALERTA DE REEVALUACIÓN" + texto; neutro atenuado si `maintained`/`reopened`) y un botón **hermano** del `Pressable` (no anidado, por accesibilidad) `active-decision-reevaluate-<id>` (`PrimaryButton` si `pending`, `GhostButton` si atenuado) que hace `router.push('/reevaluacion/[id]')`. Para ello la tarjeta pasa a ser un `View` con el estilo y la banda (`active-decision-band-<id>`) que contiene el `Pressable` `active-decision-<id>` (contenido, navega al Check-in) y la fila de acción. `CheckinScreen`: si la Validez de lo **guardado** es Stale, botón `checkin-reevaluate` junto a `checkin-stale-note` (que se conserva).
-- **D10 — `ReevaluationScreen`** (`reevaluation-screen`, ruta `reevaluacion/[id]`): estados `reevaluation-loading`, `reevaluation-unavailable`, `reevaluation-load-error` (alert). Cabecera como el Check-in (chip clase, `STATU QUO`, Opción, Dilema 2 líneas, chip Validez Stale), alerta coral `reevaluation-alert` con la lista `reevaluation-broken-<assumptionId>`, nota de la última acción (`reevaluation-last-maintain`/`-reopen`). Tres `Card`: **Mantener** (`TextField` `reevaluation-justification`, contador, `PrimaryButton` `reevaluation-maintain`, éxito `reevaluation-maintained` polite); **Reabrir** (`GhostButton` `reevaluation-reopen` → `router.replace('/dilema/[id]')`, o `reevaluation-open-linked`, o nota `reevaluation-linked-committed`); **Revertir** (`GhostButton` `reevaluation-revert` → `Alert` Cancelar/Revertir con estilo `destructive`; éxito: estado `reevaluation-reverted` con `GhostButton` "Volver a Activas" `router.dismissTo('/activas')`). Errores `reevaluation-error` (alert) por código. Sin cifras ni `%`.
+- **D1 [human review] — v5 log.** Table `reevaluation` (`id`, `decision_id` FK `ON DELETE CASCADE`, `action` CHECK `('maintain','revert','reopen')`, `justification TEXT` (non-null and `trim <> ''` only if `maintain`, null otherwise, CHECK), `dilemma_id` FK to `dilemma` `ON DELETE SET NULL` (CHECK `action = 'reopen' OR dilemma_id IS NULL`; that a `reopen` carries an id on insert is enforced by the repository, because deleting a discarded linked one nulls it), `created_at` INTEGER; index `(decision_id, created_at)`; trigger `reevaluation_append_only` that aborts every `UPDATE` **except** the one that only sets `dilemma_id` to `NULL` (the FK's `SET NULL` when deleting a discarded Dilemma from Intake; without that exception `deleteDiscarded` would fail — mandatory test). Plus a partial unique index `dilemma_one_active_replacement ON dilemma (replaces_decision_id) WHERE replaces_decision_id IS NOT NULL AND status <> 'discarded'`. The column `dilemma.replaces_decision_id` already exists (v1) and nobody writes it today. If another branch merges a v5 first, renumber to v6.
+- **D2 — Eligibility (ongoing Stale).** A Decision admits Reevaluation if `status IN ('active','pending_review')`, without `blind_review.recorded_at` and with some Assumption `weight='key' AND state='broken'` (equivalent to `deriveValidity === 'stale'`; Validity is still derived, never stored). It is checked on the screen and, **inside the transaction**, in the `WHERE` of the guarded write.
+- **D3 [human review] — The three actions only from Stale**, repeatable while it stays Stale and ongoing: keep can be recorded several times (each with its justification); revert is terminal; reopen only if there is no non-discarded linked Dilemma (if there is, the screen offers to open it: `draft` → `/dilemma/[id]`, `evaluated` → `/evaluation/[id]`; `committed` → note without a button). A discarded linked Dilemma allows reopening another.
+- **D4 [human review] — Content of the reopened Dilemma.** Copy of the original: text, archetype, language and Options with their description and position (status quo included, same `is_status_quo` and `hidden`, untranslated). It does **not** copy Facts (`facts_confirmed_at` null): the context has changed and they must be declared again. After creating it, it navigates to `/dilemma/[newId]` (Draft editor), which shows the note `draft-replaces-note`.
+- **D5 [human review] — Keep justification**: 1–500 characters after `trim`; goes through `hasCrisisSignal` (service and screen) **before** validating and opening the transaction: with a signal, `CrisisSignalError('local')`, nothing is written and the screen navigates to `/help-resources`. It is not shown again in the UI (only the status code).
+- **D6 — Guarded writes in one transaction** (`src/tracking/reevaluation.ts`, no React): `maintainDecision(db, clock, id, justification)`, `revertDecision(db, clock, id)`, `reopenDecision(db, clock, id) → { dilemmaId }`. First a guarded `reevaluationRepository.insert` (`INSERT … SELECT … WHERE` D2 in SQL, returns whether it wrote; if not, `ReevaluationError('not_eligible')` and ROLLBACK). Revert: additionally `decisionRepository.markReverted(id)` (`UPDATE decision SET status='reverted', updated_at WHERE id = ? AND status IN ('active','pending_review') AND NOT EXISTS (blind_review with recorded_at)`; `false` → `state_conflict`). Reopen: checks there is no non-discarded linked one (`already_reopened`), creates the Dilemma (`dilemmaRepository.create` with `replacesDecisionId`) and Options, and inserts the row with its `dilemma_id` (the row insert goes after creating the Dilemma; its guard stays in the `WHERE`). Same `created_at` from the Clock. `ReevaluationError` errors with a code (`not_found | not_eligible | invalid_justification | already_reopened | state_conflict`) and id, without content.
+- **D7 — Side effects.** After reverting, the screen calls `syncCheckinReminders` (cancels `checkin-<id>`: only `active` is eligible). The original Dilemma stays `committed` (terminal; the trigger prevents changes and there is no need to touch it). A Reverted one does not admit Check-in (`admitsCheckin` already guarantees it) and disappears from Active (it is not in `ACTIVE_DECISION_STATUSES`). Its `blind_review` stays intact.
+- **D8 [human review] — Closed DTOs.** `ActiveDecisionSummary` gains `reevaluation: 'none' | 'pending' | 'maintained' | 'reopened'` (`none` if not Stale; if Stale, the last recorded action or `pending`). New `ReevaluationView = { decisionId, dilemmaText, chosenOption, reversibilityClass, brokenKeyAssumptions: { id, text }[], lastAction: 'maintain' | 'reopen' | null, linkedDilemma: { id, status } | null }`: the text of the Broken Key Assumptions is the cause of the Alert (same exception as the Check-in). Both require updating the shield rule in `CONSTRAINTS.md` first.
+- **D9 — UI.** Active card: with `reevaluation !== 'none'` it shows inside the card the block `active-decision-reevaluation-<id>` (coral if `pending`: "ALERTA DE REEVALUACIÓN" (REEVALUATION ALERT) + text; muted neutral if `maintained`/`reopened`) and a **sibling** button of the `Pressable` (not nested, for accessibility) `active-decision-reevaluate-<id>` (`PrimaryButton` if `pending`, `GhostButton` if muted) that does `router.push('/reevaluation/[id]')`. For that, the card becomes a `View` with the style and the band (`active-decision-band-<id>`) that contains the `Pressable` `active-decision-<id>` (content, navigates to the Check-in) and the action row. `CheckinScreen`: if the Validity of what is **saved** is Stale, button `checkin-reevaluate` next to `checkin-stale-note` (which is kept).
+- **D10 — `ReevaluationScreen`** (`reevaluation-screen`, route `reevaluation/[id]`): states `reevaluation-loading`, `reevaluation-unavailable`, `reevaluation-load-error` (alert). Header like the Check-in (class chip, `STATU QUO`, Option, Dilemma in 2 lines, Stale Validity chip), coral alert `reevaluation-alert` with the list `reevaluation-broken-<assumptionId>`, note of the last action (`reevaluation-last-maintain`/`-reopen`). Three `Card`s: **Keep** (`TextField` `reevaluation-justification`, counter, `PrimaryButton` `reevaluation-maintain`, polite success `reevaluation-maintained`); **Reopen** (`GhostButton` `reevaluation-reopen` → `router.replace('/dilemma/[id]')`, or `reevaluation-open-linked`, or note `reevaluation-linked-committed`); **Revert** (`GhostButton` `reevaluation-revert` → `Alert` Cancel/Revert with `destructive` style; success: state `reevaluation-reverted` with `GhostButton` "Volver a Activas" (Back to Active) `router.dismissTo('/active')`). Errors `reevaluation-error` (alert) by code. No figures or `%`.
 
 ## Acceptance Scenarios
 
-### Scenario 1: Alerta en Activas y Check-in
-Given una Decisión `active` con un Supuesto Clave `broken` y sin Reevaluaciones
-When se abre Activas (o se guarda un Check-in que la deja Stale)
-Then su tarjeta muestra `active-decision-reevaluation-<id>` (coral) y `active-decision-reevaluate-<id>`, y el Check-in muestra `checkin-reevaluate`; ambos abren `reevaluation-screen`. Una Decisión Fresh/Aging no muestra nada de esto.
+### Scenario 1: Alert in Active and Check-in
+Given an `active` Decision with a `broken` Key Assumption and no Reevaluations
+When Active is opened (or a Check-in that leaves it Stale is saved)
+Then its card shows `active-decision-reevaluation-<id>` (coral) and `active-decision-reevaluate-<id>`, and the Check-in shows `checkin-reevaluate`; both open `reevaluation-screen`. A Fresh/Aging Decision shows none of this.
 
-### Scenario 2: mantener con justificación
-Given la pantalla de Reevaluación de una Decisión Stale
-When el usuario escribe "Sigo porque X" y pulsa Mantener
-Then se inserta una fila `maintain` con la justificación recortada, la Decisión sigue `active` y Stale, y en Activas el bloque es atenuado (`maintained`, sin coral) con el botón en `GhostButton`. Vacío o > 500 → `invalid_justification` sin escribir.
+### Scenario 2: keep with justification
+Given the Reevaluation screen of a Stale Decision
+When the user writes "Sigo porque X" and taps Keep
+Then a `maintain` row is inserted with the trimmed justification, the Decision stays `active` and Stale, and in Active the block is muted (`maintained`, no coral) with the button as `GhostButton`. Empty or > 500 → `invalid_justification` without writing.
 
-### Scenario 3: mantener con Señal de crisis
-Given una justificación con un patrón de crisis local
-When pulsa Mantener
-Then se navega a `/recursos-ayuda` y no hay ninguna fila nueva en `reevaluation`.
+### Scenario 3: keep with a crisis Signal
+Given a justification with a local crisis pattern
+When the user taps Keep
+Then it navigates to `/help-resources` and there is no new row in `reevaluation`.
 
-### Scenario 4: revertir
-Given una Decisión Stale `active` con recordatorio `checkin-<id>` y su Revisión a Ciegas programada
-When confirma Revertir en el diálogo
-Then la Decisión queda `reverted` con fila `revert`, desaparece de Activas, `checkin-<id>` se cancela, `blind_review` sigue igual, el Dilema original sigue `committed` y `/checkin/<id>` muestra "no disponible". Cancelar el diálogo no escribe nada.
+### Scenario 4: revert
+Given a Stale `active` Decision with reminder `checkin-<id>` and its Blind Review scheduled
+When the user confirms Revert in the dialog
+Then the Decision becomes `reverted` with a `revert` row, disappears from Active, `checkin-<id>` is canceled, `blind_review` stays the same, the original Dilemma stays `committed` and `/checkin/<id>` shows "unavailable". Canceling the dialog writes nothing.
 
-### Scenario 5: reabrir (vínculo "reemplaza a")
-Given una Decisión Stale cuyo Dilema tiene texto T, arquetipo A y Opciones O1, O2 + statu quo
-When pulsa Reabrir
-Then se crea un Dilema `draft` con `replaces_decision_id = id`, texto T, arquetipo A, el mismo idioma y las mismas Opciones en el mismo orden, sin Hechos; fila `reopen` con su `dilemma_id`; se abre su editor con `draft-replaces-note`; la Decisión original sigue `active` y Stale, con bloque atenuado `reopened`.
+### Scenario 5: reopen ("replaces" link)
+Given a Stale Decision whose Dilemma has text T, archetype A and Options O1, O2 + status quo
+When the user taps Reopen
+Then a `draft` Dilemma is created with `replaces_decision_id = id`, text T, archetype A, the same language and the same Options in the same order, without Facts; a `reopen` row with its `dilemma_id`; its editor opens with `draft-replaces-note`; the original Decision stays `active` and Stale, with the muted `reopened` block.
 
-### Scenario 6: reabrir dos veces
-Given una Decisión ya reabierta con Dilema vinculado `draft` (o `evaluated`)
-When vuelve a la Reevaluación
-Then no aparece `reevaluation-reopen` sino `reevaluation-open-linked`, que abre ese Dilema; el servicio lanza `already_reopened` y el índice único rechaza un segundo vinculado no descartado. Si el vinculado está `discarded`, se puede reabrir otro.
+### Scenario 6: reopen twice
+Given a Decision already reopened with a `draft` (or `evaluated`) linked Dilemma
+When the user returns to the Reevaluation
+Then `reevaluation-reopen` does not appear but `reevaluation-open-linked` does, which opens that Dilemma; the service throws `already_reopened` and the unique index rejects a second non-discarded linked one. If the linked one is `discarded`, another can be reopened.
 
-### Scenario 7: no elegible / carreras
-Given una Decisión Fresh, `reverted`, `reviewed` o con Resultado Real (o un id inexistente)
-When se abre `/reevaluacion/<id>` o se llama a cualquiera de los tres servicios
-Then la pantalla muestra `reevaluation-unavailable` y los servicios lanzan `not_found`/`not_eligible` sin escribir (también si el estado cambia entre la carga y la escritura: la guarda está en el `WHERE`).
+### Scenario 7: not eligible / races
+Given a Fresh, `reverted`, `reviewed` Decision or one with an Actual Outcome (or a non-existent id)
+When `/reevaluation/<id>` is opened or any of the three services is called
+Then the screen shows `reevaluation-unavailable` and the services throw `not_found`/`not_eligible` without writing (also if the state changes between load and write: the guard is in the `WHERE`).
 
-### Scenario 8: borrar todos mis datos
-Given filas en `reevaluation` y un Dilema vinculado
-When se ejecuta `deleteAllData`
-Then la tabla `reevaluation` queda vacía (base recreada en v5).
+### Scenario 8: delete all my data
+Given rows in `reevaluation` and a linked Dilemma
+When `deleteAllData` runs
+Then the `reevaluation` table is empty (database recreated at v5).
 
 ## Repository Research
 
 ### Files Inspected
 
-- `src/db/migrations.ts` (v1–v4: `dilemma.replaces_decision_id` FK `ON DELETE SET NULL`; `decision.status` ya admite `reverted`; `decision_sealed` no cubre `status`/`updated_at`; `dilemma_status_final`), `decisionRepository.ts` (sin transición de estado), `dilemmaRepository.ts`/`records.ts` (`replacesDecisionId` en `create`), `src/db/__tests__/sealed-immutability.test.ts` (borrar Decisión anula el vínculo).
+- `src/db/migrations.ts` (v1–v4: `dilemma.replaces_decision_id` FK `ON DELETE SET NULL`; `decision.status` already admits `reverted`; `decision_sealed` does not cover `status`/`updated_at`; `dilemma_status_final`), `decisionRepository.ts` (no state transition), `dilemmaRepository.ts`/`records.ts` (`replacesDecisionId` in `create`), `src/db/__tests__/sealed-immutability.test.ts` (deleting a Decision nulls the link).
 - `src/tracking/{checkin,activeDecisions,reminders,validity,errors,index}.ts`, `components/{CheckinScreen,ActiveDecisionCard,ActiveDecisionsScreen}.tsx`, `app/checkin/[id].tsx`, `app/_layout.tsx`.
-- `src/intake/drafts.ts` (`createDraft` abre su propia transacción: no reutilizable dentro de otra), `src/intake/components/DilemmaDraftEditor.tsx` (solo nombre), `src/safety/index.ts`/`errors.ts`, `src/decision/commit.ts` + `CommitCanicaScreen.tsx` (patrón crisis → `/recursos-ayuda`), `src/privacy/__tests__/deleteAllData.test.ts`, `src/i18n/locales/es.ts` (`activas`, `checkin`).
-- `CONSTRAINTS.md`, `ARCHITECTURE.md`, `docs/architecture/modules.md` (tracking, db), `docs/domain-model.md` (Decisión, Reevaluación, relación 0..1), `CONTEXT.md`, `DESIGN.md` + `docs/design/source/stitch/3_active_decisions_dashboard.png` ("Re-evaluate" en la tarjeta Stale), `PROGRESS.md`, `docs/specs/checkin-reminders.md`.
+- `src/intake/drafts.ts` (`createDraft` opens its own transaction: not reusable inside another), `src/intake/components/DilemmaDraftEditor.tsx` (name only), `src/safety/index.ts`/`errors.ts`, `src/decision/commit.ts` + `CommitCanicaScreen.tsx` (crisis → `/help-resources` pattern), `src/privacy/__tests__/deleteAllData.test.ts`, `src/i18n/locales/es.ts` (`activeDecisions`, `checkin`).
+- `CONSTRAINTS.md`, `ARCHITECTURE.md`, `docs/architecture/modules.md` (tracking, db), `docs/domain-model.md` (Decision, Reevaluation, 0..1 relationship), `CONTEXT.md`, `DESIGN.md` + `docs/design/source/stitch/3_active_decisions_dashboard.png` ("Re-evaluate" on the Stale card), `PROGRESS.md`, `docs/specs/checkin-reminders.md`.
 
 ### Existing Patterns To Follow
 
-- Escritura guardada en el `WHERE` + transacción única (`changeState`, `checkinRepository.insert`); errores con código sin contenido (`CheckinError`); tabla append-only por trigger (`checkin`).
-- Gate de crisis en servicio y pantalla (`commitTextsHaveCrisisSignal`); diálogo `Alert` de descarte (`EvaluationScreen`).
-- Flujos `renderRouter` sobre `node:sqlite` con `createFixedClock` y planificador falso (`src/__tests__/assumption-checkin.test.tsx`, `checkin-reminders.test.tsx`).
+- Write guarded in the `WHERE` + single transaction (`changeState`, `checkinRepository.insert`); errors with a code and no content (`CheckinError`); append-only table via trigger (`checkin`).
+- Crisis gate in service and screen (`commitTextsHaveCrisisSignal`); discard `Alert` dialog (`EvaluationScreen`).
+- `renderRouter` flows over `node:sqlite` with `createFixedClock` and a fake scheduler (`src/__tests__/assumption-checkin.test.tsx`, `checkin-reminders.test.tsx`).
 
 ### Current Gaps
 
-- Ningún escritor de `decision.status`, de `replaces_decision_id` ni almacén para la justificación.
+- No writer of `decision.status`, of `replaces_decision_id`, nor a store for the justification.
 
 ## Technical Approach
 
-1. Migración v5 (D1) + `src/db/reevaluationRepository.ts` (`insert` guardado, `lastAction(decisionId)` de `maintain`/`reopen`, `listByDecision`), `decisionRepository.markReverted`, `dilemmaRepository.getActiveReplacement(decisionId)` (vinculado no descartado). Re-exportar desde `src/db/index.ts`.
-2. `src/tracking/reevaluation.ts` (D2, D5, D6) y `ReevaluationError` en `errors.ts`; `loadReevaluation(db, id)` → `ready | unavailable | not_found`. `src/tracking` importa `@/safety` (nueva arista; `src/safety` sigue sin importar nada de la app).
-3. `activeDecisions.ts`: campo `reevaluation` (D8). UI D9/D10, ruta `app/reevaluacion/[id].tsx` (mismo `parseId` que el Check-in) y `Stack.Screen` en `Stack.Protected`; nota en el editor de Borradores.
-4. i18n ES/EN, docs, tests.
+1. Migration v5 (D1) + `src/db/reevaluationRepository.ts` (guarded `insert`, `lastAction(decisionId)` of `maintain`/`reopen`, `listByDecision`), `decisionRepository.markReverted`, `dilemmaRepository.getActiveReplacement(decisionId)` (non-discarded linked one). Re-export from `src/db/index.ts`.
+2. `src/tracking/reevaluation.ts` (D2, D5, D6) and `ReevaluationError` in `errors.ts`; `loadReevaluation(db, id)` → `ready | unavailable | not_found`. `src/tracking` imports `@/safety` (new edge; `src/safety` still imports nothing from the app).
+3. `activeDecisions.ts`: `reevaluation` field (D8). UI D9/D10, route `app/reevaluation/[id].tsx` (same `parseId` as the Check-in) and `Stack.Screen` in `Stack.Protected`; note in the Draft editor.
+4. ES/EN i18n, docs, tests.
 
 ## Expected File Changes
 
-- `src/db/migrations.ts` (v5), `src/db/reevaluationRepository.ts` (nuevo), `decisionRepository.ts`, `dilemmaRepository.ts`, `records.ts`, `index.ts`; tests `src/db/__tests__/{migrations,repositories,sealed-immutability}.test.ts`.
-- `src/tracking/reevaluation.ts` (nuevo), `errors.ts`, `activeDecisions.ts`, `index.ts`; `components/ReevaluationScreen.tsx` (nuevo), `ActiveDecisionCard.tsx`, `CheckinScreen.tsx`; tests `src/tracking/__tests__/{reevaluation,activeDecisions}.test.ts`.
-- `app/reevaluacion/[id].tsx` (nuevo), `app/_layout.tsx`; `src/intake/components/DilemmaDraftEditor.tsx` (nota `draft-replaces-note`).
-- `src/i18n/locales/{es,en}.ts`; `src/__tests__/stale-reevaluation.test.tsx` (nuevo); ajustes mínimos en `active-decisions.test.tsx`/`assumption-checkin.test.tsx` si cambia la estructura de la tarjeta; `src/privacy/__tests__/deleteAllData.test.ts`.
+- `src/db/migrations.ts` (v5), `src/db/reevaluationRepository.ts` (new), `decisionRepository.ts`, `dilemmaRepository.ts`, `records.ts`, `index.ts`; tests `src/db/__tests__/{migrations,repositories,sealed-immutability}.test.ts`.
+- `src/tracking/reevaluation.ts` (new), `errors.ts`, `activeDecisions.ts`, `index.ts`; `components/ReevaluationScreen.tsx` (new), `ActiveDecisionCard.tsx`, `CheckinScreen.tsx`; tests `src/tracking/__tests__/{reevaluation,activeDecisions}.test.ts`.
+- `app/reevaluation/[id].tsx` (new), `app/_layout.tsx`; `src/intake/components/DilemmaDraftEditor.tsx` (note `draft-replaces-note`).
+- `src/i18n/locales/{es,en}.ts`; `src/__tests__/stale-reevaluation.test.tsx` (new); minimal adjustments in `active-decisions.test.tsx`/`assumption-checkin.test.tsx` if the card structure changes; `src/privacy/__tests__/deleteAllData.test.ts`.
 
 ## Visual Design Impact
 
-- UI: sí. Fuente: `DESIGN.md` (coral solo Stale/acción irreversible; Tarjeta de Decisión con banda 3px; touch ≥ 44; ≥ 11px; familias con peso). Mockup 3 ilustrativo (sin P(RUIN), sin "Archive").
-- Estados: tarjeta Stale pendiente/atenuada, Check-in Stale, pantalla de Reevaluación (carga, no disponible, error, formulario, mantenida, revertida, vinculado), nota en el editor. Sin artefacto de diseño nuevo.
+- UI: yes. Source: `DESIGN.md` (coral only for Stale/irreversible action; Decision Card with a 3px band; touch ≥ 44; ≥ 11px; families with weight). Mockup 3 illustrative (no P(RUIN), no "Archive").
+- States: Stale card pending/muted, Stale Check-in, Reevaluation screen (loading, unavailable, error, form, kept, reverted, linked), note in the editor. No new design artifact.
 
 ## Durable Documentation Impact
 
-- `ARCHITECTURE.md`: actualizar `src/tracking` (escribe `decision.status` → `reverted`, `reevaluation` y crea Dilemas vinculados; importa `@/safety`), esquema v5 e inventario de datos locales.
-- `CONSTRAINTS.md`: actualizar la regla del escudo (`ActiveDecisionSummary.reevaluation`, `ReevaluationView`); nueva regla MUST: `decision.status` solo cambia por `markReverted` desde la Reevaluación con guarda en el `WHERE`; `reevaluation` solo se inserta por sus tres servicios con la guarda D2 en el `INSERT`; justificación por el gate de crisis; como mucho un Dilema vinculado no descartado.
-- `docs/domain-model.md`: Reevaluación (D2–D7, relación 0..1 "no descartado"); `docs/architecture/modules.md`: tracking y db. `docs/risks-and-open-questions.md`: decisiones D1–D10. `AGENTS.md`: no necesario.
-- `PROGRESS.md`: obligación para `blind-review-record`/`review-reminder`: las Decisiones `reverted` conservan su Revisión a Ciegas y deben listarse y recordarse.
+- `ARCHITECTURE.md`: update `src/tracking` (writes `decision.status` → `reverted`, `reevaluation` and creates linked Dilemmas; imports `@/safety`), schema v5 and local data inventory.
+- `CONSTRAINTS.md`: update the shield rule (`ActiveDecisionSummary.reevaluation`, `ReevaluationView`); new MUST rule: `decision.status` only changes through `markReverted` from the Reevaluation with a guard in the `WHERE`; `reevaluation` is only inserted by its three services with the D2 guard in the `INSERT`; justification through the crisis gate; at most one non-discarded linked Dilemma.
+- `docs/domain-model.md`: Reevaluation (D2–D7, 0..1 "non-discarded" relationship); `docs/architecture/modules.md`: tracking and db. `docs/risks-and-open-questions.md`: decisions D1–D10. `AGENTS.md`: not needed.
+- `PROGRESS.md`: obligation for `blind-review-record`/`review-reminder`: `reverted` Decisions keep their Blind Review and must be listed and reminded.
 
 ## Product Rules Impact
 
-- Motor determinista / LLM no clasifica: n.a. (no se evalúa nada; el Dilema reabierto se evaluará por el flujo normal).
-- Gate Ventana: n.a. (el Dilema reabierto pasa por el mismo gate al comprometerse).
-- Razonamiento Sellado inmutable y oculto: **aplica**. `markReverted` solo toca `status`/`updated_at` (fuera de `decision_sealed`); DTOs cerrados (D8); tests de claves exactas de `ActiveDecisionSummary`/`ReevaluationView` y de que la pantalla no muestra Criterio ni Supuestos no rotos.
-- Sin probabilidades inventadas: aplica (textos sin cifras ni `%`; test en ES/EN de la pantalla).
-- Contenido en el dispositivo: aplica (solo SQLite; ruta con id numérico; errores con código; sin `console`).
-- Señales de crisis: **aplica** (justificación, D5; test de servicio y `renderRouter`).
-- i18n ES/EN: aplica — claves nuevas `reevaluation.*` (título, alerta, brokenLabel, lastAction.*, maintain.*, reopen.*, revert.* (dialog incl.), reverted.*, unavailable, loadError, errors.*), `activas.card.reevaluation.{pending,maintained,reopened,action}`, `checkin.reevaluate`, `intake.replacesNote`.
-- `CONSTRAINTS.md` tocadas: migraciones nuevas (no editar v1–v4), sin funciones de tiempo SQL, parámetros `?`, triggers de sellado intactos, escudo anti-retrospectiva, Validez derivada, gate de crisis, notificaciones solo por `syncCheckinReminders`, `deleteAllData` + test, `withTransaction` no anidado, `Stack.Protected`, coral, i18n.
+- Deterministic Engine / LLM does not classify: n/a (nothing is evaluated; the reopened Dilemma will be evaluated by the normal flow).
+- Ventana gate: n/a (the reopened Dilemma goes through the same gate when committed).
+- Sealed Reasoning immutable and hidden: **applies**. `markReverted` only touches `status`/`updated_at` (outside `decision_sealed`); closed DTOs (D8); exact-keys tests of `ActiveDecisionSummary`/`ReevaluationView` and that the screen does not show the Criterion or non-broken Assumptions.
+- No invented probabilities: applies (texts without figures or `%`; ES/EN test of the screen).
+- Content on the device: applies (only SQLite; route with numeric id; errors with code; no `console`).
+- Crisis signals: **applies** (justification, D5; service and `renderRouter` test).
+- i18n ES/EN: applies — new keys `reevaluation.*` (title, alert, brokenLabel, lastAction.*, maintain.*, reopen.*, revert.* (dialog incl.), reverted.*, unavailable, loadError, errors.*), `activeDecisions.card.reevaluation.{pending,maintained,reopened,action}`, `checkin.reevaluate`, `intake.replacesNote`.
+- `CONSTRAINTS.md` rules touched: new migrations (do not edit v1–v4), no SQL time functions, `?` parameters, sealing triggers intact, anti-hindsight shield, derived Validity, crisis gate, notifications only through `syncCheckinReminders`, `deleteAllData` + test, non-nested `withTransaction`, `Stack.Protected`, coral, i18n.
 
 ## Implementation Plan
 
-1. v5 + repositorios + tests de DB (trigger, CHECK, índice único, guardas).
-2. Servicio `reevaluation.ts` + tests unitarios de las tres transiciones, guardas y crisis.
-3. DTO de Activas + tarjeta + Check-in + pantalla + ruta + nota del editor + i18n.
-4. Test `renderRouter`, negativas, docs, emulador.
+1. v5 + repositories + DB tests (trigger, CHECK, unique index, guards).
+2. Service `reevaluation.ts` + unit tests of the three transitions, guards and crisis.
+3. Active DTO + card + Check-in + screen + route + editor note + i18n.
+4. `renderRouter` test, negatives, docs, emulator.
 
 ## Implementation Tasks
 
-- [ ] V5 en `MIGRATIONS`; `reevaluationRepository`; `markReverted`; `getActiveReplacement`.
+- [ ] V5 in `MIGRATIONS`; `reevaluationRepository`; `markReverted`; `getActiveReplacement`.
 - [ ] `ReevaluationError`; `loadReevaluation`, `maintainDecision`, `revertDecision`, `reopenDecision`.
-- [ ] `ActiveDecisionSummary.reevaluation`; reestructurar `ActiveDecisionCard` (D9) conservando testIDs.
-- [ ] `checkin-reevaluate`; `ReevaluationScreen`; `app/reevaluacion/[id].tsx`; `_layout.tsx`; `draft-replaces-note`.
-- [ ] i18n ES/EN; tests; `deleteAllData` test; docs (ARCHITECTURE, CONSTRAINTS, domain-model, modules, risks, PROGRESS).
+- [ ] `ActiveDecisionSummary.reevaluation`; restructure `ActiveDecisionCard` (D9) keeping testIDs.
+- [ ] `checkin-reevaluate`; `ReevaluationScreen`; `app/reevaluation/[id].tsx`; `_layout.tsx`; `draft-replaces-note`.
+- [ ] ES/EN i18n; tests; `deleteAllData` test; docs (ARCHITECTURE, CONSTRAINTS, domain-model, modules, risks, PROGRESS).
 
 ## Verification Plan
 
-- `npx jest src/db src/tracking src/__tests__/stale-reevaluation.test.tsx src/__tests__/active-decisions.test.tsx src/__tests__/assumption-checkin.test.tsx src/privacy` y gate `./init.sh` (exit 0).
-- Unit (`reevaluation.test.ts`): escenarios 2–7 a nivel de servicio; rollback (fallo inyectado tras crear el Dilema → ni Dilema ni fila); copia exacta de Opciones; `replaces_decision_id`; Revertida conserva `blind_review`.
-- Flujo `renderRouter` (`src/__tests__/stale-reevaluation.test.tsx`): escenarios 1–6 con base `node:sqlite`, `createFixedClock` y planificador falso `granted` (escenario 4 comprueba que se cancela `checkin-<id>`), en ES y un caso en EN.
-- DB: migración v4→v5 sobre una base con datos; trigger append-only (y su excepción: descartar y borrar el Dilema vinculado deja la fila `reopen` con `dilemma_id` NULL y el borrado no falla); CHECK de `justification`/`dilemma_id`; índice único parcial.
-- Emulador Android + Expo Go (`npx expo start --android`), ES y EN: comprometer Canica, Check-in con Clave Roto → alerta; mantener; reabrir (editor con nota); revertir (sale de Activas). Capturas en `docs/evidence/stale-reevaluation/`. Si la base del emulador es de otro esquema, `adb shell pm clear host.exp.exponent`. iOS sin verificar.
+- `npx jest src/db src/tracking src/__tests__/stale-reevaluation.test.tsx src/__tests__/active-decisions.test.tsx src/__tests__/assumption-checkin.test.tsx src/privacy` and gate `./init.sh` (exit 0).
+- Unit (`reevaluation.test.ts`): scenarios 2–7 at service level; rollback (failure injected after creating the Dilemma → neither Dilemma nor row); exact copy of Options; `replaces_decision_id`; Reverted keeps `blind_review`.
+- `renderRouter` flow (`src/__tests__/stale-reevaluation.test.tsx`): scenarios 1–6 with a `node:sqlite` database, `createFixedClock` and a `granted` fake scheduler (scenario 4 checks that `checkin-<id>` is canceled), in ES and one case in EN.
+- DB: migration v4→v5 on a database with data; append-only trigger (and its exception: discarding and deleting the linked Dilemma leaves the `reopen` row with `dilemma_id` NULL and the deletion does not fail); CHECK on `justification`/`dilemma_id`; partial unique index.
+- Android emulator + Expo Go (`npx expo start --android`), ES and EN: commit a Canica, Check-in with Key Broken → alert; keep; reopen (editor with note); revert (leaves Active). Screenshots in `docs/evidence/stale-reevaluation/`. If the emulator database has another schema, `adb shell pm clear host.exp.exponent`. iOS unverified.
 
 ### Negative Checks
 
-1. Quitar la condición de Supuesto Clave Roto del `WHERE` del `insert` de `reevaluation` → fallan los tests de "no Stale".
-2. Quitar `status IN ('active','pending_review')` de `markReverted` → falla revertir una `reviewed`/`reverted`.
-3. Saltarse `hasCrisisSignal` en `maintainDecision` → fallan escenario 3 (servicio y flujo).
-4. Quitar `replacesDecisionId` al crear el Dilema reabierto → fallan los tests del vínculo.
-5. No llamar a `syncCheckinReminders` tras revertir → falla el escenario 4 del flujo.
-6. Añadir `successCriterion` a `ActiveDecisionSummary` o `ReevaluationView` → fallan los tests de claves exactas.
-7. Borrar el índice único parcial de v5 → falla el test de segundo vinculado.
+1. Remove the Broken Key Assumption condition from the `WHERE` of the `reevaluation` `insert` → the "not Stale" tests fail.
+2. Remove `status IN ('active','pending_review')` from `markReverted` → reverting a `reviewed`/`reverted` one fails.
+3. Skip `hasCrisisSignal` in `maintainDecision` → scenario 3 fails (service and flow).
+4. Remove `replacesDecisionId` when creating the reopened Dilemma → the link tests fail.
+5. Do not call `syncCheckinReminders` after reverting → flow scenario 4 fails.
+6. Add `successCriterion` to `ActiveDecisionSummary` or `ReevaluationView` → the exact-keys tests fail.
+7. Delete the v5 partial unique index → the second-linked test fails.
 
 ## Evidence To Capture
 
-- Salida de `./init.sh` (suites/tests), negativas con nº de fallos y árbol idéntico tras revertir, capturas ES/EN en `docs/evidence/stale-reevaluation/`, `evidence.md`.
+- Output of `./init.sh` (suites/tests), negatives with number of failures and identical tree after reverting, ES/EN screenshots in `docs/evidence/stale-reevaluation/`, `evidence.md`.
 
 ## Validator Checklist
 
-- [ ] Alcance limitado a la Reevaluación desde Stale; sin mostrar Razonamiento Sellado ni justificación.
-- [ ] Escenarios 1–8 cubiertos; flujo `renderRouter` añadido.
-- [ ] Guardas en el `WHERE` y transacción única; v5 nueva sin editar v1–v4; Validez nunca persistida.
-- [ ] Gate de crisis sobre la justificación; recordatorio cancelado al revertir; `deleteAllData` cubierto.
-- [ ] Negativas fallan y se revierten; guardas de color/i18n/literales/pureza en verde.
-- [ ] `CONSTRAINTS.md`, `ARCHITECTURE.md`, `docs/domain-model.md`, `modules.md`, `PROGRESS.md`, `feature_list.json` actualizados.
+- [ ] Scope limited to Reevaluation from Stale; neither Sealed Reasoning nor justification shown.
+- [ ] Scenarios 1–8 covered; `renderRouter` flow added.
+- [ ] Guards in the `WHERE` and single transaction; new v5 without editing v1–v4; Validity never persisted.
+- [ ] Crisis gate on the justification; reminder canceled on revert; `deleteAllData` covered.
+- [ ] Negatives fail and are reverted; color/i18n/literal/purity guards green.
+- [ ] `CONSTRAINTS.md`, `ARCHITECTURE.md`, `docs/domain-model.md`, `modules.md`, `PROGRESS.md`, `feature_list.json` updated.

@@ -1,84 +1,85 @@
-# Instrucciones para agentes
+# Instructions for agents
 
-Este repositorio contiene **AntifragileAI**, una app móvil (React Native + Expo, iOS/Android, ES/EN) que ayuda a profesionales reflexivos a evaluar dilemas con el enfoque antifrágil de Taleb, comprometer decisiones con supuestos explícitos y revisarlas a ciegas para medir su sobreconfianza.
+This repository contains **AntifragileAI**, a mobile app (React Native + Expo, iOS/Android, ES/EN) that helps reflective professionals assess dilemmas with Taleb's antifragile approach, commit decisions with explicit assumptions and review them blind to measure their overconfidence.
 
-## Leer primero
+## Read first
 
-- `CONTEXT.md` — lenguaje de dominio. Usa sus términos en código y UI.
-- `docs/build-brief.md` — objetivos, no-objetivos y rebanada MVP.
-- `docs/domain-model.md` — entidades, reglas del Motor Heurístico y máquinas de estado.
-- `docs/risks-and-open-questions.md` — riesgos y preguntas abiertas.
-- `ARCHITECTURE.md` — capas, fronteras, reloj inyectable e inventario de datos locales.
-- `CONSTRAINTS.md` — reglas operativas MUST/MUST NOT.
+- `CONTEXT.md` — domain language. Use its terms in code and UI.
+- `docs/build-brief.md` — goals, non-goals and MVP slice.
+- `docs/domain-model.md` — entities, Heuristic Engine rules and state machines.
+- `docs/risks-and-open-questions.md` — risks and open questions.
+- `ARCHITECTURE.md` — layers, boundaries, injectable clock and local data inventory.
+- `CONSTRAINTS.md` — operational MUST/MUST NOT rules.
 
-Solo cuando sea relevante:
+Only when relevant:
 
-- `docs/architecture/modules.md` — detalle de cada ruta y módulo; lee solo la parte del módulo que vas a tocar.
-- `docs/progress/` — sesiones archivadas; solo para investigar una decisión antigua.
+- `docs/architecture/modules.md` — detail of every route and module; read only the part for the module you are going to touch.
+- `docs/progress/` — archived sessions; only to investigate an old decision.
 
-- `docs/technical-discovery.md` — al tocar stack, persistencia, proxy LLM, notificaciones, i18n, pruebas u observabilidad.
-- `DESIGN.md` y `docs/design/source/stitch/` — al tocar cualquier UI. Los tokens de `DESIGN.md` son vinculantes; el contenido de los mockups es ilustrativo.
+- `docs/technical-discovery.md` — when touching the stack, persistence, LLM proxy, notifications, i18n, tests or observability.
+- `DESIGN.md` and `docs/design/source/stitch/` — when touching any UI. The tokens in `DESIGN.md` are binding; the mockups' content is illustrative.
 
-## Flujo de arranque
+## Startup flow
 
-Antes de escribir código:
+Before writing code:
 
-1. Confirma el directorio con `pwd`.
-2. Lee `PROGRESS.md` (estado verificado y siguiente paso).
-3. Consulta `node scripts/features.mjs` (resumen, `ready`, `next`, `show <id>`) en lugar de leer `feature_list.json` entero, y elige la primera feature no terminada cuyas `depends_on` estén todas en `accepted` (validadas de forma independiente), en orden de lista.
-4. Ejecuta `./init.sh` (instala con `npm ci` si falta `node_modules/` o está desfasado, comprueba la integridad de `feature_list.json` y ejecuta el gate `npm run typecheck`, `npm run lint`, `npm test`). Para abrir la app: `npx expo start` (manual, no lo hace `init.sh`).
-5. Si la verificación base falla, arréglala antes de empezar trabajo nuevo.
+1. Confirm the directory with `pwd`.
+2. Read `PROGRESS.md` (verified state and next step).
+3. Query `node scripts/features.mjs` (summary, `ready`, `next`, `show <id>`) instead of reading all of `feature_list.json`, and pick the first unfinished feature whose `depends_on` are all `accepted` (independently validated), in list order.
+4. Run `./init.sh` (installs with `npm ci` if `node_modules/` is missing or stale, checks the integrity of `feature_list.json` and runs the gate `npm run typecheck`, `npm run lint`, `npm test`). To open the app: `npx expo start` (manual, `init.sh` does not do it).
+5. If the baseline verification fails, fix it before starting new work.
 
-## Reglas de trabajo
+## Work rules
 
-- Una feature cada vez; como mucho una en `in_progress`.
-- No marques una feature como `passing` solo porque haya código: hace falta verificación ejecutada y evidencia.
-- No salgas del alcance de la feature salvo un arreglo de soporte mínimo para un bloqueo.
-- No cambies en silencio las reglas de verificación.
-- Registra el estado en los artefactos del repo, no en resúmenes de chat. En `PROGRESS.md`, una entrada breve por sesión; la evidencia detallada va en `feature_list.json`.
-- Para una feature completa usa la skill `feature-flow` (planner → implementer → validator, subagentes en `.claude/agents/`).
+- One feature at a time; at most one in `in_progress`.
+- Do not mark a feature as `passing` just because there is code: executed verification and evidence are required.
+- Do not leave the feature's scope except for a minimal supporting fix for a blocker.
+- Do not silently change the verification rules.
+- Record state in the repo artifacts, not in chat summaries. In `PROGRESS.md`, one short entry per session; detailed evidence goes in `feature_list.json`.
+- Technical documentation and code are written in English; only the i18n catalogs (`src/i18n/locales/es.ts`) and the ES test expectations hold Spanish.
+- For a complete feature use the `feature-flow` skill (planner → implementer → validator, subagents in `.claude/agents/`).
 
-## Flujo multi-feature en GitHub
+## Multi-feature flow on GitHub
 
-- Para varias features en paralelo usa la skill `github-flow` (`.claude/skills/github-flow/SKILL.md`): un issue, una rama `feature/<id>`, un worktree en `../AntifragileAI-worktrees/<id>` y una sesión `claude -p` con `feature-flow` por feature.
-- `plan` es solo lectura; `execute` implementa y, para cada feature `accepted`, hace push de su rama y abre la PR; `publish` vuelve a publicar y resuelve conflictos tras cada merge. Nunca hace merge: el merge es humano.
-- Dentro de un worktree de feature se siguen estas mismas reglas (una feature, `./init.sh`); la sesión del worktree no hace push, publica el orquestador.
-- Fuera de `github-flow`, `feature-flow` trabaja en `feature/<id>` (nunca en `main`) y, al aceptar, hace push y abre la PR.
-- **Únicos pasos humanos**: revisar la PR y mergearla.
+- For several features in parallel use the `github-flow` skill (`.claude/skills/github-flow/SKILL.md`): one issue, one `feature/<id>` branch, one worktree in `../AntifragileAI-worktrees/<id>` and one `claude -p` session with `feature-flow` per feature.
+- `plan` is read-only; `execute` implements and, for each `accepted` feature, pushes its branch and opens the PR; `publish` republishes and resolves conflicts after each merge. It never merges: merging is human.
+- Inside a feature worktree the same rules apply (one feature, `./init.sh`); the worktree session does not push, the orchestrator publishes.
+- Outside `github-flow`, `feature-flow` works on `feature/<id>` (never on `main`) and, on acceptance, pushes and opens the PR.
+- **Only human steps**: review the PR and merge it.
 
-## Permisos del agente
+## Agent permissions
 
-`.claude/settings.json` (compartido) solo endurece: **deny** para push forzado, saltarse hooks (`--no-verify`), `gh pr merge`, aprobar PRs, `npm audit fix --force` y leer o editar ficheros `.env` reales y el push directo a `main`; **ask** para borrados de ramas/worktrees, `git reset --hard`, `git clean`, cerrar issues/PRs y `npm install` (las dependencias van con `npx expo install`). El push normal de ramas `feature/*` y `gh pr create` no están en ask: el agente publica solo. Para que no pida permiso según el modo de la sesión, añade a tus reglas allow `Bash(git push -u origin feature/*)`, `Bash(git push origin feature/*)` y `Bash(gh pr create *)`. Las reglas **allow** para no tener que aprobar las órdenes de verificación son una decisión de cada persona: van en `.claude/settings.local.json` (no se versiona).
+`.claude/settings.json` (shared) only hardens: **deny** for force push, skipping hooks (`--no-verify`), `gh pr merge`, approving PRs, `npm audit fix --force`, reading or editing real `.env` files and pushing directly to `main`; **ask** for deleting branches/worktrees, `git reset --hard`, `git clean`, closing issues/PRs and `npm install` (dependencies go through `npx expo install`). The normal push of `feature/*` branches and `gh pr create` are not in ask: the agent publishes on its own. So that it does not ask for permission depending on the session mode, add to your allow rules `Bash(git push -u origin feature/*)`, `Bash(git push origin feature/*)` and `Bash(gh pr create *)`. The **allow** rules to avoid approving the verification commands are each person's decision: they go in `.claude/settings.local.json` (not versioned).
 
-## Reglas de producto que no se negocian
+## Non-negotiable product rules
 
-- El **Motor Heurístico** es determinista, TypeScript puro y testeado; el LLM solo extrae y redacta, nunca clasifica.
-- Ninguna Ventana se compromete sin Pre-mortem, Plan de Contención y L_max acotada.
-- El Razonamiento Sellado es inmutable y no se muestra hasta registrar el Resultado Real.
-- Nunca se muestran probabilidades inventadas (P(ruina), "% confianza" del sistema).
-- El contenido de los Dilemas no se persiste fuera del dispositivo; el proxy no registra cuerpos de petición.
-- Las señales de crisis interrumpen el flujo y muestran recursos de ayuda.
-- Todo texto de UI va por i18n en ES y EN.
+- The **Heuristic Engine** is deterministic, pure TypeScript and tested; the LLM only extracts and drafts, it never classifies.
+- No Ventana is committed without a Pre-mortem, a Containment Plan and a bounded L_max.
+- The Sealed Reasoning is immutable and is not shown until the Actual Outcome is recorded.
+- Invented probabilities (P(ruin), system "% confidence") are never shown.
+- Dilemma content is not persisted off the device; the proxy does not log request bodies.
+- Crisis signals interrupt the flow and show help resources.
+- All UI text goes through i18n in ES and EN.
 
-## Artefactos obligatorios
+## Mandatory artifacts
 
-- `feature_list.json` — fuente de verdad del estado de las features. Consúltalo con `node scripts/features.mjs`; edita solo la entrada de tu feature. Al aceptar una feature, su evidencia detallada pasa a `docs/evidence/<id>/evidence.md` (`evidence_file`, obligatorio en toda feature `accepted`: lo exige `./init.sh`) y en la lista queda la línea de la validación.
-- `PROGRESS.md` — estado verificado actual, pendientes y riesgos abiertos, y registro breve de las últimas sesiones. Cuando el registro pase de 5 sesiones, mueve las más antiguas tal cual a `docs/progress/` y deja una línea por sesión en el índice.
-- `init.sh` — ruta estándar de arranque y verificación.
+- `feature_list.json` — source of truth for feature status. Query it with `node scripts/features.mjs`; edit only your feature's entry. When a feature is accepted, its detailed evidence moves to `docs/evidence/<id>/evidence.md` (`evidence_file`, mandatory in every `accepted` feature: `./init.sh` requires it) and the validation line stays in the list.
+- `PROGRESS.md` — current verified state, open items and risks, and a short log of the latest sessions. When the log exceeds 5 sessions, move the oldest ones verbatim to `docs/progress/` and leave one line per session in the index.
+- `init.sh` — standard startup and verification path.
 
-## Definición de hecho
+## Definition of done
 
-Una feature está hecha solo cuando:
+A feature is done only when:
 
-- el comportamiento objetivo está implementado,
-- la verificación requerida se ha ejecutado de verdad,
-- la evidencia está registrada en `feature_list.json` o `PROGRESS.md`,
-- el repo sigue arrancando con `./init.sh`,
-- la documentación relevante está actualizada si cambian comportamiento, reglas de dominio o verificación.
+- the target behavior is implemented,
+- the required verification has actually been run,
+- the evidence is recorded in `feature_list.json` or `PROGRESS.md`,
+- the repo still starts with `./init.sh`,
+- the relevant documentation is updated if behavior, domain rules or verification change.
 
-## Fin de sesión
+## End of session
 
-1. Actualiza `PROGRESS.md`.
-2. Actualiza `feature_list.json`.
-3. Registra riesgos o bloqueos sin resolver en "Pendientes y riesgos abiertos" de `PROGRESS.md` (y borra los que cierres).
-4. Deja el repo listo para que la siguiente sesión ejecute `./init.sh` sin más.
+1. Update `PROGRESS.md`.
+2. Update `feature_list.json`.
+3. Record unresolved risks or blockers in "Open items and risks" of `PROGRESS.md` (and remove the ones you close).
+4. Leave the repo ready for the next session to run `./init.sh` with nothing else.

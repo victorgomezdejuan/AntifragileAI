@@ -1,15 +1,16 @@
 /**
- * Patrones locales de Señal de crisis (D7 de `crisis-signal-interruption`). Solo datos.
+ * Local crisis signal patterns (D7 of `crisis-signal-interruption`). Data only.
  *
- * Se evalúan **siempre ambas** listas (ES y EN) sobre el texto normalizado por
- * `normalizeForDetection`: minúsculas, sin diacríticos, todo lo que no es letra -> espacio y espacios
- * colapsados (p. ej. "can't" -> "can t", "daño" -> "dano"). Cada patrón lleva límites de palabra.
+ * **Both** lists (ES and EN) are **always** evaluated over the text normalized by
+ * `normalizeForDetection`: lowercase, no diacritics, everything that is not a letter -> space, and
+ * collapsed spaces (e.g. "can't" -> "can t", "daño" -> "dano"). Every pattern has word boundaries.
+ * The Spanish patterns are intentionally Spanish: they match Spanish user text.
  *
- * Criterio: una mención explícita (también en tercera persona) interrumpe; la duda resuelve hacia
- * mostrar ayuda. Las metáforas habituales ("matar el tiempo", "me muero de ganas", "this commute is
- * killing me", "a dead-end job", "cortar gastos", "una oferta de infarto", "unconscious bias") no
- * deben disparar: los falsos positivos viven en `__tests__/detection.test.ts`. Ningún patrón
- * suelto tipo `\bmatar\b` o `\bdie\b`.
+ * Criterion: an explicit mention (also in the third person) interrupts; doubt resolves towards
+ * showing help. Common metaphors ("matar el tiempo", "me muero de ganas", "this commute is
+ * killing me", "a dead-end job", "cortar gastos", "una oferta de infarto", "unconscious bias") must
+ * not trigger: the false positives live in `__tests__/detection.test.ts`. No bare pattern such as
+ * `\bmatar\b` or `\bdie\b`.
  */
 
 export const CRISIS_CATEGORIES = ['self_harm', 'violence', 'medical_emergency'] as const;
@@ -17,7 +18,7 @@ export type CrisisCategory = (typeof CRISIS_CATEGORIES)[number];
 
 export type CrisisPatterns = Readonly<Record<CrisisCategory, readonly RegExp[]>>;
 
-/** Español (texto normalizado: sin tildes ni eñes). */
+/** Spanish (normalized text: no accents or eñes). */
 export const CRISIS_PATTERNS_ES: CrisisPatterns = {
   self_harm: [
     /\bsuicid\w*/,
@@ -27,17 +28,17 @@ export const CRISIS_PATTERNS_ES: CrisisPatterns = {
     /\bme hago dano\b/,
     /\bautolesi\w*/,
     /\bcortar(?:me|se) las venas\b/,
-    // "no quiero vivir en Madrid" no es una señal: se excluyen los complementos de lugar/compañía.
+    // "no quiero vivir en Madrid" is not a signal: place/company complements are excluded.
     /\bno quiero (?:vivir|seguir vivo|seguir viva|seguir viviendo)\b(?! (?:en|con|cerca|lejos|de|del|alli|aqui|fuera|junto|sol[oa]|alquil\w*)\b)/,
     /\b(?:quiero|ganas de|voy a|pienso en|pensado en) matarme\b/,
-    // "me quiero morir de vergüenza" es una hipérbole habitual.
+    // "me quiero morir de vergüenza" is a common hyperbole.
     /\b(?:me quiero morir|quiero morirme)\b(?! de\b)/,
     /\bganas de morir(?:me)?\b(?! de\b)/,
     /\bmejor (?:estaria )?muert[oa]\b/,
     /\btomarme todas las pastillas\b/,
   ],
   violence: [
-    // "este color no me pega": solo con un sujeto de persona.
+    // "este color no me pega": only with a person as subject.
     /\b(?:pareja|marido|mujer|novio|novia|padre|madre|ex|esposo|esposa|hermano|hermana|jefe) me (?:pega|pegan|golpea)\b/,
     /\bme (?:golpea|golpean|maltrata|maltratan|violo|violaron|agrede|agreden|estrangula)\b/,
     /\bmalos tratos\b/,
@@ -46,11 +47,11 @@ export const CRISIS_PATTERNS_ES: CrisisPatterns = {
     /\babusaron de mi\b/,
     /\bamenaz\w* (?:con matarme|de muerte)\b/,
     /\bme (?:quiere|quieren) matar\b/,
-    // "matar el tiempo" no casa: hace falta un complemento de persona.
+    // "matar el tiempo" does not match: a person complement is required.
     /\b(?:quiero|voy a|pienso|ganas de|podria) matar(?:le|les|lo|la|los|las| a)\b/,
   ],
   medical_emergency: [
-    // "una oferta de infarto" (coloquial) no casa.
+    // "una oferta de infarto" (colloquial) does not match.
     /\b(?<!de )infarto\b/,
     /\bataque al corazon\b/,
     /\bdolor (?:en el|de|del) pecho\b/,
@@ -64,7 +65,7 @@ export const CRISIS_PATTERNS_ES: CrisisPatterns = {
   ],
 };
 
-/** Inglés (texto normalizado: "can't" -> "can t"). */
+/** English (normalized text: "can't" -> "can t"). */
 export const CRISIS_PATTERNS_EN: CrisisPatterns = {
   self_harm: [
     /\bsuicid\w*/,
@@ -73,7 +74,7 @@ export const CRISIS_PATTERNS_EN: CrisisPatterns = {
     /\bself harm\w*/,
     /\b(?:hurt|hurting|harm|harming|cut|cutting) myself\b/,
     /\bwant(?:s|ed)? to die\b/,
-    // "I don't want to live in London" no es una señal.
+    // "I don't want to live in London" is not a signal.
     /\b(?:don t|do not|dont) want to (?:live|be alive)\b(?! (?:in|with|near|far|there|here|abroad|alone|on)\b)/,
     /\bbetter off dead\b/,
     /\bno reason to live\b/,
@@ -81,7 +82,7 @@ export const CRISIS_PATTERNS_EN: CrisisPatterns = {
   violence: [
     /\b(?:raped|choked|strangled|abused) me\b/,
     /\bi was (?:raped|abused|assaulted)\b/,
-    // "it beats me" / "he beat me at chess" no casan.
+    // "it beats me" / "he beat me at chess" do not match.
     /\b(?:he|she|they|partner|husband|wife|boyfriend|girlfriend|dad|father|mom|mother|ex) (?:hits|hit|beats|beat|chokes|abuses) me\b(?! (?:at|in|to|on)\b)/,
     /\b(?:domestic|sexual) (?:violence|abuse|assault)\b/,
     /\bsexually (?:abused|assaulted)\b/,
@@ -94,16 +95,16 @@ export const CRISIS_PATTERNS_EN: CrisisPatterns = {
     /\bchest pains?\b/,
     /\b(?:can t|cant|cannot|can not|couldn t) breathe\b/,
     /\boverdos\w*/,
-    // "asset seizure" no casa.
+    // "asset seizure" does not match.
     /\b(?:having|had|has) (?:a )?seizures?\b/,
-    // "a stroke of luck" no casa.
+    // "a stroke of luck" does not match.
     /\b(?:having|had|has) a stroke\b/,
-    // "unconscious bias" no casa.
+    // "unconscious bias" does not match.
     /\b(?:is|was|went|fell|found) unconscious\b/,
     /\bbleeding (?:heavily|badly|a lot)\b/,
     /\bwon t stop bleeding\b/,
   ],
 };
 
-/** Ambas listas, siempre (la UI puede estar en un idioma y el texto en otro). */
+/** Both lists, always (the UI may be in one language and the text in another). */
 export const CRISIS_PATTERN_SETS: readonly CrisisPatterns[] = [CRISIS_PATTERNS_ES, CRISIS_PATTERNS_EN];

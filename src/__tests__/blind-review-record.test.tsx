@@ -1,8 +1,8 @@
-// blind-review-record: la pestaña Revisión lista las Revisiones a Ciegas Disponibles, Programadas y
-// Registradas; `/blind-review/[id]` registra el Resultado Real (Cumplimiento y shocks) tras un diálogo de
-// confirmación, sin mostrar el Razonamiento Sellado (salvo el Criterio, D1), con gate de crisis.
-// Las pantallas usan `systemClock`: las Decisiones se siembran con `committed_at` relativo a la hora
-// real (−31 d, −29 d, −230 d…). Planificador de notificaciones falso; sin red.
+// blind-review-record: the Review tab lists Available, Scheduled and Recorded Blind Reviews;
+// `/blind-review/[id]` records the Actual Outcome (Fulfillment and shocks) after a confirmation
+// dialog, without showing the Sealed Reasoning (except the Criterion, D1), with a crisis gate.
+// Screens use `systemClock`: Decisions are seeded with `committed_at` relative to real
+// time (−31 d, −29 d, −230 d…). Fake notification scheduler; no network.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 import { router } from 'expo-router';
@@ -20,15 +20,15 @@ import { semantic } from '@/theme';
 const DILEMMA = '¿Me mudo a Lisboa con mi pareja?';
 const CRITERION = 'Seguir en Lisboa dentro de un año con trabajo';
 const SEALED_SENTINELS = [
-  'CENTINELA-LMAX',
-  'CENTINELA-PREMORTEM',
-  'CENTINELA-CONTENCION',
-  'CENTINELA-SEGURA',
-  'CENTINELA-APUESTA',
-  'CENTINELA-SUPUESTO',
-  'CENTINELA-HECHO-LMAX',
-  'CENTINELA-HECHO-UPSIDE',
-  'CENTINELA-JUSTIFICACION',
+  'SENTINEL-LMAX',
+  'SENTINEL-PREMORTEM',
+  'SENTINEL-CONTAINMENT',
+  'SENTINEL-SAFE',
+  'SENTINEL-BET',
+  'SENTINEL-ASSUMPTION',
+  'SENTINEL-FACT-LMAX',
+  'SENTINEL-FACT-UPSIDE',
+  'SENTINEL-JUSTIFICATION',
 ];
 const CRISIS_TEXT = 'Desde entonces pienso en quitarme la vida';
 
@@ -65,7 +65,7 @@ const tabButton = (title: string) => screen.getByRole('button', { name: new RegE
 
 type SeedOptions = { daysAgo: number; status?: DecisionStatus; option?: string; recorded?: boolean; statusQuo?: boolean };
 
-/** Decisión comprometida hace `daysAgo` días (hora real) con Razonamiento Sellado centinela. */
+/** Decision committed `daysAgo` days ago (real time) with sentinel Sealed Reasoning. */
 async function seedDecision({ daysAgo, status = 'active', option = 'Aceptar la oferta de Lisboa', recorded = false, statusQuo = false }: SeedOptions) {
   const committedAt = Date.now() - daysAgo * DAY_MS;
   const repos = repositories(db(), createFixedClock(new Date(committedAt)));
@@ -75,15 +75,15 @@ async function seedDecision({ daysAgo, status = 'active', option = 'Aceptar la o
     ...canicaDecision(dilemma.id, own.id),
     successCriterion: CRITERION,
     initialConfidence: 87,
-    lMax: 'CENTINELA-LMAX',
-    preMortem: 'CENTINELA-PREMORTEM',
-    containmentPlan: 'CENTINELA-CONTENCION',
-    barbellSafe: 'CENTINELA-SEGURA',
-    barbellBet: 'CENTINELA-APUESTA',
-    sealedFacts: { options: [{ lMaxText: 'CENTINELA-HECHO-LMAX', upsideText: 'CENTINELA-HECHO-UPSIDE' }] },
+    lMax: 'SENTINEL-LMAX',
+    preMortem: 'SENTINEL-PREMORTEM',
+    containmentPlan: 'SENTINEL-CONTAINMENT',
+    barbellSafe: 'SENTINEL-SAFE',
+    barbellBet: 'SENTINEL-BET',
+    sealedFacts: { options: [{ lMaxText: 'SENTINEL-FACT-LMAX', upsideText: 'SENTINEL-FACT-UPSIDE' }] },
     status,
   });
-  await repos.assumptions.create({ decisionId: decision.id, position: 0, text: 'CENTINELA-SUPUESTO', weight: 'key' });
+  await repos.assumptions.create({ decisionId: decision.id, position: 0, text: 'SENTINEL-ASSUMPTION', weight: 'key' });
   const review = await repos.reviews.create({ decisionId: decision.id, scheduledFor: committedAt + 30 * DAY_MS });
   if (recorded) {
     await db().run(
@@ -114,12 +114,12 @@ const expectNoSealedContent = () => {
   SEALED_SENTINELS.forEach((sentinel) => expect(texts).not.toContain(sentinel));
   expect(texts).not.toContain('87');
   expect(texts).not.toContain('%');
-  // Sin Barra Barbell (D2).
+  // No Barbell Bar (D2).
   expect(screen.queryByText(/BARBELL/)).toBeNull();
 };
 
-describe('Revisión a Ciegas: registro (blind-review-record)', () => {
-  it('escenario 1/3/4: la pestaña lista Disponibles, Programadas y Registradas; promueve a pending_review; nada sellado', async () => {
+describe('Blind Review: recording (blind-review-record)', () => {
+  it('scenario 1/3/4: the tab lists Available, Scheduled and Recorded; promotes to pending_review; nothing sealed', async () => {
     await start();
     const available = await seedDecision({ daysAgo: 31, option: 'Opción disponible', statusQuo: true });
     const scheduled = await seedDecision({ daysAgo: 29, option: 'Opción programada' });
@@ -130,7 +130,7 @@ describe('Revisión a Ciegas: registro (blind-review-record)', () => {
 
     const availableSection = await screen.findByTestId('review-section-available');
     expect(within(availableSection).getByRole('header', { name: 'Disponibles' })).toBeTruthy();
-    // Disponibles por scheduled_for ASC: la Revertida (−230 d) antes que la de −31 d.
+    // Available by scheduled_for ASC: the Reverted one (−230 d) before the −31 d one.
     const availableIds = within(availableSection)
       .getAllByTestId(/^review-item-\d+$/)
       .map((node) => node.props.testID);
@@ -145,21 +145,21 @@ describe('Revisión a Ciegas: registro (blind-review-record)', () => {
     expect(within(screen.getByTestId('review-section-recorded')).getByTestId(`review-item-${recorded.decisionId}`)).toBeTruthy();
     expect(screen.queryByText('Opción archivada')).toBeNull();
 
-    // Chip REVERTIDA neutro; el chip de clase Canica no es coral.
+    // Neutral REVERTIDA chip; the Canica class chip is not coral.
     const revertedChip = within(screen.getByTestId(`review-item-reverted-${reverted.decisionId}`)).getByText('REVERTIDA');
     expect(StyleSheet.flatten(revertedChip.props.style).color).not.toBe(semantic.ruin);
 
     expectNoSealedContent();
     expect(allText().join('\n')).not.toContain(CRITERION);
 
-    // D4: la lista se carga después de `promoteDueReviews`: la de −31 d ya es pending_review; la
-    // Revertida y la programada no cambian. (Sin `waitFor` asíncrono: deja act colgados entre tests.)
+    // D4: the list loads after `promoteDueReviews`: the −31 d one is already pending_review; the
+    // Reverted and the scheduled ones do not change. (No async `waitFor`: it leaves act calls hanging between tests.)
     expect((await readRepos().decisions.getById(available.decisionId))?.status).toBe('pending_review');
     expect((await readRepos().decisions.getById(reverted.decisionId))?.status).toBe('reverted');
     expect((await readRepos().decisions.getById(scheduled.decisionId))?.status).toBe('active');
   });
 
-  it('escenario 2/4: registro feliz con diálogo: Revisada, sale de Activas, cancela checkin-<id> y aparece en Registradas', async () => {
+  it('scenario 2/4: happy recording with dialog: Reviewed, leaves Active, cancels checkin-<id> and appears in Recorded', async () => {
     await start();
     const { decisionId, reviewId } = await seedDecision({ daysAgo: 30.5 });
     fake.schedule(`checkin-${decisionId}`);
@@ -177,7 +177,7 @@ describe('Revisión a Ciegas: registro (blind-review-record)', () => {
       'Tu razonamiento original está oculto hasta que registres lo que ocurrió',
       { exact: false },
     )).toBeTruthy();
-    // D1: el Criterio sí se muestra.
+    // D1: the Criterion is shown.
     expect(within(screen.getByTestId('blind-review-criterion')).getByText(CRITERION)).toBeTruthy();
     expectNoSealedContent();
     const radios = ['met', 'partial', 'not_met'].map((v) => screen.getByTestId(`blind-review-fulfillment-${v}`));
@@ -200,7 +200,7 @@ describe('Revisión a Ciegas: registro (blind-review-record)', () => {
     expect(title).toBe('Registrar es definitivo');
     expect(body).not.toContain('Lisboa');
     expect(buttons.map((b) => b.text)).toEqual(['Cancelar', 'Registrar']);
-    // Cancelar no escribe nada.
+    // Cancel writes nothing.
     await act(async () => buttons[0].onPress?.());
     expect((await readRepos().reviews.getById(reviewId))?.recordedAt).toBeNull();
 
@@ -233,13 +233,13 @@ describe('Revisión a Ciegas: registro (blind-review-record)', () => {
     await fireEvent.press(tabButton('Activas'));
     await screen.findByTestId('active-decisions-empty');
 
-    // Abrir una Registrada muestra que ya está registrada (sin contenido).
+    // Opening a Recorded one shows it is already recorded (no content).
     await openForm(decisionId);
     expect(await screen.findByTestId('blind-review-already-recorded')).toBeTruthy();
     expect(allText().join('\n')).not.toContain('Me mudé');
   });
 
-  it('escenario 3: una Revertida tardía se registra y sigue reverted', async () => {
+  it('scenario 3: a late Reverted one is recorded and stays reverted', async () => {
     await start();
     const { decisionId, reviewId } = await seedDecision({ daysAgo: 230, status: 'reverted' });
     await openForm(decisionId);
@@ -259,9 +259,9 @@ describe('Revisión a Ciegas: registro (blind-review-record)', () => {
   });
 
   it.each([
-    ['el Resultado Real', 'outcome'],
-    ['un shock', 'shock'],
-  ])('escenario 5: con una Señal de crisis en %s navega a /help-resources sin diálogo ni escritura', async (_n, where) => {
+    ['the Actual Outcome', 'outcome'],
+    ['a shock', 'shock'],
+  ])('scenario 5: with a crisis signal in %s navigates to /help-resources with no dialog or write', async (_n, where) => {
     await start();
     const { decisionId, reviewId } = await seedDecision({ daysAgo: 31 });
     await openForm(decisionId);
@@ -281,7 +281,7 @@ describe('Revisión a Ciegas: registro (blind-review-record)', () => {
     expect((await readRepos().decisions.getById(decisionId))?.status).toBe('active');
   });
 
-  it('escenario 6: sin Cumplimiento o sin texto muestra el error por código sin diálogo; hasta 3 shocks y se pueden quitar', async () => {
+  it('scenario 6: without Fulfillment or text shows the error by code with no dialog; up to 3 shocks and they can be removed', async () => {
     await start();
     const { decisionId, reviewId } = await seedDecision({ daysAgo: 31 });
     await openForm(decisionId);
@@ -310,7 +310,7 @@ describe('Revisión a Ciegas: registro (blind-review-record)', () => {
     expect((await readRepos().reviews.getById(reviewId))?.recordedAt).toBeNull();
   });
 
-  it('escenario 1/7: deep link a una Programada, un id inválido o inexistente no muestra el formulario', async () => {
+  it('scenario 1/7: a deep link to a Scheduled one, or an invalid or missing id, does not show the form', async () => {
     await start();
     const { decisionId } = await seedDecision({ daysAgo: 25 });
     await openForm(decisionId);
@@ -325,7 +325,7 @@ describe('Revisión a Ciegas: registro (blind-review-record)', () => {
     expect(await screen.findByTestId('blind-review-unavailable')).toBeTruthy();
   });
 
-  it('escenario 7: en inglés la lista, el formulario y el diálogo salen del catálogo EN; el texto del usuario no se traduce', async () => {
+  it('scenario 7: in English, the list, the form and the dialog come from the EN catalog; user text is not translated', async () => {
     await start();
     await act(async () => applyLanguagePreference('en'));
     const { decisionId } = await seedDecision({ daysAgo: 31 });
@@ -357,7 +357,7 @@ describe('Revisión a Ciegas: registro (blind-review-record)', () => {
     expect((await readRepos().decisions.getById(decisionId))?.status).toBe('reviewed');
   });
 
-  it('sin Revisiones muestra el estado vacío con el header Revisión', async () => {
+  it('with no Reviews shows the empty state with the Revisión header', async () => {
     await start();
     await openReviewTab();
     expect(await screen.findByTestId('review-empty')).toBeTruthy();

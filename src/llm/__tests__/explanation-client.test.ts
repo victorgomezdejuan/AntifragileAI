@@ -1,4 +1,4 @@
-// llm-explanations (D10): cliente del proxy de explicaciones con fetch inyectado (sin red).
+// llm-explanations (D10): explanations proxy client with injected fetch (no network).
 import { requestExplanations, type ClientFetch } from '@/llm';
 
 const ENDPOINT = 'https://proxy.example.test/explain';
@@ -30,8 +30,8 @@ const options = (fetchFn: ClientFetch, extra: { endpoint?: string; timeoutMs?: n
   ...extra,
 });
 
-describe('requestExplanations (cliente del proxy)', () => {
-  it('rechaza endpoints que no son https:// sin llamar a fetch', async () => {
+describe('requestExplanations (proxy client)', () => {
+  it('rejects non-https:// endpoints without calling fetch', async () => {
     const fetchFn = fetchReturning(200, JSON.stringify({ result: VALID_RESULT }));
     for (const endpoint of ['http://proxy.example.test/explain', 'proxy.example.test', 'HTTP://x', '']) {
       await expect(requestExplanations(INPUT, options(fetchFn, { endpoint }))).resolves.toEqual({
@@ -42,7 +42,7 @@ describe('requestExplanations (cliente del proxy)', () => {
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
-  it('valida la entrada antes de enviar', async () => {
+  it('validates the input before sending', async () => {
     const fetchFn = fetchReturning(200, '{}');
     await expect(requestExplanations({ ...INPUT, items: [] }, options(fetchFn))).resolves.toEqual({
       ok: false,
@@ -51,7 +51,7 @@ describe('requestExplanations (cliente del proxy)', () => {
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
-  it('envía POST con token y la petición normalizada y devuelve el resultado validado', async () => {
+  it('sends POST with token and the normalized request and returns the validated result', async () => {
     const fetchFn = fetchReturning(200, JSON.stringify({ result: VALID_RESULT }));
     await expect(requestExplanations(INPUT, options(fetchFn))).resolves.toEqual({ ok: true, result: VALID_RESULT });
     const [url, init] = fetchFn.mock.calls[0];
@@ -77,26 +77,26 @@ describe('requestExplanations (cliente del proxy)', () => {
   });
 
   it.each([
-    ['JSON roto', '{'],
-    ['sin result', JSON.stringify({ data: VALID_RESULT })],
-    ['clave extra junto a result', JSON.stringify({ result: VALID_RESULT, class: 'canica' })],
-    ['id no pedido', JSON.stringify({ result: { explanations: [{ id: 'warning:o2', text: 'x' }] } })],
-    ['texto con cifra', JSON.stringify({ result: { explanations: [{ id: 'warning:o1', text: 'Un 70% falla.' }] } })],
-  ])('respuesta 200 inválida (%s) -> invalid_response', async (_name, body) => {
+    ['broken JSON', '{'],
+    ['no result', JSON.stringify({ data: VALID_RESULT })],
+    ['extra key next to result', JSON.stringify({ result: VALID_RESULT, class: 'canica' })],
+    ['unrequested id', JSON.stringify({ result: { explanations: [{ id: 'warning:o2', text: 'x' }] } })],
+    ['text with a number', JSON.stringify({ result: { explanations: [{ id: 'warning:o1', text: 'Un 70% falla.' }] } })],
+  ])('invalid 200 response (%s) -> invalid_response', async (_name, body) => {
     await expect(requestExplanations(INPUT, options(fetchReturning(200, body)))).resolves.toEqual({
       ok: false,
       code: 'invalid_response',
     });
   });
 
-  it('fetch que lanza -> network (nunca lanza)', async () => {
+  it('fetch that throws -> network (never throws)', async () => {
     const fetchFn = jest.fn<ReturnType<ClientFetch>, Parameters<ClientFetch>>(async () => {
       throw new Error('offline');
     });
     await expect(requestExplanations(INPUT, options(fetchFn))).resolves.toEqual({ ok: false, code: 'network' });
   });
 
-  it('fetch que no responde -> timeout', async () => {
+  it('fetch that does not respond -> timeout', async () => {
     const fetchFn = jest.fn<ReturnType<ClientFetch>, Parameters<ClientFetch>>(() => new Promise(() => undefined));
     await expect(requestExplanations(INPUT, options(fetchFn, { timeoutMs: 5 }))).resolves.toEqual({
       ok: false,

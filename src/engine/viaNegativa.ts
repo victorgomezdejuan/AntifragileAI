@@ -1,12 +1,12 @@
 /**
- * Regla 4 del Motor Heurístico (Via Negativa): Señal Via Negativa por Opción cuando la Opción
- * añade complejidad/compromisos (`addsComplexity`) y existe una alternativa por sustracción
- * (`subtractiveAlternativeExists`), incluido "mantener el statu quo con una eliminación", que se
- * declara en la propia Opción. El Motor no mira otras Opciones ni lee `isStatusQuo`, y nunca
- * redacta ni elige la alternativa sustractiva (eso es texto del usuario/LLM y de la UI).
- * Ante la duda (`null`) se emite la Señal si alguna forma de completar los hechos desconocidos la
- * dispararía (nunca se pierde un aviso de prudencia por duda).
- * Pura y determinista: no muta la entrada, sin reloj, azar ni IO. Independiente de R1, R2 y R3.
+ * Heuristic Engine rule 4 (Via Negativa): Via Negativa Signal per Option when the Option adds
+ * complexity/commitments (`addsComplexity`) and there is a subtractive alternative
+ * (`subtractiveAlternativeExists`), including "keep the status quo with a removal", declared on
+ * the Option itself. The Engine does not look at other Options or read `isStatusQuo`, and never
+ * writes or chooses the subtractive alternative (that is user/LLM and UI text).
+ * When in doubt (`null`) the Signal is emitted if some way of completing the unknown facts would
+ * trigger it (a prudence warning is never lost to doubt).
+ * Pure and deterministic: does not mutate the input, no clock, randomness or IO. Independent of R1, R2 and R3.
  */
 import { EngineInputError } from './errors';
 import type { DilemmaFacts, OptionFacts } from './facts';
@@ -14,11 +14,11 @@ import { createDuplicateGuard, validateEnvelope, validateOptionBase } from './va
 import { ENGINE_VERSION } from './version';
 
 export type ViaNegativaReason =
-  // complejidad añadida
+  // added complexity
   | 'adds_complexity'
   | 'no_added_complexity'
   | 'adds_complexity_unknown'
-  // alternativa por sustracción
+  // subtractive alternative
   | 'subtractive_alternative'
   | 'no_subtractive_alternative'
   | 'subtractive_alternative_unknown';
@@ -26,9 +26,9 @@ export type ViaNegativaReason =
 export interface OptionViaNegativa {
   readonly optionId: number;
   readonly signal: boolean;
-  /** Señal emitida solo porque algún hecho es desconocido. Siempre false si no hay Señal. */
+  /** Signal emitted only because some fact is unknown. Always false if there is no Signal. */
   readonly byDoubt: boolean;
-  /** Orden canónico (complejidad, alternativa sustractiva), sin duplicados, nunca vacío. */
+  /** Canonical order (complexity, subtractive alternative), no duplicates, never empty. */
   readonly reasons: readonly ViaNegativaReason[];
 }
 
@@ -40,13 +40,13 @@ export interface ViaNegativaSignal {
 
 export interface ViaNegativaEvaluation {
   readonly engineVersion: string;
-  /** Mismo orden que la entrada. */
+  /** Same order as the input. */
   readonly options: readonly OptionViaNegativa[];
-  /** Una Señal por cada Opción con `signal`, en el orden de entrada. */
+  /** One Signal per Option with `signal`, in input order. */
   readonly signals: readonly ViaNegativaSignal[];
 }
 
-/** Valida en tiempo de ejecución los campos que usa la regla 4 (la entrada puede venir de JSON). */
+/** Validates at runtime the fields used by rule 4 (the input may come from JSON). */
 function validateViaNegativaOption(facts: unknown): asserts facts is OptionFacts {
   const { addsComplexity, subtractiveAlternativeExists } = validateOptionBase(facts);
   if (addsComplexity !== null && typeof addsComplexity !== 'boolean') {
@@ -57,12 +57,12 @@ function validateViaNegativaOption(facts: unknown): asserts facts is OptionFacts
   }
 }
 
-/** Señal Via Negativa de una Opción según la regla 4. Lanza `EngineInputError` si no es válida. */
+/** Via Negativa Signal of one Option per rule 4. Throws `EngineInputError` if it is invalid. */
 export function classifyOptionViaNegativa(facts: OptionFacts): OptionViaNegativa {
   validateViaNegativaOption(facts);
   const { optionId, addsComplexity, subtractiveAlternativeExists } = facts;
 
-  // Hechos declarados que excluyen la Señal.
+  // Declared facts that exclude the Signal.
   const excluding: ViaNegativaReason[] = [];
   if (addsComplexity === false) excluding.push('no_added_complexity');
   if (subtractiveAlternativeExists === false) excluding.push('no_subtractive_alternative');
@@ -71,7 +71,7 @@ export function classifyOptionViaNegativa(facts: OptionFacts): OptionViaNegativa
     return { optionId, signal: false, byDoubt: false, reasons: excluding };
   }
 
-  // Ningún hecho declarado la excluye: Señal, por duda si algún hecho es desconocido.
+  // No declared fact excludes it: Signal, by doubt if some fact is unknown.
   const reasons: ViaNegativaReason[] = [
     addsComplexity === true ? 'adds_complexity' : 'adds_complexity_unknown',
     subtractiveAlternativeExists === true
@@ -83,16 +83,16 @@ export function classifyOptionViaNegativa(facts: OptionFacts): OptionViaNegativa
 }
 
 /**
- * Señal Via Negativa de cada Opción recibida (incluido el statu quo, sin caso especial) y la lista
- * de Señales en el orden de entrada. Solo evalúa Hechos confirmados por el usuario. Sin agregación
- * al Dilema ni referencias entre Opciones.
+ * Via Negativa Signal of each received Option (including the status quo, with no special case) and
+ * the list of Signals in input order. Only evaluates Facts confirmed by the user. No aggregation to
+ * the Dilemma and no references between Options.
  */
-export function classifyViaNegativa(hechos: DilemmaFacts): ViaNegativaEvaluation {
-  validateEnvelope(hechos);
+export function classifyViaNegativa(facts: DilemmaFacts): ViaNegativaEvaluation {
+  validateEnvelope(facts);
 
   const checkDuplicate = createDuplicateGuard();
-  const options = hechos.options.map((facts) => {
-    const result = classifyOptionViaNegativa(facts);
+  const options = facts.options.map((option) => {
+    const result = classifyOptionViaNegativa(option);
     checkDuplicate(result.optionId);
     return result;
   });

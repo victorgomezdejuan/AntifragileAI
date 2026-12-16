@@ -1,49 +1,49 @@
 /**
- * Puerta única a las notificaciones locales (`delete-all-data` D2, `checkin-reminders` D5). Toda
- * feature que programe o cancele notificaciones lo hace a través de esta interfaz; `expo-notifications`
- * se importa solo en su adaptador (`expoNotificationScheduler.ts`). Sin push remoto ni red.
+ * Single gateway to local notifications (`delete-all-data` D2, `checkin-reminders` D5). Every
+ * feature that schedules or cancels notifications does so through this interface; `expo-notifications`
+ * is imported only in its adapter (`expoNotificationScheduler.ts`). No remote push or network.
  */
 
-/** Permiso del sistema para mostrar notificaciones. */
+/** System permission to show notifications. */
 export type NotificationPermission = 'granted' | 'denied' | 'undetermined';
 
-/** Datos adjuntos a una notificación: solo códigos e ids, nunca contenido del usuario. */
+/** Data attached to a notification: only codes and ids, never user content. */
 export type NotificationData = Record<string, string | number | boolean>;
 
-/** Petición de notificación local programada para un instante. */
+/** Request for a local notification scheduled for an instant. */
 export interface ScheduleRequest {
-  /** Identificador estable (p. ej. `checkin-12`); programar de nuevo el mismo id lo sustituye. */
+  /** Stable identifier (e.g. `checkin-12`); scheduling the same id again replaces it. */
   id: string;
-  /** Instante de disparo, epoch ms (calculado con `Clock`). */
+  /** Fire instant, epoch ms (computed with `Clock`). */
   fireAt: number;
-  /** Plantilla i18n: nunca texto del usuario (se ve en la pantalla de bloqueo). */
+  /** i18n template: never user text (it is visible on the lock screen). */
   title: string;
   body: string;
   data: NotificationData;
-  /** Canal de Android (nombre traducido); iOS lo ignora. */
+  /** Android channel (translated name); iOS ignores it. */
   channel: { id: string; name: string };
 }
 
 export interface NotificationScheduler {
-  /** Cancela todas las notificaciones locales programadas por la app. */
+  /** Cancels all local notifications scheduled by the app. */
   cancelAll(): Promise<void>;
-  /** Permiso actual, sin preguntar. */
+  /** Current permission, without asking. */
   getPermission(): Promise<NotificationPermission>;
-  /** Pide el permiso al sistema (si ya está decidido, devuelve el actual). */
+  /** Requests the permission from the system (if already decided, returns the current one). */
   requestPermission(): Promise<NotificationPermission>;
-  /** Programa (o sustituye, si el id existe) una notificación para `fireAt`. */
+  /** Schedules (or replaces, if the id exists) a notification for `fireAt`. */
   scheduleAt(request: ScheduleRequest): Promise<void>;
-  /** Cancela la notificación programada con ese id (sin efecto si no existe). */
+  /** Cancels the notification scheduled with that id (no effect if it does not exist). */
   cancel(id: string): Promise<void>;
-  /** Ids programados ahora mismo. */
+  /** Ids currently scheduled. */
   listScheduledIds(): Promise<string[]>;
-  /** Escucha las respuestas (el usuario toca una notificación); devuelve la función para dejar de escuchar. */
+  /** Listens for responses (the user taps a notification); returns the function to stop listening. */
   addResponseListener(listener: (data: unknown) => void): () => void;
-  /** Datos de la notificación que abrió la app (arranque en frío), una sola vez; `null` si ninguna. */
+  /** Data of the notification that opened the app (cold start), only once; `null` if none. */
   getLastResponseData(): Promise<unknown>;
 }
 
-/** Adaptador por defecto (sin `expo-notifications`): permiso sin decidir y todo sin efecto. */
+/** Default adapter (no `expo-notifications`): undecided permission and everything a no-op. */
 export const noopNotificationScheduler: NotificationScheduler = {
   cancelAll: async () => undefined,
   getPermission: async () => 'undetermined',

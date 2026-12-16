@@ -1,6 +1,6 @@
 import { CrisisResourcesScreen } from '@/safety/components/CrisisResourcesScreen';
 
-// Sin parámetros: la ruta no lleva el id ni el contenido del Dilema.
-export default function RecursosAyudaScreen() {
+// No parameters: the route carries neither the id nor the content of the Dilemma.
+export default function HelpResourcesScreen() {
   return <CrisisResourcesScreen />;
 }

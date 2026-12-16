@@ -9,7 +9,7 @@ type Props = {
   testID?: string;
 };
 
-/** Fila de Ajustes que abre otra pantalla: solo la etiqueta dentro de una tarjeta, alto >= 44. */
+/** Settings row that opens another screen: just the label inside a card, height >= 44. */
 export function SettingsLinkRow({ label, onPress, testID }: Props) {
   return (
     <Card>

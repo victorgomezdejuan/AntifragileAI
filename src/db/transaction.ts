@@ -1,17 +1,17 @@
 import type { SqlDatabase } from './types';
 
-// Cola por conexión (D9 de `commit-canica-decision`): la última transacción encolada. SQLite no
-// admite dos `BEGIN` a la vez en la misma conexión; la cola las serializa.
+// Per-connection queue (D9 of `commit-canica-decision`): the last enqueued transaction. SQLite does
+// not allow two concurrent `BEGIN`s on the same connection; the queue serializes them.
 const queues = new WeakMap<SqlDatabase, Promise<unknown>>();
 
-// Firmas en varias líneas: la guarda de literales de UI es por línea y confunde `>(...)<` con JSX.
+// Multi-line signatures: the UI-literal guard works per line and mistakes `>(...)<` for JSX.
 
 /**
- * Ejecuta `fn` dentro de una transacción: COMMIT si termina, ROLLBACK y relanza si falla.
- * Las transacciones sobre la misma conexión se serializan (cola por conexión): una empieza cuando
- * la anterior ha terminado, con éxito o con error (un fallo no bloquea la cola).
- * **No se anidan**: llamar a `withTransaction` dentro de `fn` sobre la misma conexión esperaría a
- * la transacción exterior, que a su vez espera a `fn` (bloqueo).
+ * Runs `fn` inside a transaction: COMMIT if it finishes, ROLLBACK and rethrow if it fails.
+ * Transactions on the same connection are serialized (per-connection queue): one starts when
+ * the previous one has finished, successfully or with an error (a failure does not block the queue).
+ * **They do not nest**: calling `withTransaction` inside `fn` on the same connection would wait for
+ * the outer transaction, which in turn waits for `fn` (deadlock).
  */
 export function withTransaction<T>(
   db: SqlDatabase,
@@ -19,7 +19,7 @@ export function withTransaction<T>(
 ): Promise<T> {
   const previous = queues.get(db) ?? Promise.resolve();
   const run = previous.then(() => runTransaction(db, fn));
-  // La cola guarda una promesa que nunca rechaza para que el siguiente siempre se ejecute.
+  // The queue stores a promise that never rejects so the next one always runs.
   queues.set(
     db,
     run.then(

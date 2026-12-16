@@ -1,9 +1,9 @@
 /**
- * Consentimiento de los eventos anónimos de la beta e identificador aleatorio (`beta-anonymous-events`,
- * D3/D4). Ambos en AsyncStorage con el prefijo `antifragile.` (los borra `deleteAllData`). Sin caché
- * en memoria: cada evento relee el almacenamiento. Ausente, inválido o lectura fallida = sin
- * consentimiento (nunca se asume). El identificador es distinto del token del proxy LLM para no
- * enlazar eventos con peticiones de extracción.
+ * Consent for the beta anonymous events and random identifier (`beta-anonymous-events`, D3/D4).
+ * Both in AsyncStorage with the `antifragile.` prefix (`deleteAllData` erases them). No in-memory
+ * cache: every event re-reads storage. Missing, invalid or failed read = no consent (it is never
+ * assumed). The identifier is distinct from the LLM proxy token so that events cannot be linked to
+ * extraction requests.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
@@ -17,7 +17,7 @@ export const BETA_EVENTS_ID_KEY = 'antifragile.betaEventsId';
 
 const CONSENT_VERSION = 1;
 
-/** Generador por defecto: UUID v4 criptográfico. */
+/** Default generator: cryptographic UUID v4. */
 export const randomBetaId = (): string => Crypto.randomUUID();
 
 const isValidConsent = (value: unknown): boolean => {
@@ -31,7 +31,7 @@ const isValidConsent = (value: unknown): boolean => {
   );
 };
 
-/** `true` solo con un consentimiento guardado válido. Nunca lanza. */
+/** `true` only with a valid stored consent. Never throws. */
 export async function loadBetaEventsConsent(): Promise<boolean> {
   try {
     const raw = await AsyncStorage.getItem(BETA_EVENTS_CONSENT_KEY);
@@ -43,8 +43,8 @@ export async function loadBetaEventsConsent(): Promise<boolean> {
 }
 
 /**
- * Devuelve el identificador guardado o genera, guarda y devuelve uno nuevo (también si el guardado
- * no es válido). Lanza si AsyncStorage falla o el generador produce un valor inválido.
+ * Returns the stored identifier or generates, stores and returns a new one (also if the stored one
+ * is invalid). Throws if AsyncStorage fails or the generator produces an invalid value.
  */
 export async function getOrCreateBetaId(generate: () => string = randomBetaId): Promise<string> {
   const stored = await AsyncStorage.getItem(BETA_EVENTS_ID_KEY);
@@ -55,10 +55,10 @@ export async function getOrCreateBetaId(generate: () => string = randomBetaId): 
   return id;
 }
 
-/** Guarda el consentimiento (`decidedAt` del Reloj) y crea un identificador nuevo. Lanza si falla. */
+/** Stores the consent (`decidedAt` from the Clock) and creates a new identifier. Throws on failure. */
 export async function grantBetaEventsConsent(clock: Clock, generate: () => string = randomBetaId): Promise<void> {
   try {
-    // Re-activar = identificador nuevo (D3).
+    // Re-enabling = new identifier (D3).
     await AsyncStorage.removeItem(BETA_EVENTS_ID_KEY);
     await getOrCreateBetaId(generate);
     await AsyncStorage.setItem(
@@ -66,13 +66,13 @@ export async function grantBetaEventsConsent(clock: Clock, generate: () => strin
       JSON.stringify({ version: CONSENT_VERSION, granted: true, decidedAt: clock.now().getTime() }),
     );
   } catch (error) {
-    // Sin consentimiento a medias: no queda identificador huérfano si se puede borrar.
+    // No half-done consent: no orphan identifier is left if it can be deleted.
     await revokeBetaEventsConsent().catch(() => undefined);
     throw error;
   }
 }
 
-/** Revoca: borra consentimiento e identificador. Lanza si falla. */
+/** Revokes: deletes consent and identifier. Throws on failure. */
 export async function revokeBetaEventsConsent(): Promise<void> {
   await AsyncStorage.multiRemove([BETA_EVENTS_CONSENT_KEY, BETA_EVENTS_ID_KEY]);
 }

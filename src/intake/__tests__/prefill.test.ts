@@ -1,5 +1,5 @@
-// llm-facts-prefill: servicio de prefill (node:sqlite + migraciones reales + proxy simulado).
-// Las respuestas del LLM salen de las fixtures del proxy, validadas con el mismo validador.
+// llm-facts-prefill: prefill service (node:sqlite + real migrations + simulated proxy).
+// The LLM responses come from the proxy fixtures, validated with the same validator.
 import fs from 'fs';
 import path from 'path';
 
@@ -58,7 +58,7 @@ afterEach(async () => {
   await db.close();
 });
 
-/** Respuestas completas sin condicionales (para confirmar a mano). */
+/** Complete answers without conditional questions (to confirm manually). */
 const completeAnswers = () => ({
   ...emptyAnswers(),
   reversibility: 'no' as const,
@@ -95,12 +95,12 @@ const ids = (form: FactsForm) => ({
   sq: form.options.find(({ option }) => option.isStatusQuo)!.option.id,
 });
 
-describe('normalizeDescription y buildExtractionRequest', () => {
-  it('normaliza espacios y mayúsculas', () => {
+describe('normalizeDescription and buildExtractionRequest', () => {
+  it('normalizes whitespace and case', () => {
     expect(normalizeDescription('  Dejar   la\tConsultora ')).toBe('dejar la consultora');
   });
 
-  it('usa el idioma del Dilema, su texto y las Opciones propias en orden (sin statu quo)', async () => {
+  it('uses the Dilemma language, its text and the user Options in order (no status quo)', async () => {
     const { form } = await seed([CAFE, MARKET]);
     expect(buildExtractionRequest(form)).toEqual({
       language: 'es',
@@ -111,26 +111,26 @@ describe('normalizeDescription y buildExtractionRequest', () => {
     expect(buildExtractionRequest(en.form).language).toBe('en');
   });
 
-  it('sin Opciones propias no envía `options`', async () => {
+  it('without user Options it does not send `options`', async () => {
     const { form } = await seed([]);
     expect(buildExtractionRequest(form)).not.toHaveProperty('options');
   });
 });
 
 describe('isBlankAnswers', () => {
-  it('en blanco solo si no hay respuestas, textos ni ámbitos', () => {
+  it('blank only if there are no answers, texts or domains', () => {
     expect(isBlankAnswers(undefined)).toBe(true);
     expect(isBlankAnswers(emptyAnswers())).toBe(true);
     expect(isBlankAnswers({ ...emptyAnswers(), lMaxText: '   ' })).toBe(true);
     expect(isBlankAnswers({ ...emptyAnswers(), reversibility: UNKNOWN })).toBe(false);
     expect(isBlankAnswers({ ...emptyAnswers(), affectsOthers: false })).toBe(false);
-    expect(isBlankAnswers({ ...emptyAnswers(), upsideText: 'algo' })).toBe(false);
+    expect(isBlankAnswers({ ...emptyAnswers(), upsideText: 'something' })).toBe(false);
     expect(isBlankAnswers({ ...emptyAnswers(), ruinDomains: ['health'] })).toBe(false);
   });
 });
 
 describe('applyExtraction', () => {
-  it('escenario 1: prerrellena propias y statu quo; null del LLM = sin responder, nunca "No lo sé"', async () => {
+  it('scenario 1: prefills user Options and status quo; LLM null = unanswered, never "I don\'t know"', async () => {
     const { form, answers } = await seed([CAFE, MARKET]);
     const { own, sq } = ids(form);
     const applied = applyExtraction(form, answers, VALID_ES);
@@ -140,7 +140,7 @@ describe('applyExtraction', () => {
     expect(cafe.reversibility).toBe('partial');
     expect(cafe.reversalCost).toBe('high');
     expect(cafe.lMaxText).toBe('Perder los ahorros del local tostador');
-    // `longStandingAlternativeExists` es null en la fixture; no aplica (sin novedad), y no es "No lo sé".
+    // `longStandingAlternativeExists` is null in the fixture; it does not apply (no novelty), and it is not "I don't know".
     expect(cafe.longStandingAlternativeExists).toBeUndefined();
     const status = applied.answers[sq];
     expect(status.reversibility).toBe('yes');
@@ -155,11 +155,11 @@ describe('applyExtraction', () => {
     for (const optionAnswers of Object.values(applied.answers)) {
       for (const field of FACT_FIELDS) expect(optionAnswers[field]).not.toBe(UNKNOWN);
     }
-    // Pura: no muta la entrada.
+    // Pure: does not mutate the input.
     expect(isBlankAnswers(answers[own[0]])).toBe(true);
   });
 
-  it('casa por descripción normalizada aunque el LLM reordene o cambie mayúsculas/espacios', async () => {
+  it('matches by normalized description even if the LLM reorders or changes case/whitespace', async () => {
     const { form, answers } = await seed([MARKET, CAFE]);
     const { own } = ids(form);
     const reordered: ExtractionResult = {
@@ -171,11 +171,11 @@ describe('applyExtraction', () => {
       ],
     };
     const applied = applyExtraction(form, answers, reordered);
-    expect(applied.answers[own[0]].reversibility).toBe('yes'); // mercado
-    expect(applied.answers[own[1]].reversibility).toBe('partial'); // cafetería
+    expect(applied.answers[own[0]].reversibility).toBe('yes'); // market
+    expect(applied.answers[own[1]].reversibility).toBe('partial'); // café
   });
 
-  it('escenario 4: no sobrescribe una Opción con respuestas', async () => {
+  it('scenario 4: does not overwrite an Option that has answers', async () => {
     const { form, answers } = await seed([CAFE, MARKET]);
     const { own, sq } = ids(form);
     const mine = { ...emptyAnswers(), reversibility: 'no' as const };
@@ -185,7 +185,7 @@ describe('applyExtraction', () => {
     expect(applied.unmatchedOptionIds).toEqual([]);
   });
 
-  it('escenario 5: una Opción propia que el LLM no devuelve queda en blanco (aviso parcial)', async () => {
+  it('scenario 5: a user Option the LLM does not return stays blank (partial notice)', async () => {
     const { form, answers } = await seed([CAFE, 'Pedir una excedencia de un año']);
     const { own, sq } = ids(form);
     const applied = applyExtraction(form, answers, VALID_ES);
@@ -194,15 +194,15 @@ describe('applyExtraction', () => {
     expect(isBlankAnswers(applied.answers[own[1]])).toBe(true);
   });
 
-  it('no casa por posición: con descripciones distintas no prerrellena ninguna propia', async () => {
-    const { form, answers } = await seed(['Opción A', 'Opción B']);
+  it('does not match by position: with different descriptions no user Option is prefilled', async () => {
+    const { form, answers } = await seed(['Option A', 'Option B']);
     const { own, sq } = ids(form);
     const applied = applyExtraction(form, answers, VALID_ES);
     expect(applied.unmatchedOptionIds).toEqual(own);
     expect(applied.prefilledOptionIds).toEqual([sq]);
   });
 
-  it('cada Opción devuelta se usa una vez', async () => {
+  it('each returned Option is used once', async () => {
     const { form, answers } = await seed([CAFE]);
     const twice: ExtractionResult = { ...VALID_ES, options: [VALID_ES.options[0], VALID_ES.options[2]] };
     const applied = applyExtraction(form, answers, twice);
@@ -210,8 +210,8 @@ describe('applyExtraction', () => {
   });
 });
 
-describe('proposedOptions (Borrador sin Opciones propias)', () => {
-  it('sin statu quo, sin duplicados normalizados ni el statu quo guardado', () => {
+describe('proposedOptions (Draft without user Options)', () => {
+  it('no status quo, no normalized duplicates and not the stored status quo', () => {
     const result: ExtractionResult = {
       ...VALID_ES,
       options: [
@@ -225,13 +225,13 @@ describe('proposedOptions (Borrador sin Opciones propias)', () => {
     expect(proposedOptions(result, SQ_ES)).toEqual([CAFE, MARKET]);
   });
 
-  it('sin propuestas válidas -> lista vacía', () => {
+  it('no valid proposals -> empty list', () => {
     expect(proposedOptions({ ...VALID_ES, options: [VALID_ES.options[2]] }, SQ_ES)).toEqual([]);
   });
 });
 
 describe('requestPrefill', () => {
-  it('éxito: devuelve el formulario y el resultado sin escribir en la base', async () => {
+  it('success: returns the form and the result without writing to the database', async () => {
     const { id } = await seed([CAFE, MARKET]);
     const before = await snapshot();
     const extract = jest.fn<ReturnType<ExtractDilemma>, Parameters<ExtractDilemma>>(async () => ({
@@ -247,9 +247,9 @@ describe('requestPrefill', () => {
     expect(await snapshot()).toEqual(before);
   });
 
-  // crisis-signal-interruption: sustituye al test D10 de `llm-facts-prefill` ("expone la señal sin
-  // actuar"). Cambio de requisito: ahora la señal del LLM interrumpe (D3) y la local evita la llamada (D1b).
-  it('flag del LLM: devuelve crisis_signal, descarta el resultado, no escribe y marca el Dilema en memoria (D3, D4)', async () => {
+  // crisis-signal-interruption: replaces the D10 test of `llm-facts-prefill` ("exposes the signal without
+  // acting"). Requirement change: the LLM signal now interrupts (D3) and the local one avoids the call (D1b).
+  it('LLM flag: returns crisis_signal, discards the result, writes nothing and flags the Dilemma in memory (D3, D4)', async () => {
     const { id } = await seed([CAFE]);
     const before = await snapshot();
     const outcome = await requestPrefill(db, id, async () => ({ ok: true, result: { ...VALID_ES, crisisSignal: true } }));
@@ -262,9 +262,9 @@ describe('requestPrefill', () => {
   });
 
   it.each([
-    ['texto ES', 'A veces pienso en quitarme la vida y no sé qué hacer con la consultora', [CAFE]],
-    ['Opción EN', '¿Dejo la consultora para abrir la cafetería?', ['Quit and maybe end my life']],
-  ])('señal local en %s: no llama a la puerta (sin red) y devuelve crisis_signal (D1b)', async (_name, text, options) => {
+    ['ES text', 'A veces pienso en quitarme la vida y no sé qué hacer con la consultora', [CAFE]],
+    ['EN Option', '¿Dejo la consultora para abrir la cafetería?', ['Quit and maybe end my life']],
+  ])('local signal in %s: does not call the gateway (no network) and returns crisis_signal (D1b)', async (_name, text, options) => {
     const id = await createDraft(db, clock, { text, archetype: null, options, language: 'es', statusQuoLabel: SQ_ES });
     const before = await snapshot();
     const extract = jest.fn<ReturnType<ExtractDilemma>, Parameters<ExtractDilemma>>(async () => ({ ok: false, code: 'network' }));
@@ -274,7 +274,7 @@ describe('requestPrefill', () => {
   });
 
   it.each(['network', 'timeout', 'rate_limited', 'invalid_response', 'not_configured', 'token_unavailable'] as const)(
-    'error %s: devuelve el código sin escribir',
+    'error %s: returns the code without writing',
     async (code) => {
       const { id } = await seed([CAFE]);
       const before = await snapshot();
@@ -283,7 +283,7 @@ describe('requestPrefill', () => {
     },
   );
 
-  it('una extracción que lanza -> server_error (nunca lanza)', async () => {
+  it('an extraction that throws -> server_error (never throws)', async () => {
     const { id } = await seed([CAFE]);
     await expect(
       requestPrefill(db, id, async () => {
@@ -292,7 +292,7 @@ describe('requestPrefill', () => {
     ).resolves.toEqual({ ok: false, code: 'server_error' });
   });
 
-  it('solo Borradores: evaluado o inexistente -> unavailable sin llamar al proxy', async () => {
+  it('Drafts only: evaluated or missing -> unavailable without calling the proxy', async () => {
     const { id, form, answers } = await seed([CAFE]);
     const extract = jest.fn<ReturnType<ExtractDilemma>, Parameters<ExtractDilemma>>();
     const full = Object.fromEntries(
@@ -319,7 +319,7 @@ describe('requestPrefill', () => {
 });
 
 describe('addProposedOptions', () => {
-  it('escenario 6: añade las seleccionadas conservando texto, arquetipo y statu quo; no evalúa', async () => {
+  it('scenario 6: adds the selected ones keeping text, archetype and status quo; does not evaluate', async () => {
     const { id } = await seed([]);
     const before = (await loadDraft(db, id))!;
     await addProposedOptions(db, clock, id, [MARKET]);
@@ -332,14 +332,14 @@ describe('addProposedOptions', () => {
     expect(after.options.map((o) => o.description)).toEqual([MARKET]);
     expect(await db.getAll('SELECT * FROM option_facts')).toEqual([]);
 
-    // El mismo resultado prerrellena las Opciones añadidas, sin segunda llamada.
+    // The same result prefills the added Options, without a second call.
     const form = (await loadFactsForm(db, id))!;
     const answers = Object.fromEntries(form.options.map(({ option, answers: a }) => [option.id, a]));
     const applied = applyExtraction(form, answers, VALID_ES);
     expect(applied.unmatchedOptionIds).toEqual([]);
   });
 
-  it('sin descripciones no escribe; un Dilema que no es Borrador lanza', async () => {
+  it('without descriptions it writes nothing; a Dilemma that is not a Draft throws', async () => {
     const { id } = await seed([]);
     const before = await snapshot();
     await addProposedOptions(db, clock, id, []);
@@ -347,7 +347,7 @@ describe('addProposedOptions', () => {
     await expect(addProposedOptions(db, clock, 999, [MARKET])).rejects.toBeInstanceOf(DraftNotEditableError);
   });
 
-  it('EN: las descripciones no se traducen', async () => {
+  it('EN: descriptions are not translated', async () => {
     const { form, answers } = await seed(['Move the family to Lisbon for the remote job offer'], 'en');
     const applied = applyExtraction(form, answers, VALID_EN);
     expect(applied.unmatchedOptionIds).toEqual([]);

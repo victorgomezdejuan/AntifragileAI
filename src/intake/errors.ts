@@ -1,6 +1,6 @@
 /**
- * Errores del servicio de Borradores. Llevan solo códigos e ids numéricos: el mensaje nunca
- * contiene el texto del Dilema ni de las Opciones (contenido del usuario).
+ * Draft service errors. They carry only codes and numeric ids: the message never contains the
+ * Dilemma or Option text (user content).
  */
 export type DraftValidationCode =
   | 'text_required'
@@ -32,7 +32,7 @@ export class DraftNotEditableError extends Error {
   }
 }
 
-/** Errores del formulario de Hechos Extraídos (`src/intake/facts.ts`). */
+/** Extracted Facts form errors (`src/intake/facts.ts`). */
 export type FactsValidationCode =
   | 'options_required'
   | 'answer_required'
@@ -42,7 +42,7 @@ export type FactsValidationCode =
 
 export class FactsValidationError extends Error {
   readonly code: FactsValidationCode;
-  /** Opción afectada (solo su id), si aplica. */
+  /** Affected Option (its id only), if any. */
   readonly optionId: number | null;
 
   constructor(code: FactsValidationCode, optionId?: number) {
@@ -53,7 +53,7 @@ export class FactsValidationError extends Error {
   }
 }
 
-/** Descartar un Dilema que no está en `draft` ni `evaluated` (o no existe). Solo lleva el id. */
+/** Discarding a Dilemma that is neither `draft` nor `evaluated` (or does not exist). Carries only the id. */
 export class DilemmaNotDiscardableError extends Error {
   readonly code = 'dilemma_not_discardable';
   readonly dilemmaId: number;
@@ -65,7 +65,7 @@ export class DilemmaNotDiscardableError extends Error {
   }
 }
 
-/** Borrar un Dilema que no está `discarded` (o no existe). Solo lleva el id. */
+/** Deleting a Dilemma that is not `discarded` (or does not exist). Carries only the id. */
 export class DilemmaNotDeletableError extends Error {
   readonly code = 'dilemma_not_deletable';
   readonly dilemmaId: number;

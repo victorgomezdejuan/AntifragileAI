@@ -1,70 +1,70 @@
 # Technical Discovery
 
-Separado del brief porque el modelo híbrido LLM + reglas, el enfoque local-first y la privacidad condicionan toda la arquitectura.
+Kept separate from the brief because the hybrid LLM + rules model, the local-first approach and privacy shape the whole architecture.
 
-## Superficie
+## Surface
 
-App móvil iOS + Android. Sin web, sin backoffice. Bilingüe ES/EN desde el MVP. Solo tema oscuro (ver `DESIGN.md`).
+iOS + Android mobile app. No web, no back office. Bilingual ES/EN from the MVP. Dark theme only (see `DESIGN.md`).
 
-## Stack candidato
+## Candidate stack
 
 - **App**: React Native + Expo (TypeScript), Expo Router.
-- **Persistencia local**: SQLite (expo-sqlite) con migraciones versionadas.
-- **Notificaciones**: notificaciones locales programadas (expo-notifications) para Check-ins (cada 14 días) y Revisiones (día 30). Sin push remoto.
-- **i18n**: textos externalizados (p. ej. i18next) con catálogos ES/EN; prompts del LLM por idioma.
-- **Motor Heurístico**: paquete TypeScript puro, sin dependencias de UI ni red, versionado (`version del motor` se guarda en cada Evaluación).
-- **Backend proxy**: función serverless stateless que guarda la API key del LLM y reenvía peticiones. No persiste ni registra contenido de Dilemas.
-- **LLM**: Claude vía Anthropic API con salida estructurada para Hechos Extraídos. Extracción decidida en `llm-proxy-extraction`: tool use forzado (herramienta única `record_extraction`, esquema estricto sin campos numéricos), `claude-sonnet-5-5` por defecto (configurable con `ANTHROPIC_MODEL`), sin SDK (`fetch` inyectado). Redacción decidida en `llm-explanations` (D9): mismo modelo que la extracción (`ANTHROPIC_MODEL`), con override opcional `ANTHROPIC_EXPLANATION_MODEL`; tool use forzado `record_explanations` con los `id` pedidos como `enum` y validación compartida que descarta cualquier cifra.
+- **Local persistence**: SQLite (expo-sqlite) with versioned migrations.
+- **Notifications**: scheduled local notifications (expo-notifications) for Check-ins (every 14 days) and Reviews (day 30). No remote push.
+- **i18n**: externalized strings (e.g. i18next) with ES/EN catalogs; LLM prompts per language.
+- **Heuristic Engine**: pure TypeScript package, with no UI or network dependencies, versioned (the `engine version` is stored in each Evaluation).
+- **Backend proxy**: stateless serverless function that holds the LLM API key and forwards requests. It does not persist or log Dilemma content.
+- **LLM**: Claude via the Anthropic API with structured output for Extracted Facts. Extraction decided in `llm-proxy-extraction`: forced tool use (single tool `record_extraction`, strict schema with no numeric fields), `claude-sonnet-5-5` by default (configurable with `ANTHROPIC_MODEL`), no SDK (injected `fetch`). Writing decided in `llm-explanations` (D9): same model as extraction (`ANTHROPIC_MODEL`), with an optional override `ANTHROPIC_EXPLANATION_MODEL`; forced tool use `record_explanations` with the requested `id`s as an `enum` and shared validation that discards any digit.
 
-## Flujo LLM + reglas
+## LLM + rules flow
 
-1. App → proxy → LLM: texto del Dilema + idioma → Hechos Extraídos + Opciones + Supuestos candidatos + flag de señal de crisis (JSON validado contra esquema).
-2. Usuario confirma/corrige en formulario estructurado.
-3. Motor Heurístico (local, determinista) → Evaluación.
-4. App → proxy → LLM: texto, Opciones con su clase y perfil (conclusiones del Motor) y huecos cerrados (Avisos y Señales) → un texto por hueco (opcional; como mucho una llamada por confirmación de Hechos, cacheada en `evaluation_explanation`; si falla, no hay proxy o el idioma no coincide, se muestran las plantillas). Implementado en `llm-explanations`; la puerta de la app se cablea a la URL y el token de `llm-facts-prefill`.
+1. App → proxy → LLM: Dilemma text + language → Extracted Facts + Options + candidate Assumptions + crisis signal flag (JSON validated against a schema).
+2. The user confirms/corrects in a structured form.
+3. Heuristic Engine (local, deterministic) → Evaluation.
+4. App → proxy → LLM: text, Options with their class and profile (the Engine's conclusions) and closed slots (Warnings and Signals) → one text per slot (optional; at most one call per Facts confirmation, cached in `evaluation_explanation`; if it fails, there is no proxy or the language does not match, the templates are shown). Implemented in `llm-explanations`; the app gateway is wired to the URL and token from `llm-facts-prefill`.
 
-El LLM nunca decide clasificación ni avisos. Sin conexión, el paso 1 se sustituye por el formulario vacío y el 4 por plantillas.
+The LLM never decides classification or warnings. Offline, step 1 is replaced by the empty form and step 4 by templates.
 
-## Datos y almacenamiento
+## Data and storage
 
-- Todo en el dispositivo. Sin cuenta ni identificador personal.
-- Única salida de contenido: el texto del Dilema y los Hechos al LLM, en tránsito, vía proxy.
-- Segunda salida, opt-in y sin contenido (`beta-anonymous-events`): eventos anónimos de la beta con payload cerrado (nombre, versión del esquema, UUID aleatorio de la beta y, al comprometer, la clase), solo con consentimiento explícito en Ajustes y endpoint `https://` en `expo.extra.betaEventsEndpoint`.
-- Razonamiento Sellado: inmutable a nivel de dominio (sin operaciones de edición) y oculto en UI hasta registrar el Resultado Real. No requiere cifrado criptográfico en MVP.
-- Borrado total de datos disponible en ajustes.
+- Everything on the device. No account or personal identifier.
+- The only content egress: the Dilemma text and the Facts to the LLM, in transit, via the proxy.
+- A second egress, opt-in and content-free (`beta-anonymous-events`): anonymous beta events with a closed payload (name, schema version, random beta UUID and, on commit, the class), only with explicit consent in Settings and an `https://` endpoint in `expo.extra.betaEventsEndpoint`.
+- Sealed Reasoning: immutable at the domain level (no edit operations) and hidden in the UI until the Actual Outcome is recorded. Does not require cryptographic encryption in the MVP.
+- Full data deletion available in settings.
 
-## Integraciones
+## Integrations
 
-Solo Anthropic API (vía proxy). Nada más en MVP.
+Only the Anthropic API (via the proxy). Nothing else in the MVP.
 
-## Autenticación y autorización
+## Authentication and authorization
 
-Sin login. El proxy limita abuso con un token anónimo por instalación + rate limiting. Política de retención de datos del proveedor LLM a verificar (ver riesgos).
+No login. The proxy limits abuse with an anonymous per-installation token + rate limiting. The LLM provider's data retention policy is to be verified (see risks).
 
-## Despliegue y operación
+## Deployment and operations
 
-- Builds con EAS; beta por TestFlight y Google Play Internal Testing.
-- Proxy en cualquier plataforma serverless; secretos fuera del repo.
-- Operador día 1: el propio equipo/autor.
+- Builds with EAS; beta via TestFlight and Google Play Internal Testing.
+- Proxy on any serverless platform; secrets outside the repo.
+- Day-1 operator: the team/author themselves.
 
-## Pruebas y verificación
+## Testing and verification
 
-- Unitarias del Motor (tabla de casos por heurística y por regla de Validez).
-- Máquinas de estado de Dilema, Decisión, Supuesto y Revisión.
-- Integración del ciclo completo con reloj inyectable (simular día 14 y día 30): `src/__tests__/full-cycle.test.tsx`.
-- Contrato del esquema de Hechos Extraídos con respuestas LLM grabadas (sin llamar a la API en CI).
-- Casos de seguridad: señales de crisis ES/EN.
-- Al menos un recorrido E2E en dispositivo/emulador en ambos idiomas. Herramienta E2E aplazada (D4 de `full-cycle-integration-test`, ver "Herramienta E2E: aplazada" en `docs/risks-and-open-questions.md`): recorrido manual en emulador Android + Expo Go con la hora avanzada por `adb`.
+- Engine unit tests (case table per heuristic and per Validity rule).
+- State machines for Dilemma, Decision, Assumption and Review.
+- Full-cycle integration with an injectable clock (simulate day 14 and day 30): `src/__tests__/full-cycle.test.tsx`.
+- Extracted Facts schema contract with recorded LLM responses (without calling the API in CI).
+- Safety cases: ES/EN crisis signals.
+- At least one E2E walkthrough on device/emulator in both languages. E2E tool deferred (D4 of `full-cycle-integration-test`, see "E2E tool: deferred" in `docs/risks-and-open-questions.md`): manual walkthrough on the Android emulator + Expo Go with the time advanced via `adb`.
 
-## Observabilidad
+## Observability
 
-- Sin telemetría de contenido.
-- Eventos anónimos opt-in durante la beta para medir criterios de éxito: `dilema_evaluado`, `decision_comprometida` (clase), `checkin_completado`, `revision_revelada`. Implementado en `beta-anonymous-events` (`src/telemetry`): consentimiento apagado por defecto, sin cola ni reintento; el endpoint (`expo.extra.betaEventsEndpoint`) y el receptor siguen sin fijar, así que hoy no se envía nada.
-- Proxy: métricas de latencia, errores y uso de tokens, sin cuerpos de petición.
-- Crash reporting con scrubbing de texto de usuario.
+- No content telemetry.
+- Opt-in anonymous events during the beta to measure success criteria: `dilema_evaluado`, `decision_comprometida` (class), `checkin_completado`, `revision_revelada`. Implemented in `beta-anonymous-events` (`src/telemetry`): consent off by default, no queue or retry; the endpoint (`expo.extra.betaEventsEndpoint`) and the receiver are still unset, so nothing is sent today.
+- Proxy: latency, error and token-usage metrics, without request bodies.
+- Crash reporting with scrubbing of user text.
 
-## Restricciones
+## Constraints
 
-- Privacidad: datos sensibles (salud, finanzas, relaciones). RGPD aplica al proxy aunque no persista.
-- No consejo médico, legal ni de inversión; detección de crisis obligatoria.
-- Coste por evaluación acotado (dos llamadas LLM como máximo por Dilema evaluado).
+- Privacy: sensitive data (health, finances, relationships). GDPR applies to the proxy even though it does not persist.
+- No medical, legal or investment advice; crisis detection is mandatory.
+- Bounded cost per evaluation (at most two LLM calls per evaluated Dilemma).

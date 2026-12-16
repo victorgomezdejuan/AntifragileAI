@@ -18,10 +18,10 @@ import { ValidityFilter, type ValidityFilterValue } from './ValidityFilter';
 type LoadState = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; items: ActiveDecisionSummary[] };
 
 /**
- * Pestaña Activas: Decisiones en curso como Tarjetas de Decisión, con filtros por Validez (en
- * memoria) y estado vacío. Se recarga cada vez que la pestaña recibe el foco. Solo lectura. Al
- * enfocarse sincroniza los recordatorios de Check-in (`checkin-reminders`, D6/D9): las Tarjetas con
- * Check-in pendiente llevan su chip siempre y, con las notificaciones denegadas, un aviso lo explica.
+ * Active tab: in-progress Decisions as Decision Cards, with Validity filters (in memory) and an
+ * empty state. Reloads every time the tab gains focus. Read-only. On focus it syncs the Check-in
+ * reminders (`checkin-reminders`, D6/D9): Cards with a due Check-in always carry their chip and,
+ * with notifications denied, a notice explains it.
  */
 export function ActiveDecisionsScreen() {
   const { t } = useTranslation();
@@ -33,7 +33,7 @@ export function ActiveDecisionsScreen() {
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      // Nunca lanza; `null` si falló (sin aviso de permisos).
+      // Never throws; `null` if it failed (no permission notice).
       syncCheckinReminders(getDatabase(), systemClock).then((next) => {
         if (active) setPermission(next);
       });
@@ -42,7 +42,7 @@ export function ActiveDecisionsScreen() {
           if (active) setState({ kind: 'ready', items });
         },
         () => {
-          // Sin registrar el error: podría contener contenido del usuario.
+          // Do not log the error: it could contain user content.
           if (active) setState({ kind: 'error' });
         },
       );

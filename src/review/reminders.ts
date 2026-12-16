@@ -1,9 +1,9 @@
 /**
- * Recordatorios locales de la Revisión a Ciegas (`review-reminder`, D1–D4; sin React). Cada Decisión
- * con la Revisión sin registrar (`REVIEWABLE_STATUSES`, también Revertidas) tiene una notificación
- * `review-<id>` en su `blind_review.scheduled_for` exacto (misma frontera que `isReviewAvailable`).
- * Toda programación pasa por `src/notifications`; el texto es plantilla i18n (nunca contenido del
- * usuario) y `data` solo lleva `kind` y el id numérico.
+ * Local Blind Review reminders (`review-reminder`, D1–D4; no React). Every Decision with an
+ * unrecorded Review (`REVIEWABLE_STATUSES`, reverted ones too) has a `review-<id>` notification at
+ * its exact `blind_review.scheduled_for` (same boundary as `isReviewAvailable`).
+ * All scheduling goes through `src/notifications`; the text is an i18n template (never user
+ * content) and `data` only carries `kind` and the numeric id.
  */
 import { createBlindReviewRepository, createDecisionRepository, type SqlDatabase } from '@/db';
 import { i18n } from '@/i18n';
@@ -17,16 +17,16 @@ import {
 
 import { READ_ONLY_CLOCK, REVIEWABLE_STATUSES } from './blindReview';
 
-/** Prefijo de los ids de recordatorio de Revisión; la sincronización nunca toca otros ids. */
+/** Prefix of Review reminder ids; the sync never touches other ids. */
 export const REVIEW_REMINDER_PREFIX = 'review-';
-/** Canal de Android de los recordatorios de Revisión. */
+/** Android channel for Review reminders. */
 export const REVIEW_CHANNEL_ID = 'review';
-/** Días que se citan en el cuerpo de la notificación (la Revisión llega a los 30 días). */
+/** Days quoted in the notification body (the Review arrives after 30 days). */
 const REVIEW_REMINDER_DAYS = 30;
 
 export const reviewReminderId = (decisionId: number): string => `${REVIEW_REMINDER_PREFIX}${decisionId}`;
 
-/** Petición de notificación de una Revisión (D1): plantilla i18n del idioma activo, sin contenido. */
+/** Notification request for a Review (D1): i18n template in the active language, no content. */
 export function buildReviewReminder(decisionId: number, fireAt: number): ScheduleRequest {
   return {
     id: reviewReminderId(decisionId),
@@ -39,8 +39,8 @@ export function buildReviewReminder(decisionId: number, fireAt: number): Schedul
 }
 
 /**
- * D5: acepta solo `{ kind: 'review', decisionId }` con `decisionId` entero seguro > 0 y devuelve el
- * id; cualquier otra cosa (otro `kind`, texto, decimales, negativos) → `null` (no se navega).
+ * D5: accepts only `{ kind: 'review', decisionId }` with `decisionId` a safe integer > 0 and returns
+ * the id; anything else (another `kind`, text, decimals, negatives) → `null` (no navigation).
  */
 export function parseReviewReminderData(data: unknown): number | null {
   if (typeof data !== 'object' || data === null) return null;
@@ -52,7 +52,7 @@ export function parseReviewReminderData(data: unknown): number | null {
 
 const isReviewReminderId = (id: string): boolean => id.startsWith(REVIEW_REMINDER_PREFIX);
 
-// Firma en varias líneas: la guarda de literales de UI es por línea y confunde `>(...)<` con JSX.
+// Multi-line signature: the UI literal guard works per line and mistakes `>(...)<` for JSX.
 async function cancelReviewReminders(
   scheduler: NotificationScheduler,
   keep: ReadonlySet<string>,
@@ -67,7 +67,7 @@ interface EligibleReview {
   scheduledFor: number;
 }
 
-/** D3: Decisiones en `REVIEWABLE_STATUSES` cuya Revisión a Ciegas aún no tiene Resultado Real. */
+/** D3: Decisions in `REVIEWABLE_STATUSES` whose Blind Review has no Actual Outcome yet. */
 async function listEligible(db: SqlDatabase): Promise<EligibleReview[]> {
   const decisions = await createDecisionRepository(db, READ_ONLY_CLOCK).listByStatus([...REVIEWABLE_STATUSES]);
   const reviews = createBlindReviewRepository(db, READ_ONLY_CLOCK);
@@ -82,12 +82,12 @@ async function listEligible(db: SqlDatabase): Promise<EligibleReview[]> {
 async function runSync(db: SqlDatabase, clock: Clock, scheduler: NotificationScheduler): Promise<NotificationPermission> {
   const now = clock.now().getTime();
   const eligible = await listEligible(db);
-  // D3: las vencidas no se reprograman, pero su id se conserva si sigue programado.
+  // D3: overdue ones are not rescheduled, but their id is kept if still scheduled.
   const keep = new Set(eligible.map((review) => reviewReminderId(review.decisionId)));
   const future = eligible.filter((review) => review.scheduledFor > now);
 
   if (future.length === 0) {
-    // Sin Revisiones futuras nunca se pide el permiso.
+    // Without future Reviews the permission is never requested.
     await cancelReviewReminders(scheduler, keep);
     return scheduler.getPermission();
   }
@@ -106,16 +106,16 @@ async function runSync(db: SqlDatabase, clock: Clock, scheduler: NotificationSch
   return permission;
 }
 
-// Cola en módulo: dos sincronizaciones nunca se intercalan (p. ej. arranque y foco de Revisión).
+// Module-level queue: two syncs never interleave (e.g. startup and Review focus).
 let queue: Promise<unknown> = Promise.resolve();
 
 /**
- * Sincroniza los recordatorios de Revisión (D4), idempotente y serializada: sin Revisiones futuras
- * cancela los `review-*` de Decisiones no elegibles (sin pedir permiso); con permiso `undetermined`
- * lo pide; sin `granted` cancela los `review-*`; con `granted` programa uno por Revisión futura en su
- * `scheduled_for` y cancela los de Decisiones no elegibles. Nunca toca ids sin prefijo `review-`.
- * Devuelve el permiso resultante, o `null` si algo falló (nunca lanza ni registra contenido: en
- * desarrollo, solo un código).
+ * Syncs the Review reminders (D4), idempotent and serialized: without future Reviews it cancels the
+ * `review-*` of non-eligible Decisions (without requesting permission); with an `undetermined`
+ * permission it requests it; without `granted` it cancels the `review-*`; with `granted` it schedules
+ * one per future Review at its `scheduled_for` and cancels those of non-eligible Decisions. Never
+ * touches ids without the `review-` prefix. Returns the resulting permission, or `null` if something
+ * failed (never throws or logs content: in development, only a code).
  */
 export function syncReviewReminders(
   db: SqlDatabase,

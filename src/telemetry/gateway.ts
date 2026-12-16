@@ -1,9 +1,9 @@
 /**
- * Puerta única de los eventos anónimos de la beta (`beta-anonymous-events`, D5), con el patrón de
- * `src/llm/gateway.ts`: `getRecordBetaEvent()` / `setRecordBetaEvent()` y `createRecordBetaEvent(deps)`.
- * Orden: 1) consentimiento (si no, `no_consent` sin leer endpoint ni id ni red); 2) endpoint (`null` =
- * `not_configured` sin generar id ni red); 3) identificador; 4) construir y validar el payload
- * (`invalid` sin red); 5) enviar. Nunca lanza ni registra nada.
+ * Single gateway for the beta anonymous events (`beta-anonymous-events`, D5), following the
+ * `src/llm/gateway.ts` pattern: `getRecordBetaEvent()` / `setRecordBetaEvent()` and `createRecordBetaEvent(deps)`.
+ * Order: 1) consent (otherwise `no_consent` without reading endpoint, id or network); 2) endpoint
+ * (`null` = `not_configured` without generating an id or network); 3) identifier; 4) build and
+ * validate the payload (`invalid` without network); 5) send. It never throws or logs anything.
  */
 import { platformFetch, type ClientFetch } from '@/llm/client';
 
@@ -63,12 +63,12 @@ export function createRecordBetaEvent({
 const defaultRecordBetaEvent: RecordBetaEvent = createRecordBetaEvent();
 let current: RecordBetaEvent = defaultRecordBetaEvent;
 
-/** La puerta activa (por defecto, la real). */
+/** The active gateway (by default, the real one). */
 export function getRecordBetaEvent(): RecordBetaEvent {
   return current;
 }
 
-/** Sustituye la puerta activa (dobles en tests); sin argumento, restaura la real. */
+/** Replaces the active gateway (doubles in tests); without an argument, restores the real one. */
 export function setRecordBetaEvent(record: RecordBetaEvent = defaultRecordBetaEvent): void {
   current = record;
 }

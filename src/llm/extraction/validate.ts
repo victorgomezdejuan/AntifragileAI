@@ -1,7 +1,7 @@
 /**
- * Validador estricto (escrito a mano) del contrato de extracción. Lo usan el proxy y el cliente.
- * Devuelve códigos, nunca contenido. Rechaza claves extra en todos los niveles y cualquier valor
- * fuera de los enums: no se admite ningún número (probabilidades, "% confianza", cifras).
+ * Strict (hand-written) validator of the extraction contract. Used by the proxy and the client.
+ * Returns codes, never content. Rejects extra keys at every level and any value outside the enums:
+ * no number is accepted (probabilities, "% confidence", figures).
  */
 import {
   EXTRACTED_FACT_FIELDS,
@@ -28,7 +28,7 @@ const hasOnlyKeys = (value: Record<string, unknown>, allowed: readonly string[])
 const hasAllKeys = (value: Record<string, unknown>, required: readonly string[]): boolean =>
   required.every((key) => Object.prototype.hasOwnProperty.call(value, key));
 
-/** Texto tras `trim` con longitud en [min, max]; si no, `null`. */
+/** Text after `trim` with length in [min, max]; otherwise `null`. */
 const boundedText = (value: unknown, min: number, max: number): string | null => {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();
@@ -37,7 +37,7 @@ const boundedText = (value: unknown, min: number, max: number): string | null =>
 
 const REQUEST_KEYS = ['language', 'text', 'options'] as const;
 
-/** Valida y normaliza (trim) una petición de extracción. */
+/** Validates and normalizes (trim) an extraction request. */
 export function parseExtractionRequest(
   input: unknown,
 ): ParseResult<ExtractionRequest, ExtractionRequestErrorCode> {
@@ -103,7 +103,7 @@ function parseOption(input: unknown): ParseResult<ExtractedOption, ExtractionRes
   return { ok: true, value: { description, isStatusQuo: input.isStatusQuo, facts: facts.value } };
 }
 
-/** Valida y normaliza (trim) el resultado de una extracción (salida del LLM o del proxy). */
+/** Validates and normalizes (trim) an extraction result (output of the LLM or the proxy). */
 export function parseExtractionResult(input: unknown): ParseResult<ExtractionResult, ExtractionResultErrorCode> {
   if (!isPlainObject(input)) return { ok: false, code: 'not_object' };
   if (!hasOnlyKeys(input, RESULT_KEYS)) return { ok: false, code: 'unknown_key' };

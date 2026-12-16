@@ -1,184 +1,184 @@
-# Feature Implementation Spec: La app prerrellena el formulario de Hechos con la extracción del LLM
+# Feature Implementation Spec: The app prefills the Facts form with the LLM extraction
 
 ## Source Feature
 
 - `id`: llm-facts-prefill
 - `area`: intake
-- `depends_on`: [`facts-manual-form`, `llm-proxy-extraction`] (ambas `accepted`, HEAD 4413857)
-- `status`: not_started (al planificar, 2026-12-09; issue GitHub #19, rama `feature/llm-facts-prefill`)
-- `source`: `feature_list.json` (verificación: "Test con proxy simulado: éxito prerrellena, error abre formulario vacío", "Test: nunca se evalúa sin confirmación del usuario")
+- `depends_on`: [`facts-manual-form`, `llm-proxy-extraction`] (both `accepted`, HEAD 4413857)
+- `status`: not_started (at planning time, 2026-12-09; GitHub issue #19, branch `feature/llm-facts-prefill`)
+- `source`: `feature_list.json` (verification: "Test with simulated proxy: success prefills, error opens an empty form", "Test: never evaluated without user confirmation")
 
 ## Goal
 
-En el formulario de Hechos de un Borrador, el usuario pulsa "Pedir análisis": la app envía el texto y las Opciones del Dilema al proxy (`requestExtraction`, única salida de contenido) y, si la respuesta es válida, prerrellena **en memoria** las respuestas de las Opciones (y, si el Borrador no tiene Opciones propias, propone las Opciones del LLM para añadirlas). El usuario revisa, corrige y pulsa "Confirmar Hechos" como siempre; solo entonces se escribe y se evalúa. Si falla la red, el proxy o el esquema, el formulario queda vacío (como estaba) con un aviso. Cierra las obligaciones abiertas de `PROGRESS.md`: token anónimo de instalación y URL del endpoint.
+In the Facts form of a Draft, the user taps "Pedir análisis" (Request analysis): the app sends the Dilemma's text and Options to the proxy (`requestExtraction`, the only content egress) and, if the response is valid, prefills **in memory** the answers of the Options (and, if the Draft has no user Options, proposes the LLM's Options to add them). The user reviews, corrects and taps "Confirmar Hechos" (Confirm Facts) as always; only then is anything written and evaluated. If the network, the proxy or the schema fails, the form stays empty (as it was) with a notice. It closes the open obligations in `PROGRESS.md`: anonymous installation token and endpoint URL.
 
-## Decisiones (sesión no interactiva: se toma la opción recomendada y se registra el motivo; copiadas a `docs/risks-and-open-questions.md`)
+## Decisions (non-interactive session: the recommended option is taken and the reason recorded; copied to `docs/risks-and-open-questions.md`)
 
-- **D1 — Entrada**: botón "Pedir análisis" en una tarjeta al principio de `FactsForm`, visible solo si el Dilema es `draft` y alguna Opción está **en blanco** (sin ninguna respuesta, textos vacíos, sin ámbitos). No se lanza al abrir el formulario ni desde el editor. **Motivo**: enviar contenido fuera del dispositivo debe ser una acción explícita por petición (rate limit 10/h por token); el formulario es donde se revisa el resultado, y así no hay que pasar contenido ni flags entre pantallas (los parámetros de ruta solo llevan ids). Descartadas: análisis automático al abrir; botón en el editor con parámetro de ruta.
-- **D2 — Nunca se evalúa sin confirmación**: el prefill solo cambia el estado React de `FactsForm`; no escribe `option_facts`, no toca `facts_confirmed_at` ni `status`. El único camino a `evaluated` sigue siendo "Confirmar Hechos" → `confirmFacts` (sin cambios). Las respuestas prerrellenadas cuentan como cambios sin confirmar (salir pide "¿Salir sin guardar?"). "Confirmar Hechos" está deshabilitado mientras el análisis está en curso.
-- **D3 — No sobrescribir al usuario**: solo se prerrellenan Opciones en blanco, con `toOptionFactsAnswers` (`null` del LLM = pregunta sin responder, nunca "No lo sé"); una Opción con alguna respuesta no se toca. **Motivo**: no mezclar respuestas del usuario y del LLM dentro de una Opción ni perder trabajo (p. ej. respuestas conservadas tras editar el Borrador).
-- **D4 — Casar Opciones**: el statu quo del Borrador ↔ la Opción con `isStatusQuo: true`; cada Opción propia ↔ la Opción devuelta no statu quo con la misma descripción normalizada (`trim`, espacios colapsados, `toLocaleLowerCase()`), cada una usada una vez. Sin casar → queda en blanco y se muestra el aviso parcial. Si el Borrador tiene Opciones propias, las Opciones extra que proponga el LLM se ignoran. **Motivo**: el prompt pide conservar la redacción enviada; casar por posición es frágil si el LLM reordena.
-- **D5 — Borrador sin Opciones propias** (estado `needsOptions`): la tarjeta "Pedir análisis" aparece también ahí; con éxito muestra las Opciones propuestas (sin statu quo, sin duplicados normalizados ni iguales al statu quo guardado, máximo `DRAFT_LIMITS.userOptionsMax`) como chips seleccionables (todas seleccionadas) y "Añadir al Borrador". Al pulsarlo, `saveDraft` guarda el texto y arquetipo actuales con las seleccionadas (≥ 1), se recarga el formulario y se prerrellenan esas Opciones con el **mismo** resultado (D4), sin segunda llamada. Sin propuestas válidas → aviso `prefill.errors.noOptions`. **Motivo**: "las Opciones aparecen prerrellenadas para que el usuario las confirme o corrija": añadirlas es una confirmación explícita y editables después en el editor (los Hechos se conservan por id, Q8).
-- **D6 — Errores**: cualquier fallo deja las respuestas como estaban y muestra un aviso accesible (`accessibilityLiveRegion="polite"`) con tres textos: `offline` (`network`, `timeout`), `rateLimited` (`rate_limited`) y `generic` (resto: `invalid_response`, `server_error`, `unauthorized`, `invalid_input`, `insecure_endpoint`, `not_configured`, `token_unavailable`). Se puede reintentar. Errores con código, sin contenido; nada en `console.*`.
-- **D7 — Token anónimo de instalación**: clave AsyncStorage `antifragile.installationToken` (`src/llm/installationToken.ts`, `getOrCreateInstallationToken`), generada perezosamente en la primera petición con `Crypto.randomUUID()` de `expo-crypto` (`npx expo install expo-crypto`; generador inyectable para tests), validada con `INSTALLATION_TOKEN_PATTERN`, que se mueve a `src/llm/extraction/contract.ts` y la importa `proxy/handler.ts` (una sola fuente). Valor guardado inválido → se regenera. Sin caché en memoria (se lee cada vez). Fallo de AsyncStorage → `token_unavailable`. **Motivo**: el token no es un secreto (es autogenerado y falsificable, solo sirve al rate limiting), así que SecureStore no aporta y añadiría otra dependencia nativa; el prefijo `antifragile.` lo cubre ya `deleteAllData` (tras borrar se genera uno nuevo). `Math.random` descartado (no criptográfico).
-- **D8 — URL del endpoint**: `app.json` → `expo.extra.extractionEndpoint`, leída con `expo-constants` en `src/llm/config.ts` (`getExtractionEndpoint(): string | null`). Hoy **no se fija** (no hay proxy desplegado): sin valor → `not_configured` → aviso genérico. `http://` lo rechaza el cliente (`insecure_endpoint`). **Motivo**: sin `.env` ni `EXPO_PUBLIC_*` (prohibido leer/crear `.env`); la URL es pública de todos modos. Fijarla es parte del despliegue del proxy (`proxy/README.md`).
-- **D9 — Inyección**: `src/llm/gateway.ts` con `type ExtractDilemma = (request: ExtractionRequest) => Promise<ExtractDilemmaResult>` (`ExtractionClientResult` + códigos `not_configured`/`token_unavailable`), `getExtractDilemma()`/`setExtractDilemma()` (patrón de `setNotificationScheduler`). El valor por defecto compone config + token + `platformFetch` + `requestExtraction`. `platformFetch` se exporta desde `src/llm/client.ts` (`fetch(` sigue solo ahí). Los tests usan un proxy simulado (`setExtractDilemma(fake)`) o `requestExtraction` con `fetchFn` doble; nunca red ni key real.
-- **D10 — Señal de crisis**: `crisisSignal` se devuelve en el resultado del servicio de prefill pero esta feature **no** actúa sobre él (sin pantalla de ayuda): lo hará `crisis-signal-interruption`, que depende de esta y es la siguiente en la lista. **Motivo**: alcance; hoy el formulario manual tampoco interrumpe. Riesgo registrado.
-- **D11 — Supuestos candidatos**: se ignoran (ni UI ni persistencia); los usará `commit-canica-decision`.
-- **D12 — Marca del prefill**: tras un prefill, aviso neutro "Respuestas propuestas por la IA a partir de tu texto: revísalas antes de confirmar" (+ aviso parcial si alguna Opción quedó sin casar). Las preguntas que el LLM dejó a `null` aparecen sin responder y las cuenta el progreso existente. Sin marca por pregunta (fuera de alcance).
+- **D1 — Entry point**: "Request analysis" button in a card at the top of `FactsForm`, visible only if the Dilemma is `draft` and some Option is **blank** (no answer at all, empty texts, no domains). It is not launched when opening the form nor from the editor. **Reason**: sending content off the device must be an explicit per-request action (rate limit 10/h per token); the form is where the result is reviewed, and this way no content or flags need to be passed between screens (route parameters only carry ids). Discarded: automatic analysis on open; button in the editor with a route parameter.
+- **D2 — Never evaluated without confirmation**: the prefill only changes the React state of `FactsForm`; it does not write `option_facts`, nor touch `facts_confirmed_at` or `status`. The only path to `evaluated` is still "Confirm Facts" → `confirmFacts` (unchanged). Prefilled answers count as unconfirmed changes (leaving asks "¿Salir sin guardar?" (Leave without saving?)). "Confirm Facts" is disabled while the analysis is in progress.
+- **D3 — Do not overwrite the user**: only blank Options are prefilled, with `toOptionFactsAnswers` (LLM `null` = unanswered question, never "I don't know"); an Option with any answer is not touched. **Reason**: do not mix user and LLM answers within an Option nor lose work (e.g. answers kept after editing the Draft).
+- **D4 — Matching Options**: the Draft's status quo ↔ the Option with `isStatusQuo: true`; each user Option ↔ the returned non-status-quo Option with the same normalized description (`trim`, collapsed spaces, `toLocaleLowerCase()`), each used once. Unmatched → stays blank and the partial notice is shown. If the Draft has user Options, extra Options proposed by the LLM are ignored. **Reason**: the prompt asks to keep the wording sent; matching by position is fragile if the LLM reorders.
+- **D5 — Draft without user Options** (`needsOptions` state): the "Request analysis" card also appears there; on success it shows the proposed Options (no status quo, no normalized duplicates nor equal to the saved status quo, at most `DRAFT_LIMITS.userOptionsMax`) as selectable chips (all selected) and "Añadir al Borrador" (Add to Draft). On tapping it, `saveDraft` saves the current text and archetype with the selected ones (≥ 1), the form is reloaded and those Options are prefilled with the **same** result (D4), without a second call. No valid proposals → notice `prefill.errors.noOptions`. **Reason**: "the Options appear prefilled for the user to confirm or correct": adding them is an explicit confirmation, and they remain editable later in the editor (Facts are kept by id, Q8).
+- **D6 — Errors**: any failure leaves the answers as they were and shows an accessible notice (`accessibilityLiveRegion="polite"`) with three texts: `offline` (`network`, `timeout`), `rateLimited` (`rate_limited`) and `generic` (the rest: `invalid_response`, `server_error`, `unauthorized`, `invalid_input`, `insecure_endpoint`, `not_configured`, `token_unavailable`). Retrying is possible. Errors with a code, no content; nothing in `console.*`.
+- **D7 — Anonymous installation token**: AsyncStorage key `antifragile.installationToken` (`src/llm/installationToken.ts`, `getOrCreateInstallationToken`), lazily generated on the first request with `Crypto.randomUUID()` from `expo-crypto` (`npx expo install expo-crypto`; injectable generator for tests), validated with `INSTALLATION_TOKEN_PATTERN`, which moves to `src/llm/extraction/contract.ts` and is imported by `proxy/handler.ts` (single source). Invalid stored value → regenerated. No in-memory cache (read every time). AsyncStorage failure → `token_unavailable`. **Reason**: the token is not a secret (it is self-generated and forgeable, it only serves rate limiting), so SecureStore adds nothing and would add another native dependency; the `antifragile.` prefix is already covered by `deleteAllData` (after deleting, a new one is generated). `Math.random` discarded (not cryptographic).
+- **D8 — Endpoint URL**: `app.json` → `expo.extra.extractionEndpoint`, read with `expo-constants` in `src/llm/config.ts` (`getExtractionEndpoint(): string | null`). Today it is **not set** (there is no deployed proxy): no value → `not_configured` → generic notice. `http://` is rejected by the client (`insecure_endpoint`). **Reason**: no `.env` or `EXPO_PUBLIC_*` (reading/creating `.env` is forbidden); the URL is public anyway. Setting it is part of deploying the proxy (`proxy/README.md`).
+- **D9 — Injection**: `src/llm/gateway.ts` with `type ExtractDilemma = (request: ExtractionRequest) => Promise<ExtractDilemmaResult>` (`ExtractionClientResult` + codes `not_configured`/`token_unavailable`), `getExtractDilemma()`/`setExtractDilemma()` (`setNotificationScheduler` pattern). The default value composes config + token + `platformFetch` + `requestExtraction`. `platformFetch` is exported from `src/llm/client.ts` (`fetch(` still only there). Tests use a simulated proxy (`setExtractDilemma(fake)`) or `requestExtraction` with a double `fetchFn`; never network or a real key.
+- **D10 — Crisis signal**: `crisisSignal` is returned in the prefill service result, but this feature does **not** act on it (no help screen): `crisis-signal-interruption` will, which depends on this one and is next in the list. **Reason**: scope; today the manual form does not interrupt either. Risk recorded.
+- **D11 — Candidate Assumptions**: ignored (neither UI nor persistence); `commit-canica-decision` will use them.
+- **D12 — Prefill marker**: after a prefill, neutral notice "Respuestas propuestas por la IA a partir de tu texto: revísalas antes de confirmar" (Answers suggested by the AI from your text: review them before confirming) (+ partial notice if some Option was left unmatched). Questions the LLM left as `null` appear unanswered and are counted by the existing progress. No per-question marker (out of scope).
 
-## Decisiones de implementación (implementer, sesión no interactiva)
+## Implementation decisions (implementer, non-interactive session)
 
-- **I1 — Propuestas como casillas**: las Opciones propuestas (D5) se muestran con `FactMultiQuestion` (píldoras-casilla accesibles, todas marcadas), no con `Chip`, porque `Chip` no es interactivo. Reutiliza un patrón existente del formulario.
-- **I2 — Códigos extra del servicio**: `requestPrefill` devuelve `unavailable` si el Dilema ya no es `draft` (o no existe) y `server_error` si la extracción inyectada lanza (nunca lanza). Fallo de "Añadir al Borrador" → aviso genérico. Todos van al texto `prefill.errors.generic`.
-- **I3 — `expo-crypto` en Jest**: jest-expo deja `randomUUID()` sin implementación (`undefined`); `jest.setup.ts` lo sustituye por `crypto.randomUUID` de Node (misma forma).
-- **I4 — Copy de la tarjeta**: "Tu texto se envía al servidor de análisis solo al pulsar el botón, y nada se evalúa hasta que confirmes." Se evitó afirmar que el servidor no lo guarda (la retención del proveedor sigue sin verificar, ver riesgos del aviso).
-- **I5 — "Confirmar Hechos" deshabilitado durante el análisis**: implementado (`disabled={saving || running}` y guarda en `confirm`), pero sin test automatizado: en RNTL v14 `fireEvent.press` espera dentro de `act` a que termine el manejador asíncrono, así que el estado intermedio no es observable sin `act` solapados (que rompen la suite). Queda como verificación por revisión de código.
+- **I1 — Proposals as checkboxes**: the proposed Options (D5) are shown with `FactMultiQuestion` (accessible checkbox pills, all checked), not with `Chip`, because `Chip` is not interactive. It reuses an existing pattern of the form.
+- **I2 — Extra service codes**: `requestPrefill` returns `unavailable` if the Dilemma is no longer `draft` (or does not exist) and `server_error` if the injected extraction throws (it never throws). A failure of "Add to Draft" → generic notice. All go to the `prefill.errors.generic` text.
+- **I3 — `expo-crypto` in Jest**: jest-expo leaves `randomUUID()` unimplemented (`undefined`); `jest.setup.ts` replaces it with Node's `crypto.randomUUID` (same shape).
+- **I4 — Card copy**: "Tu texto se envía al servidor de análisis solo al pulsar el botón, y nada se evalúa hasta que confirmes." (Your text is sent to the analysis server only when you tap the button, and nothing is evaluated until you confirm.) Claiming that the server does not store it was avoided (the provider's retention is still unverified, see the disclaimer's risks).
+- **I5 — "Confirm Facts" disabled during the analysis**: implemented (`disabled={saving || running}` and a guard in `confirm`), but without an automated test: in RNTL v14 `fireEvent.press` waits inside `act` for the async handler to finish, so the intermediate state is not observable without overlapping `act`s (which break the suite). Left as verification by code review.
 
 ## Non-Goals
 
-- Interrupción por crisis y recursos de ayuda (`crisis-signal-interruption`); explicaciones redactadas por el LLM (`llm-explanations`); Supuestos candidatos.
-- Cambios en el proxy salvo importar `INSTALLATION_TOKEN_PATTERN`; desplegar el proxy o fijar la URL real; cambios de prompt o esquema.
-- Cambios en `src/engine/`, `ENGINE_VERSION`, `confirmFacts`, migraciones o `option_facts`.
-- Prefill en Dilemas `evaluated` ("Corregir Hechos"), edición de Opciones dentro del formulario, marca por pregunta, caché de resultados.
+- Crisis interruption and help resources (`crisis-signal-interruption`); explanations written by the LLM (`llm-explanations`); candidate Assumptions.
+- Changes in the proxy other than importing `INSTALLATION_TOKEN_PATTERN`; deploying the proxy or setting the real URL; prompt or schema changes.
+- Changes in `src/engine/`, `ENGINE_VERSION`, `confirmFacts`, migrations or `option_facts`.
+- Prefill on `evaluated` Dilemmas ("Correct Facts"), editing Options inside the form, per-question marker, result caching.
 
 ## Job Story
 
-Cuando he escrito mi Dilema y no quiero responder doce preguntas por Opción desde cero,
-quiero que la app me proponga las respuestas a partir de mi texto,
-para revisarlas, corregir lo que no encaje y confirmar más rápido, sabiendo que nada se evalúa sin mi confirmación.
+When I have written my Dilemma and do not want to answer twelve questions per Option from scratch,
+I want the app to propose the answers from my text,
+so I can review them, correct what does not fit and confirm faster, knowing that nothing is evaluated without my confirmation.
 
 ## Acceptance Scenarios
 
-1. **Éxito prerrellena**: Given un Borrador con 1 Opción propia + statu quo, sin Hechos, y un proxy simulado que devuelve `valid-es` con las mismas descripciones. When pulsa "Pedir análisis". Then las preguntas con valor del LLM aparecen seleccionadas en ambas Opciones, las `null` sin responder, se ve el aviso D12; la base sigue con `status = 'draft'`, `facts_confirmed_at` NULL y 0 filas `option_facts`.
-2. **Error abre vacío**: Given el mismo Borrador. When el proxy simulado devuelve `network`, `timeout`, `rate_limited` o `invalid_response` (también un cuerpo fuera de esquema a través de `requestExtraction` real con `fetchFn` doble). Then el formulario sigue en blanco con el aviso correspondiente (D6), sin escrituras ni contenido en `console.*`; reintentar con éxito prerrellena.
-3. **Nunca se evalúa sin confirmación**: tras el escenario 1, no se navega a `/evaluacion/<id>` ni cambia la base (también tras esperar y re-renderizar); atrás → "¿Salir sin guardar?" y "Salir" no escribe nada. Solo al completar lo pendiente y pulsar "Confirmar Hechos" el Dilema pasa a `evaluated` y se abre la Evaluación.
-4. **No sobrescribe**: Given una Opción con respuestas conservadas y otra en blanco. When pide análisis. Then solo cambia la Opción en blanco.
-5. **Casado parcial**: Given una Opción propia cuya descripción no devuelve el LLM. Then queda en blanco y se ve el aviso parcial; el statu quo se prerrellena.
-6. **Sin Opciones propias**: Given un Borrador con 0 propias. When pide análisis con éxito, deselecciona una propuesta y pulsa "Añadir al Borrador". Then el Borrador guarda solo las seleccionadas (más el statu quo existente), el formulario muestra esas Opciones prerrellenadas sin una segunda llamada al proxy, y sigue sin evaluarse.
-7. **Token**: la primera petición genera y guarda `antifragile.installationToken` (patrón válido) y lo envía como `Bearer`; la segunda reutiliza el mismo; `deleteAllData` lo borra y la siguiente petición genera otro.
-8. **Sin endpoint**: sin `extra.extractionEndpoint` → `not_configured`, aviso genérico, sin `fetch`.
-9. **Bilingüe**: la petición usa `dilemma.language`; en EN todos los textos nuevos salen en inglés; las descripciones de Opciones no se traducen.
+1. **Success prefills**: Given a Draft with 1 user Option + status quo, without Facts, and a simulated proxy that returns `valid-es` with the same descriptions. When the user taps "Request analysis". Then the questions with an LLM value appear selected in both Options, the `null` ones unanswered, the D12 notice is visible; the database still has `status = 'draft'`, `facts_confirmed_at` NULL and 0 `option_facts` rows.
+2. **Error opens empty**: Given the same Draft. When the simulated proxy returns `network`, `timeout`, `rate_limited` or `invalid_response` (also an off-schema body through the real `requestExtraction` with a double `fetchFn`). Then the form stays blank with the corresponding notice (D6), without writes or content in `console.*`; retrying successfully prefills.
+3. **Never evaluated without confirmation**: after scenario 1, there is no navigation to `/evaluation/<id>` and the database does not change (also after waiting and re-rendering); back → "¿Salir sin guardar?" (Leave without saving?) and "Salir" (Leave) writes nothing. Only when completing what is pending and tapping "Confirm Facts" does the Dilemma move to `evaluated` and the Evaluation open.
+4. **Does not overwrite**: Given one Option with kept answers and another blank. When the user requests analysis. Then only the blank Option changes.
+5. **Partial match**: Given a user Option whose description the LLM does not return. Then it stays blank and the partial notice is shown; the status quo is prefilled.
+6. **No user Options**: Given a Draft with 0 user Options. When the user requests analysis successfully, deselects one proposal and taps "Add to Draft". Then the Draft saves only the selected ones (plus the existing status quo), the form shows those Options prefilled without a second call to the proxy, and it is still not evaluated.
+7. **Token**: the first request generates and stores `antifragile.installationToken` (valid pattern) and sends it as `Bearer`; the second reuses the same one; `deleteAllData` deletes it and the next request generates another.
+8. **No endpoint**: without `extra.extractionEndpoint` → `not_configured`, generic notice, no `fetch`.
+9. **Bilingual**: the request uses `dilemma.language`; in EN all new texts appear in English; Option descriptions are not translated.
 
 ## Repository Research
 
 ### Files Inspected
 
-- `src/llm/client.ts`, `src/llm/mapping.ts`, `src/llm/index.ts`, `src/llm/extraction/contract.ts`, `validate.ts` — cliente (`ClientFetch` inyectado, códigos de error), `toOptionFactsAnswers`, contrato.
-- `src/llm/__tests__/llm-boundaries.test.ts` — `fetch(` solo en `client.ts`; sin `ANTHROPIC_`.
-- `proxy/handler.ts` (`INSTALLATION_TOKEN_PATTERN`), `proxy/prompt.ts` (conserva la redacción de las Opciones enviadas; siempre un statu quo), `proxy/README.md`, `proxy/__tests__/fixtures/valid-*.json`.
-- `src/intake/facts.ts` (`loadFactsForm`, `emptyAnswers`, `applicableFields`, `confirmFacts`), `src/intake/drafts.ts` (`saveDraft`, `loadDraft`, `DRAFT_LIMITS`), `src/intake/components/FactsForm.tsx`, `DilemmaDraftEditor.tsx`, `app/hechos/[id].tsx`.
-- `src/privacy/deleteAllData.ts` y su test (borra por prefijo `antifragile.`), `src/notifications/` (patrón get/set).
-- `src/db/records.ts` (`DilemmaRecord.language`), `app.json`, `package.json` (sin `expo-crypto` ni `expo-secure-store`; `expo-constants` presente), `jest.setup.ts`.
+- `src/llm/client.ts`, `src/llm/mapping.ts`, `src/llm/index.ts`, `src/llm/extraction/contract.ts`, `validate.ts` — client (injected `ClientFetch`, error codes), `toOptionFactsAnswers`, contract.
+- `src/llm/__tests__/llm-boundaries.test.ts` — `fetch(` only in `client.ts`; no `ANTHROPIC_`.
+- `proxy/handler.ts` (`INSTALLATION_TOKEN_PATTERN`), `proxy/prompt.ts` (keeps the wording of the Options sent; always a status quo), `proxy/README.md`, `proxy/__tests__/fixtures/valid-*.json`.
+- `src/intake/facts.ts` (`loadFactsForm`, `emptyAnswers`, `applicableFields`, `confirmFacts`), `src/intake/drafts.ts` (`saveDraft`, `loadDraft`, `DRAFT_LIMITS`), `src/intake/components/FactsForm.tsx`, `DilemmaDraftEditor.tsx`, `app/facts/[id].tsx`.
+- `src/privacy/deleteAllData.ts` and its test (deletes by the `antifragile.` prefix), `src/notifications/` (get/set pattern).
+- `src/db/records.ts` (`DilemmaRecord.language`), `app.json`, `package.json` (no `expo-crypto` nor `expo-secure-store`; `expo-constants` present), `jest.setup.ts`.
 - `docs/specs/llm-proxy-extraction.md` (D7, D11, D12), `docs/specs/facts-manual-form.md`, `CONSTRAINTS.md`, `ARCHITECTURE.md`, `docs/risks-and-open-questions.md`, `PROGRESS.md`.
 
 ### Existing Patterns To Follow
 
-- Servicio sin React en `src/intake/` con errores por código; componentes en `src/intake/components/`.
-- Registro inyectable de módulo (`getNotificationScheduler`/`setNotificationScheduler`).
-- Flujos con `renderRouter` en `src/__tests__/` (`facts-form.test.tsx`, `evaluation-screen.test.tsx`), `await` en `renderRouter`/`fireEvent`.
-- Ciclo de imports: `src/llm/mapping.ts` importa `@/intake/facts`; el nuevo `src/intake/prefill.ts` importa `@/llm`. `facts.ts` **no** debe importar `prefill.ts`, y `mapping.ts` sigue importando `@/intake/facts` (no el índice `@/intake`).
+- React-free service in `src/intake/` with errors by code; components in `src/intake/components/`.
+- Injectable module registry (`getNotificationScheduler`/`setNotificationScheduler`).
+- Flows with `renderRouter` in `src/__tests__/` (`facts-form.test.tsx`, `evaluation-screen.test.tsx`), `await` on `renderRouter`/`fireEvent`.
+- Import cycle: `src/llm/mapping.ts` imports `@/intake/facts`; the new `src/intake/prefill.ts` imports `@/llm`. `facts.ts` must **not** import `prefill.ts`, and `mapping.ts` keeps importing `@/intake/facts` (not the `@/intake` index).
 
 ### Current Gaps
 
-- No hay token, URL de endpoint, `fetch` de plataforma conectado ni proxy desplegado (el éxito real solo se prueba con dobles). `expo-crypto` no está instalado.
+- There is no token, endpoint URL, connected platform `fetch` nor deployed proxy (real success is only tested with doubles). `expo-crypto` is not installed.
 
 ## Technical Approach
 
-1. `src/llm/extraction/contract.ts`: exportar `INSTALLATION_TOKEN_PATTERN`; `proxy/handler.ts` lo importa (re-exportarlo desde ahí si algún test lo usa).
+1. `src/llm/extraction/contract.ts`: export `INSTALLATION_TOKEN_PATTERN`; `proxy/handler.ts` imports it (re-export it from there if some test uses it).
 2. `src/llm/client.ts`: `export const platformFetch: ClientFetch = (url, init) => fetch(url, init);`.
-3. `src/llm/config.ts`: `getExtractionEndpoint()` desde `Constants.expoConfig?.extra?.extractionEndpoint` (string no vacía o `null`).
+3. `src/llm/config.ts`: `getExtractionEndpoint()` from `Constants.expoConfig?.extra?.extractionEndpoint` (non-empty string or `null`).
 4. `src/llm/installationToken.ts`: `INSTALLATION_TOKEN_KEY`, `getOrCreateInstallationToken(generate = () => Crypto.randomUUID())`.
-5. `src/llm/gateway.ts` (D9); exportar todo desde `src/llm/index.ts`.
-6. `src/intake/prefill.ts` (puro salvo el último): `buildExtractionRequest(form)` (idioma del Dilema, texto, descripciones propias en orden; sin `options` si no hay), `isBlankAnswers(a)`, `applyExtraction(form, answers, result) → { answers, prefilledOptionIds, unmatchedOptionIds }` (D3–D4), `proposedOptions(result, statusQuoDescription)` (D5), `requestPrefill(db, dilemmaId, extract = getExtractDilemma())` → `{ ok: true, form, result, crisisSignal } | { ok: false, code }` (carga con `loadFactsForm`, solo `draft`; nunca lanza por red), `addProposedOptions(db, clock, dilemmaId, descriptions)` → `saveDraft` con `text`/`archetype` de `loadDraft`.
-7. `FactsForm.tsx`: estado `analysis: 'idle' | 'running' | 'done' | 'error'`, `prefillError`, `proposals`; tarjeta "Pedir análisis" (D1/D5) con `PrimaryButton`/`GhostButton` y `Chip`; aplicar con `setAnswers` (no `setInitial`, para que cuente como cambio); deshabilitar "Confirmar Hechos" mientras `running`; ignorar resultados tras desmontar (`active`).
+5. `src/llm/gateway.ts` (D9); export everything from `src/llm/index.ts`.
+6. `src/intake/prefill.ts` (pure except the last one): `buildExtractionRequest(form)` (Dilemma language, text, user descriptions in order; no `options` if there are none), `isBlankAnswers(a)`, `applyExtraction(form, answers, result) → { answers, prefilledOptionIds, unmatchedOptionIds }` (D3–D4), `proposedOptions(result, statusQuoDescription)` (D5), `requestPrefill(db, dilemmaId, extract = getExtractDilemma())` → `{ ok: true, form, result, crisisSignal } | { ok: false, code }` (loads with `loadFactsForm`, only `draft`; never throws on network), `addProposedOptions(db, clock, dilemmaId, descriptions)` → `saveDraft` with `text`/`archetype` from `loadDraft`.
+7. `FactsForm.tsx`: state `analysis: 'idle' | 'running' | 'done' | 'error'`, `prefillError`, `proposals`; "Request analysis" card (D1/D5) with `PrimaryButton`/`GhostButton` and `Chip`; apply with `setAnswers` (not `setInitial`, so it counts as a change); disable "Confirm Facts" while `running`; ignore results after unmount (`active`).
 8. i18n `prefill.*` ES/EN; `ARCHITECTURE.md`, `CONSTRAINTS.md`, `modules.md`, `proxy/README.md`.
 
 ## Expected File Changes
 
 - `src/llm/extraction/contract.ts`, `src/llm/client.ts`, `src/llm/index.ts` — modify.
-- `src/llm/config.ts`, `src/llm/installationToken.ts`, `src/llm/gateway.ts` — create; tests en `src/llm/__tests__/` (`installationToken.test.ts`, `gateway.test.ts`, `config.test.ts`).
-- `proxy/handler.ts` — modify (importar el patrón).
+- `src/llm/config.ts`, `src/llm/installationToken.ts`, `src/llm/gateway.ts` — create; tests in `src/llm/__tests__/` (`installationToken.test.ts`, `gateway.test.ts`, `config.test.ts`).
+- `proxy/handler.ts` — modify (import the pattern).
 - `src/intake/prefill.ts` + `src/intake/__tests__/prefill.test.ts` — create; `src/intake/index.ts` — modify.
 - `src/intake/components/FactsForm.tsx` — modify.
-- `src/__tests__/facts-prefill.test.tsx` — create (flujo `renderRouter`).
-- `src/privacy/__tests__/deleteAllData.test.ts` — modify (sembrar y comprobar `antifragile.installationToken`).
+- `src/__tests__/facts-prefill.test.tsx` — create (`renderRouter` flow).
+- `src/privacy/__tests__/deleteAllData.test.ts` — modify (seed and check `antifragile.installationToken`).
 - `src/i18n/locales/es.ts`, `en.ts` — modify.
-- `package.json`, `package-lock.json` — modify vía `npx expo install expo-crypto`; `jest.setup.ts` — mock de `expo-crypto` solo si jest-expo no lo resuelve.
-- `ARCHITECTURE.md`, `CONSTRAINTS.md`, `docs/architecture/modules.md`, `proxy/README.md`, `docs/domain-model.md` (una frase) — modify.
+- `package.json`, `package-lock.json` — modify via `npx expo install expo-crypto`; `jest.setup.ts` — `expo-crypto` mock only if jest-expo does not resolve it.
+- `ARCHITECTURE.md`, `CONSTRAINTS.md`, `docs/architecture/modules.md`, `proxy/README.md`, `docs/domain-model.md` (one sentence) — modify.
 
 ## Visual Design Impact
 
-- UI involved: sí. Design source: `DESIGN.md` (tokens vinculantes) + primitivas `Card`, `PrimaryButton`, `GhostButton`, `Chip`.
-- Estados: tarjeta de análisis (inicial, "Analizando…" deshabilitado, aviso de éxito, aviso parcial, error), propuestas de Opciones con chips seleccionables.
-- Color: avisos neutros (`onSurfaceVariant`); error con `colors.error`; **sin coral** (no es Ventana/Ruina). Sin cifras ni "% confianza". New design artifact: no.
+- UI involved: yes. Design source: `DESIGN.md` (binding tokens) + primitives `Card`, `PrimaryButton`, `GhostButton`, `Chip`.
+- States: analysis card (initial, "Analizando…" (Analyzing…) disabled, success notice, partial notice, error), Option proposals with selectable chips.
+- Color: neutral notices (`onSurfaceVariant`); error with `colors.error`; **no coral** (it is not Ventana/Ruin). No figures nor "% confidence". New design artifact: no.
 
 ## Durable Documentation Impact
 
-- `ARCHITECTURE.md`: update — `src/llm` (gateway, config, token), inventario AsyncStorage (`antifragile.installationToken`), estado del documento.
-- `CONSTRAINTS.md`: update — (1) la regla AsyncStorage admite el token de instalación como única clave no de UI; (2) nueva: el prefill **MUST NOT** escribir `option_facts`, `facts_confirmed_at` ni `status`: solo `confirmFacts` tras "Confirmar Hechos"; y **MUST NOT** sobrescribir respuestas del usuario; (3) la llamada al proxy desde la app **MUST** pasar por `getExtractDilemma()`.
-- `AGENTS.md`: not needed (sin cambio de flujo de agentes).
-- Otros: `docs/architecture/modules.md` (`src/llm`, `FactsForm`), `proxy/README.md` (URL en `extra.extractionEndpoint`, token resuelto), `docs/domain-model.md` (prefill solo en memoria hasta confirmar), `docs/risks-and-open-questions.md` (ya actualizado por el planner).
+- `ARCHITECTURE.md`: update — `src/llm` (gateway, config, token), AsyncStorage inventory (`antifragile.installationToken`), document status.
+- `CONSTRAINTS.md`: update — (1) the AsyncStorage rule allows the installation token as the only non-UI key; (2) new: the prefill **MUST NOT** write `option_facts`, `facts_confirmed_at` or `status`: only `confirmFacts` after "Confirm Facts"; and **MUST NOT** overwrite user answers; (3) the call to the proxy from the app **MUST** go through `getExtractDilemma()`.
+- `AGENTS.md`: not needed (no change to the agent workflow).
+- Others: `docs/architecture/modules.md` (`src/llm`, `FactsForm`), `proxy/README.md` (URL in `extra.extractionEndpoint`, token resolved), `docs/domain-model.md` (prefill only in memory until confirmed), `docs/risks-and-open-questions.md` (already updated by the planner).
 
 ## Product Rules Impact
 
-- Motor determinista; el LLM solo extrae: **aplica** — el prefill solo propone respuestas del formulario; la clasificación la hace `evaluate` al confirmar. Test: escenarios 1 y 3.
-- Ventana sin Pre-mortem: n.a. Razonamiento Sellado: n.a. (no se toca ningún trigger).
-- Sin probabilidades inventadas: **aplica** — el esquema no admite números; los textos nuevos no llevan `%` ni cifras (test de catálogo del bloque `prefill`).
-- Contenido fuera del dispositivo: **aplica** — solo sale por `requestExtraction` (`https://`, excepción existente); nada en `console.*`, AsyncStorage (el token no es contenido), rutas ni errores. Test: espías de `console` y claves de AsyncStorage en el flujo; `llm-boundaries` sigue verde.
-- Crisis: **aplica parcialmente** — D10: el flag se expone; la interrupción es de `crisis-signal-interruption`.
-- i18n ES/EN: **aplica** — claves nuevas: `prefill.title`, `prefill.body`, `prefill.request`, `prefill.running`, `prefill.applied`, `prefill.partial`, `prefill.proposals.title`, `prefill.proposals.add`, `prefill.errors.offline`, `prefill.errors.rateLimited`, `prefill.errors.generic`, `prefill.errors.noOptions`.
-- `CONSTRAINTS.md` tocadas: AsyncStorage `antifragile.*`; todo almacén nuevo en `deleteAllData` y su test; contenido solo por `src/llm/client.ts`; `fetch(` solo en el cliente y sin `ANTHROPIC_`; `null` del LLM = sin responder; confirmar Hechos solo con `markEvaluated`; `saveDraft` en sitio (Q8); `npx expo install`; `Clock`; i18n y sin literales de UI/colores; `await` con `renderRouter`.
+- Deterministic Engine; the LLM only extracts: **applies** — the prefill only proposes form answers; classification is done by `evaluate` on confirmation. Test: scenarios 1 and 3.
+- Ventana without Pre-mortem: n/a. Sealed Reasoning: n/a (no trigger is touched).
+- No invented probabilities: **applies** — the schema does not accept numbers; the new texts carry no `%` or figures (catalog test of the `prefill` block).
+- Content off the device: **applies** — it only leaves through `requestExtraction` (`https://`, existing exception); nothing in `console.*`, AsyncStorage (the token is not content), routes or errors. Test: `console` spies and AsyncStorage keys in the flow; `llm-boundaries` stays green.
+- Crisis: **applies partially** — D10: the flag is exposed; the interruption belongs to `crisis-signal-interruption`.
+- i18n ES/EN: **applies** — new keys: `prefill.title`, `prefill.body`, `prefill.request`, `prefill.running`, `prefill.applied`, `prefill.partial`, `prefill.proposals.title`, `prefill.proposals.add`, `prefill.errors.offline`, `prefill.errors.rateLimited`, `prefill.errors.generic`, `prefill.errors.noOptions`.
+- `CONSTRAINTS.md` rules touched: AsyncStorage `antifragile.*`; every new store in `deleteAllData` and its test; content only through `src/llm/client.ts`; `fetch(` only in the client and no `ANTHROPIC_`; LLM `null` = unanswered; confirming Facts only with `markEvaluated`; in-place `saveDraft` (Q8); `npx expo install`; `Clock`; i18n and no UI/color literals; `await` with `renderRouter`.
 
 ## Implementation Plan
 
-1. Infraestructura `src/llm` (patrón, `platformFetch`, config, token, gateway) con tests unitarios; instalar `expo-crypto`.
-2. Servicio `src/intake/prefill.ts` con tests unitarios (casado, no sobrescribir, propuestas, errores).
-3. UI en `FactsForm` + i18n + flujo `facts-prefill.test.tsx`.
-4. `deleteAllData` test con el token; docs duraderas; gate, negativas, smoke.
+1. `src/llm` infrastructure (pattern, `platformFetch`, config, token, gateway) with unit tests; install `expo-crypto`.
+2. Service `src/intake/prefill.ts` with unit tests (matching, no overwrite, proposals, errors).
+3. UI in `FactsForm` + i18n + `facts-prefill.test.tsx` flow.
+4. `deleteAllData` test with the token; durable docs; gate, negatives, smoke.
 
 ## Implementation Tasks
 
-- [ ] `INSTALLATION_TOKEN_PATTERN` al contrato; proxy lo importa; tests del proxy verdes.
-- [ ] `platformFetch`, `getExtractionEndpoint`, `getOrCreateInstallationToken`, `get/setExtractDilemma` + tests (sin endpoint → `not_configured` sin llamar; token persistente; token inválido regenerado; Bearer correcto).
-- [ ] `prefill.ts` + `prefill.test.ts` (fixtures `proxy/__tests__/fixtures/valid-es.json`/`valid-en.json` leídas como `ExtractionResult` validado).
-- [ ] `FactsForm`: tarjeta, propuestas, avisos, bloqueo de confirmar durante el análisis.
-- [ ] i18n ES/EN; guardas verdes.
-- [ ] `facts-prefill.test.tsx` (escenarios 1–6, 9) con `setExtractDilemma(fake)` y reset en `afterEach`.
-- [ ] `deleteAllData.test.ts` incluye `antifragile.installationToken`.
-- [ ] Docs duraderas.
+- [ ] `INSTALLATION_TOKEN_PATTERN` to the contract; the proxy imports it; proxy tests green.
+- [ ] `platformFetch`, `getExtractionEndpoint`, `getOrCreateInstallationToken`, `get/setExtractDilemma` + tests (no endpoint → `not_configured` without calling; persistent token; invalid token regenerated; correct Bearer).
+- [ ] `prefill.ts` + `prefill.test.ts` (fixtures `proxy/__tests__/fixtures/valid-es.json`/`valid-en.json` read as a validated `ExtractionResult`).
+- [ ] `FactsForm`: card, proposals, notices, blocking confirm during analysis.
+- [ ] i18n ES/EN; guards green.
+- [ ] `facts-prefill.test.tsx` (scenarios 1–6, 9) with `setExtractDilemma(fake)` and reset in `afterEach`.
+- [ ] `deleteAllData.test.ts` includes `antifragile.installationToken`.
+- [ ] Durable docs.
 
 ## Verification Plan
 
 - `npx jest src/llm src/intake/__tests__/prefill.test.ts src/__tests__/facts-prefill.test.tsx src/privacy proxy/__tests__`.
-- Gate: `./init.sh` (feature list + `npm run typecheck` + `npm run lint` + `npm test`), exit 0. No arranca procesos largos.
-- `npx expo-doctor` tras instalar `expo-crypto` (registrar el resultado; la deriva 19/20 previa es conocida).
-- Flujo: `src/__tests__/facts-prefill.test.tsx` (`renderRouter`) cubre éxito, error, no-evaluación, propuestas y EN.
-- Device smoke (Android emulador + Expo Go, `npx expo start --android`), ES y EN: Borrador con Opción → Hechos → "Pedir análisis" → aviso genérico (sin endpoint configurado) y formulario vacío; con modo avión, el mismo resultado; Borrador sin Opciones → tarjeta visible. Capturas en `docs/evidence/llm-facts-prefill/`. El éxito real no se verifica en dispositivo (no hay proxy desplegado). iOS no verificado.
+- Gate: `./init.sh` (feature list + `npm run typecheck` + `npm run lint` + `npm test`), exit 0. It does not start long-running processes.
+- `npx expo-doctor` after installing `expo-crypto` (record the result; the previous 19/20 drift is known).
+- Flow: `src/__tests__/facts-prefill.test.tsx` (`renderRouter`) covers success, error, no evaluation, proposals and EN.
+- Device smoke (Android emulator + Expo Go, `npx expo start --android`), ES and EN: Draft with Option → Facts → "Request analysis" → generic notice (no endpoint configured) and empty form; in airplane mode, the same result; Draft without Options → card visible. Screenshots in `docs/evidence/llm-facts-prefill/`. Real success is not verified on device (there is no deployed proxy). iOS not verified.
 
 ### Negative Checks
 
-1. `applyExtraction` llama a `confirmFacts` o `FactsForm` navega a la Evaluación tras el prefill → escenario 3 falla.
-2. `applyExtraction` mapea `null` a `'unknown'` (no usa `toOptionFactsAnswers`) → tests de prefill y flujo fallan.
-3. Quitar la condición de Opción en blanco (sobrescribe) → escenario 4 falla.
-4. En error, aplicar respuestas o no mostrar el aviso → escenario 2 falla.
-5. Casar por posición en lugar de por descripción → escenario 5 falla.
-6. Guardar el token con una clave sin prefijo `antifragile.` → `deleteAllData.test.ts` y test del token fallan.
-7. Llamar a `fetch(` directamente en `gateway.ts` → `llm-boundaries.test.ts` falla.
-8. `console.log` del resultado en `requestPrefill` → test de privacidad del flujo falla.
+1. `applyExtraction` calls `confirmFacts`, or `FactsForm` navigates to the Evaluation after the prefill → scenario 3 fails.
+2. `applyExtraction` maps `null` to `'unknown'` (does not use `toOptionFactsAnswers`) → prefill and flow tests fail.
+3. Remove the blank-Option condition (overwrites) → scenario 4 fails.
+4. On error, apply answers or do not show the notice → scenario 2 fails.
+5. Match by position instead of by description → scenario 5 fails.
+6. Store the token under a key without the `antifragile.` prefix → `deleteAllData.test.ts` and the token test fail.
+7. Call `fetch(` directly in `gateway.ts` → `llm-boundaries.test.ts` fails.
+8. `console.log` of the result in `requestPrefill` → the flow privacy test fails.
 
-Registrar cuántos tests fallan en cada una y revertir con árbol idéntico.
+Record how many tests fail for each one and revert to an identical tree.
 
 ## Evidence To Capture
 
-- Salida de `./init.sh` (suites/tests), tests focalizados, negativas con su número de fallos, `npx expo-doctor`, capturas ES/EN en `docs/evidence/llm-facts-prefill/`.
+- Output of `./init.sh` (suites/tests), focused tests, negatives with their number of failures, `npx expo-doctor`, ES/EN screenshots in `docs/evidence/llm-facts-prefill/`.
 
 ## Validator Checklist
 
-- [ ] Alcance: sin crisis UI, sin cambios en Motor, migraciones, `confirmFacts`, prompt o esquema; proxy solo importa el patrón.
-- [ ] Escenarios 1–9 cubiertos; flujo `renderRouter` presente.
-- [ ] Ninguna escritura en la base por el prefill salvo "Añadir al Borrador" (`saveDraft`); evaluar solo con "Confirmar Hechos".
-- [ ] Token en `antifragile.installationToken`, cubierto por `deleteAllData` y su test; documentado en el inventario.
-- [ ] Sin `.env`, `EXPO_PUBLIC_*` ni key; tests con dobles, sin red.
-- [ ] Negativas ejecutadas y revertidas; guardas sin relajar.
-- [ ] `ARCHITECTURE.md`, `CONSTRAINTS.md`, `modules.md`, `proxy/README.md`, `PROGRESS.md`, `feature_list.json` actualizados.
+- [ ] Scope: no crisis UI, no changes in Engine, migrations, `confirmFacts`, prompt or schema; the proxy only imports the pattern.
+- [ ] Scenarios 1–9 covered; `renderRouter` flow present.
+- [ ] No database write by the prefill except "Add to Draft" (`saveDraft`); evaluate only with "Confirm Facts".
+- [ ] Token in `antifragile.installationToken`, covered by `deleteAllData` and its test; documented in the inventory.
+- [ ] No `.env`, `EXPO_PUBLIC_*` nor key; tests with doubles, no network.
+- [ ] Negatives run and reverted; guards not relaxed.
+- [ ] `ARCHITECTURE.md`, `CONSTRAINTS.md`, `modules.md`, `proxy/README.md`, `PROGRESS.md`, `feature_list.json` updated.

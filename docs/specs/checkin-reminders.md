@@ -1,219 +1,219 @@
-# Feature Implementation Spec: La app recuerda el Check-in cada 14 días por notificación local
+# Feature Implementation Spec: The app reminds the user of the Check-in every 14 days through a local notification
 
 ## Source Feature
 
 - `id`: checkin-reminders
 - `area`: tracking
 - `depends_on`: assumption-checkin (accepted)
-- `status`: not_started (al planificar)
-- `source`: `feature_list.json` — "Cada Decisión Activa programa una notificación local de Check-in cada 14 días que abre su Check-in; si las notificaciones están denegadas, Activas muestra los Check-ins pendientes." Notas: "Sin push remoto."
+- `status`: not_started (at planning time)
+- `source`: `feature_list.json` — "Each Active Decision schedules a local Check-in notification every 14 days that opens its Check-in; if notifications are denied, Active shows the Check-ins due." Notes: "No remote push."
 
 ## Goal
 
-Cada Decisión `active` sin Resultado Real tiene un recordatorio local de Check-in 14 días después de su último Check-in (o del compromiso si no hubo ninguno), que se repite cada 14 días mientras no se haga. Tocar la notificación abre `/checkin/[id]`. Para saber cuándo fue el último Check-in, la app registra cada Check-in completado, **también sin cambios** (hoy no queda rastro). La pestaña Activas marca las Decisiones con Check-in pendiente y, si las notificaciones están denegadas, lo explica. Toda programación pasa por `src/notifications` con el primer adaptador real (`expo-notifications`), y "Borrar todos mis datos" las cancela.
+Each `active` Decision without an Actual Outcome has a local Check-in reminder 14 days after its last Check-in (or after the commit if there was none), repeated every 14 days until it is done. Tapping the notification opens `/checkin/[id]`. To know when the last Check-in happened, the app records every completed Check-in, **also without changes** (today no trace remains). The Active tab marks Decisions with a Check-in due and, if notifications are denied, explains it. All scheduling goes through `src/notifications` with the first real adapter (`expo-notifications`), and "Delete all my data" cancels them.
 
 ## Non-Goals
 
-- Push remoto, tokens de dispositivo o servidor (ninguna red).
-- El recordatorio del día 30 de la Revisión (`review-reminder`) y la transición `active → pending_review`.
-- Alerta de Reevaluación / acciones en Stale (`stale-reevaluation`).
-- Frecuencia configurable, horas de silencio, agrupar notificaciones o insignia (badge) del icono.
-- Reprogramar al cambiar el idioma en caliente (se corrige en la siguiente sincronización: arranque, Activas o Check-in).
-- Notas o texto libre en el Check-in (no hay gate de crisis nuevo).
-- Filtro "Pendientes" en Activas o cambiar el orden de la lista.
+- Remote push, device tokens or server (no network).
+- The day-30 Review reminder (`review-reminder`) and the `active → pending_review` transition.
+- Reevaluation alert / actions on Stale (`stale-reevaluation`).
+- Configurable frequency, quiet hours, grouping notifications or app icon badge.
+- Rescheduling on a hot language change (corrected on the next sync: startup, Active or Check-in).
+- Notes or free text in the Check-in (no new crisis gate).
+- A "Due" filter in Active or changing the list order.
 
 ## Job Story
 
-Cuando llevo dos semanas sin mirar una decisión comprometida,
-quiero que el móvil me recuerde revisar sus Supuestos sin revelar de qué trata,
-para detectar a tiempo si se está quedando obsoleta, aunque haya denegado las notificaciones.
+When I have gone two weeks without looking at a committed decision,
+I want my phone to remind me to review its Assumptions without revealing what it is about,
+so I can detect in time whether it is becoming stale, even if I have denied notifications.
 
 ## Users And Permissions
 
-- Usuario único local, con el aviso aceptado. Permiso del sistema de notificaciones: se pide (si está `undetermined`) solo cuando existe al menos una Decisión elegible; denegado nunca bloquea nada.
+- Single local user, with the disclaimer accepted. System notification permission: requested (if `undetermined`) only when at least one eligible Decision exists; denied never blocks anything.
 
-## Decisiones del planner
+## Planner decisions
 
-Tomadas en sesión no interactiva siguiendo la opción recomendada; las **[revisión humana]** conviene confirmarlas en la PR.
+Made in a non-interactive session following the recommended option; the **[human review]** ones should be confirmed in the PR.
 
-- **D1 [revisión humana] — Registro de Check-in, migración v4.** Tabla nueva `checkin` (`id`, `decision_id` FK `ON DELETE CASCADE`, `completed_at` INTEGER, `changed_count` INTEGER ≥ 0, índice `(decision_id, completed_at)`, trigger `checkin_append_only` que aborta todo `UPDATE`). `saveCheckin` inserta una fila (`changed_count` = cambios, mismo `changedAt`) en su transacción; nuevo `recordUnchangedCheckin` inserta `changed_count = 0`. La v4 rellena el histórico desde `assumption_change` (`source = 'checkin'`, agrupado por Decisión y `changed_at`). Descartado: AsyncStorage (prohíbe entidades de dominio) y derivar solo de `assumption_change` (no ve "sin cambios"). Si `blind-review-record` mergea antes otra v4, esta rama renumera a v5.
-- **D2 — Ancla y calendario.** `anchor = max(checkin.completed_at)` de la Decisión o, si no hay, `decision.committed_at`. `CHECKIN_INTERVAL_MS = 14 * DAY_MS` (ms fijos, como la Revisión a 30 días). Pendiente ⇔ `now ≥ anchor + 14 d`. Próximo disparo = `anchor + k·14 d` con el menor `k ≥ 1` tal que sea `> now` (si se ignora, vuelve a avisar cada 14 días). Funciones puras en `src/tracking/checkinSchedule.ts`.
-- **D3 [revisión humana] — Elegibles.** Solo Decisiones `active` sin `blind_review.recorded_at`. `pending_review` no recibe recordatorio ni marca de pendiente (la llevará `review-reminder`), aunque sigue admitiendo Check-in (D2 de `assumption-checkin`).
-- **D4 [revisión humana] — Privacidad en pantalla de bloqueo.** Título y cuerpo genéricos de plantilla i18n, sin texto del Dilema, Opción, Supuestos ni clase. `data` = `{ kind: 'checkin', decisionId }` (solo id numérico). Identificador `checkin-<decisionId>`.
-- **D5 — Interfaz `NotificationScheduler` ampliada** (`src/notifications/scheduler.ts`): `cancelAll`, `getPermission`, `requestPermission` (`'granted' | 'denied' | 'undetermined'`), `scheduleAt({ id, fireAt /*epoch ms*/, title, body, data, channel: { id, name } })` (sustituye un id existente: cancelar y programar), `cancel(id)`, `listScheduledIds()`, `addResponseListener(fn) → unsubscribe`, `getLastResponseData()`. `noopNotificationScheduler`: permiso `undetermined`, todo sin efecto, lista vacía. Adaptador real `src/notifications/expoNotificationScheduler.ts`: único import de `expo-notifications`; `cancelAll` = `cancelAllScheduledNotificationsAsync`; trigger de tipo fecha (`SchedulableTriggerInputTypes.DATE`); canal Android `checkin` (`setNotificationChannelAsync`, nombre i18n) antes de programar; `setNotificationHandler` para mostrar en primer plano sin sonido; exporta `registerExpoNotificationScheduler()` (llama a `setNotificationScheduler`). El implementer comprueba los nombres exactos de la API en la versión instalada.
-- **D6 — Sincronización idempotente.** `syncCheckinReminders(db, clock, scheduler = getNotificationScheduler())` en `src/tracking/reminders.ts`: elegibles → si no hay, cancela los `checkin-*` y termina (sin pedir permiso); si permiso `undetermined`, lo pide; si no es `granted`, cancela los `checkin-*` y devuelve el permiso; si `granted`, `scheduleAt` por elegible y `cancel` de los `checkin-*` sobrantes. Nunca toca ids sin prefijo `checkin-` (los de `review-reminder`). Serializada con una cola en módulo. Nunca lanza a la UI ni registra contenido (en `__DEV__`, solo un código). Se invoca: al arrancar (base lista y aviso aceptado, `app/_layout.tsx`), al enfocar Activas, tras guardar un Check-in (con o sin cambios) y tras comprometer (Canica o Ventana) en `CommitCanicaScreen` (nueva arista `src/decision/components → @/tracking`; `src/tracking` sigue sin importar `src/decision`).
-- **D7 — Abrir el Check-in al tocar.** Hook `useCheckinReminderNavigation(enabled)` (`src/tracking/useCheckinReminderNavigation.ts`) usado en `app/_layout.tsx` con `enabled = ready && dbState === 'ready' && accepted`: al activarse lee una vez `getLastResponseData()` (arranque en frío) y se suscribe con `addResponseListener`; `parseCheckinReminderData(data)` acepta solo `kind === 'checkin'` y `decisionId` entero seguro > 0 (cualquier otra cosa se ignora) y hace `router.push({ pathname: '/checkin/[id]', params: { id } })`. Una Decisión ya no elegible muestra el "no disponible" existente.
-- **D8 — Check-in sin cambios.** `CheckinScreen` añade `GhostButton` `checkin-confirm-unchanged` ("Todo sigue igual") visible solo sin cambios pendientes; `checkin-save` mantiene su comportamiento (deshabilitado sin cambios). Éxito → `checkin-saved-unchanged` (`polite`). Errores con los códigos de `CheckinError` (`not_found`, `not_in_progress`).
-- **D9 [revisión humana] — Activas.** `ActiveDecisionSummary` gana `checkinDue: boolean` (no es Razonamiento Sellado; exige actualizar antes la regla del escudo en `CONSTRAINTS.md`). `listActiveDecisions(db, clock)` (reloj obligatorio). Tarjeta con chip ámbar `active-decision-checkin-due-<id>` ("CHECK-IN PENDIENTE"). Si el permiso es `denied` y hay ≥ 1 pendiente, tarjeta `activas-reminders-off` encima de los filtros con el número de pendientes y que se revisan aquí. Siempre visible el chip (con o sin permiso).
-- **D10 — Arranque del adaptador.** `app/_layout.tsx` llama a `registerExpoNotificationScheduler()` en su efecto de montaje. En Jest, `jest.setup.ts` mockea `@/notifications/expoNotificationScheduler` (como el adaptador de SQLite): los tests registran su planificador falso.
+- **D1 [human review] — Check-in record, migration v4.** New table `checkin` (`id`, `decision_id` FK `ON DELETE CASCADE`, `completed_at` INTEGER, `changed_count` INTEGER ≥ 0, index `(decision_id, completed_at)`, trigger `checkin_append_only` that aborts every `UPDATE`). `saveCheckin` inserts a row (`changed_count` = changes, same `changedAt`) in its transaction; new `recordUnchangedCheckin` inserts `changed_count = 0`. v4 backfills the history from `assumption_change` (`source = 'checkin'`, grouped by Decision and `changed_at`). Discarded: AsyncStorage (forbids domain entities) and deriving only from `assumption_change` (does not see "no changes"). If `blind-review-record` merges another v4 first, this branch renumbers to v5.
+- **D2 — Anchor and schedule.** `anchor = max(checkin.completed_at)` of the Decision or, if there is none, `decision.committed_at`. `CHECKIN_INTERVAL_MS = 14 * DAY_MS` (fixed ms, like the 30-day Review). Due ⇔ `now ≥ anchor + 14 d`. Next fire = `anchor + k·14 d` with the smallest `k ≥ 1` such that it is `> now` (if ignored, it notifies again every 14 days). Pure functions in `src/tracking/checkinSchedule.ts`.
+- **D3 [human review] — Eligible.** Only `active` Decisions without `blind_review.recorded_at`. `pending_review` gets neither a reminder nor a due mark (`review-reminder` will handle it), although it still accepts a Check-in (D2 of `assumption-checkin`).
+- **D4 [human review] — Privacy on the lock screen.** Generic i18n template title and body, without Dilemma, Option, Assumptions text or class. `data` = `{ kind: 'checkin', decisionId }` (numeric id only). Identifier `checkin-<decisionId>`.
+- **D5 — Extended `NotificationScheduler` interface** (`src/notifications/scheduler.ts`): `cancelAll`, `getPermission`, `requestPermission` (`'granted' | 'denied' | 'undetermined'`), `scheduleAt({ id, fireAt /*epoch ms*/, title, body, data, channel: { id, name } })` (replaces an existing id: cancel and schedule), `cancel(id)`, `listScheduledIds()`, `addResponseListener(fn) → unsubscribe`, `getLastResponseData()`. `noopNotificationScheduler`: permission `undetermined`, everything without effect, empty list. Real adapter `src/notifications/expoNotificationScheduler.ts`: the only import of `expo-notifications`; `cancelAll` = `cancelAllScheduledNotificationsAsync`; date-type trigger (`SchedulableTriggerInputTypes.DATE`); Android channel `checkin` (`setNotificationChannelAsync`, i18n name) before scheduling; `setNotificationHandler` to show in the foreground without sound; exports `registerExpoNotificationScheduler()` (calls `setNotificationScheduler`). The implementer checks the exact API names in the installed version.
+- **D6 — Idempotent sync.** `syncCheckinReminders(db, clock, scheduler = getNotificationScheduler())` in `src/tracking/reminders.ts`: eligible ones → if there are none, cancels the `checkin-*` ones and finishes (without requesting permission); if permission is `undetermined`, requests it; if it is not `granted`, cancels the `checkin-*` ones and returns the permission; if `granted`, `scheduleAt` per eligible one and `cancel` of the leftover `checkin-*` ones. Never touches ids without the `checkin-` prefix (those of `review-reminder`). Serialized with a module-level queue. Never throws to the UI or logs content (in `__DEV__`, only a code). Invoked: at startup (database ready and disclaimer accepted, `app/_layout.tsx`), when Active gains focus, after saving a Check-in (with or without changes) and after committing (Canica or Ventana) in `CommitCanicaScreen` (new edge `src/decision/components → @/tracking`; `src/tracking` still does not import `src/decision`).
+- **D7 — Open the Check-in on tap.** Hook `useCheckinReminderNavigation(enabled)` (`src/tracking/useCheckinReminderNavigation.ts`) used in `app/_layout.tsx` with `enabled = ready && dbState === 'ready' && accepted`: on activation it reads `getLastResponseData()` once (cold start) and subscribes with `addResponseListener`; `parseCheckinReminderData(data)` accepts only `kind === 'checkin'` and a safe integer `decisionId` > 0 (anything else is ignored) and runs `router.push({ pathname: '/checkin/[id]', params: { id } })`. A Decision that is no longer eligible shows the existing "unavailable" state.
+- **D8 — Check-in without changes.** `CheckinScreen` adds `GhostButton` `checkin-confirm-unchanged` ("Todo sigue igual" / "Nothing has changed") visible only without pending changes; `checkin-save` keeps its behavior (disabled without changes). Success → `checkin-saved-unchanged` (`polite`). Errors with the `CheckinError` codes (`not_found`, `not_in_progress`).
+- **D9 [human review] — Active.** `ActiveDecisionSummary` gains `checkinDue: boolean` (it is not Sealed Reasoning; requires updating the shield rule in `CONSTRAINTS.md` first). `listActiveDecisions(db, clock)` (clock required). Card with amber chip `active-decision-checkin-due-<id>` ("CHECK-IN PENDIENTE" / "CHECK-IN DUE"). If permission is `denied` and there is ≥ 1 due, card `active-decisions-reminders-off` above the filters with the number due and that they are reviewed here. The chip is always visible (with or without permission).
+- **D10 — Adapter startup.** `app/_layout.tsx` calls `registerExpoNotificationScheduler()` in its mount effect. In Jest, `jest.setup.ts` mocks `@/notifications/expoNotificationScheduler` (like the SQLite adapter): tests register their fake scheduler.
 
 ## Acceptance Scenarios
 
-### Scenario 1: se programa al comprometer
-Given permiso `undetermined` y ninguna Decisión
-When el usuario compromete una Canica en T0
-Then se pide el permiso y, concedido, queda una notificación `checkin-<id>` en T0 + 14 d, con título/cuerpo de plantilla y `data = { kind: 'checkin', decisionId }`.
+### Scenario 1: scheduled on commit
+Given permission `undetermined` and no Decision
+When the user commits a Canica at T0
+Then permission is requested and, once granted, there is a `checkin-<id>` notification at T0 + 14 d, with template title/body and `data = { kind: 'checkin', decisionId }`.
 
-### Scenario 2: reprogramación tras un Check-in (reloj simulado)
-Given una Decisión comprometida en T0 con recordatorio en T0 + 14 d
-When en T0 + 10 d se guarda un Check-in (con o sin cambios)
-Then se inserta una fila `checkin` y el recordatorio pasa a T0 + 24 d.
+### Scenario 2: rescheduling after a Check-in (simulated clock)
+Given a Decision committed at T0 with a reminder at T0 + 14 d
+When a Check-in is saved at T0 + 10 d (with or without changes)
+Then a `checkin` row is inserted and the reminder moves to T0 + 24 d.
 
-### Scenario 3: recordatorio ignorado se repite
-Given ancla T0 y ningún Check-in
-When se sincroniza en T0 + 15 d
-Then la Decisión está pendiente y el próximo disparo es T0 + 28 d.
+### Scenario 3: an ignored reminder repeats
+Given anchor T0 and no Check-in
+When syncing at T0 + 15 d
+Then the Decision is due and the next fire is T0 + 28 d.
 
-### Scenario 4: Check-in pendiente visible sin permisos
-Given permiso `denied` y una Decisión comprometida hace 15 días
-When se abre Activas
-Then la tarjeta muestra `active-decision-checkin-due-<id>`, aparece `activas-reminders-off` con "1" y no hay nada programado.
+### Scenario 4: Check-in due visible without permissions
+Given permission `denied` and a Decision committed 15 days ago
+When Active is opened
+Then the card shows `active-decision-checkin-due-<id>`, `active-decisions-reminders-off` appears with "1" and nothing is scheduled.
 
-### Scenario 5: tocar la notificación abre el Check-in
-Given la app con aviso aceptado y una Decisión elegible
-When llega la respuesta a una notificación con `{ kind: 'checkin', decisionId }`
-Then se muestra `checkin-screen` de esa Decisión; con datos inválidos no se navega.
+### Scenario 5: tapping the notification opens the Check-in
+Given the app with the disclaimer accepted and an eligible Decision
+When the response to a notification with `{ kind: 'checkin', decisionId }` arrives
+Then `checkin-screen` for that Decision is shown; with invalid data there is no navigation.
 
-### Scenario 6: deja de recordarse
-Given recordatorios para dos Decisiones
-When una pasa a tener Resultado Real (o deja de ser `active`) y se sincroniza
-Then su `checkin-<id>` se cancela y los ids no `checkin-*` siguen programados.
+### Scenario 6: it is no longer reminded
+Given reminders for two Decisions
+When one gets an Actual Outcome (or stops being `active`) and a sync runs
+Then its `checkin-<id>` is cancelled and the non-`checkin-*` ids stay scheduled.
 
-### Scenario 7: "Borrar todos mis datos"
-Given recordatorios programados por `syncCheckinReminders` y filas en `checkin`
-When se ejecuta `deleteAllData`
-Then no queda ninguna notificación programada y la tabla `checkin` está vacía.
+### Scenario 7: "Delete all my data"
+Given reminders scheduled by `syncCheckinReminders` and rows in `checkin`
+When `deleteAllData` runs
+Then no scheduled notification remains and the `checkin` table is empty.
 
-### Scenario 8: privacidad
-Given un Dilema con texto y Opción reconocibles
-When se programa su recordatorio
-Then ni título, ni cuerpo, ni `data` contienen ese texto (ES y EN).
+### Scenario 8: privacy
+Given a Dilemma with recognizable text and Option
+When its reminder is scheduled
+Then neither title, body nor `data` contains that text (ES and EN).
 
 ## Repository Research
 
 ### Files Inspected
 
-- `src/notifications/{scheduler,index}.ts`, `testing/fakeNotificationScheduler.ts`, `__tests__/registry.test.ts` — interfaz solo con `cancelAll`, registro y falso con `schedule(id)`/`scheduled()`.
-- `src/privacy/deleteAllData.ts` y sus tests (`src/privacy/__tests__/deleteAllData.test.ts`, `src/__tests__/delete-all-data.test.tsx`) — ya llaman a `cancelAll` con el falso.
-- `src/tracking/{checkin,activeDecisions,index}.ts`, `components/{CheckinScreen,ActiveDecisionsScreen,ActiveDecisionCard}.tsx` — `saveCheckin` lanza `empty` sin cambios; `admitsCheckin`; DTO cerrado.
+- `src/notifications/{scheduler,index}.ts`, `testing/fakeNotificationScheduler.ts`, `__tests__/registry.test.ts` — interface with only `cancelAll`, registry and fake with `schedule(id)`/`scheduled()`.
+- `src/privacy/deleteAllData.ts` and its tests (`src/privacy/__tests__/deleteAllData.test.ts`, `src/__tests__/delete-all-data.test.tsx`) — already call `cancelAll` with the fake.
+- `src/tracking/{checkin,activeDecisions,index}.ts`, `components/{CheckinScreen,ActiveDecisionsScreen,ActiveDecisionCard}.tsx` — `saveCheckin` throws `empty` without changes; `admitsCheckin`; closed DTO.
 - `src/db/migrations.ts` (v1–v3, `assumption_change`, `blind_review`), `src/db/index.ts`, `records.ts` (`committedAt`).
-- `src/decision/components/CommitCanicaScreen.tsx` — estado `commit-done` tras `commitCanicaDecision`/`commitVentanaDecision`.
-- `app/_layout.tsx`, `jest.setup.ts`, `app.json`, `package.json` (sin `expo-notifications`), `src/lib/clock.ts` (`DAY_MS`, `createFixedClock`).
-- `ARCHITECTURE.md`, `CONSTRAINTS.md`, `docs/architecture/modules.md` (notifications, tracking, privacy), `docs/domain-model.md` §Supuestos, `docs/technical-discovery.md`, `DESIGN.md`, `PROGRESS.md` (obligaciones), `docs/risks-and-open-questions.md`.
-- No inspeccionado: la API concreta de `expo-notifications` para SDK 58 (no instalada).
+- `src/decision/components/CommitCanicaScreen.tsx` — `commit-done` state after `commitCanicaDecision`/`commitVentanaDecision`.
+- `app/_layout.tsx`, `jest.setup.ts`, `app.json`, `package.json` (without `expo-notifications`), `src/lib/clock.ts` (`DAY_MS`, `createFixedClock`).
+- `ARCHITECTURE.md`, `CONSTRAINTS.md`, `docs/architecture/modules.md` (notifications, tracking, privacy), `docs/domain-model.md` §Assumptions, `docs/technical-discovery.md`, `DESIGN.md`, `PROGRESS.md` (obligations), `docs/risks-and-open-questions.md`.
+- Not inspected: the concrete `expo-notifications` API for SDK 58 (not installed).
 
 ### Existing Patterns To Follow
 
-- Puerta registrable con falso en tests (`setNotificationScheduler`, `setExtractDilemma`); adaptador nativo mockeado en `jest.setup.ts` (SQLite).
-- Escritura guardada en el `WHERE` + transacción única (`changeState`); errores con código sin contenido.
-- Flujo `renderRouter` con base `node:sqlite` y `createFixedClock` (`src/__tests__/assumption-checkin.test.tsx`).
+- Registrable gate with a fake in tests (`setNotificationScheduler`, `setExtractDilemma`); native adapter mocked in `jest.setup.ts` (SQLite).
+- Write guarded in the `WHERE` + single transaction (`changeState`); errors with a code and no content.
+- `renderRouter` flow with a `node:sqlite` database and `createFixedClock` (`src/__tests__/assumption-checkin.test.tsx`).
 
 ### Current Gaps
 
-- Sin `expo-notifications`, sin registro de Check-ins, sin noción de "pendiente", sin manejo de respuestas de notificación.
+- No `expo-notifications`, no Check-in record, no notion of "due", no handling of notification responses.
 
 ## Technical Approach
 
-1. `npx expo install expo-notifications` (añade el plugin a `app.json` si procede; nunca `npm install`). `npx expo-doctor` no debe empeorar (hoy 19/20).
-2. v4 + `src/db/checkinRepository.ts`: `insert({ decisionId, completedAt, changedCount })` guardado (`INSERT … SELECT … WHERE` Decisión `active`/`pending_review` y sin `recorded_at`, devuelve si escribió) y `lastCompletedAt(decisionId): number | null`.
-3. `src/tracking/checkinSchedule.ts` (puro, sin `Date`): `CHECKIN_INTERVAL_MS`, `checkinAnchor`, `isCheckinDue`, `nextCheckinReminderAt`.
-4. `checkin.ts`: fila `checkin` dentro de la transacción de `saveCheckin` (si no escribe → `state_conflict`, ROLLBACK) y `recordUnchangedCheckin(db, clock, id)` (`not_found`/`not_in_progress`).
-5. `src/notifications`: interfaz D5, noop, falso ampliado (mantiene `schedule(id)`/`scheduled()`; añade `requests()`, `setPermission()`, `emitResponse(data)`, `setLastResponse(data)`), adaptador expo.
-6. `src/tracking/reminders.ts` (D6, D4) y `useCheckinReminderNavigation.ts` (D7).
-7. UI: `CheckinScreen` (D8, y sincroniza tras guardar), `ActiveDecisionsScreen`/`ActiveDecisionCard` (D9, sincroniza al enfocar y lee el permiso), `CommitCanicaScreen` (sincroniza tras comprometer), `app/_layout.tsx` (D10, arranque y hook).
+1. `npx expo install expo-notifications` (adds the plugin to `app.json` if applicable; never `npm install`). `npx expo-doctor` must not get worse (currently 19/20).
+2. v4 + `src/db/checkinRepository.ts`: guarded `insert({ decisionId, completedAt, changedCount })` (`INSERT … SELECT … WHERE` Decision `active`/`pending_review` and without `recorded_at`, returns whether it wrote) and `lastCompletedAt(decisionId): number | null`.
+3. `src/tracking/checkinSchedule.ts` (pure, no `Date`): `CHECKIN_INTERVAL_MS`, `checkinAnchor`, `isCheckinDue`, `nextCheckinReminderAt`.
+4. `checkin.ts`: `checkin` row inside the `saveCheckin` transaction (if it does not write → `state_conflict`, ROLLBACK) and `recordUnchangedCheckin(db, clock, id)` (`not_found`/`not_in_progress`).
+5. `src/notifications`: D5 interface, noop, extended fake (keeps `schedule(id)`/`scheduled()`; adds `requests()`, `setPermission()`, `emitResponse(data)`, `setLastResponse(data)`), expo adapter.
+6. `src/tracking/reminders.ts` (D6, D4) and `useCheckinReminderNavigation.ts` (D7).
+7. UI: `CheckinScreen` (D8, and syncs after saving), `ActiveDecisionsScreen`/`ActiveDecisionCard` (D9, syncs on focus and reads the permission), `CommitCanicaScreen` (syncs after committing), `app/_layout.tsx` (D10, startup and hook).
 
 ## Expected File Changes
 
-- `package.json`, `package-lock.json`, `app.json` — modify (vía `npx expo install`).
+- `package.json`, `package-lock.json`, `app.json` — modify (via `npx expo install`).
 - `src/db/migrations.ts` (V4), `src/db/checkinRepository.ts` (create), `src/db/index.ts`, `src/db/records.ts` — modify/create.
 - `src/notifications/scheduler.ts`, `index.ts`, `testing/fakeNotificationScheduler.ts` — modify; `expoNotificationScheduler.ts` — create.
 - `src/tracking/checkinSchedule.ts`, `reminders.ts`, `useCheckinReminderNavigation.ts` — create; `checkin.ts`, `activeDecisions.ts`, `index.ts`, `components/{CheckinScreen,ActiveDecisionsScreen,ActiveDecisionCard}.tsx` — modify.
 - `src/decision/components/CommitCanicaScreen.tsx`, `app/_layout.tsx`, `jest.setup.ts` — modify.
 - `src/i18n/locales/{es,en}.ts` — modify.
-- Tests: `src/db/__tests__/{migrations,repositories}.test.ts`, `src/notifications/__tests__/{registry,expoNotificationScheduler,notifications-boundaries}.test.ts`, `src/tracking/__tests__/{checkinSchedule,reminders,checkin,activeDecisions}.test.ts`, `src/privacy/__tests__/deleteAllData.test.ts`, `src/__tests__/checkin-reminders.test.tsx` (nuevo), `src/__tests__/{assumption-checkin,active-decisions,delete-all-data}.test.tsx` — create/modify.
+- Tests: `src/db/__tests__/{migrations,repositories}.test.ts`, `src/notifications/__tests__/{registry,expoNotificationScheduler,notifications-boundaries}.test.ts`, `src/tracking/__tests__/{checkinSchedule,reminders,checkin,activeDecisions}.test.ts`, `src/privacy/__tests__/deleteAllData.test.ts`, `src/__tests__/checkin-reminders.test.tsx` (new), `src/__tests__/{assumption-checkin,active-decisions,delete-all-data}.test.tsx` — create/modify.
 
 ## Visual Design Impact
 
-- UI: sí. Fuente: `DESIGN.md` (tokens vinculantes; "notificaciones pocas y sobrias"; mockup `3_active_decisions_dashboard.png`: mostrar Check-ins pendientes).
-- Chip `CHECK-IN PENDIENTE` tono `heuristic` (ámbar = aviso no crítico), JetBrains Mono del `Chip`; nunca coral. Tarjeta `activas-reminders-off` con `Card` y `bodyMd` `onSurfaceVariant`, sin coral. `checkin-confirm-unchanged` = `GhostButton`, alto ≥ 44. Sin artefacto de diseño nuevo.
+- UI: yes. Source: `DESIGN.md` (binding tokens; "few, sober notifications"; mockup `3_active_decisions_dashboard.png`: show Check-ins due).
+- Chip `CHECK-IN PENDIENTE` (CHECK-IN DUE) with `heuristic` tone (amber = non-critical warning), JetBrains Mono from `Chip`; never coral. Card `active-decisions-reminders-off` with `Card` and `bodyMd` `onSurfaceVariant`, no coral. `checkin-confirm-unchanged` = `GhostButton`, height ≥ 44. No new design artifact.
 
 ## Durable Documentation Impact
 
-- `ARCHITECTURE.md`: update — esquema v4 (`checkin`) en el inventario; "Notificaciones locales: recordatorios `checkin-<id>`"; `src/notifications` con adaptador real; arista `src/decision/components → @/tracking`; descripción de `src/tracking` (escribe también `checkin`, programa por `src/notifications`).
-- `CONSTRAINTS.md`: update — (a) escudo: `ActiveDecisionSummary` incluye `checkinDue`; (b) la regla de `src/notifications`: `expo-notifications` solo en `expoNotificationScheduler.ts` (guardada por test) y los recordatorios de Check-in solo por `syncCheckinReminders`, con ids `checkin-*` y sin tocar otros prefijos; (c) **nueva**: el texto de una notificación es plantilla i18n sin contenido del usuario; `data` solo `kind` e ids; (d) `saveCheckin`/`recordUnchangedCheckin` insertan la fila `checkin` en la misma transacción (append-only).
+- `ARCHITECTURE.md`: update — v4 schema (`checkin`) in the inventory; "Local notifications: `checkin-<id>` reminders"; `src/notifications` with a real adapter; edge `src/decision/components → @/tracking`; description of `src/tracking` (also writes `checkin`, schedules through `src/notifications`).
+- `CONSTRAINTS.md`: update — (a) shield: `ActiveDecisionSummary` includes `checkinDue`; (b) the `src/notifications` rule: `expo-notifications` only in `expoNotificationScheduler.ts` (guarded by a test) and Check-in reminders only through `syncCheckinReminders`, with `checkin-*` ids and without touching other prefixes; (c) **new**: notification text is an i18n template without user content; `data` only `kind` and ids; (d) `saveCheckin`/`recordUnchangedCheckin` insert the `checkin` row in the same transaction (append-only).
 - `AGENTS.md`: not needed.
-- Otros: `docs/architecture/modules.md` (notifications, tracking, db, `_layout`, configuración de tests), `docs/domain-model.md` (registro de Check-in y calendario; quitar "no hay registro sin cambios"), `docs/risks-and-open-questions.md` (D1–D10 en Decided; cerrar la fila de notificaciones fuera de `src/notifications`), `PROGRESS.md` (cerrar las dos obligaciones de `checkin-reminders`; dejar la de `review-reminder` con la interfaz ya creada).
+- Others: `docs/architecture/modules.md` (notifications, tracking, db, `_layout`, test configuration), `docs/domain-model.md` (Check-in record and schedule; remove "there is no record without changes"), `docs/risks-and-open-questions.md` (D1–D10 under Decided; close the row about notifications outside `src/notifications`), `PROGRESS.md` (close the two `checkin-reminders` obligations; leave the `review-reminder` one with the interface already created).
 
 ## Product Rules Impact
 
-- Motor determinista; el LLM no clasifica: n.a. (no se toca `src/engine` ni `src/llm`).
-- Ventana sin Pre-mortem/Contención/L_max acotada: n.a. (el compromiso solo añade una llamada posterior a `syncCheckinReminders`; gate intacto, `commit-ventana.test.tsx` en verde).
-- Razonamiento Sellado inmutable y oculto: aplica — `checkinDue` y la notificación no exponen nada sellado; `CheckinView` no cambia. Guardas: `activeDecisions.test.ts`, `reminders.test.ts`.
-- Sin probabilidades inventadas: aplica — textos sin `%` ni confianza; el único número es `{{days}}` (14) o el recuento entero de pendientes.
-- Contenido del Dilema no sale del dispositivo: aplica — notificaciones locales sin red; texto de plantilla y `data` con id (D4), visible en pantalla de bloqueo. Guarda: escenario 8 en `reminders.test.ts`.
-- Señales de crisis: n.a. (sin texto libre nuevo).
-- i18n ES/EN: aplica — claves nuevas: `reminders.checkin.title`, `reminders.checkin.body` (`{{days}}`), `reminders.channel.checkin`, `activas.card.checkinDue`, `activas.remindersOff.title`, `activas.remindersOff.body` (`{{count}}`), `checkin.confirmUnchanged`, `checkin.savedUnchanged`.
-- Reglas de `CONSTRAINTS.md` tocadas: `Clock` inyectado; `npx expo install`; migración nueva contigua (no editar v1–v3); sin funciones de tiempo SQL; parámetros `?`; notificaciones solo por `src/notifications`; todo almacén nuevo en `deleteAllData` y su test; escudo anti-retrospectiva (`ActiveDecisionSummary`); `saveCheckin`/`changeState`; no anidar `withTransaction`; rutas en `Stack.Protected` (sin ruta nueva); tokens de `@/theme`; coral restringido; i18n; no registrar contenido; `await` con `renderRouter`/`fireEvent`.
+- Deterministic Engine; the LLM does not classify: n/a (`src/engine` and `src/llm` are not touched).
+- Ventana without Pre-mortem/Containment/bounded L_max: n/a (the commit only adds a later call to `syncCheckinReminders`; gate intact, `commit-ventana.test.tsx` green).
+- Sealed Reasoning immutable and hidden: applies — `checkinDue` and the notification expose nothing sealed; `CheckinView` does not change. Guards: `activeDecisions.test.ts`, `reminders.test.ts`.
+- No invented probabilities: applies — texts without `%` or confidence; the only number is `{{days}}` (14) or the integer count of due ones.
+- Dilemma content does not leave the device: applies — local notifications without network; template text and `data` with an id (D4), visible on the lock screen. Guard: scenario 8 in `reminders.test.ts`.
+- Crisis signals: n/a (no new free text).
+- i18n ES/EN: applies — new keys: `reminders.checkin.title`, `reminders.checkin.body` (`{{days}}`), `reminders.channel.checkin`, `activeDecisions.card.checkinDue`, `activeDecisions.remindersOff.title`, `activeDecisions.remindersOff.body` (`{{count}}`), `checkin.confirmUnchanged`, `checkin.savedUnchanged`.
+- `CONSTRAINTS.md` rules touched: injected `Clock`; `npx expo install`; new contiguous migration (do not edit v1–v3); no SQL time functions; `?` parameters; notifications only through `src/notifications`; every new store in `deleteAllData` and its test; anti-hindsight shield (`ActiveDecisionSummary`); `saveCheckin`/`changeState`; do not nest `withTransaction`; routes in `Stack.Protected` (no new route); `@/theme` tokens; restricted coral; i18n; do not log content; `await` with `renderRouter`/`fireEvent`.
 
 ## Implementation Plan
 
-1. Dependencia y v4 + repositorio (con tests de migración, backfill y append-only).
-2. Calendario puro y registro de Check-in en `checkin.ts`.
-3. Interfaz, noop, falso y adaptador de `src/notifications`; mock en `jest.setup.ts`.
-4. `syncCheckinReminders`, `parseCheckinReminderData` y el hook.
-5. UI (Check-in, Activas, Compromiso, layout) e i18n.
-6. Tests de flujo, negativas, docs, emulador.
+1. Dependency and v4 + repository (with migration, backfill and append-only tests).
+2. Pure schedule and Check-in record in `checkin.ts`.
+3. `src/notifications` interface, noop, fake and adapter; mock in `jest.setup.ts`.
+4. `syncCheckinReminders`, `parseCheckinReminderData` and the hook.
+5. UI (Check-in, Active, Commit, layout) and i18n.
+6. Flow tests, negative checks, docs, emulator.
 
 ## Implementation Tasks
 
-- [ ] `npx expo install expo-notifications`; revisar `app.json`; `npx expo-doctor`.
-- [ ] V4 `checkin` + backfill + trigger; `checkinRepository` y export.
-- [ ] `checkinSchedule.ts` con tests (bordes: exactamente 14 d, 15 d, 28 d, ancla futura).
-- [ ] `saveCheckin` inserta fila; `recordUnchangedCheckin`; tests de rollback.
-- [ ] `NotificationScheduler` D5, noop, falso ampliado, adaptador con test mockeando `expo-notifications`; `registerExpoNotificationScheduler`.
-- [ ] Guarda `notifications-boundaries.test.ts`: `expo-notifications` solo en el adaptador (escanea `app/` y `src/`).
-- [ ] `reminders.ts` (D6, D4) con tests de reloj simulado; hook D7.
-- [ ] `listActiveDecisions(db, clock)` con `checkinDue`; chip y tarjeta `activas-reminders-off`.
+- [ ] `npx expo install expo-notifications`; review `app.json`; `npx expo-doctor`.
+- [ ] V4 `checkin` + backfill + trigger; `checkinRepository` and export.
+- [ ] `checkinSchedule.ts` with tests (edges: exactly 14 d, 15 d, 28 d, future anchor).
+- [ ] `saveCheckin` inserts a row; `recordUnchangedCheckin`; rollback tests.
+- [ ] D5 `NotificationScheduler`, noop, extended fake, adapter with a test mocking `expo-notifications`; `registerExpoNotificationScheduler`.
+- [ ] Guard `notifications-boundaries.test.ts`: `expo-notifications` only in the adapter (scans `app/` and `src/`).
+- [ ] `reminders.ts` (D6, D4) with simulated-clock tests; D7 hook.
+- [ ] `listActiveDecisions(db, clock)` with `checkinDue`; chip and `active-decisions-reminders-off` card.
 - [ ] `CheckinScreen` D8 + sync; `CommitCanicaScreen` sync; `app/_layout.tsx` D10 + hook.
-- [ ] i18n ES/EN; `deleteAllData` tests con recordatorios reales y tabla `checkin`.
-- [ ] `src/__tests__/checkin-reminders.test.tsx`; docs durables.
+- [ ] ES/EN i18n; `deleteAllData` tests with real reminders and the `checkin` table.
+- [ ] `src/__tests__/checkin-reminders.test.tsx`; durable docs.
 
 ## Verification Plan
 
-- `./init.sh` (feature_list + typecheck + lint + test) en verde.
-- Focalizados: `npx jest src/tracking src/notifications src/db src/privacy src/__tests__/checkin-reminders.test.tsx src/__tests__/assumption-checkin.test.tsx src/__tests__/active-decisions.test.tsx src/__tests__/delete-all-data.test.tsx src/__tests__/commit-canica.test.tsx src/__tests__/commit-ventana.test.tsx`.
-- Unitarios: escenarios 2, 3, 6, 8 en `reminders.test.ts` con `createFixedClock` y falso (permiso `undetermined` → se pide una vez; `denied` → nada programado; sin elegibles → no se pide); `checkinSchedule.test.ts`; `migrations.test.ts` (v4 desde una base v3 con `assumption_change` → filas backfill; `UPDATE` aborta); adaptador (`cancelAll` → `cancelAllScheduledNotificationsAsync`, trigger fecha con `fireAt`, identificador, canal).
-- Flujo `renderRouter` (`src/__tests__/checkin-reminders.test.tsx`): (a) compromiso Canica → falso con `checkin-<id>` a +14 d; (b) Check-in "Todo sigue igual" → reprogramado; (c) permiso `denied` + Decisión de hace 15 d → chip y `activas-reminders-off`; (d) `emitResponse` → `checkin-screen`; datos inválidos → no navega; (e) `setLastResponse` antes de montar → abre el Check-in (arranque en frío). `delete-all-data.test.tsx`: recordatorios del sync cancelados.
-- Greps: `rg "expo-notifications" app src` → solo el adaptador (y el mock de `jest.setup.ts`, fuera de `src`); `rg "Date.now|new Date\(\)" src/tracking src/notifications` → nada nuevo.
-- Emulador Android + Expo Go (`npx expo start --android`), ES y EN: comprometer Canica → diálogo de permiso (concedido); con el reloj del sistema no se puede simular 14 d: verificar en `adb shell dumpsys notification`/`dumpsys alarm` que hay una alarma programada, o una build de depuración temporal NO commiteada con intervalo corto para ver la notificación en pantalla de bloqueo sin contenido y tocarla → Check-in. Denegar el permiso (Ajustes del sistema) → Activas muestra el aviso. Capturas en `docs/evidence/checkin-reminders/` (`es-01-permiso.png`, `es-02-activas-pendiente.png`, `en-…`, `notificacion-bloqueo.png` si se logra). Si Expo Go no permite notificaciones locales en SDK 58, registrarlo como limitación (cubierto por tests). iOS sin verificar (sin macOS).
+- `./init.sh` (feature_list + typecheck + lint + test) green.
+- Focused: `npx jest src/tracking src/notifications src/db src/privacy src/__tests__/checkin-reminders.test.tsx src/__tests__/assumption-checkin.test.tsx src/__tests__/active-decisions.test.tsx src/__tests__/delete-all-data.test.tsx src/__tests__/commit-canica.test.tsx src/__tests__/commit-ventana.test.tsx`.
+- Unit: scenarios 2, 3, 6, 8 in `reminders.test.ts` with `createFixedClock` and the fake (permission `undetermined` → requested once; `denied` → nothing scheduled; no eligible ones → not requested); `checkinSchedule.test.ts`; `migrations.test.ts` (v4 from a v3 database with `assumption_change` → backfilled rows; `UPDATE` aborts); adapter (`cancelAll` → `cancelAllScheduledNotificationsAsync`, date trigger with `fireAt`, identifier, channel).
+- `renderRouter` flow (`src/__tests__/checkin-reminders.test.tsx`): (a) Canica commit → fake with `checkin-<id>` at +14 d; (b) "Todo sigue igual" (Nothing has changed) Check-in → rescheduled; (c) permission `denied` + Decision from 15 d ago → chip and `active-decisions-reminders-off`; (d) `emitResponse` → `checkin-screen`; invalid data → no navigation; (e) `setLastResponse` before mounting → opens the Check-in (cold start). `delete-all-data.test.tsx`: sync reminders cancelled.
+- Greps: `rg "expo-notifications" app src` → only the adapter (and the `jest.setup.ts` mock, outside `src`); `rg "Date.now|new Date\(\)" src/tracking src/notifications` → nothing new.
+- Android emulator + Expo Go (`npx expo start --android`), ES and EN: commit a Canica → permission dialog (granted); 14 d cannot be simulated with the system clock: check in `adb shell dumpsys notification`/`dumpsys alarm` that an alarm is scheduled, or a temporary, NOT committed debug build with a short interval to see the notification on the lock screen without content and tap it → Check-in. Deny the permission (system Settings) → Active shows the warning. Screenshots in `docs/evidence/checkin-reminders/` (`es-01-permiso.png`, `es-02-activas-pendiente.png`, `en-…`, `notificacion-bloqueo.png` if achieved). If Expo Go does not allow local notifications on SDK 58, record it as a limitation (covered by tests). iOS not verified (no macOS).
 
 ### Negative Checks
 
-1. `nextCheckinReminderAt` sin el `k`-ésimo salto (siempre `anchor + 14 d`) → fallan escenario 3 en `checkinSchedule.test.ts`/`reminders.test.ts`.
-2. Quitar la inserción de `checkin` en `saveCheckin` → fallan el test de fila `checkin` de `saveCheckin` (`checkin.test.ts`) y el escenario 2 con cambios (`reminders.test.ts`).
-3. Incluir `dilemmaText` en el cuerpo de la notificación → falla escenario 8.
-4. `syncCheckinReminders` programa aunque el permiso sea `denied` → fallan unitario y flujo (c).
-5. `sync` cancela todos los ids (no solo `checkin-*`) → falla escenario 6.
-6. `deleteAllData` sin el paso de notificaciones → fallan `deleteAllData.test.ts` y `delete-all-data.test.tsx`.
-7. `parseCheckinReminderData` acepta `decisionId` no entero → falla flujo (d) inválido.
-8. Importar `expo-notifications` en `reminders.ts` → falla `notifications-boundaries.test.ts`.
-9. `checkinDue` calculado para `pending_review` → falla `activeDecisions.test.ts`.
+1. `nextCheckinReminderAt` without the `k`-th jump (always `anchor + 14 d`) → scenario 3 fails in `checkinSchedule.test.ts`/`reminders.test.ts`.
+2. Remove the `checkin` insertion from `saveCheckin` → the `saveCheckin` `checkin` row test (`checkin.test.ts`) and scenario 2 with changes (`reminders.test.ts`) fail.
+3. Include `dilemmaText` in the notification body → scenario 8 fails.
+4. `syncCheckinReminders` schedules even if the permission is `denied` → unit test and flow (c) fail.
+5. `sync` cancels all ids (not only `checkin-*`) → scenario 6 fails.
+6. `deleteAllData` without the notifications step → `deleteAllData.test.ts` and `delete-all-data.test.tsx` fail.
+7. `parseCheckinReminderData` accepts a non-integer `decisionId` → invalid flow (d) fails.
+8. Import `expo-notifications` in `reminders.ts` → `notifications-boundaries.test.ts` fails.
+9. `checkinDue` computed for `pending_review` → `activeDecisions.test.ts` fails.
 
-Anotar el número de fallos de cada una y revertir con árbol idéntico.
+Note the number of failures for each and revert with an identical tree.
 
 ## Evidence To Capture
 
-- Salida de `./init.sh` (suites/tests), focalizados, negativas con nº de fallos, greps, `npx expo-doctor`, capturas del emulador; todo en `feature_list.json` (y luego `docs/evidence/checkin-reminders/evidence.md` al aceptar).
+- Output of `./init.sh` (suites/tests), focused runs, negative checks with number of failures, greps, `npx expo-doctor`, emulator screenshots; all in `feature_list.json` (and later `docs/evidence/checkin-reminders/evidence.md` on acceptance).
 
 ## Validator Checklist
 
-- [ ] Alcance: sin push remoto, sin `review-reminder` ni Reevaluación.
-- [ ] Escenarios 1–8 cubiertos por tests nombrados.
-- [ ] `expo-notifications` instalado con `npx expo install` y solo importado en el adaptador; `cancelAll` = `cancelAllScheduledNotificationsAsync`; registrado al arrancar.
-- [ ] v4 nueva y contigua, v1–v3 intactas, sin funciones de tiempo SQL; `checkin` cubierta por el test de `deleteAllData`.
-- [ ] Notificación sin contenido del usuario (ES/EN); `data` solo `kind` + id.
-- [ ] `Clock` inyectado en todo cálculo; ms fijos de 14 días.
-- [ ] `renderRouter` añadido; negativas ejecutadas y revertidas.
-- [ ] Docs durables y `CONSTRAINTS.md` actualizadas antes de ampliar `ActiveDecisionSummary`.
-- [ ] Guardas (`no-hardcoded-colors`, `no-hardcoded-ui-strings`, `catalogs`, `purity`, `no-db-time-defaults`) intactas.
-- [ ] `feature_list.json` y `PROGRESS.md` actualizados.
+- [ ] Scope: no remote push, no `review-reminder` or Reevaluation.
+- [ ] Scenarios 1–8 covered by named tests.
+- [ ] `expo-notifications` installed with `npx expo install` and imported only in the adapter; `cancelAll` = `cancelAllScheduledNotificationsAsync`; registered at startup.
+- [ ] New contiguous v4, v1–v3 intact, no SQL time functions; `checkin` covered by the `deleteAllData` test.
+- [ ] Notification without user content (ES/EN); `data` only `kind` + id.
+- [ ] `Clock` injected in every computation; fixed 14-day ms.
+- [ ] `renderRouter` added; negative checks run and reverted.
+- [ ] Durable docs and `CONSTRAINTS.md` updated before extending `ActiveDecisionSummary`.
+- [ ] Guards (`no-hardcoded-colors`, `no-hardcoded-ui-strings`, `catalogs`, `purity`, `no-db-time-defaults`) intact.
+- [ ] `feature_list.json` and `PROGRESS.md` updated.

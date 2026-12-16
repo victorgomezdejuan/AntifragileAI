@@ -11,7 +11,7 @@ const SECTIONS = [
   { id: 'crisis', titleKey: 'disclaimer.crisis.title', bodyKeys: ['disclaimer.crisis.body'] },
 ] as const;
 
-/** Texto del aviso (qué hace, qué no hace, datos, crisis). Lo comparten el onboarding y Ajustes. */
+/** Disclaimer text (what it does, what it does not do, data, crisis). Shared by onboarding and Settings. */
 export function DisclaimerContent() {
   const { t } = useTranslation();
   return (

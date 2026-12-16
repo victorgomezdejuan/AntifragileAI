@@ -9,24 +9,24 @@ import { colors, components, semantic, spacing, typography } from '@/theme';
 import type { ActiveDecisionSummary } from '../activeDecisions';
 import type { Validity } from '../validity';
 
-/** Banda y chip de clase (D10): esmeralda Canica, coral Ventana. */
+/** Class band and chip (D10): emerald Canica, coral Ventana. */
 export const CLASS_COLORS: Record<ReversibilityClass, string> = {
   canica: semantic.convex,
   ventana: semantic.ruin,
 };
 export const CLASS_TONES: Record<ReversibilityClass, ChipTone> = { canica: 'convex', ventana: 'ruin' };
-/** Chip de Validez (D10): Fresh esmeralda, Aging ámbar, Stale coral; con texto, no solo color. */
+/** Validity chip (D10): Fresh emerald, Aging amber, Stale coral; with text, not color alone. */
 export const VALIDITY_TONES: Record<Validity, ChipTone> = { fresh: 'convex', aging: 'heuristic', stale: 'ruin' };
 
 type Props = { item: ActiveDecisionSummary };
 
 /**
- * Tarjeta de Decisión (DESIGN.md) de la pestaña Activas. Solo muestra lo que trae el resumen
- * cerrado (D3): nunca Razonamiento Sellado; el Barbell solo como Barra de plantilla (D4).
- * Pulsar su contenido solo navega al Check-in de Supuestos (`assumption-checkin`, D8): la Validez no
- * se edita. Con la Alerta de Reevaluación (`stale-reevaluation`, D9) muestra el bloque de la alerta
- * (coral si está pendiente, neutro atenuado si ya se respondió) y un botón **hermano** del contenido
- * pulsable (no anidado, por accesibilidad) que abre `/reevaluation/[id]`.
+ * Decision Card (DESIGN.md) of the Active tab. Only shows what the closed summary provides (D3):
+ * never Sealed Reasoning; the Barbell only as a template Bar (D4).
+ * Pressing its content only navigates to the Assumption Check-in (`assumption-checkin`, D8): Validity
+ * is not edited. With the Reevaluation Alert (`stale-reevaluation`, D9) it shows the alert block
+ * (coral if pending, dimmed neutral if already answered) and a button that is a **sibling** of the
+ * pressable content (not nested, for accessibility) which opens `/reevaluation/[id]`.
  */
 export function ActiveDecisionCard({ item }: Props) {
   const { t } = useTranslation();
@@ -35,7 +35,7 @@ export function ActiveDecisionCard({ item }: Props) {
   const pendingAlert = item.reevaluation === 'pending';
   const openReevaluation = () => router.push({ pathname: '/reevaluation/[id]', params: { id: String(id) } });
   return (
-    // La banda lateral de 3px es el borde izquierdo de la propia tarjeta (DESIGN.md).
+    // The 3px side band is the card's own left border (DESIGN.md).
     <View
       style={[styles.card, { borderLeftColor: CLASS_COLORS[item.reversibilityClass] }]}
       testID={`active-decision-band-${id}`}
@@ -59,7 +59,7 @@ export function ActiveDecisionCard({ item }: Props) {
             testID={`active-decision-validity-${id}`}
           />
           {item.chosenOption.isStatusQuo ? <Chip label={t('intake.statusQuoChip')} tone="neutral" /> : null}
-          {/* Check-in pendiente (`checkin-reminders`, D9): ámbar de aviso no crítico, nunca coral. */}
+          {/* Check-in due (`checkin-reminders`, D9): non-critical warning amber, never coral. */}
           {item.checkinDue ? (
             <Chip label={t('activeDecisions.card.checkinDue')} tone="heuristic" testID={`active-decision-checkin-due-${id}`} />
           ) : null}
@@ -88,7 +88,7 @@ export function ActiveDecisionCard({ item }: Props) {
           <View testID={`active-decision-reevaluation-${id}`}>
             {pendingAlert ? (
               <>
-                {/* Coral permitido: Alerta de una Decisión Stale (CONSTRAINTS.md). */}
+                {/* Coral allowed: Alert of a Stale Decision (CONSTRAINTS.md). */}
                 <Text style={styles.alertTitle}>{t('activeDecisions.card.reevaluation.pendingTitle')}</Text>
                 <Text style={styles.alertBody}>{t('activeDecisions.card.reevaluation.pending')}</Text>
               </>

@@ -1,222 +1,222 @@
-# Feature Implementation Spec: La app Expo arranca con navegación de cuatro pestañas
+# Feature Implementation Spec: The Expo app starts with four-tab navigation
 
 ## Source Feature
 
 - `id`: bootstrap-expo-app
 - `area`: platform
-- `depends_on`: [] (ninguna)
-- `status`: not_started (al planificar, 2026-11-09)
+- `depends_on`: [] (none)
+- `status`: not_started (at planning time, 2026-11-09)
 - `source`: `feature_list.json`
 
 ## Goal
 
-Inicializar la app móvil AntifragileAI como proyecto **Expo + TypeScript + Expo Router** en la raíz del repositorio, con una navegación inferior de cuatro pestañas (**Intake**, **Activas**, **Revisión**, **Calibración**) que muestran pantallas vacías de marcador de posición.
+Initialize the AntifragileAI mobile app as an **Expo + TypeScript + Expo Router** project at the repository root, with bottom navigation of four tabs (**Intake**, **Active**, **Review**, **Calibration**) showing empty placeholder screens.
 
-Dejar además instalado el gate de verificación estándar (`npm run typecheck`, `npm run lint`, `npm test` con Jest + `jest-expo`), una utilidad de **reloj inyectable** (`Clock`) con sus tests, y `init.sh` sustituido por la variante bootstrapped que ejecuta ese gate de forma no bloqueante.
+Also leave installed the standard verification gate (`npm run typecheck`, `npm run lint`, `npm test` with Jest + `jest-expo`), an **injectable clock** utility (`Clock`) with its tests, and `init.sh` replaced by the bootstrapped variant that runs that gate in a non-blocking way.
 
 ## Non-Goals
 
-- Tokens de tema, colores, fuentes Inter/JetBrains Mono o estilos de `DESIGN.md` (feature `design-theme-tokens`). Se aceptan los estilos por defecto de Expo Router.
-- i18n / catálogos ES-EN (feature `i18n-es-en`). Las etiquetas de las pestañas se escriben literalmente en español de forma provisional.
-- SQLite, migraciones o cualquier persistencia (feature `local-db-schema`).
-- Motor Heurístico, entidades de dominio, onboarding, notificaciones, proxy LLM.
-- Configuración de EAS, builds nativos (`expo prebuild`), Maestro/E2E, CI remota.
-- Soporte web: no es objetivo; no hace falta que `expo start --web` funcione.
-- Iconos personalizados de pestaña más allá de lo que el template o `@expo/vector-icons` den sin esfuerzo.
+- Theme tokens, colors, Inter/JetBrains Mono fonts or styles from `DESIGN.md` (feature `design-theme-tokens`). Expo Router default styles are accepted.
+- i18n / ES-EN catalogs (feature `i18n-es-en`). Tab labels are provisionally written literally in Spanish.
+- SQLite, migrations or any persistence (feature `local-db-schema`).
+- Heuristic Engine, domain entities, onboarding, notifications, LLM proxy.
+- EAS configuration, native builds (`expo prebuild`), Maestro/E2E, remote CI.
+- Web support: not a goal; `expo start --web` does not need to work.
+- Custom tab icons beyond what the template or `@expo/vector-icons` provide effortlessly.
 
 ## Job Story
 
-Cuando empiezo a construir AntifragileAI como agente o desarrollador,
-quiero una app Expo que arranque con su navegación principal y un gate de verificación reproducible,
-para poder añadir features una a una sabiendo en todo momento si el repo sigue sano.
+When I start building AntifragileAI as an agent or developer,
+I want an Expo app that starts with its main navigation and a reproducible verification gate,
+so I can add features one by one knowing at all times whether the repo is still healthy.
 
 ## Users And Permissions
 
-- Usuario final: abre la app y navega entre las cuatro pestañas vacías. Sin login ni permisos.
-- Agentes (implementer/validator): ejecutan `./init.sh` y los scripts npm como gate.
+- End user: opens the app and navigates between the four empty tabs. No login or permissions.
+- Agents (implementer/validator): run `./init.sh` and the npm scripts as the gate.
 
 ## Acceptance Scenarios
 
-### Scenario 1: Gate de verificación en limpio
+### Scenario 1: Clean verification gate
 
-Given un clon limpio del repo con Node 22 y npm 10
-When se ejecuta `npm ci && npm run typecheck && npm run lint && npm test`
-Then los cuatro comandos terminan con código 0, sin errores de TypeScript, sin errores de ESLint y con todos los tests en verde.
+Given a clean clone of the repo with Node 22 and npm 10
+When `npm ci && npm run typecheck && npm run lint && npm test` is run
+Then the four commands finish with exit code 0, with no TypeScript errors, no ESLint errors and all tests green.
 
-### Scenario 2: Cuatro pestañas visibles y navegables
+### Scenario 2: Four tabs visible and navigable
 
-Given la app arrancada con `npx expo start` en emulador Android, simulador iOS o Expo Go
-When se abre la app
-Then se ve una barra inferior con las pestañas, en este orden, **Intake**, **Activas**, **Revisión** y **Calibración**, y la pestaña Intake está seleccionada por defecto
-And al pulsar cada pestaña se muestra su pantalla con un título que coincide con el nombre de la pestaña y ningún otro contenido funcional.
+Given the app started with `npx expo start` on an Android emulator, iOS simulator or Expo Go
+When the app is opened
+Then a bottom bar is shown with the tabs, in this order, **Intake**, **Active**, **Review** and **Calibration**, and the Intake tab is selected by default
+And pressing each tab shows its screen with a title that matches the tab name and no other functional content.
 
-### Scenario 3: Test automatizado de navegación
+### Scenario 3: Automated navigation test
 
-Given la suite Jest
-When se ejecuta `npm test`
-Then existe al menos un test que renderiza el layout de pestañas (p. ej. con `renderRouter` de `expo-router/testing-library` o `@testing-library/react-native`) y comprueba que los cuatro nombres de pestaña aparecen y que pulsar una pestaña muestra su pantalla.
+Given the Jest suite
+When `npm test` is run
+Then there is at least one test that renders the tabs layout (e.g. with `renderRouter` from `expo-router/testing-library` or `@testing-library/react-native`) and checks that the four tab names appear and that pressing a tab shows its screen.
 
-### Scenario 4: Reloj inyectable
+### Scenario 4: Injectable clock
 
-Given el módulo `src/lib/clock.ts`
-When un test usa un reloj fijo creado con `createFixedClock(fecha)` y lo avanza (p. ej. `advanceBy` días/ms)
-Then `now()` devuelve exactamente la fecha esperada, y `systemClock.now()` devuelve una fecha próxima a `Date.now()`.
+Given the `src/lib/clock.ts` module
+When a test uses a fixed clock created with `createFixedClock(date)` and advances it (e.g. `advanceBy` days/ms)
+Then `now()` returns exactly the expected date, and `systemClock.now()` returns a date close to `Date.now()`.
 
-### Scenario 5: init.sh bootstrapped
+### Scenario 5: bootstrapped init.sh
 
-Given dependencias instaladas
-When se ejecuta `./init.sh` desde Git Bash
-Then imprime la raíz del repo, versiones de node/npm, ejecuta typecheck, lint y test, termina con código 0 si todo pasa y distinto de 0 si cualquiera falla, **sin** arrancar `expo start` ni ningún proceso de larga duración; al final imprime `npx expo start` como siguiente paso manual.
+Given dependencies installed
+When `./init.sh` is run from Git Bash
+Then it prints the repo root and node/npm versions, runs typecheck, lint and test, exits with code 0 if everything passes and non-zero if any fails, **without** starting `expo start` or any long-running process; at the end it prints `npx expo start` as the next manual step.
 
-### Scenario 6: init.sh sin dependencias
+### Scenario 6: init.sh without dependencies
 
-Given que no existe `node_modules/`
-When se ejecuta `./init.sh`
-Then el script ejecuta `npm ci` (o indica claramente que hay que ejecutarlo y sale con error) antes del gate. Comportamiento elegido: ejecutar `npm ci` automáticamente.
+Given that `node_modules/` does not exist
+When `./init.sh` is run
+Then the script runs `npm ci` (or clearly states that it must be run and exits with an error) before the gate. Chosen behavior: run `npm ci` automatically.
 
 ## Repository Research
 
 ### Files Inspected
 
-- `AGENTS.md` — reglas de trabajo, flujo de arranque, regla "todo texto de UI va por i18n" (excepción temporal aquí, ver Riesgos).
-- `PROGRESS.md` — estado pre-bootstrap; gate previsto `npm run typecheck && npm run lint && npm test`.
-- `feature_list.json` — entrada de la feature y features vecinas (`design-theme-tokens`, `i18n-es-en`, `local-db-schema`) que delimitan el alcance.
-- `init.sh` — variante pre-bootstrap que solo imprime mensajes; debe sustituirse.
-- `docs/technical-discovery.md` — stack (Expo + TS + Expo Router), necesidad de reloj inyectable para día 14/30, EAS fuera de esta feature.
-- `DESIGN.md` — sección Layout: navegación inferior de 4 pestañas con esos nombres y orden.
-- `.gitignore` — ya ignora `node_modules/`, `.expo/`, `dist/`, `web-build/`, `.env*`.
-- `.gitattributes` — `*.sh text eol=lf` (init.sh debe seguir con LF).
-- `docs/specs/` — no existía; este es el primer spec. No hay spec de referencia aceptado.
+- `AGENTS.md` — working rules, startup flow, rule "all UI text goes through i18n" (temporary exception here, see Risks).
+- `PROGRESS.md` — pre-bootstrap state; planned gate `npm run typecheck && npm run lint && npm test`.
+- `feature_list.json` — the feature's entry and neighboring features (`design-theme-tokens`, `i18n-es-en`, `local-db-schema`) that delimit the scope.
+- `init.sh` — pre-bootstrap variant that only prints messages; must be replaced.
+- `docs/technical-discovery.md` — stack (Expo + TS + Expo Router), need for an injectable clock for day 14/30, EAS outside this feature.
+- `DESIGN.md` — Layout section: bottom navigation with 4 tabs with those names and order.
+- `.gitignore` — already ignores `node_modules/`, `.expo/`, `dist/`, `web-build/`, `.env*`.
+- `.gitattributes` — `*.sh text eol=lf` (init.sh must keep LF).
+- `docs/specs/` — did not exist; this is the first spec. There is no accepted reference spec.
 
 ### Existing Patterns To Follow
 
-- Documentación y textos en español; términos de dominio de `CONTEXT.md` (Intake, Activas, Revisión, Calibración).
-- `init.sh` con `#!/usr/bin/env bash` y `set -euo pipefail`.
-- No hay código de aplicación previo.
+- Documentation and texts in Spanish (at the time); domain terms from `CONTEXT.md` (Intake, Active, Review, Calibration).
+- `init.sh` with `#!/usr/bin/env bash` and `set -euo pipefail`.
+- There is no previous application code.
 
 ### Current Gaps
 
-- No hay `package.json`, `tsconfig.json`, ESLint ni Jest.
-- No hay rutas, componentes ni tests.
-- Entorno: Windows 11 + Git Bash, Node v22.23.1, npm 10.9.8 (verificado). Git en `main`, árbol limpio.
+- There is no `package.json`, `tsconfig.json`, ESLint or Jest.
+- There are no routes, components or tests.
+- Environment: Windows 11 + Git Bash, Node v22.23.1, npm 10.9.8 (verified). Git on `main`, clean tree.
 
 ## Technical Approach
 
-1. **Scaffold**: generar el proyecto con la versión estable actual de Expo SDK mediante `npx create-expo-app@latest` en un directorio temporal **fuera** del repo (p. ej. el scratchpad) usando el template con pestañas y TypeScript (`--template tabs`) o `default`, y copiar a la raíz solo lo necesario (`package.json`, `package-lock.json`, `app.json`, `tsconfig.json`, `app/`, `assets/` mínimos, `expo-env.d.ts` si aplica). Motivo: `create-expo-app` no escribe en directorios no vacíos y puede inicializar otro repo git. Eliminar pantallas/ejemplos del template que no sean las 4 pestañas (modal, `+not-found` puede mantenerse, componentes demo, `scripts/reset-project.js`).
-   - Alternativa aceptable: instalación manual (`expo`, `expo-router`, `react`, `react-native`, dependencias peer vía `npx expo install`). El resultado debe ser equivalente.
-2. **Rutas** (Expo Router, carpeta `app/`):
-   - `app/_layout.tsx` — layout raíz (Stack) que monta el grupo de pestañas.
-   - `app/(tabs)/_layout.tsx` — `Tabs` con 4 `Tabs.Screen` en orden: `index` (título "Intake"), `activas` ("Activas"), `revision` ("Revisión"), `calibracion` ("Calibración"). Nombres de archivo ASCII.
-   - `app/(tabs)/index.tsx`, `activas.tsx`, `revision.tsx`, `calibracion.tsx` — pantallas vacías que muestran solo el título. Pueden compartir un componente `src/components/PlaceholderScreen.tsx`.
-   - Las etiquetas literales se centralizan en un único sitio (p. ej. constante `TAB_TITLES` en `app/(tabs)/_layout.tsx` o `src/navigation/tabs.ts`) para facilitar la migración a i18n.
-3. **TypeScript**: `tsconfig.json` extendiendo `expo/tsconfig.base` con `"strict": true`. Script `"typecheck": "tsc --noEmit"`.
-4. **ESLint**: configuración flat `eslint.config.js` con `eslint-config-expo` (la que genera `npx expo lint`). Script `"lint": "eslint ."` (o `expo lint`) que falle con errores. Ignorar `node_modules`, `.expo`, `dist`.
-5. **Jest**: `jest-expo` como preset (en `package.json` o `jest.config.js`), `@testing-library/react-native` y tipos `@types/jest`. Script `"test": "jest"` no interactivo (sin `--watch`). Versiones compatibles vía `npx expo install jest-expo jest @types/jest -- --save-dev`.
-6. **Reloj inyectable** `src/lib/clock.ts`:
+1. **Scaffold**: generate the project with the current stable Expo SDK version through `npx create-expo-app@latest` in a temporary directory **outside** the repo (e.g. the scratchpad) using the tabs and TypeScript template (`--template tabs`) or `default`, and copy to the root only what is needed (`package.json`, `package-lock.json`, `app.json`, `tsconfig.json`, `app/`, minimal `assets/`, `expo-env.d.ts` if applicable). Reason: `create-expo-app` does not write into non-empty directories and may initialize another git repo. Remove template screens/examples that are not the 4 tabs (modal, `+not-found` may be kept, demo components, `scripts/reset-project.js`).
+   - Acceptable alternative: manual installation (`expo`, `expo-router`, `react`, `react-native`, peer dependencies via `npx expo install`). The result must be equivalent.
+2. **Routes** (Expo Router, `app/` folder):
+   - `app/_layout.tsx` — root layout (Stack) that mounts the tabs group.
+   - `app/(tabs)/_layout.tsx` — `Tabs` with 4 `Tabs.Screen` in order: `index` (title "Intake"), `active` ("Activas", provisional Spanish label), `review` ("Revisión"), `calibration` ("Calibración"). ASCII file names.
+   - `app/(tabs)/index.tsx`, `active.tsx`, `review.tsx`, `calibration.tsx` — empty screens that show only the title. They may share a `src/components/PlaceholderScreen.tsx` component.
+   - The literal labels are centralized in a single place (e.g. a `TAB_TITLES` constant in `app/(tabs)/_layout.tsx` or `src/navigation/tabs.ts`) to ease the migration to i18n.
+3. **TypeScript**: `tsconfig.json` extending `expo/tsconfig.base` with `"strict": true`. Script `"typecheck": "tsc --noEmit"`.
+4. **ESLint**: flat configuration `eslint.config.js` with `eslint-config-expo` (the one generated by `npx expo lint`). Script `"lint": "eslint ."` (or `expo lint`) that fails on errors. Ignore `node_modules`, `.expo`, `dist`.
+5. **Jest**: `jest-expo` as preset (in `package.json` or `jest.config.js`), `@testing-library/react-native` and `@types/jest` types. Non-interactive `"test": "jest"` script (no `--watch`). Compatible versions via `npx expo install jest-expo jest @types/jest -- --save-dev`.
+6. **Injectable clock** `src/lib/clock.ts`:
    - `export interface Clock { now(): Date }`
    - `export const systemClock: Clock`
    - `export function createFixedClock(initial: Date): Clock & { set(d: Date): void; advanceBy(ms: number): void }`
-   - Sin dependencias de React ni de Expo (TypeScript puro). Opcionalmente un helper `DAY_MS`. No se crea todavía un proveedor de contexto React (lo añadirá la primera feature que lo consuma).
-7. **init.sh** bootstrapped: imprime contexto; comprueba `node`/`npm`; si falta `node_modules`, ejecuta `npm ci`; ejecuta `npm run typecheck`, `npm run lint`, `npm test` (fallo → salida ≠ 0); imprime "OK" y `npx expo start` como paso manual. Nunca arranca servidores. LF obligatorio.
-8. Opcional: script agregado `"verify": "npm run typecheck && npm run lint && npm test"`.
+   - No React or Expo dependencies (pure TypeScript). Optionally a `DAY_MS` helper. No React context provider is created yet (the first feature that consumes it will add it).
+7. **Bootstrapped init.sh**: prints context; checks `node`/`npm`; if `node_modules` is missing, runs `npm ci`; runs `npm run typecheck`, `npm run lint`, `npm test` (failure → non-zero exit); prints "OK" and `npx expo start` as a manual step. Never starts servers. LF required.
+8. Optional: aggregate script `"verify": "npm run typecheck && npm run lint && npm test"`.
 
 ## Expected File Changes
 
-Rutas provisionales (el repo aún no está bootstrapped):
+Provisional paths (the repo is not yet bootstrapped):
 
-- `package.json`, `package-lock.json` — create; dependencias Expo y scripts `start`, `android`, `ios`, `typecheck`, `lint`, `test`.
-- `app.json` — create; `name: "AntifragileAI"`, `slug: "antifragile-ai"`, `scheme: "antifragileai"`, `userInterfaceStyle: "dark"` aceptable, sin config de EAS.
+- `package.json`, `package-lock.json` — create; Expo dependencies and scripts `start`, `android`, `ios`, `typecheck`, `lint`, `test`.
+- `app.json` — create; `name: "AntifragileAI"`, `slug: "antifragile-ai"`, `scheme: "antifragileai"`, `userInterfaceStyle: "dark"` acceptable, no EAS config.
 - `tsconfig.json`, `expo-env.d.ts` — create.
 - `eslint.config.js` — create.
-- `jest.config.js` (o bloque `jest` en `package.json`) — create.
-- `app/_layout.tsx`, `app/(tabs)/_layout.tsx`, `app/(tabs)/index.tsx`, `app/(tabs)/activas.tsx`, `app/(tabs)/revision.tsx`, `app/(tabs)/calibracion.tsx` — create.
-- `src/components/PlaceholderScreen.tsx` — create (opcional).
+- `jest.config.js` (or a `jest` block in `package.json`) — create.
+- `app/_layout.tsx`, `app/(tabs)/_layout.tsx`, `app/(tabs)/index.tsx`, `app/(tabs)/active.tsx`, `app/(tabs)/review.tsx`, `app/(tabs)/calibration.tsx` — create.
+- `src/components/PlaceholderScreen.tsx` — create (optional).
 - `src/lib/clock.ts` — create.
 - `src/lib/__tests__/clock.test.ts` — create.
-- `app/__tests__/tabs.test.tsx` (o `src/__tests__/navigation.test.tsx`) — create.
-- `assets/` — create; solo los iconos/splash mínimos del template.
-- `init.sh` — modify; variante bootstrapped.
-- `.gitignore` — modify solo si el template añade entradas necesarias (p. ej. `ios/`, `android/`, `*.tsbuildinfo`, `coverage/`).
-- `PROGRESS.md`, `feature_list.json` — modify; estado, evidencia y gate real.
+- `app/__tests__/tabs.test.tsx` (or `src/__tests__/navigation.test.tsx`) — create.
+- `assets/` — create; only the template's minimal icons/splash.
+- `init.sh` — modify; bootstrapped variant.
+- `.gitignore` — modify only if the template adds necessary entries (e.g. `ios/`, `android/`, `*.tsbuildinfo`, `coverage/`).
+- `PROGRESS.md`, `feature_list.json` — modify; status, evidence and real gate.
 
 ## Visual Design Impact
 
-- UI involved: sí, mínimo.
-- Design source: `DESIGN.md` (sección Layout: 4 pestañas, nombres y orden).
-- Screens or states affected: las 4 pantallas vacías y la barra de pestañas.
-- New design artifact required: no. Colores y tipografía quedan para `design-theme-tokens`; no inventar estilos propios.
+- UI involved: yes, minimal.
+- Design source: `DESIGN.md` (Layout section: 4 tabs, names and order).
+- Screens or states affected: the 4 empty screens and the tab bar.
+- New design artifact required: no. Colors and typography are left for `design-theme-tokens`; do not invent custom styles.
 
 ## Durable Documentation Impact
 
-- `ARCHITECTURE.md`: create — breve: estructura `app/` (rutas Expo Router) vs `src/` (lib, componentes), reloj inyectable como única fuente de tiempo, futuro paquete del Motor en `src/` sin dependencias de UI. Máximo ~40 líneas.
-- `CONSTRAINTS.md`: create — reglas duraderas: el código de dominio no llama a `Date.now()`/`new Date()` directamente sino a un `Clock` inyectado; `npm run typecheck && npm run lint && npm test` es el gate obligatorio; `init.sh` no arranca procesos largos.
-- `AGENTS.md`: update — mínimo: indicar que el gate real es `./init.sh` (ejecuta typecheck/lint/test) y que la app se arranca con `npx expo start`; enlazar `ARCHITECTURE.md` y `CONSTRAINTS.md`.
-- `PROGRESS.md`: update — "Ruta estándar de verificación" deja de ser provisional.
-- Otros docs: ninguno.
+- `ARCHITECTURE.md`: create — brief: `app/` structure (Expo Router routes) vs `src/` (lib, components), injectable clock as the only source of time, future Engine package in `src/` without UI dependencies. At most ~40 lines.
+- `CONSTRAINTS.md`: create — durable rules: domain code does not call `Date.now()`/`new Date()` directly but an injected `Clock`; `npm run typecheck && npm run lint && npm test` is the mandatory gate; `init.sh` does not start long-running processes.
+- `AGENTS.md`: update — minimal: state that the real gate is `./init.sh` (runs typecheck/lint/test) and that the app is started with `npx expo start`; link `ARCHITECTURE.md` and `CONSTRAINTS.md`.
+- `PROGRESS.md`: update — "Standard verification path" is no longer provisional.
+- Other docs: none.
 
 ## Implementation Plan
 
-1. Scaffold Expo en directorio temporal y copiar a la raíz; `npm install`; limpiar ejemplos del template.
-2. Definir rutas del grupo `(tabs)` y las 4 pantallas placeholder.
-3. Configurar TypeScript estricto, ESLint y Jest con `jest-expo`; añadir scripts.
-4. Implementar `src/lib/clock.ts` y su test; añadir el test de navegación.
-5. Sustituir `init.sh` y verificar con Git Bash.
-6. Arranque manual con `npx expo start` en emulador/Expo Go y navegación por las 4 pestañas.
-7. Actualizar docs duraderos, `PROGRESS.md` y `feature_list.json` con evidencia.
+1. Scaffold Expo in a temporary directory and copy to the root; `npm install`; clean up template examples.
+2. Define the `(tabs)` group routes and the 4 placeholder screens.
+3. Configure strict TypeScript, ESLint and Jest with `jest-expo`; add scripts.
+4. Implement `src/lib/clock.ts` and its test; add the navigation test.
+5. Replace `init.sh` and verify with Git Bash.
+6. Manual start with `npx expo start` on an emulator/Expo Go and navigation through the 4 tabs.
+7. Update durable docs, `PROGRESS.md` and `feature_list.json` with evidence.
 
 ## Implementation Tasks
 
-- [ ] Scaffold con `create-expo-app@latest` fuera del repo y copiar archivos necesarios a la raíz.
-- [ ] Eliminar pantallas/componentes demo y `reset-project` del template.
-- [ ] Crear `app/(tabs)/_layout.tsx` con Intake, Activas, Revisión, Calibración en orden.
-- [ ] Crear las 4 pantallas placeholder.
-- [ ] `tsconfig.json` con `strict: true`; script `typecheck`.
-- [ ] `eslint.config.js` con `eslint-config-expo`; script `lint`.
-- [ ] Jest + `jest-expo` + Testing Library; script `test`.
+- [ ] Scaffold with `create-expo-app@latest` outside the repo and copy the necessary files to the root.
+- [ ] Remove the template's demo screens/components and `reset-project`.
+- [ ] Create `app/(tabs)/_layout.tsx` with Intake, Active, Review, Calibration in order.
+- [ ] Create the 4 placeholder screens.
+- [ ] `tsconfig.json` with `strict: true`; `typecheck` script.
+- [ ] `eslint.config.js` with `eslint-config-expo`; `lint` script.
+- [ ] Jest + `jest-expo` + Testing Library; `test` script.
 - [ ] `src/lib/clock.ts` + `clock.test.ts`.
-- [ ] Test de navegación de pestañas.
-- [ ] Reescribir `init.sh` (LF, `set -euo pipefail`, sin procesos largos).
-- [ ] Crear `ARCHITECTURE.md`, `CONSTRAINTS.md`; actualizar `AGENTS.md`.
-- [ ] Registrar evidencia en `PROGRESS.md` y `feature_list.json` (status `passing` solo tras ejecutar la verificación).
+- [ ] Tab navigation test.
+- [ ] Rewrite `init.sh` (LF, `set -euo pipefail`, no long-running processes).
+- [ ] Create `ARCHITECTURE.md`, `CONSTRAINTS.md`; update `AGENTS.md`.
+- [ ] Record evidence in `PROGRESS.md` and `feature_list.json` (status `passing` only after running the verification).
 
 ## Verification Plan
 
-Comandos (Git Bash, raíz del repo):
+Commands (Git Bash, repo root):
 
-- `rm -rf node_modules && npm ci` → instala sin errores (comprueba que el lockfile es reproducible).
-- `npm run typecheck` → código 0.
-- `npm run lint` → código 0, 0 errores.
-- `npm test` → código 0; incluye `clock.test.ts` y el test de pestañas.
-- `./init.sh` → ejecuta el gate y termina con 0; no deja procesos vivos.
-- Prueba negativa de `init.sh`: introducir temporalmente un error de tipos, comprobar salida ≠ 0, revertir.
-- `npx expo start` (manual) → abrir en emulador Android, simulador iOS o Expo Go; ver las 4 pestañas y navegar entre ellas. Si no hay emulador disponible, como mínimo `npx expo export --platform android` (o `ios`) debe compilar el bundle sin errores, y registrarlo explícitamente como sustituto parcial.
-- `npx expo-doctor` (recomendado) → sin problemas de versiones incompatibles.
-- E2E: no existe harness persistente (Maestro llega con `full-cycle-integration-test`); el test Jest de navegación cubre el routing en esta feature.
+- `rm -rf node_modules && npm ci` → installs without errors (checks that the lockfile is reproducible).
+- `npm run typecheck` → exit code 0.
+- `npm run lint` → exit code 0, 0 errors.
+- `npm test` → exit code 0; includes `clock.test.ts` and the tabs test.
+- `./init.sh` → runs the gate and exits with 0; leaves no processes alive.
+- Negative test of `init.sh`: temporarily introduce a type error, check non-zero exit, revert.
+- `npx expo start` (manual) → open on an Android emulator, iOS simulator or Expo Go; see the 4 tabs and navigate between them. If no emulator is available, at least `npx expo export --platform android` (or `ios`) must build the bundle without errors, and it must be explicitly recorded as a partial substitute.
+- `npx expo-doctor` (recommended) → no incompatible version problems.
+- E2E: there is no persistent harness (Maestro arrives with `full-cycle-integration-test`); the Jest navigation test covers routing in this feature.
 
 ## Evidence To Capture
 
-- Salida resumida de `npm run typecheck`, `npm run lint`, `npm test` (número de suites/tests pasados).
-- Salida de `./init.sh` (líneas finales) y de la prueba negativa.
-- Resultado de la prueba manual en emulador (plataforma, versión de Expo SDK) o, si no fue posible, la salida de `expo export` y la razón.
-- Versión de Expo SDK instalada.
+- Summarized output of `npm run typecheck`, `npm run lint`, `npm test` (number of suites/tests passed).
+- Output of `./init.sh` (final lines) and of the negative test.
+- Result of the manual test on the emulator (platform, Expo SDK version) or, if it was not possible, the output of `expo export` and the reason.
+- Installed Expo SDK version.
 
 ## Validator Checklist
 
-- [ ] Solo existe lo de esta feature: sin tema, i18n, SQLite, motor ni notificaciones.
-- [ ] Las 4 pestañas aparecen con esos nombres y orden; Intake por defecto.
-- [ ] `npm ci && npm run typecheck && npm run lint && npm test` pasa en limpio.
-- [ ] Hay test de navegación y test del reloj; el reloj es TypeScript puro.
-- [ ] `init.sh` ejecuta el gate, falla si falla el gate, no arranca procesos largos y conserva LF.
-- [ ] Las etiquetas de pestaña están centralizadas en un único sitio (preparadas para i18n).
-- [ ] `ARCHITECTURE.md`, `CONSTRAINTS.md` creados y `AGENTS.md` actualizado de forma mínima.
-- [ ] `feature_list.json` y `PROGRESS.md` actualizados con evidencia real; no hay commits ni artefactos de template sobrantes.
+- [ ] Only this feature's work exists: no theme, i18n, SQLite, engine or notifications.
+- [ ] The 4 tabs appear with those names and order; Intake by default.
+- [ ] `npm ci && npm run typecheck && npm run lint && npm test` passes cleanly.
+- [ ] There is a navigation test and a clock test; the clock is pure TypeScript.
+- [ ] `init.sh` runs the gate, fails if the gate fails, does not start long-running processes and keeps LF.
+- [ ] Tab labels are centralized in a single place (ready for i18n).
+- [ ] `ARCHITECTURE.md`, `CONSTRAINTS.md` created and `AGENTS.md` minimally updated.
+- [ ] `feature_list.json` and `PROGRESS.md` updated with real evidence; there are no commits or leftover template artifacts.
 
 ## Risks And Open Points
 
-- **Regla i18n de `AGENTS.md`**: las etiquetas literales en español la incumplen temporalmente; aceptado por alcance y mitigado centralizándolas. `i18n-es-en` debe migrarlas.
-- **Scaffold en directorio no vacío**: `create-expo-app` falla o crea un repo git anidado; usar directorio temporal externo.
-- **Versiones**: usar `npx expo install` para alinear `jest-expo`, `react`, `react-native` con el SDK; desalineaciones rompen Jest.
-- **Testing de Expo Router en Jest**: `renderRouter` requiere el preset `jest-expo`; si da problemas, probar el layout con `@testing-library/react-native` y documentarlo.
-- **Windows/Git Bash**: rutas con paréntesis `(tabs)` deben citarse en shell; `init.sh` debe tener LF; Metro puede ser lento en el primer arranque.
-- **Verificación manual**: puede no haber emulador en la sesión del implementer; el fallback (`expo export`) debe registrarse como tal, no como prueba completa.
-- **Discrepancia menor de harness**: `AGENTS.md` habla de dependencias en `passing`, la skill de `accepted`; no bloquea esta feature (sin dependencias).
+- **`AGENTS.md` i18n rule**: literal Spanish labels temporarily violate it; accepted by scope and mitigated by centralizing them. `i18n-es-en` must migrate them.
+- **Scaffold in a non-empty directory**: `create-expo-app` fails or creates a nested git repo; use an external temporary directory.
+- **Versions**: use `npx expo install` to align `jest-expo`, `react`, `react-native` with the SDK; misalignments break Jest.
+- **Testing Expo Router in Jest**: `renderRouter` requires the `jest-expo` preset; if it causes problems, test the layout with `@testing-library/react-native` and document it.
+- **Windows/Git Bash**: paths with parentheses `(tabs)` must be quoted in the shell; `init.sh` must have LF; Metro may be slow on first start.
+- **Manual verification**: there may be no emulator in the implementer's session; the fallback (`expo export`) must be recorded as such, not as a full test.
+- **Minor harness discrepancy**: `AGENTS.md` talks about dependencies in `passing`, the skill about `accepted`; it does not block this feature (no dependencies).

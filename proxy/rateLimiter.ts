@@ -1,7 +1,7 @@
 /**
- * Rate limiting de ventana fija en memoria (por instancia del proxy). La hora llega inyectada
- * (`now`): el proxy no lee el reloj directamente. Las claves (token, IP) solo viven en memoria
- * durante la ventana y nunca se registran.
+ * In-memory fixed-window rate limiting (per proxy instance). The time is injected (`now`): the
+ * proxy does not read the clock directly. The keys (token, IP) only live in memory for the
+ * duration of the window and are never logged.
  */
 export type RateLimitDecision = { allowed: true } | { allowed: false; retryAfterSeconds: number };
 
@@ -12,16 +12,16 @@ export interface RateLimiter {
 export interface FixedWindowOptions {
   limit: number;
   windowMs: number;
-  /** Epoch ms actual. */
+  /** Current epoch ms. */
   now: () => number;
 }
 
 export const HOUR_MS = 60 * 60 * 1000;
-/** Límites por defecto: por token de instalación y por IP. */
+/** Default limits: per installation token and per IP. */
 export const DEFAULT_TOKEN_LIMIT = 10;
 export const DEFAULT_IP_LIMIT = 30;
 
-// Por encima de este número de claves se purgan las ventanas caducadas.
+// Above this number of keys, expired windows are purged.
 const SWEEP_THRESHOLD = 10_000;
 
 export function createFixedWindowRateLimiter({ limit, windowMs, now }: FixedWindowOptions): RateLimiter {

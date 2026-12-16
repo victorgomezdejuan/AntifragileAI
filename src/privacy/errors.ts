@@ -1,9 +1,9 @@
-/** Paso de `deleteAllData` que falló. */
+/** The `deleteAllData` step that failed. */
 export type DeleteAllDataStep = 'database' | 'notifications' | 'storage';
 
 /**
- * Fallo del borrado de todos los datos. Lleva solo el paso: nunca contenido del usuario ni el
- * mensaje del error original (podría incluir rutas o datos).
+ * Failure while deleting all data. Carries only the step: never user content nor the
+ * original error message (it could include paths or data).
  */
 export class DeleteAllDataError extends Error {
   readonly code = 'delete_failed';

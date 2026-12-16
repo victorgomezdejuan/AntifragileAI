@@ -1,4 +1,4 @@
-// Onboarding con aviso: el guard del layout raíz (Stack.Protected) bloquea la app hasta aceptar.
+// Onboarding with disclaimer: the root layout guard (Stack.Protected) blocks the app until accepted.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getLocales } from 'expo-localization';
 import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
@@ -25,14 +25,14 @@ function expectOnboardingEs() {
   ES_SECTIONS.forEach((title) => expect(screen.getByRole('header', { name: title })).toBeTruthy());
   expect(screen.getByTestId('language-selector')).toBeTruthy();
   expect(acceptButton()).toBeTruthy();
-  // Negativo: nada de la app detrás del aviso.
+  // Negative: nothing of the app behind the disclaimer.
   expect(anyTab()).toBeNull();
   expect(screen.queryByRole('button', { name: 'Ajustes' })).toBeNull();
   expect(screen.queryByTestId('disclaimer-screen')).toBeNull();
 }
 
-// El mock oficial de AsyncStorage ya define `getItem`/`setItem` como `jest.fn`: `jest.spyOn` reutiliza
-// esa misma función y `restoreAllMocks` no deshace `mockRejectedValue`. Se restauran a mano.
+// The official AsyncStorage mock already defines `getItem`/`setItem` as `jest.fn`: `jest.spyOn` reuses
+// that same function and `restoreAllMocks` does not undo `mockRejectedValue`. They are restored by hand.
 const realGetItem = jest.mocked(AsyncStorage.getItem).getMockImplementation()!;
 const realSetItem = jest.mocked(AsyncStorage.setItem).getMockImplementation()!;
 
@@ -45,8 +45,8 @@ beforeEach(async () => {
   await i18n.changeLanguage('es');
 });
 
-describe('onboarding con aviso', () => {
-  it('primer arranque: muestra el onboarding y bloquea las pestañas (escenario 1)', async () => {
+describe('onboarding with disclaimer', () => {
+  it('first launch: shows the onboarding and blocks the tabs (scenario 1)', async () => {
     await renderRouter('./app', { initialUrl: '/' });
     expectOnboardingEs();
     expect(screen.getByRole('button', { name: 'Entiendo y acepto' }).props.accessibilityHint).toBe(
@@ -55,14 +55,14 @@ describe('onboarding con aviso', () => {
   });
 
   it.each(['/active', '/settings', '/disclaimer', '/calibration'])(
-    'deep link %s sin aceptar -> onboarding (escenario 2)',
+    'deep link %s without accepting -> onboarding (scenario 2)',
     async (initialUrl) => {
       await renderRouter('./app', { initialUrl });
       expectOnboardingEs();
     },
   );
 
-  it('aceptar abre las pestañas y guarda versión + fecha del Clock (escenario 3)', async () => {
+  it('accepting opens the tabs and saves version + Clock date (scenario 3)', async () => {
     jest.spyOn(systemClock, 'now').mockReturnValue(new Date('2026-11-23T10:00:00Z'));
     await renderRouter('./app', { initialUrl: '/' });
 
@@ -74,7 +74,7 @@ describe('onboarding con aviso', () => {
     expect(await AsyncStorage.getItem(DISCLAIMER_ACCEPTANCE_KEY)).toBe('{"version":1,"acceptedAt":1795428000000}');
   });
 
-  it('con aceptación guardada arranca en las pestañas, sin onboarding (escenario 4)', async () => {
+  it('with a saved acceptance it starts on the tabs, without onboarding (scenario 4)', async () => {
     await AsyncStorage.setItem(DISCLAIMER_ACCEPTANCE_KEY, '{"version":1}');
     await renderRouter('./app', { initialUrl: '/' });
 
@@ -84,7 +84,7 @@ describe('onboarding con aviso', () => {
     expect(acceptButton()).toBeNull();
   });
 
-  it('con aceptación guardada, /onboarding redirige a las pestañas', async () => {
+  it('with a saved acceptance, /onboarding redirects to the tabs', async () => {
     await saveDisclaimerAcceptance(1);
     await renderRouter('./app', { initialUrl: '/onboarding' });
 
@@ -93,17 +93,17 @@ describe('onboarding con aviso', () => {
   });
 
   it.each([
-    ['versión antigua', async () => AsyncStorage.setItem(DISCLAIMER_ACCEPTANCE_KEY, '{"version":0,"acceptedAt":1}')],
+    ['old version', async () => AsyncStorage.setItem(DISCLAIMER_ACCEPTANCE_KEY, '{"version":0,"acceptedAt":1}')],
     ['"true"', async () => AsyncStorage.setItem(DISCLAIMER_ACCEPTANCE_KEY, 'true')],
-    ['JSON roto', async () => AsyncStorage.setItem(DISCLAIMER_ACCEPTANCE_KEY, '{roto')],
-    ['getItem lanza', async () => void jest.spyOn(AsyncStorage, 'getItem').mockRejectedValue(new Error('disk'))],
-  ])('%s -> se vuelve a mostrar el onboarding (escenario 5)', async (_name, arrange) => {
+    ['broken JSON', async () => AsyncStorage.setItem(DISCLAIMER_ACCEPTANCE_KEY, '{broken')],
+    ['getItem throws', async () => void jest.spyOn(AsyncStorage, 'getItem').mockRejectedValue(new Error('disk'))],
+  ])('%s -> the onboarding is shown again (scenario 5)', async (_name, arrange) => {
     await arrange();
     await renderRouter('./app', { initialUrl: '/' });
     expectOnboardingEs();
   });
 
-  it('sistema en-US: onboarding en inglés (escenario 6)', async () => {
+  it('en-US system: onboarding in English (scenario 6)', async () => {
     jest.mocked(getLocales).mockReturnValue(systemLocale('en-US'));
     await renderRouter('./app', { initialUrl: '/' });
 
@@ -113,7 +113,7 @@ describe('onboarding con aviso', () => {
     expect(anyTab()).toBeNull();
   });
 
-  it('elegir English en el onboarding traduce sin recargar y persiste (escenario 6)', async () => {
+  it('choosing English in the onboarding translates without reloading and persists (scenario 6)', async () => {
     await renderRouter('./app', { initialUrl: '/' });
 
     await fireEvent.press(screen.getByRole('radio', { name: 'English' }));
@@ -125,7 +125,7 @@ describe('onboarding con aviso', () => {
     expect(await AsyncStorage.getItem(LANGUAGE_PREFERENCE_KEY)).toBe('en');
   });
 
-  it('Ajustes -> Aviso y privacidad muestra el aviso sin botón de aceptar (escenario 7)', async () => {
+  it('Ajustes -> Aviso y privacidad shows the disclaimer without an accept button (scenario 7)', async () => {
     await saveDisclaimerAcceptance(1);
     await renderRouter('./app', { initialUrl: '/' });
 
@@ -139,7 +139,7 @@ describe('onboarding con aviso', () => {
     expect(screen.queryByText('Antes de empezar')).toBeNull();
   });
 
-  it('si falla la escritura entra en esta sesión y se vuelve a pedir al re-montar (escenario 8)', async () => {
+  it('if the write fails it enters for this session and asks again on remount (scenario 8)', async () => {
     jest.spyOn(AsyncStorage, 'setItem').mockRejectedValue(new Error('disk'));
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
     await renderRouter('./app', { initialUrl: '/' });
@@ -153,7 +153,7 @@ describe('onboarding con aviso', () => {
 
     screen.unmount();
     await renderRouter('./app', { initialUrl: '/' });
-    // Al re-montar, el layout espera de nuevo a leer la aceptación antes de pintar.
+    // On remount, the layout again waits to read the acceptance before rendering.
     await screen.findByText('Antes de empezar');
     expectOnboardingEs();
   });

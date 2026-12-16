@@ -1,13 +1,13 @@
 /**
- * Regla 6 del Motor Heurístico (Skin in the Game): Señal por Opción cuando las consecuencias de la
- * Opción recaen sobre otros que el decisor no asume en medida comparable (`affectsOthers`) o
- * cuando la Opción se basa en consejo de alguien que no asume consecuencias
- * (`reliesOnAdviceWithoutSkin`). Basta uno de los dos ("o"). El Motor no mira otras Opciones ni lee
- * `isStatusQuo`, y nunca nombra ni redacta a los afectados o al asesor (eso es texto del
- * usuario/LLM y de la UI).
- * Ante la duda (`null`) se emite la Señal si alguna forma de completar los hechos desconocidos la
- * dispararía, es decir, salvo que ambos hechos estén declarados `false`.
- * Pura y determinista: no muta la entrada, sin reloj, azar ni IO. Independiente de R1–R5.
+ * Heuristic Engine rule 6 (Skin in the Game): Signal per Option when the Option's consequences
+ * fall on others that the decision-maker does not bear to a comparable degree (`affectsOthers`) or
+ * when the Option relies on advice from someone who bears no consequences
+ * (`reliesOnAdviceWithoutSkin`). Either one is enough ("or"). The Engine does not look at other
+ * Options or read `isStatusQuo`, and never names or writes about the affected people or the
+ * adviser (that is user/LLM and UI text).
+ * When in doubt (`null`) the Signal is emitted if some way of completing the unknown facts would
+ * trigger it, i.e. unless both facts are declared `false`.
+ * Pure and deterministic: does not mutate the input, no clock, randomness or IO. Independent of R1–R5.
  */
 import { EngineInputError } from './errors';
 import type { DilemmaFacts, OptionFacts } from './facts';
@@ -15,11 +15,11 @@ import { createDuplicateGuard, validateEnvelope, validateOptionBase } from './va
 import { ENGINE_VERSION } from './version';
 
 export type SkinInTheGameReason =
-  // consecuencias sobre otros que el decisor no asume
+  // consequences on others that the decision-maker does not bear
   | 'affects_others'
   | 'no_others_affected'
   | 'affects_others_unknown'
-  // consejo de quien no asume consecuencias
+  // advice from someone who bears no consequences
   | 'advice_without_skin'
   | 'no_advice_without_skin'
   | 'advice_without_skin_unknown';
@@ -27,9 +27,9 @@ export type SkinInTheGameReason =
 export interface OptionSkinInTheGame {
   readonly optionId: number;
   readonly signal: boolean;
-  /** Señal emitida solo porque algún hecho es desconocido. Siempre false si no hay Señal. */
+  /** Signal emitted only because some fact is unknown. Always false if there is no Signal. */
   readonly byDoubt: boolean;
-  /** Orden canónico (afectados, consejo), sin duplicados, nunca vacío. */
+  /** Canonical order (affected people, advice), no duplicates, never empty. */
   readonly reasons: readonly SkinInTheGameReason[];
 }
 
@@ -41,13 +41,13 @@ export interface SkinInTheGameSignal {
 
 export interface SkinInTheGameEvaluation {
   readonly engineVersion: string;
-  /** Mismo orden que la entrada. */
+  /** Same order as the input. */
   readonly options: readonly OptionSkinInTheGame[];
-  /** Una Señal por cada Opción con `signal`, en el orden de entrada. */
+  /** One Signal per Option with `signal`, in input order. */
   readonly signals: readonly SkinInTheGameSignal[];
 }
 
-/** Valida en tiempo de ejecución los campos que usa la regla 6 (la entrada puede venir de JSON). */
+/** Validates at runtime the fields used by rule 6 (the input may come from JSON). */
 function validateSkinInTheGameOption(facts: unknown): asserts facts is OptionFacts {
   const { affectsOthers, reliesOnAdviceWithoutSkin } = validateOptionBase(facts);
   if (affectsOthers !== null && typeof affectsOthers !== 'boolean') {
@@ -58,12 +58,12 @@ function validateSkinInTheGameOption(facts: unknown): asserts facts is OptionFac
   }
 }
 
-/** Señal de Skin in the Game de una Opción según la regla 6. Lanza `EngineInputError` si no es válida. */
+/** Skin in the Game Signal of one Option per rule 6. Throws `EngineInputError` if it is invalid. */
 export function classifyOptionSkinInTheGame(facts: OptionFacts): OptionSkinInTheGame {
   validateSkinInTheGameOption(facts);
   const { optionId, affectsOthers, reliesOnAdviceWithoutSkin } = facts;
 
-  // Solo dos hechos declarados `false` excluyen la Señal.
+  // Only two facts declared `false` exclude the Signal.
   if (affectsOthers === false && reliesOnAdviceWithoutSkin === false) {
     return {
       optionId,
@@ -73,29 +73,29 @@ export function classifyOptionSkinInTheGame(facts: OptionFacts): OptionSkinInThe
     };
   }
 
-  // Un motivo por cada hecho no declarado `false`, en orden canónico.
+  // One reason per fact not declared `false`, in canonical order.
   const reasons: SkinInTheGameReason[] = [];
   if (affectsOthers === true) reasons.push('affects_others');
   if (affectsOthers === null) reasons.push('affects_others_unknown');
   if (reliesOnAdviceWithoutSkin === true) reasons.push('advice_without_skin');
   if (reliesOnAdviceWithoutSkin === null) reasons.push('advice_without_skin_unknown');
 
-  // Firme si algún hecho es `true`; si no, la Señal se debe solo a la duda.
+  // Firm if some fact is `true`; otherwise the Signal is due only to doubt.
   const byDoubt = affectsOthers !== true && reliesOnAdviceWithoutSkin !== true;
   return { optionId, signal: true, byDoubt, reasons };
 }
 
 /**
- * Señal de Skin in the Game de cada Opción recibida (incluido el statu quo, sin caso especial) y la
- * lista de Señales en el orden de entrada. Solo evalúa Hechos confirmados por el usuario. Sin
- * agregación al Dilema ni referencias entre Opciones.
+ * Skin in the Game Signal of each received Option (including the status quo, with no special case)
+ * and the list of Signals in input order. Only evaluates Facts confirmed by the user. No
+ * aggregation to the Dilemma and no references between Options.
  */
-export function classifySkinInTheGame(hechos: DilemmaFacts): SkinInTheGameEvaluation {
-  validateEnvelope(hechos);
+export function classifySkinInTheGame(facts: DilemmaFacts): SkinInTheGameEvaluation {
+  validateEnvelope(facts);
 
   const checkDuplicate = createDuplicateGuard();
-  const options = hechos.options.map((facts) => {
-    const result = classifyOptionSkinInTheGame(facts);
+  const options = facts.options.map((option) => {
+    const result = classifyOptionSkinInTheGame(option);
     checkDuplicate(result.optionId);
     return result;
   });

@@ -1,8 +1,8 @@
 /**
- * Regla 1 del Motor Heurístico (Reversibilidad): Ventana o Canica.
- * Canica solo con hechos positivos: reversibilidad sí/parcial, sin riesgo de Ruina y coste de
- * reversión bajo/medio. Cualquier otro caso (incluido un hecho desconocido) -> Ventana.
- * Pura y determinista: no muta la entrada, sin reloj, azar ni IO.
+ * Heuristic Engine rule 1 (Reversibility): Ventana or Canica.
+ * Canica only with positive facts: reversibility yes/partial, no Ruin risk and low/medium reversal
+ * cost. Any other case (including an unknown fact) -> Ventana.
+ * Pure and deterministic: does not mutate the input, no clock, randomness or IO.
  */
 import { EngineInputError } from './errors';
 import {
@@ -18,11 +18,11 @@ import { ENGINE_VERSION } from './version';
 export type ReversibilityClass = 'ventana' | 'canica';
 
 export type ReversibilityReason =
-  // disparadores firmes
+  // firm triggers
   | 'irreversible'
   | 'ruin_risk'
   | 'reversal_cost_high'
-  // duda
+  // doubt
   | 'reversibility_unknown'
   | 'ruin_risk_unknown'
   | 'reversal_cost_unknown'
@@ -36,19 +36,19 @@ export type ReversibilityReason =
 export interface OptionReversibility {
   readonly optionId: number;
   readonly class: ReversibilityClass;
-  /** Ventana causada solo por hechos desconocidos. */
+  /** Ventana caused only by unknown facts. */
   readonly byDoubt: boolean;
-  /** Orden canónico, sin duplicados, nunca vacío. */
+  /** Canonical order, no duplicates, never empty. */
   readonly reasons: readonly ReversibilityReason[];
 }
 
 export interface ReversibilityEvaluation {
   readonly engineVersion: string;
-  /** Clase del Dilema: Ventana si alguna Opción es Ventana. */
+  /** Dilemma class: Ventana if any Option is Ventana. */
   readonly class: ReversibilityClass;
-  /** Ventana y todas sus Opciones Ventana son por duda. */
+  /** Ventana and all of its Ventana Options are by doubt. */
   readonly byDoubt: boolean;
-  /** Mismo orden que la entrada. */
+  /** Same order as the input. */
   readonly options: readonly OptionReversibility[];
 }
 
@@ -58,7 +58,7 @@ const FIRM_REASONS: readonly ReversibilityReason[] = [
   'reversal_cost_high',
 ];
 
-/** Valida en tiempo de ejecución los campos que usa la regla 1 (la entrada puede venir de JSON). */
+/** Validates at runtime the fields used by rule 1 (the input may come from JSON). */
 function validateOption(facts: unknown): asserts facts is OptionFacts {
   const { reversibility, reversalCost, ruinRisk, ruinDomains } = validateOptionBase(facts);
   if (reversibility !== null && !isOneOf(REVERSIBILITY_VALUES, reversibility)) {
@@ -75,7 +75,7 @@ function validateOption(facts: unknown): asserts facts is OptionFacts {
   }
 }
 
-/** Clasifica una Opción según la regla 1. Lanza `EngineInputError` si un valor no es válido. */
+/** Classifies one Option per rule 1. Throws `EngineInputError` if a value is invalid. */
 export function classifyOptionReversibility(facts: OptionFacts): OptionReversibility {
   validateOption(facts);
   const { optionId, reversibility, reversalCost, ruinRisk } = facts;
@@ -87,7 +87,7 @@ export function classifyOptionReversibility(facts: OptionFacts): OptionReversibi
   if (ruinRisk === true) reasons.push('ruin_risk');
   else if (ruinRisk === null) reasons.push('ruin_risk_unknown');
 
-  // Si es irreversible, el coste de reversión no aplica y se ignora.
+  // If irreversible, the reversal cost does not apply and is ignored.
   if (reversibility !== 'no') {
     if (reversalCost === 'high') reasons.push('reversal_cost_high');
     else if (reversalCost === null) reasons.push('reversal_cost_unknown');
@@ -102,7 +102,7 @@ export function classifyOptionReversibility(facts: OptionFacts): OptionReversibi
     };
   }
 
-  // Sin motivos: reversibilidad yes/partial, coste low/medium y ruinRisk false.
+  // No reasons: reversibility yes/partial, cost low/medium and ruinRisk false.
   return {
     optionId,
     class: 'canica',
@@ -116,15 +116,15 @@ export function classifyOptionReversibility(facts: OptionFacts): OptionReversibi
 }
 
 /**
- * Clasifica el Dilema: Ventana si alguna Opción recibida (incluido el statu quo) es Ventana.
- * Solo evalúa Hechos confirmados por el usuario. El llamador decide qué Opciones pasa.
+ * Classifies the Dilemma: Ventana if any received Option (including the status quo) is Ventana.
+ * Only evaluates Facts confirmed by the user. The caller decides which Options to pass.
  */
-export function classifyReversibility(hechos: DilemmaFacts): ReversibilityEvaluation {
-  validateEnvelope(hechos);
+export function classifyReversibility(facts: DilemmaFacts): ReversibilityEvaluation {
+  validateEnvelope(facts);
 
   const checkDuplicate = createDuplicateGuard();
-  const options = hechos.options.map((facts) => {
-    const result = classifyOptionReversibility(facts);
+  const options = facts.options.map((option) => {
+    const result = classifyOptionReversibility(option);
     checkDuplicate(result.optionId);
     return result;
   });

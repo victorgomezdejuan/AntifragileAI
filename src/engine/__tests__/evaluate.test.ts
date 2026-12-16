@@ -1,5 +1,5 @@
-// Evaluación (composición R1–R6): claves exactas, igual a cada regla por separado, sin cifras salvo
-// `optionId`/`engineVersion`, entrada no mutada y errores propagados.
+// Evaluation (R1–R6 composition): exact keys, equal to each rule on its own, no figures except
+// `optionId`/`engineVersion`, input not mutated and errors propagated.
 import {
   classifyAsymmetry,
   classifyBarbell,
@@ -22,7 +22,7 @@ function option(overrides: Partial<OptionFacts> = {}): OptionFacts {
     reversalCost: 'low',
     ruinRisk: false,
     ruinDomains: [],
-    lMax: { text: 'texto 123', boundedness: 'bounded', magnitude: 'medium' },
+    lMax: { text: 'text 123', boundedness: 'bounded', magnitude: 'medium' },
     upside: { text: 'upside 456', shape: 'bounded' },
     affectsOthers: null,
     reliesOnAdviceWithoutSkin: true,
@@ -34,8 +34,8 @@ function option(overrides: Partial<OptionFacts> = {}): OptionFacts {
   };
 }
 
-function hechos(options: OptionFacts[], overrides: Partial<DilemmaFacts> = {}): DilemmaFacts {
-  return { options, candidateAssumptions: ['supuesto 789'], confirmedByUser: true, ...overrides };
+function dilemmaFacts(options: OptionFacts[], overrides: Partial<DilemmaFacts> = {}): DilemmaFacts {
+  return { options, candidateAssumptions: ['assumption 789'], confirmedByUser: true, ...overrides };
 }
 
 function deepFreeze<T>(value: T): T {
@@ -46,20 +46,20 @@ function deepFreeze<T>(value: T): T {
   return value;
 }
 
-const SAMPLE = hechos([
+const SAMPLE = dilemmaFacts([
   option({ optionId: 7, reversibility: 'no', lMax: { text: '', boundedness: 'unbounded', magnitude: null } }),
   option({ optionId: 3, isStatusQuo: true, reversibility: null, ruinRisk: null }),
   option({ optionId: 12, affectsOthers: false, reliesOnAdviceWithoutSkin: false, addsComplexity: false }),
 ]);
 
-describe('evaluate (composición R1–R6)', () => {
-  it('devuelve exactamente las claves de la Evaluación', () => {
+describe('evaluate (R1–R6 composition)', () => {
+  it('returns exactly the Evaluation keys', () => {
     expect(Object.keys(evaluate(SAMPLE)).sort()).toEqual(
       ['asymmetry', 'barbell', 'engineVersion', 'lindy', 'reversibility', 'skinInTheGame', 'viaNegativa'].sort(),
     );
   });
 
-  it('cada parte es la salida íntegra de su regla, con el mismo orden de Opciones', () => {
+  it('each part is the full output of its rule, with the same Option order', () => {
     const result = evaluate(SAMPLE);
     expect(result.engineVersion).toBe(ENGINE_VERSION);
     expect(result.reversibility).toEqual(classifyReversibility(SAMPLE));
@@ -71,7 +71,7 @@ describe('evaluate (composición R1–R6)', () => {
     expect(result.reversibility.options.map((o) => o.optionId)).toEqual([7, 3, 12]);
   });
 
-  it('no contiene cifras salvo optionId y engineVersion (ni el texto del usuario)', () => {
+  it('contains no figures except optionId and engineVersion (nor the user text)', () => {
     const json = JSON.stringify(evaluate(SAMPLE), (key, value: unknown) =>
       key === 'optionId' || key === 'engineVersion' ? undefined : value,
     );
@@ -80,16 +80,16 @@ describe('evaluate (composición R1–R6)', () => {
     expect(json).not.toContain('supuesto');
   });
 
-  it('es determinista y no muta la entrada', () => {
-    const frozen = deepFreeze(hechos([option({ optionId: 2 }), option({ optionId: 5, isStatusQuo: true })]));
+  it('is deterministic and does not mutate the input', () => {
+    const frozen = deepFreeze(dilemmaFacts([option({ optionId: 2 }), option({ optionId: 5, isStatusQuo: true })]));
     expect(evaluate(frozen)).toEqual(evaluate(frozen));
   });
 
-  it('propaga los errores de entrada de las reglas', () => {
-    expect(() => evaluate(hechos([option()], { confirmedByUser: false }))).toThrow(EngineInputError);
-    expect(() => evaluate(hechos([]))).toThrow(EngineInputError);
-    expect(() => evaluate(hechos([option(), option()]))).toThrow(EngineInputError);
-    expect(() => evaluate(hechos([option({ lMax: { text: '', boundedness: 'x' as never, magnitude: null } })]))).toThrow(
+  it('propagates input errors from the rules', () => {
+    expect(() => evaluate(dilemmaFacts([option()], { confirmedByUser: false }))).toThrow(EngineInputError);
+    expect(() => evaluate(dilemmaFacts([]))).toThrow(EngineInputError);
+    expect(() => evaluate(dilemmaFacts([option(), option()]))).toThrow(EngineInputError);
+    expect(() => evaluate(dilemmaFacts([option({ lMax: { text: '', boundedness: 'x' as never, magnitude: null } })]))).toThrow(
       EngineInputError,
     );
   });

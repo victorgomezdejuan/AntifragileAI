@@ -44,10 +44,10 @@ const toRecord = (row: DecisionRow): DecisionRecord => ({
 });
 
 /**
- * Decisiones comprometidas. Sin funciones de edición: el Razonamiento Sellado es inmutable
- * (lo garantiza además el trigger `decision_sealed`). Los únicos cambios de `status` son
- * `markReverted` (`stale-reevaluation`), `markPendingReviewDue` y `markReviewed`
- * (`blind-review-record`); solo tocan `status`/`updated_at` (fuera del sellado).
+ * Committed Decisions. No edit functions: the Sealed Reasoning is immutable
+ * (also guaranteed by the `decision_sealed` trigger). The only `status` changes are
+ * `markReverted` (`stale-reevaluation`), `markPendingReviewDue` and `markReviewed`
+ * (`blind-review-record`); they only touch `status`/`updated_at` (outside the seal).
  */
 export function createDecisionRepository(db: SqlDatabase, clock: Clock) {
   const getById = async (id: number): Promise<DecisionRecord | null> => {
@@ -86,14 +86,14 @@ export function createDecisionRepository(db: SqlDatabase, clock: Clock) {
       return (await getById(lastInsertRowId))!;
     },
     getById,
-    /** La Decisión de un Dilema (como mucho una). */
+    /** A Dilemma's Decision (at most one). */
     async getByDilemma(dilemmaId: number): Promise<DecisionRecord | null> {
       const row = await db.getFirst<DecisionRow>('SELECT * FROM decision WHERE dilemma_id = ?', [dilemmaId]);
       return row ? toRecord(row) : null;
     },
     /**
-     * Decisiones en alguno de los estados dados, de la más reciente a la más antigua
-     * (`committed_at DESC, id DESC`). Sin estados devuelve `[]` sin consultar.
+     * Decisions in any of the given statuses, from most recent to oldest
+     * (`committed_at DESC, id DESC`). With no statuses it returns `[]` without querying.
      */
     async listByStatus(statuses: readonly DecisionStatus[]): Promise<DecisionRecord[]> {
       if (statuses.length === 0) return [];
@@ -105,9 +105,9 @@ export function createDecisionRepository(db: SqlDatabase, clock: Clock) {
       return rows.map(toRecord);
     },
     /**
-     * Revierte una Decisión (`status = 'reverted'`, `updated_at` del Clock). Solo si está en curso
-     * (`active`/`pending_review`) y sin Resultado Real registrado (cláusula `WHERE`): devuelve `false`
-     * si no cambió ninguna fila. Solo lo llama `revertDecision` dentro de su transacción (D6).
+     * Reverts a Decision (`status = 'reverted'`, `updated_at` from the Clock). Only if it is in progress
+     * (`active`/`pending_review`) with no Actual Outcome recorded (`WHERE` clause): returns `false`
+     * if no row changed. Only `revertDecision` calls it, inside its transaction (D6).
      */
     async markReverted(id: number): Promise<boolean> {
       const { changes } = await db.run(
@@ -119,10 +119,10 @@ export function createDecisionRepository(db: SqlDatabase, clock: Clock) {
       return changes > 0;
     },
     /**
-     * D4 de `blind-review-record`: pasa a `pending_review` toda Decisión `active` cuya Revisión a
-     * Ciegas sigue sin registrar y ya venció (`scheduled_for <= now`), con `updated_at = now`. Nunca
-     * toca `reverted` ni otros estados. Devuelve el número de filas cambiadas. Solo lo llama
-     * `promoteDueReviews`; el estado es informativo (la disponibilidad se deriva de `scheduled_for`).
+     * D4 of `blind-review-record`: moves to `pending_review` every `active` Decision whose Blind
+     * Review is still unrecorded and already due (`scheduled_for <= now`), with `updated_at = now`. It
+     * never touches `reverted` or other statuses. Returns the number of changed rows. Only
+     * `promoteDueReviews` calls it; the status is informative (availability derives from `scheduled_for`).
      */
     async markPendingReviewDue(now: number): Promise<number> {
       const { changes } = await db.run(
@@ -137,9 +137,9 @@ export function createDecisionRepository(db: SqlDatabase, clock: Clock) {
       return changes;
     },
     /**
-     * D6 de `blind-review-record`: pasa a `reviewed` una Decisión en curso (`active`/`pending_review`)
-     * cuya Revisión ya está registrada (guardas en el `WHERE`), con `updated_at` del Clock. Devuelve
-     * `false` si no cambió ninguna fila. Solo lo llama `recordBlindReview` dentro de su transacción.
+     * D6 of `blind-review-record`: moves to `reviewed` an in-progress Decision (`active`/`pending_review`)
+     * whose Review is already recorded (guards in the `WHERE`), with `updated_at` from the Clock. Returns
+     * `false` if no row changed. Only `recordBlindReview` calls it, inside its transaction.
      */
     async markReviewed(id: number): Promise<boolean> {
       const { changes } = await db.run(
@@ -150,7 +150,7 @@ export function createDecisionRepository(db: SqlDatabase, clock: Clock) {
       );
       return changes > 0;
     },
-    /** Borra la Decisión y, en cascada, sus Supuestos (con historial) y su Revisión a Ciegas. */
+    /** Deletes the Decision and, by cascade, its Assumptions (with history) and its Blind Review. */
     async delete(id: number): Promise<boolean> {
       const { changes } = await db.run('DELETE FROM decision WHERE id = ?', [id]);
       return changes > 0;

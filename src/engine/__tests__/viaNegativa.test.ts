@@ -1,6 +1,6 @@
-// Regla 4 (Via Negativa): tabla literal de 9 combinaciones, propiedades, Dilema, negativos,
-// determinismo e independencia. Los esperados de la tabla están escritos a mano, no derivados de
-// la implementación.
+// Rule 4 (Via Negativa): literal table of 9 combinations, properties, Dilemma, negatives,
+// determinism and independence. The table's expected values are hand-written, not derived from
+// the implementation.
 import {
   classifyAsymmetry,
   classifyBarbell,
@@ -35,7 +35,7 @@ function option(overrides: Partial<OptionFacts> = {}): OptionFacts {
   };
 }
 
-function hechos(options: OptionFacts[], overrides: Partial<DilemmaFacts> = {}): DilemmaFacts {
+function dilemmaFacts(options: OptionFacts[], overrides: Partial<DilemmaFacts> = {}): DilemmaFacts {
   return { options, candidateAssumptions: [], confirmedByUser: true, ...overrides };
 }
 
@@ -91,20 +91,20 @@ function classify([a, s]: Combo, overrides: Partial<OptionFacts> = {}) {
   return classifyOptionViaNegativa(facts(a, s, overrides));
 }
 
-/** Firme según la letra de la regla: añade complejidad y existe alternativa por sustracción. */
+/** Firm per the letter of the rule: adds complexity and a subtractive alternative exists. */
 function isFirmCombo([a, s]: Combo): boolean {
   return a === true && s === true;
 }
 
-/** Todas las formas de completar los `null` de una combinación con valores conocidos. */
+/** All the ways to complete a combination's `null`s with known values. */
 function completions([a, s]: Combo): Combo[] {
   const as: boolean[] = a === null ? [true, false] : [a];
   const ss: boolean[] = s === null ? [true, false] : [s];
   return as.flatMap((av) => ss.map((sv): Combo => [av, sv]));
 }
 
-describe('regla 4: tabla de decisión literal', () => {
-  it('cubre las 9 combinaciones sin repetir', () => {
+describe('rule 4: literal decision table', () => {
+  it('covers the 9 combinations without repetition', () => {
     expect(TABLE).toHaveLength(9);
     const keys = TABLE.map(([a, s]) => JSON.stringify([a, s]));
     expect(new Set(keys).size).toBe(9);
@@ -122,7 +122,7 @@ describe('regla 4: tabla de decisión literal', () => {
     },
   );
 
-  it('recuento: 4 con Señal (1 firme + 3 por duda) y 5 sin Señal', () => {
+  it('count: 4 with Signal (1 firm + 3 by doubt) and 5 without Signal', () => {
     expect(TABLE.filter((row) => row[2])).toHaveLength(4);
     expect(TABLE.filter((row) => row[2] && !row[3])).toHaveLength(1);
     expect(TABLE.filter((row) => row[2] && row[3])).toHaveLength(3);
@@ -130,21 +130,21 @@ describe('regla 4: tabla de decisión literal', () => {
   });
 });
 
-describe('regla 4: propiedades sobre las 9 combinaciones', () => {
-  it('(a) firme (signal y no byDoubt) sii true / true', () => {
+describe('rule 4: properties over the 9 combinations', () => {
+  it('(a) firm (signal and not byDoubt) iff true / true', () => {
     for (const combo of COMBOS) {
       const { signal, byDoubt } = classify(combo);
       expect(signal && !byDoubt).toBe(isFirmCombo(combo));
     }
   });
 
-  it('(b) signal sii alguna completación sin null es firme', () => {
+  it('(b) signal iff some completion without null is firm', () => {
     for (const combo of COMBOS) {
       expect(classify(combo).signal).toBe(completions(combo).some(isFirmCombo));
     }
   });
 
-  it('(c) byDoubt sii signal y no firme; byDoubt implica signal', () => {
+  it('(c) byDoubt iff signal and not firm; byDoubt implies signal', () => {
     for (const combo of COMBOS) {
       const { signal, byDoubt } = classify(combo);
       expect(byDoubt).toBe(signal && !isFirmCombo(combo));
@@ -152,7 +152,7 @@ describe('regla 4: propiedades sobre las 9 combinaciones', () => {
     }
   });
 
-  it('(d) monotonía: cambiar un hecho conocido por null nunca quita la Señal', () => {
+  it('(d) monotonicity: changing a known fact to null never removes the Signal', () => {
     const toNull: ((c: Combo) => Combo | null)[] = [
       ([a, s]) => (a === null ? null : [null, s]),
       ([a, s]) => (s === null ? null : [a, null]),
@@ -170,7 +170,7 @@ describe('regla 4: propiedades sobre las 9 combinaciones', () => {
     expect(checked).toBeGreaterThan(0);
   });
 
-  it('(e) reasons no vacío, sin duplicados, orden canónico; contenido según haya Señal', () => {
+  it('(e) reasons non-empty, no duplicates, canonical order; content depends on whether there is a Signal', () => {
     for (const combo of COMBOS) {
       const { signal, byDoubt, reasons } = classify(combo);
       expect(reasons.length).toBeGreaterThan(0);
@@ -189,7 +189,7 @@ describe('regla 4: propiedades sobre las 9 combinaciones', () => {
     }
   });
 
-  it('(f) isStatusQuo, campos de R1-R3, R5-R6 y textos no alteran la salida', () => {
+  it('(f) isStatusQuo, fields of R1-R3, R5-R6 and texts do not alter the output', () => {
     for (const combo of COMBOS) {
       const base = classify(combo);
       for (const isStatusQuo of [false, true]) {
@@ -200,8 +200,8 @@ describe('regla 4: propiedades sobre las 9 combinaciones', () => {
             reversibility: 'no',
             reversalCost: 'high',
             ruinDomains: ['health', 'legal'],
-            lMax: { text: 'texto libre', boundedness: 'unbounded', magnitude: 'high' },
-            upside: { text: 'otro texto', shape: 'open' },
+            lMax: { text: 'free text', boundedness: 'unbounded', magnitude: 'high' },
+            upside: { text: 'other text', shape: 'open' },
             affectsOthers: true,
             reliesOnAdviceWithoutSkin: false,
             reliesOnUntestedNovelty: true,
@@ -214,10 +214,10 @@ describe('regla 4: propiedades sobre las 9 combinaciones', () => {
   });
 });
 
-describe('regla 4: Dilema', () => {
-  it('escenario 1: Señal firme (ejemplo 2 del dominio) y statu quo sin Señal', () => {
+describe('rule 4: Dilemma', () => {
+  it('scenario 1: firm Signal (domain example 2) and status quo without Signal', () => {
     const result = classifyViaNegativa(
-      hechos([
+      dilemmaFacts([
         facts(false, null, { optionId: 1, isStatusQuo: true }),
         facts(true, true, { optionId: 2 }),
       ]),
@@ -238,9 +238,9 @@ describe('regla 4: Dilema', () => {
     });
   });
 
-  it('escenario 2: negativos sin Señal', () => {
+  it('scenario 2: negatives without Signal', () => {
     const result = classifyViaNegativa(
-      hechos([
+      dilemmaFacts([
         facts(true, false, { optionId: 1 }),
         facts(false, true, { optionId: 2 }),
         facts(false, false, { optionId: 3 }),
@@ -259,9 +259,9 @@ describe('regla 4: Dilema', () => {
     expect(result.signals).toEqual([]);
   });
 
-  it('escenario 3: la duda nunca descarta la Señal', () => {
+  it('scenario 3: doubt never discards the Signal', () => {
     const result = classifyViaNegativa(
-      hechos([
+      dilemmaFacts([
         facts(null, null, { optionId: 1 }),
         facts(true, null, { optionId: 2 }),
         facts(null, false, { optionId: 3 }),
@@ -288,9 +288,9 @@ describe('regla 4: Dilema', () => {
     ]);
   });
 
-  it('el statu quo recibe Señal si sus propios hechos la disparan (sin caso especial)', () => {
+  it('the status quo gets a Signal if its own facts trigger it (no special case)', () => {
     const result = classifyViaNegativa(
-      hechos([
+      dilemmaFacts([
         facts(true, true, { optionId: 1, isStatusQuo: true }),
         facts(false, false, { optionId: 2 }),
       ]),
@@ -304,9 +304,9 @@ describe('regla 4: Dilema', () => {
     expect(result.signals).toEqual([{ code: 'via_negativa', optionId: 1, byDoubt: false }]);
   });
 
-  it('la presencia de un statu quo no crea alternativa sustractiva para otra Opción', () => {
+  it('the presence of a status quo does not create a subtractive alternative for another Option', () => {
     const result = classifyViaNegativa(
-      hechos([
+      dilemmaFacts([
         facts(null, null, { optionId: 1, isStatusQuo: true }),
         facts(true, false, { optionId: 2 }),
       ]),
@@ -320,9 +320,9 @@ describe('regla 4: Dilema', () => {
     expect(result.signals).toEqual([{ code: 'via_negativa', optionId: 1, byDoubt: true }]);
   });
 
-  it('una Señal por Opción con signal en orden de entrada; orden conservado', () => {
+  it('one Signal per Option with signal in input order; order preserved', () => {
     const result = classifyViaNegativa(
-      hechos([
+      dilemmaFacts([
         facts(true, null, { optionId: 9 }),
         facts(false, true, { optionId: 4 }),
         facts(true, true, { optionId: 2, isStatusQuo: true }),
@@ -336,21 +336,21 @@ describe('regla 4: Dilema', () => {
     ]);
   });
 
-  it('reordenar las Opciones solo reordena la salida (sin dependencia entre Opciones)', () => {
+  it('reordering the Options only reorders the output (no dependency between Options)', () => {
     const list = [
       facts(true, true, { optionId: 1 }),
       facts(null, false, { optionId: 2, isStatusQuo: true }),
       facts(null, null, { optionId: 3 }),
     ];
-    const forward = classifyViaNegativa(hechos(list));
-    const backward = classifyViaNegativa(hechos([...list].reverse()));
+    const forward = classifyViaNegativa(dilemmaFacts(list));
+    const backward = classifyViaNegativa(dilemmaFacts([...list].reverse()));
     expect(backward.options).toEqual([...forward.options].reverse());
     expect(backward.signals).toEqual([...forward.signals].reverse());
   });
 
-  it('claves exactas y sin números ni % salvo optionId y engineVersion', () => {
+  it('exact keys and no numbers or % except optionId and engineVersion', () => {
     const result = classifyViaNegativa(
-      hechos([
+      dilemmaFacts([
         facts(true, true, { optionId: 1 }),
         facts(null, null, { optionId: 2 }),
         facts(false, false, { optionId: 3 }),
@@ -371,7 +371,7 @@ describe('regla 4: Dilema', () => {
   });
 });
 
-describe('regla 4: entrada rechazada', () => {
+describe('rule 4: rejected input', () => {
   function expectError(fn: () => unknown, code: EngineInputErrorCode, field?: string): void {
     let caught: unknown;
     try {
@@ -385,18 +385,18 @@ describe('regla 4: entrada rechazada', () => {
     expect(error.message).toBe(field ? `${code}: ${field}` : code);
   }
 
-  it('Hechos no confirmados', () => {
+  it('Facts not confirmed', () => {
     expectError(
-      () => classifyViaNegativa(hechos([option()], { confirmedByUser: false })),
+      () => classifyViaNegativa(dilemmaFacts([option()], { confirmedByUser: false })),
       'facts_not_confirmed',
     );
   });
 
-  it('sin Opciones', () => {
-    expectError(() => classifyViaNegativa(hechos([])), 'no_options');
+  it('no Options', () => {
+    expectError(() => classifyViaNegativa(dilemmaFacts([])), 'no_options');
   });
 
-  it('hechos no objeto', () => {
+  it('facts not an object', () => {
     expectError(
       () => classifyViaNegativa(null as unknown as DilemmaFacts),
       'invalid_fact_value',
@@ -404,15 +404,15 @@ describe('regla 4: entrada rechazada', () => {
     );
   });
 
-  it('optionId duplicado', () => {
+  it('duplicate optionId', () => {
     expectError(
-      () => classifyViaNegativa(hechos([option({ optionId: 2 }), option({ optionId: 2 })])),
+      () => classifyViaNegativa(dilemmaFacts([option({ optionId: 2 }), option({ optionId: 2 })])),
       'duplicate_option',
       'optionId',
     );
   });
 
-  it.each([0, 1.5, -2, '1'])('optionId inválido %p', (optionId) => {
+  it.each([0, 1.5, -2, '1'])('invalid optionId %p', (optionId) => {
     expectError(
       () => classifyOptionViaNegativa(option({ optionId: optionId as number })),
       'invalid_fact_value',
@@ -420,9 +420,9 @@ describe('regla 4: entrada rechazada', () => {
     );
   });
 
-  it('Opción no objeto', () => {
+  it('Option not an object', () => {
     expectError(
-      () => classifyViaNegativa(hechos([null as unknown as OptionFacts])),
+      () => classifyViaNegativa(dilemmaFacts([null as unknown as OptionFacts])),
       'invalid_fact_value',
       'option',
     );
@@ -442,9 +442,9 @@ describe('regla 4: entrada rechazada', () => {
     ],
   ];
 
-  it.each(invalidFields)('campo %s inválido (%#): nombra el campo y no el valor', (field, overrides, value) => {
+  it.each(invalidFields)('invalid field %s (%#): names the field and not the value', (field, overrides, value) => {
     expectError(() => classifyOptionViaNegativa(option(overrides)), 'invalid_fact_value', field);
-    expectError(() => classifyViaNegativa(hechos([option(overrides)])), 'invalid_fact_value', field);
+    expectError(() => classifyViaNegativa(dilemmaFacts([option(overrides)])), 'invalid_fact_value', field);
     let message = '';
     try {
       classifyOptionViaNegativa(option(overrides));
@@ -454,7 +454,7 @@ describe('regla 4: entrada rechazada', () => {
     expect(message.replace(field, '')).not.toContain(value);
   });
 
-  it('valida addsComplexity antes que subtractiveAlternativeExists', () => {
+  it('validates addsComplexity before subtractiveAlternativeExists', () => {
     expectError(
       () =>
         classifyOptionViaNegativa(
@@ -468,7 +468,7 @@ describe('regla 4: entrada rechazada', () => {
     );
   });
 
-  it('no valida campos que no usa (lMax, upside, ruinRisk, reversibility, reversalCost, ruinDomains)', () => {
+  it('does not validate fields it does not use (lMax, upside, ruinRisk, reversibility, reversalCost, ruinDomains)', () => {
     const odd = option({
       addsComplexity: true,
       subtractiveAlternativeExists: true,
@@ -483,15 +483,15 @@ describe('regla 4: entrada rechazada', () => {
   });
 });
 
-describe('regla 4: determinismo, independencia y no regresión de R1-R3', () => {
+describe('rule 4: determinism, independence and no R1-R3 regression', () => {
   const input = (): DilemmaFacts =>
-    hechos([
+    dilemmaFacts([
       facts(true, true, { optionId: 1 }),
       facts(null, null, { optionId: 2, isStatusQuo: true }),
       facts(false, true, { optionId: 3, ruinDomains: ['health'] }),
     ]);
 
-  it('misma entrada congelada -> misma salida, sin mutar la entrada', () => {
+  it('same frozen input -> same output, without mutating the input', () => {
     const frozen = deepFreeze(input());
     const snapshot = JSON.stringify(frozen);
     const first = classifyViaNegativa(frozen);
@@ -500,9 +500,9 @@ describe('regla 4: determinismo, independencia y no regresión de R1-R3', () => 
     expect(JSON.stringify(frozen)).toBe(snapshot);
   });
 
-  it('variar campos que R4 no usa no cambia su salida', () => {
+  it('varying fields R4 does not use does not change its output', () => {
     const base = classifyViaNegativa(input());
-    const varied = hechos(
+    const varied = dilemmaFacts(
       input().options.map((o) => ({
         ...o,
         isStatusQuo: !o.isStatusQuo,
@@ -510,34 +510,34 @@ describe('regla 4: determinismo, independencia y no regresión de R1-R3', () => 
         reversibility: 'no' as const,
         reversalCost: 'high' as const,
         ruinDomains: ['legal', 'reputation'] as const,
-        lMax: { text: 'texto libre', boundedness: null, magnitude: 'low' as const },
-        upside: { text: 'otro texto', shape: 'open' as const },
+        lMax: { text: 'free text', boundedness: null, magnitude: 'low' as const },
+        upside: { text: 'other text', shape: 'open' as const },
         affectsOthers: true,
         reliesOnAdviceWithoutSkin: true,
         reliesOnUntestedNovelty: false,
         longStandingAlternativeExists: true,
       })),
-      { candidateAssumptions: ['supuesto'] },
+      { candidateAssumptions: ['assumption'] },
     );
     expect(classifyViaNegativa(varied)).toEqual(base);
   });
 
-  it('R1-R3 no validan los campos de R4 y no cambian salvo engineVersion', () => {
+  it('R1-R3 do not validate the R4 fields and do not change except engineVersion', () => {
     const odd = option({
       optionId: 1,
       addsComplexity: 'yes' as unknown as boolean,
       subtractiveAlternativeExists: 'no' as unknown as boolean,
     });
     const clean = option({ optionId: 1 });
-    const r1 = classifyReversibility(hechos([odd]));
-    const r2 = classifyAsymmetry(hechos([odd]));
-    const r3 = classifyBarbell(hechos([odd]));
+    const r1 = classifyReversibility(dilemmaFacts([odd]));
+    const r2 = classifyAsymmetry(dilemmaFacts([odd]));
+    const r3 = classifyBarbell(dilemmaFacts([odd]));
     expect(r1.engineVersion).toBe('0.6.0');
     expect(r2.engineVersion).toBe('0.6.0');
     expect(r3.engineVersion).toBe('0.6.0');
-    expect(r1).toEqual(classifyReversibility(hechos([clean])));
-    expect(r2).toEqual(classifyAsymmetry(hechos([clean])));
-    expect(r3).toEqual(classifyBarbell(hechos([clean])));
+    expect(r1).toEqual(classifyReversibility(dilemmaFacts([clean])));
+    expect(r2).toEqual(classifyAsymmetry(dilemmaFacts([clean])));
+    expect(r3).toEqual(classifyBarbell(dilemmaFacts([clean])));
     expect(r3.signals).toEqual([{ code: 'barbell', optionId: 1, byDoubt: false }]);
   });
 });

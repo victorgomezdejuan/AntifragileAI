@@ -1,10 +1,10 @@
 /**
- * Regla 2 del Motor Heurístico (Asimetría): Perfil de Asimetría convexo / lineal / cóncavo por
- * Opción a partir de hechos declarados (riesgo de Ruina, L_max acotada o no, Upside abierto o
- * acotado). Riesgo de Ruina o L_max no acotada -> cóncavo; L_max acotada sin Ruina y Upside
- * abierto -> convexo; Upside acotado -> lineal. Ante la duda (`null`), el peor perfil compatible
- * con los hechos declarados. Toda Opción cóncava genera un Aviso. Sin cifras ni probabilidades.
- * Pura y determinista: no muta la entrada, sin reloj, azar ni IO. Independiente de la regla 1.
+ * Heuristic Engine rule 2 (Asymmetry): convex / linear / concave Asymmetry Profile per Option
+ * from declared facts (Ruin risk, L_max bounded or not, Upside open or bounded). Ruin risk or
+ * unbounded L_max -> concave; bounded L_max without Ruin and open Upside -> convex; bounded
+ * Upside -> linear. When in doubt (`null`), the worst profile compatible with the declared facts.
+ * Every concave Option generates a Warning. No figures or probabilities.
+ * Pure and deterministic: does not mutate the input, no clock, randomness or IO. Independent of rule 1.
  */
 import { EngineInputError } from './errors';
 import {
@@ -19,16 +19,16 @@ import { ENGINE_VERSION } from './version';
 export type AsymmetryProfile = 'convex' | 'linear' | 'concave';
 
 export type AsymmetryReason =
-  // cóncavo firme
+  // firm concave
   | 'ruin_risk'
   | 'l_max_unbounded'
-  // cóncavo por duda
+  // concave by doubt
   | 'ruin_risk_unknown'
   | 'l_max_unknown'
-  // base de lineal/convexo
+  // basis for linear/convex
   | 'no_ruin_risk'
   | 'l_max_bounded'
-  // convexo / lineal / lineal por duda
+  // convex / linear / linear by doubt
   | 'upside_open'
   | 'upside_bounded'
   | 'upside_unknown';
@@ -36,9 +36,9 @@ export type AsymmetryReason =
 export interface OptionAsymmetry {
   readonly optionId: number;
   readonly profile: AsymmetryProfile;
-  /** Algún modo de completar los hechos desconocidos daría un perfil estrictamente mejor. */
+  /** Some way of completing the unknown facts would give a strictly better profile. */
   readonly byDoubt: boolean;
-  /** Orden canónico (Ruina, L_max, Upside), sin duplicados, nunca vacío. */
+  /** Canonical order (Ruin, L_max, Upside), no duplicates, never empty. */
   readonly reasons: readonly AsymmetryReason[];
 }
 
@@ -50,13 +50,13 @@ export interface AsymmetryWarning {
 
 export interface AsymmetryEvaluation {
   readonly engineVersion: string;
-  /** Mismo orden que la entrada. */
+  /** Same order as the input. */
   readonly options: readonly OptionAsymmetry[];
-  /** Un Aviso por cada Opción cóncava, en el orden de entrada. */
+  /** One Warning per concave Option, in input order. */
   readonly warnings: readonly AsymmetryWarning[];
 }
 
-/** Valida en tiempo de ejecución los campos que usa la regla 2 (la entrada puede venir de JSON). */
+/** Validates at runtime the fields used by rule 2 (the input may come from JSON). */
 function validateAsymmetryOption(facts: unknown): asserts facts is OptionFacts {
   const { ruinRisk, lMax, upside } = validateOptionBase(facts);
   if (ruinRisk !== null && typeof ruinRisk !== 'boolean') {
@@ -78,7 +78,7 @@ function validateAsymmetryOption(facts: unknown): asserts facts is OptionFacts {
   }
 }
 
-/** Perfil de Asimetría de una Opción según la regla 2. Lanza `EngineInputError` si no es válida. */
+/** Asymmetry Profile of one Option per rule 2. Throws `EngineInputError` if it is invalid. */
 export function classifyOptionAsymmetry(facts: OptionFacts): OptionAsymmetry {
   validateAsymmetryOption(facts);
   const { optionId, ruinRisk } = facts;
@@ -93,12 +93,12 @@ export function classifyOptionAsymmetry(facts: OptionFacts): OptionAsymmetry {
   else if (boundedness === null) concaveReasons.push('l_max_unknown');
 
   if (concaveReasons.length > 0) {
-    // Cóncavo: el Upside no influye. Es por duda si ningún motivo es firme.
+    // Concave: the Upside has no influence. It is by doubt if no reason is firm.
     const firm = concaveReasons.includes('ruin_risk') || concaveReasons.includes('l_max_unbounded');
     return { optionId, profile: 'concave', byDoubt: !firm, reasons: concaveReasons };
   }
 
-  // Sin Ruina y L_max acotada: decide la forma del Upside.
+  // No Ruin and bounded L_max: the Upside shape decides.
   if (shape === 'open') {
     return {
       optionId,
@@ -115,7 +115,7 @@ export function classifyOptionAsymmetry(facts: OptionFacts): OptionAsymmetry {
       reasons: ['no_ruin_risk', 'l_max_bounded', 'upside_bounded'],
     };
   }
-  // Upside desconocido: nunca convexo.
+  // Unknown Upside: never convex.
   return {
     optionId,
     profile: 'linear',
@@ -125,15 +125,15 @@ export function classifyOptionAsymmetry(facts: OptionFacts): OptionAsymmetry {
 }
 
 /**
- * Perfil de Asimetría de cada Opción recibida (incluido el statu quo) y un Aviso por cada Opción
- * cóncava. Solo evalúa Hechos confirmados por el usuario. No hay perfil agregado del Dilema.
+ * Asymmetry Profile of each received Option (including the status quo) and one Warning per concave
+ * Option. Only evaluates Facts confirmed by the user. There is no aggregate Dilemma profile.
  */
-export function classifyAsymmetry(hechos: DilemmaFacts): AsymmetryEvaluation {
-  validateEnvelope(hechos);
+export function classifyAsymmetry(facts: DilemmaFacts): AsymmetryEvaluation {
+  validateEnvelope(facts);
 
   const checkDuplicate = createDuplicateGuard();
-  const options = hechos.options.map((facts) => {
-    const result = classifyOptionAsymmetry(facts);
+  const options = facts.options.map((option) => {
+    const result = classifyOptionAsymmetry(option);
     checkDuplicate(result.optionId);
     return result;
   });

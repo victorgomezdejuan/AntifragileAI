@@ -1,6 +1,6 @@
-// decision-barbell-structure: estructura Barbell opcional al comprometer (node:sqlite + migraciones
-// reales + reloj fijo). Validación pura, sellado en la misma transacción (Canica y Ventana),
-// opcionalidad (NULL/NULL, nunca ''), Barbell sin Señal rechazado por el servicio, crisis y
+// decision-barbell-structure: optional Barbell structure on commit (node:sqlite + real migrations
+// + fixed clock). Pure validation, sealing in the same transaction (Canica and Ventana),
+// optionality (NULL/NULL, never ''), Barbell without a Signal rejected by the service, crisis and
 // `loadCommitForm.barbellSignalByOption`.
 import { createDecisionRepository, runMigrations, type SqlDatabase } from '@/db';
 import { confirmFacts, createDraft, emptyAnswers, loadDraft, UNKNOWN, type OptionFactsAnswers } from '@/intake';
@@ -40,7 +40,7 @@ afterEach(async () => {
   await db.close();
 });
 
-/** Canica sin Señal Barbell (L_max pequeña, Upside abierto). */
+/** Canica without a Barbell Signal (small L_max, open Upside). */
 const plain = (overrides: Partial<OptionFactsAnswers> = {}): OptionFactsAnswers => ({
   ...emptyAnswers(),
   reversibility: 'yes',
@@ -56,7 +56,7 @@ const plain = (overrides: Partial<OptionFactsAnswers> = {}): OptionFactsAnswers 
   ...overrides,
 });
 
-/** Término medio (regla 3): L_max acotada media y Upside acotado -> Señal Barbell firme. */
+/** Middle ground (rule 3): medium bounded L_max and bounded Upside -> firm Barbell Signal. */
 const middle = (overrides: Partial<OptionFactsAnswers> = {}): OptionFactsAnswers =>
   plain({ lMaxMagnitude: 'medium', upsideShape: 'bounded', ...overrides });
 
@@ -112,35 +112,35 @@ const barbellColumns = (decisionId: number) =>
     [decisionId],
   );
 
-describe('validateBarbellInput (pura, D2/D3)', () => {
+describe('validateBarbellInput (pure, D2/D3)', () => {
   const signaled = [1];
   it.each([
-    ['sin barbell', undefined],
+    ['no barbell', undefined],
     ['barbell null', null],
-    ['ambas vacías', { safe: '', bet: '' }],
-    ['ambas solo espacios', { safe: '   ', bet: ' \n ' }],
-  ])('%s -> sin error (opcional)', (_name, barbell) => {
+    ['both empty', { safe: '', bet: '' }],
+    ['both only spaces', { safe: '   ', bet: ' \n ' }],
+  ])('%s -> no error (optional)', (_name, barbell) => {
     expect(validateBarbellInput(signaled, { chosenOptionId: 1, barbell })).toBeNull();
-    // Vacío nunca exige Señal: tampoco falla sin ella.
+    // Empty never requires a Signal: it does not fail without one either.
     expect(validateBarbellInput([], { chosenOptionId: 1, barbell })).toBeNull();
   });
 
   const tooLong = (limit: number) => ` ${'x'.repeat(limit + 1)} `;
   it.each<[string, { safe: string; bet: string }, CommitValidationCode]>([
-    ['solo parte segura', { safe: SAFE, bet: '  ' }, 'barbell_incomplete'],
-    ['solo apuesta', { safe: '', bet: BET }, 'barbell_incomplete'],
-    ['parte segura de 301', { safe: tooLong(COMMIT_LIMITS.barbellSafe), bet: BET }, 'barbell_safe_too_long'],
-    ['apuesta de 301', { safe: SAFE, bet: tooLong(COMMIT_LIMITS.barbellBet) }, 'barbell_bet_too_long'],
+    ['only safe part', { safe: SAFE, bet: '  ' }, 'barbell_incomplete'],
+    ['only bet', { safe: '', bet: BET }, 'barbell_incomplete'],
+    ['safe part of 301', { safe: tooLong(COMMIT_LIMITS.barbellSafe), bet: BET }, 'barbell_safe_too_long'],
+    ['bet of 301', { safe: SAFE, bet: tooLong(COMMIT_LIMITS.barbellBet) }, 'barbell_bet_too_long'],
   ])('%s -> %s', (_name, barbell, code) => {
     expect(validateBarbellInput(signaled, { chosenOptionId: 1, barbell })).toEqual({ code });
   });
 
-  it('300 caracteres tras trim es válido', () => {
+  it('300 characters after trim is valid', () => {
     const exact = `  ${'x'.repeat(300)}  `;
     expect(validateBarbellInput(signaled, { chosenOptionId: 1, barbell: { safe: exact, bet: exact } })).toBeNull();
   });
 
-  it('con contenido y Opción sin Señal -> barbell_not_signaled (antes que incompleto)', () => {
+  it('with content and an Option without a Signal -> barbell_not_signaled (before incomplete)', () => {
     expect(validateBarbellInput([2], { chosenOptionId: 1, barbell: { safe: SAFE, bet: BET } })).toEqual({
       code: 'barbell_not_signaled',
     });
@@ -153,8 +153,8 @@ describe('validateBarbellInput (pura, D2/D3)', () => {
   });
 });
 
-describe('commitTextsHaveCrisisSignal con Barbell (D4)', () => {
-  it.each(['safe', 'bet'] as const)('detecta crisis en la parte %s', (part) => {
+describe('commitTextsHaveCrisisSignal with Barbell (D4)', () => {
+  it.each(['safe', 'bet'] as const)('detects crisis in the %s part', (part) => {
     const barbell = { safe: SAFE, bet: BET, [part]: CRISIS };
     expect(commitTextsHaveCrisisSignal(canicaInput(1, { barbell }))).toBe(true);
     expect(commitTextsHaveCrisisSignal(canicaInput(1, { barbell: { safe: SAFE, bet: BET } }))).toBe(false);
@@ -162,24 +162,24 @@ describe('commitTextsHaveCrisisSignal con Barbell (D4)', () => {
 });
 
 describe('loadCommitForm.barbellSignalByOption (D6)', () => {
-  it('firme: solo la Opción término medio, con byDoubt false', async () => {
+  it('firm: only the middle-ground Option, with byDoubt false', async () => {
     const { id, own } = await seed(middle());
     expect((await loadCommitForm(db, id))!.barbellSignalByOption).toEqual({ [own]: { byDoubt: false } });
   });
 
-  it('por duda: magnitud "No lo sé" -> byDoubt true', async () => {
+  it('by doubt: magnitude "I don\'t know" -> byDoubt true', async () => {
     const { id, own } = await seed(middle({ lMaxMagnitude: UNKNOWN }));
     expect((await loadCommitForm(db, id))!.barbellSignalByOption).toEqual({ [own]: { byDoubt: true } });
   });
 
-  it('sin Señal en ninguna Opción: vacío', async () => {
+  it('no Signal on any Option: empty', async () => {
     const { id } = await seed(plain());
     expect((await loadCommitForm(db, id))!.barbellSignalByOption).toEqual({});
   });
 });
 
-describe('commitCanicaDecision con Barbell', () => {
-  it('escenario 4: sella ambos textos recortados en la misma transacción', async () => {
+describe('commitCanicaDecision with Barbell', () => {
+  it('scenario 4: seals both trimmed texts in the same transaction', async () => {
     const { id, own } = await seed(middle());
     const { decisionId } = await commitCanicaDecision(
       db,
@@ -198,21 +198,21 @@ describe('commitCanicaDecision con Barbell', () => {
   });
 
   it.each([
-    ['sin barbell', undefined],
+    ['no barbell', undefined],
     ['barbell null', null],
-    ['ambas vacías', { safe: '', bet: '' }],
-    ['ambas solo espacios', { safe: '   ', bet: '\n  ' }],
-  ])('escenario 3: %s -> NULL/NULL (nunca cadena vacía)', async (_name, barbell) => {
+    ['both empty', { safe: '', bet: '' }],
+    ['both only spaces', { safe: '   ', bet: '\n  ' }],
+  ])('scenario 3: %s -> NULL/NULL (never an empty string)', async (_name, barbell) => {
     const { id, own } = await seed(middle());
     const { decisionId } = await commitCanicaDecision(db, clock, id, canicaInput(own, { barbell }));
     expect(await barbellColumns(decisionId)).toEqual({ barbell_safe: null, barbell_bet: null });
   });
 
   it.each<[string, { safe: string; bet: string }, CommitValidationCode]>([
-    ['incompleto', { safe: SAFE, bet: '' }, 'barbell_incomplete'],
-    ['parte segura larga', { safe: 'x'.repeat(301), bet: BET }, 'barbell_safe_too_long'],
-    ['apuesta larga', { safe: SAFE, bet: 'x'.repeat(301) }, 'barbell_bet_too_long'],
-  ])('escenario 5: %s -> %s sin escribir', async (_name, barbell, code) => {
+    ['incomplete', { safe: SAFE, bet: '' }, 'barbell_incomplete'],
+    ['long safe part', { safe: 'x'.repeat(301), bet: BET }, 'barbell_safe_too_long'],
+    ['long bet', { safe: SAFE, bet: 'x'.repeat(301) }, 'barbell_bet_too_long'],
+  ])('scenario 5: %s -> %s without writing', async (_name, barbell, code) => {
     const { id, own } = await seed(middle());
     await expect(commitCanicaDecision(db, clock, id, canicaInput(own, { barbell }))).rejects.toMatchObject({
       name: 'CommitValidationError',
@@ -221,7 +221,7 @@ describe('commitCanicaDecision con Barbell', () => {
     await nothingWritten(id);
   });
 
-  it('escenario 7: Barbell con Opción sin Señal en la Evaluación recalculada -> barbell_not_signaled sin escribir', async () => {
+  it('scenario 7: Barbell with an Option without a Signal in the recalculated Evaluation -> barbell_not_signaled without writing', async () => {
     const { id, sq } = await seed(middle());
     const attempt = commitCanicaDecision(db, clock, id, canicaInput(sq, { barbell: { safe: SAFE, bet: BET } }));
     await expect(attempt).rejects.toBeInstanceOf(CommitValidationError);
@@ -231,7 +231,7 @@ describe('commitCanicaDecision con Barbell', () => {
     await nothingWritten(id);
   });
 
-  it.each(['safe', 'bet'] as const)('escenario 6: crisis en la parte %s -> CrisisSignalError sin escribir', async (part) => {
+  it.each(['safe', 'bet'] as const)('scenario 6: crisis in the %s part -> CrisisSignalError without writing', async (part) => {
     const { id, own } = await seed(middle());
     const barbell = { safe: SAFE, bet: BET, [part]: CRISIS };
     await expect(commitCanicaDecision(db, clock, id, canicaInput(own, { barbell }))).rejects.toBeInstanceOf(
@@ -240,15 +240,15 @@ describe('commitCanicaDecision con Barbell', () => {
     await nothingWritten(id);
   });
 
-  it('Señal por duda también permite sellar el Barbell (D1)', async () => {
+  it('a by-doubt Signal also allows sealing the Barbell (D1)', async () => {
     const { id, own } = await seed(middle({ lMaxMagnitude: UNKNOWN }));
     const { decisionId } = await commitCanicaDecision(db, clock, id, canicaInput(own, { barbell: { safe: SAFE, bet: BET } }));
     expect(await barbellColumns(decisionId)).toEqual({ barbell_safe: SAFE, barbell_bet: BET });
   });
 });
 
-describe('commitVentanaDecision con Barbell', () => {
-  it('escenario 4: sella el Barbell junto con el gate Ventana', async () => {
+describe('commitVentanaDecision with Barbell', () => {
+  it('scenario 4: seals the Barbell together with the Ventana gate', async () => {
     const { id, own } = await seed(ventanaMiddle());
     const { decisionId } = await commitVentanaDecision(
       db,
@@ -264,13 +264,13 @@ describe('commitVentanaDecision con Barbell', () => {
     });
   });
 
-  it('escenario 3: sin Barbell -> NULL/NULL', async () => {
+  it('scenario 3: no Barbell -> NULL/NULL', async () => {
     const { id, own } = await seed(ventanaMiddle());
     const { decisionId } = await commitVentanaDecision(db, clock, id, ventanaInput(own, { barbell: { safe: ' ', bet: '' } }));
     expect(await barbellColumns(decisionId)).toEqual({ barbell_safe: null, barbell_bet: null });
   });
 
-  it('escenario 7: statu quo sin Señal con Barbell -> barbell_not_signaled sin escribir', async () => {
+  it('scenario 7: status quo without a Signal with Barbell -> barbell_not_signaled without writing', async () => {
     const { id, sq } = await seed(ventanaMiddle());
     await expect(
       commitVentanaDecision(db, clock, id, ventanaInput(sq, { barbell: { safe: SAFE, bet: BET } })),
@@ -278,7 +278,7 @@ describe('commitVentanaDecision con Barbell', () => {
     await nothingWritten(id);
   });
 
-  it('escenario 5: incompleto -> barbell_incomplete sin escribir', async () => {
+  it('scenario 5: incomplete -> barbell_incomplete without writing', async () => {
     const { id, own } = await seed(ventanaMiddle());
     await expect(
       commitVentanaDecision(db, clock, id, ventanaInput(own, { barbell: { safe: '', bet: BET } })),
@@ -286,7 +286,7 @@ describe('commitVentanaDecision con Barbell', () => {
     await nothingWritten(id);
   });
 
-  it('escenario 6: crisis en la apuesta -> CrisisSignalError sin escribir', async () => {
+  it('scenario 6: crisis in the bet -> CrisisSignalError without writing', async () => {
     const { id, own } = await seed(ventanaMiddle());
     await expect(
       commitVentanaDecision(db, clock, id, ventanaInput(own, { barbell: { safe: SAFE, bet: CRISIS } })),

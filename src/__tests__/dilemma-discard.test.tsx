@@ -1,4 +1,4 @@
-// dilemma-discard: el usuario descarta un Borrador desde su editor (o un Evaluado desde su Evaluación) y borra los descartados desde Intake.
+// dilemma-discard: the user discards a Draft from its editor (or an Evaluated one from its Evaluation) and deletes discarded ones from Intake.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { router } from 'expo-router';
@@ -21,7 +21,7 @@ import { saveDisclaimerAcceptance } from '@/onboarding';
 
 const SQ_ES = 'No actuar / mantener la situación actual';
 const PAST = createFixedClock(new Date('2026-01-01T00:00:00.000Z'));
-const SECRET = 'CONTENIDO-PRIVADO-DESCARTE';
+const SECRET = 'PRIVATE-CONTENT-DISCARD';
 
 const originalFetch = global.fetch;
 const fetchMock = jest.fn();
@@ -42,7 +42,7 @@ const spy = <T extends jest.SpyInstance>(instance: T): T => {
 };
 
 afterEach(() => {
-  // Sin `jest.restoreAllMocks()`: también vaciaría el mock global de `openExpoSqliteDatabase`.
+  // No `jest.restoreAllMocks()`: it would also clear the global `openExpoSqliteDatabase` mock.
   spies.splice(0).forEach((instance) => instance.mockRestore());
   global.fetch = originalFetch;
 });
@@ -78,12 +78,12 @@ async function confirmAllUnknown(id: number) {
   await confirmFacts(db(), PAST, id, answers as AnswersByOptionId);
 }
 
-/** Abre Intake y siembra Dilemas después de que la base esté lista. */
+/** Opens Intake and seeds Dilemmas once the database is ready. */
 async function start(seed: () => Promise<void> = async () => undefined) {
   await renderRouter('./app', { initialUrl: '/' });
   await screen.findByTestId('draft-list');
   await act(async () => seed());
-  // Volver a enfocar Intake refresca las listas con lo sembrado.
+  // Refocusing Intake refreshes the lists with the seeded data.
   await act(async () => router.navigate('/active'));
   await act(async () => router.navigate('/'));
 }
@@ -95,15 +95,15 @@ async function openDraft(id: number) {
 
 const discardButton = () => screen.getByRole('button', { name: 'Descartar Dilema' });
 
-describe('descartar y borrar un Dilema', () => {
-  it('escenario 1: descartar un Borrador lo saca de Borradores y lo muestra en Descartados; la base conserva el contenido', async () => {
+describe('discarding and deleting a Dilemma', () => {
+  it('scenario 1: discarding a Draft removes it from Drafts and shows it in Discarded; the database keeps the content', async () => {
     const alert = spy(jest.spyOn(Alert, 'alert').mockImplementation(() => undefined));
     let id = 0;
-    // Sin confirmar Hechos: confirmarlos evalúa el Dilema (`evaluation-screen`) y deja de ser Borrador.
+    // Without confirming Facts: confirming them evaluates the Dilemma (`evaluation-screen`) and it stops being a Draft.
     await start(async () => {
       id = await seedDraft();
     });
-    // Sin descartados, la sección no se muestra.
+    // With no discarded Dilemmas, the section is not shown.
     expect(await screen.findByRole('button', { name: 'Abrir borrador: ¿Acepto la oferta de Lisboa?' })).toBeTruthy();
     expect(screen.queryByTestId('discarded-list')).toBeNull();
     const before = await snapshot();
@@ -123,7 +123,7 @@ describe('descartar y borrar un Dilema', () => {
       ['Cancelar', 'cancel'],
       ['Descartar', 'destructive'],
     ]);
-    // Sin confirmar no se ha escrito nada.
+    // Without confirming nothing has been written.
     expect(await snapshot()).toEqual(before);
 
     await act(async () => buttons[1].onPress?.());
@@ -149,7 +149,7 @@ describe('descartar y borrar un Dilema', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('escenario 2: "Cancelar" deja el editor abierto y la base sin cambios', async () => {
+  it('scenario 2: "Cancelar" leaves the editor open and the database unchanged', async () => {
     const alert = spy(jest.spyOn(Alert, 'alert').mockImplementation(() => undefined));
     let id = 0;
     await start(async () => {
@@ -159,21 +159,21 @@ describe('descartar y borrar un Dilema', () => {
     await openDraft(id);
     await fireEvent.press(discardButton());
     const [, , buttons] = alert.mock.calls[0] as [string, string, AlertButton[]];
-    // "Cancelar" (estilo cancel) no tiene acción.
+    // "Cancelar" (cancel style) has no action.
     expect(buttons[0].onPress).toBeUndefined();
     expect(screen).toHavePathname(`/dilemma/${id}`);
     expect(screen.getByTestId('draft-editor')).toBeTruthy();
     expect(await snapshot()).toEqual(before);
   });
 
-  it('escenario 5: con cambios sin guardar, descartar muestra un único diálogo y no persiste el texto', async () => {
+  it('scenario 5: with unsaved changes, discarding shows a single dialog and does not persist the text', async () => {
     const alert = spy(jest.spyOn(Alert, 'alert').mockImplementation(() => undefined));
     let id = 0;
     await start(async () => {
       id = await seedDraft();
     });
     await openDraft(id);
-    await fireEvent.changeText(screen.getByLabelText('Tu Dilema'), 'Texto sin guardar');
+    await fireEvent.changeText(screen.getByLabelText('Tu Dilema'), 'Unsaved text');
     await fireEvent.press(discardButton());
     expect(alert).toHaveBeenCalledTimes(1);
     const [title, , buttons] = alert.mock.calls[0] as [string, string, AlertButton[]];
@@ -181,7 +181,7 @@ describe('descartar y borrar un Dilema', () => {
 
     await act(async () => buttons[1].onPress?.());
     await waitFor(() => expect(screen).toHavePathname('/'));
-    // Nunca aparece "¿Salir sin guardar?".
+    // "¿Salir sin guardar?" never appears.
     expect(alert).toHaveBeenCalledTimes(1);
     expect(alert.mock.calls.map(([t]) => t)).not.toContain('¿Salir sin guardar?');
     expect(await db().getFirst('SELECT text, status FROM dilemma WHERE id = ?', [id])).toEqual({
@@ -191,7 +191,7 @@ describe('descartar y borrar un Dilema', () => {
     expect(await screen.findByTestId(`discarded-row-${id}`)).toBeTruthy();
   });
 
-  it('el editor de un Dilema nuevo no ofrece descartar', async () => {
+  it('the editor of a new Dilemma does not offer discarding', async () => {
     await start();
     await fireEvent.press(screen.getByRole('button', { name: 'Plantear un Dilema' }));
     await screen.findByTestId('draft-editor');
@@ -199,7 +199,7 @@ describe('descartar y borrar un Dilema', () => {
     expect(screen.queryByRole('button', { name: 'Descartar Dilema' })).toBeNull();
   });
 
-  it('escenario 6: borrar un descartado elimina Dilema, Opciones y Hechos; "Cancelar" no borra; la sección desaparece', async () => {
+  it('scenario 6: deleting a discarded Dilemma removes the Dilemma, Options and Facts; "Cancelar" does not delete; the section disappears', async () => {
     const alert = spy(jest.spyOn(Alert, 'alert').mockImplementation(() => undefined));
     let id = 0;
     let other = 0;
@@ -223,7 +223,7 @@ describe('descartar y borrar un Dilema', () => {
       ['Cancelar', 'cancel'],
       ['Borrar', 'destructive'],
     ]);
-    // "Cancelar" no borra nada.
+    // "Cancelar" deletes nothing.
     expect(buttons[0].onPress).toBeUndefined();
     expect(await rowsOf(id)).toEqual({ dilemma: 1, option: 2, facts: 2 });
 
@@ -239,7 +239,7 @@ describe('descartar y borrar un Dilema', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('escenario 6 (bis): con dos descartados, borrar uno deja el otro y la sección', async () => {
+  it('scenario 6 (bis): with two discarded Dilemmas, deleting one keeps the other and the section', async () => {
     const alert = spy(jest.spyOn(Alert, 'alert').mockImplementation(() => undefined));
     let a = 0;
     let b = 0;
@@ -258,7 +258,7 @@ describe('descartar y borrar un Dilema', () => {
     expect(screen.getByTestId(`discarded-row-${b}`)).toBeTruthy();
   });
 
-  it('escenario 8: tras descartar, /dilemma/<id> y /facts/<id> muestran el estado no disponible', async () => {
+  it('scenario 8: after discarding, /dilemma/<id> and /facts/<id> show the unavailable state', async () => {
     let id = 0;
     await start(async () => {
       id = await seedDraft();
@@ -274,14 +274,14 @@ describe('descartar y borrar un Dilema', () => {
     expect(await screen.findByRole('header', { name: 'Los Hechos de este Dilema no se pueden editar' })).toBeTruthy();
   });
 
-  it('si el Dilema deja de ser descartable mientras el editor está abierto, muestra no disponible', async () => {
+  it('if the Dilemma stops being discardable while the editor is open, shows unavailable', async () => {
     const alert = spy(jest.spyOn(Alert, 'alert').mockImplementation(() => undefined));
     let id = 0;
     await start(async () => {
       id = await seedDraft();
     });
     await openDraft(id);
-    // Otra vía lo descarta antes de confirmar.
+    // Another path discards it before confirming.
     await discardDilemma(db(), PAST, id);
     await fireEvent.press(discardButton());
     const [, , buttons] = alert.mock.calls[0] as [string, string, AlertButton[]];
@@ -289,7 +289,7 @@ describe('descartar y borrar un Dilema', () => {
     expect(await screen.findByRole('header', { name: 'Este Dilema ya no está disponible' })).toBeTruthy();
   });
 
-  it('escenario 9: en inglés los textos nuevos salen en inglés y el contenido no se traduce', async () => {
+  it('scenario 9: in English the new copy is in English and the content is not translated', async () => {
     const alert = spy(jest.spyOn(Alert, 'alert').mockImplementation(() => undefined));
     let id = 0;
     let discarded = 0;
@@ -324,7 +324,7 @@ describe('descartar y borrar un Dilema', () => {
     expect(screen.getAllByText('DISCARDED')).toHaveLength(2);
   });
 
-  it('privacidad: descartar y borrar por la UI no escribe contenido en console.*, AsyncStorage ni red', async () => {
+  it('privacy: discarding and deleting through the UI writes no content to console.*, AsyncStorage or the network', async () => {
     const alert = spy(jest.spyOn(Alert, 'alert').mockImplementation(() => undefined));
     const methods = ['log', 'info', 'warn', 'error', 'debug'] as const;
     const consoleSpies = methods.map((m) => spy(jest.spyOn(console, m).mockImplementation(() => undefined)));
@@ -351,16 +351,16 @@ describe('descartar y borrar un Dilema', () => {
   });
 });
 
-// Integración con `evaluation-screen`: confirmar Hechos deja el Dilema en `evaluated`, así que el
-// descarte de un Evaluado se ofrece desde su Evaluación (`/evaluation/<id>`).
-describe('descartar un Dilema Evaluado desde su Evaluación', () => {
+// Integration with `evaluation-screen`: confirming Facts leaves the Dilemma `evaluated`, so
+// discarding an Evaluated one is offered from its Evaluation (`/evaluation/<id>`).
+describe('discarding an Evaluated Dilemma from its Evaluation', () => {
   async function openEvaluation(id: number, name: string) {
     await fireEvent.press(await screen.findByRole('button', { name }));
     await waitFor(() => expect(screen).toHavePathname(`/evaluation/${id}`));
     await screen.findByTestId('evaluation-screen');
   }
 
-  it('descartar lo saca de Evaluados y lo muestra en Descartados; los Hechos quedan intactos; "Cancelar" no escribe', async () => {
+  it('discarding removes it from Evaluated and shows it in Discarded; Facts stay intact; "Cancelar" does not write', async () => {
     const alert = spy(jest.spyOn(Alert, 'alert').mockImplementation(() => undefined));
     let id = 0;
     await start(async () => {
@@ -375,7 +375,7 @@ describe('descartar un Dilema Evaluado desde su Evaluación', () => {
     await openEvaluation(id, 'Abrir Evaluación: ¿Acepto la oferta de Lisboa?');
     expect(screen.getByTestId('evaluation-discard')).toBeTruthy();
 
-    // "Cancelar": el diálogo se cierra sin escribir nada y la Evaluación sigue abierta.
+    // "Cancelar": the dialog closes without writing anything and the Evaluation stays open.
     await fireEvent.press(screen.getByRole('button', { name: 'Descartar Dilema' }));
     expect(alert).toHaveBeenCalledTimes(1);
     let [title, body, buttons] = alert.mock.calls[0] as [string, string, AlertButton[]];
@@ -392,7 +392,7 @@ describe('descartar un Dilema Evaluado desde su Evaluación', () => {
     expect(screen).toHavePathname(`/evaluation/${id}`);
     expect(await snapshot()).toEqual(before);
 
-    // "Descartar": vuelve a Intake; el Dilema pasa de Evaluados a Descartados.
+    // "Descartar": returns to Intake; the Dilemma moves from Evaluated to Discarded.
     await fireEvent.press(screen.getByRole('button', { name: 'Descartar Dilema' }));
     [title, body, buttons] = alert.mock.calls[1] as [string, string, AlertButton[]];
     await act(async () => buttons[1].onPress?.());
@@ -414,7 +414,7 @@ describe('descartar un Dilema Evaluado desde su Evaluación', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('si el Dilema deja de ser descartable con la Evaluación abierta, muestra no disponible', async () => {
+  it('if the Dilemma stops being discardable with the Evaluation open, shows unavailable', async () => {
     const alert = spy(jest.spyOn(Alert, 'alert').mockImplementation(() => undefined));
     let id = 0;
     await start(async () => {
@@ -429,7 +429,7 @@ describe('descartar un Dilema Evaluado desde su Evaluación', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('en inglés el botón y el diálogo salen en inglés', async () => {
+  it('in English the button and the dialog are in English', async () => {
     const alert = spy(jest.spyOn(Alert, 'alert').mockImplementation(() => undefined));
     let id = 0;
     await start(async () => {

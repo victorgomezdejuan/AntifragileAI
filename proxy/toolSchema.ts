@@ -1,7 +1,7 @@
 /**
- * Herramienta `record_extraction` (tool use forzado): JSON Schema construido desde las mismas
- * constantes que el validador. `additionalProperties: false` en todos los objetos y ningún tipo
- * numérico: el LLM no puede devolver probabilidades, porcentajes ni cifras.
+ * `record_extraction` tool (forced tool use): JSON Schema built from the same constants as the
+ * validator. `additionalProperties: false` on every object and no numeric types: the LLM cannot
+ * return probabilities, percentages or numbers.
  */
 import {
   EXTRACTED_FACT_FIELDS,

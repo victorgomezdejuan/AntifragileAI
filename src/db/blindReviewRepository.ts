@@ -26,11 +26,11 @@ const toRecord = (row: BlindReviewRow): BlindReviewRecord => ({
 });
 
 /**
- * Revisión a Ciegas de una Decisión. Se crea programada (`scheduledFor`, calculado por el llamante
- * con `Clock`); el Resultado Real se registra una sola vez con `record` (`blind-review-record`, solo
- * desde `recordBlindReview`) y se revela una sola vez con `markRevealed` (`blind-review-reveal`, solo
- * desde `revealBlindReview`). No hay funciones de edición: los triggers
- * `blind_review_outcome_immutable` y `blind_review_revealed_immutable` abortan todo cambio.
+ * Blind Review of a Decision. It is created scheduled (`scheduledFor`, computed by the caller
+ * with `Clock`); the Actual Outcome is recorded only once with `record` (`blind-review-record`, only
+ * from `recordBlindReview`) and revealed only once with `markRevealed` (`blind-review-reveal`, only
+ * from `revealBlindReview`). There are no edit functions: the triggers
+ * `blind_review_outcome_immutable` and `blind_review_revealed_immutable` abort any change.
  */
 export function createBlindReviewRepository(db: SqlDatabase, _clock: Clock) {
   const getById = async (id: number): Promise<BlindReviewRecord | null> => {
@@ -54,10 +54,10 @@ export function createBlindReviewRepository(db: SqlDatabase, _clock: Clock) {
       return row ? toRecord(row) : null;
     },
     /**
-     * Registra el Resultado Real (D6 de `blind-review-record`). Guardas en el `WHERE` del propio
-     * `UPDATE`: sin registrar, Revisión vencida (`scheduled_for <= now`) y Decisión
-     * `active`/`pending_review`/`reverted`. Devuelve `false` si no escribió ninguna fila (el llamante
-     * relee para saber por qué). Solo lo llama `recordBlindReview` dentro de su transacción.
+     * Records the Actual Outcome (D6 of `blind-review-record`). Guards in the `WHERE` of the
+     * `UPDATE` itself: not yet recorded, Review due (`scheduled_for <= now`) and Decision
+     * `active`/`pending_review`/`reverted`. Returns `false` if it wrote no row (the caller
+     * re-reads to find out why). Only `recordBlindReview` calls it, inside its transaction.
      */
     async record(decisionId: number, input: BlindReviewRecording, now: number): Promise<boolean> {
       const { changes } = await db.run(
@@ -80,10 +80,10 @@ export function createBlindReviewRepository(db: SqlDatabase, _clock: Clock) {
       return changes > 0;
     },
     /**
-     * Revela la Revisión (D1 de `blind-review-reveal`). Guardas en el `WHERE` del propio `UPDATE`:
-     * registrada (`recorded_at IS NOT NULL`), sin revelar (`revealed_at IS NULL`) y Decisión
-     * `reviewed`/`reverted`. Solo escribe `revealed_at` (nunca `decision.status`). Devuelve `false`
-     * si no escribió ninguna fila (el llamante relee). Solo lo llama `revealBlindReview`.
+     * Reveals the Review (D1 of `blind-review-reveal`). Guards in the `WHERE` of the `UPDATE` itself:
+     * recorded (`recorded_at IS NOT NULL`), not revealed (`revealed_at IS NULL`) and Decision
+     * `reviewed`/`reverted`. It only writes `revealed_at` (never `decision.status`). Returns `false`
+     * if it wrote no row (the caller re-reads). Only `revealBlindReview` calls it.
      */
     async markRevealed(decisionId: number, now: number): Promise<boolean> {
       const { changes } = await db.run(
@@ -99,10 +99,10 @@ export function createBlindReviewRepository(db: SqlDatabase, _clock: Clock) {
       return changes > 0;
     },
     /**
-     * Muestras de Calibración (`overconfidence-index`, D2), de solo lectura: Confianza Inicial y
-     * Cumplimiento de cada Revisión **revelada** (`revealed_at IS NOT NULL`), sin filtrar por el
-     * estado de la Decisión (cuentan las Revertidas). Nada de texto, ids ni fechas. Borrar una
-     * Decisión la excluye por la cascada. Es la única lectura del Índice de Sobreconfianza.
+     * Calibration samples (`overconfidence-index`, D2), read-only: Initial Confidence and
+     * Fulfillment of each **revealed** Review (`revealed_at IS NOT NULL`), without filtering by the
+     * Decision's status (Reverted ones count). No text, ids or dates. Deleting a
+     * Decision excludes it through the cascade. It is the only read for the Overconfidence Index.
      */
     async listRevealedCalibrationSamples(): Promise<{ initialConfidence: number; fulfillment: Fulfillment }[]> {
       const rows = await db.getAll<{ initial_confidence: number; fulfillment: Fulfillment }>(

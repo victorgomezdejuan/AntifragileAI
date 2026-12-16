@@ -14,7 +14,7 @@ type Props = {
   onChange: (value: ValidityFilterValue) => void;
 };
 
-/** Fila de filtros por Validez (D5) con recuento entero; envuelve si no cabe. */
+/** Validity filter row (D5) with integer counts; wraps if it does not fit. */
 export function ValidityFilter({ value, counts, onChange }: Props) {
   const { t } = useTranslation();
   return (

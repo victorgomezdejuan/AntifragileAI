@@ -1,8 +1,8 @@
 /**
- * Envío de un payload de evento de la beta (`beta-anonymous-events`, D1/D5). Solo `https://`, cuerpo
- * `JSON.stringify(payload)` y cabecera `content-type` (sin `authorization` ni token del LLM). La
- * respuesta se ignora (2xx = `sent`). Nunca lanza ni registra nada. La red pasa por `platformFetch`
- * de `@/llm/client` (única llamada a la red de la app), inyectado como `fetchFn`.
+ * Sends a beta event payload (`beta-anonymous-events`, D1/D5). Only `https://`, body
+ * `JSON.stringify(payload)` and a `content-type` header (no `authorization` or LLM token). The
+ * response is ignored (2xx = `sent`). It never throws or logs anything. The network goes through
+ * `platformFetch` from `@/llm/client` (the app's only network call), injected as `fetchFn`.
  */
 import type { ClientFetch } from '@/llm/client';
 
@@ -14,7 +14,7 @@ export const DEFAULT_BETA_EVENTS_TIMEOUT_MS = 10_000;
 
 const TIMEOUT = Symbol('timeout');
 
-/** 2xx (sin comparaciones `>`/`<` en una línea: la guarda de literales de UI las confunde con JSX). */
+/** 2xx (no `>`/`<` comparisons on one line: the UI-literal guard mistakes them for JSX). */
 const isSuccess = (status: number): boolean => Math.floor(status / 100) === 2;
 
 export async function sendBetaEventPayload(
@@ -42,7 +42,7 @@ export async function sendBetaEventPayload(
       });
       return isSuccess(response.status) ? 'sent' : 'server_error';
     })();
-    // Un rechazo tardío (tras el timeout) no debe quedar sin capturar.
+    // A late rejection (after the timeout) must not go uncaught.
     call.catch(() => undefined);
     const outcome = await Promise.race([call, timeout]);
     return outcome === TIMEOUT ? 'timeout' : outcome;

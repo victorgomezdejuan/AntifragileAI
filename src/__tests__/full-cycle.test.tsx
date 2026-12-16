@@ -1,9 +1,9 @@
-// full-cycle-integration-test (criterio de éxito 1 del brief): un único recorrido por la UI, en ES y
-// en EN, de Dilema → Hechos → Evaluación Ventana → compromiso → Check-in del día 14 que deja la
-// Decisión Stale → Revisión a Ciegas del día 30 (registrar y revelar) → I_s en Calibración.
-// Todo el tiempo lo controla un `FixedClock` al que delega `systemClock.now` (D1): nunca la hora real
-// ni fake timers. Nada se siembra con repositorios ni SQL (D2); la base solo se lee para aserciones.
-// Planificador de notificaciones falso; sin red.
+// full-cycle-integration-test (success criterion 1 of the brief): a single walk through the UI, in ES and
+// in EN, from Dilemma → Facts → Ventana Evaluation → commitment → day-14 Check-in that leaves the
+// Decision Stale → day-30 Blind Review (record and reveal) → I_s in Calibration.
+// All time is controlled by a `FixedClock` that `systemClock.now` delegates to (D1): never the real time
+// nor fake timers. Nothing is seeded with repositories or SQL (D2); the database is only read for assertions.
+// Fake notification scheduler; no network.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 import { Alert, type AlertButton } from 'react-native';
@@ -15,10 +15,10 @@ import { noopNotificationScheduler, setNotificationScheduler } from '@/notificat
 import { createFakeNotificationScheduler, type FakeNotificationScheduler } from '@/notifications/testing/fakeNotificationScheduler';
 import { saveDisclaimerAcceptance } from '@/onboarding';
 
-/** Deliberadamente lejos de la fecha real: el resultado no depende del día en que se ejecuta. */
+/** Deliberately far from the real date: the result does not depend on the day it runs. */
 const T0 = Date.parse('2030-01-15T09:00:00.000Z');
 
-/** Literales escritos a mano (no `i18n.t`): una traducción rota debe hacer fallar el ciclo. */
+/** Hand-written literals (not `i18n.t`): a broken translation must make the cycle fail. */
 type Lang = {
   lang: 'es' | 'en';
   tabs: { intake: string; active: string; review: string; calibration: string };
@@ -37,7 +37,7 @@ type Lang = {
   checkinDue: string;
   openCheckin: string;
   saveCheckin: string;
-  backToActivas: string;
+  backToActive: string;
   reevaluationAlert: string;
   availableIn16: string;
   availableIn1: string;
@@ -84,7 +84,7 @@ const LANGS: Lang[] = [
     checkinDue: 'CHECK-IN PENDIENTE',
     openCheckin: 'Abrir el Check-in de Supuestos de ',
     saveCheckin: 'Guardar Check-in',
-    backToActivas: 'Volver a Activas',
+    backToActive: 'Volver a Activas',
     reevaluationAlert: 'ALERTA DE REEVALUACIÓN',
     availableIn16: 'Disponible en 16 días',
     availableIn1: 'Disponible en 1 día',
@@ -129,7 +129,7 @@ const LANGS: Lang[] = [
     checkinDue: 'CHECK-IN DUE',
     openCheckin: 'Open the Assumption Check-in for ',
     saveCheckin: 'Save Check-in',
-    backToActivas: 'Back to Active',
+    backToActive: 'Back to Active',
     reevaluationAlert: 'RE-EVALUATION ALERT',
     availableIn16: 'Available in 16 days',
     availableIn1: 'Available in 1 day',
@@ -173,13 +173,13 @@ beforeEach(async () => {
   global.fetch = fetchMock;
   fake = createFakeNotificationScheduler('granted');
   setNotificationScheduler(fake);
-  // D1: las pantallas leen `systemClock.now()` en cada llamada; delega en el reloj simulado.
+  // D1: screens read `systemClock.now()` on every call; delegate to the simulated clock.
   clock.set(new Date(T0));
   spies.push(jest.spyOn(systemClock, 'now').mockImplementation(() => clock.now()));
 });
 
 afterEach(() => {
-  // Sin `jest.restoreAllMocks()`: también vaciaría el mock global de `openExpoSqliteDatabase`.
+  // No `jest.restoreAllMocks()`: it would also clear the global `openExpoSqliteDatabase` mock.
   spies.splice(0).forEach((instance) => instance.mockRestore());
   setNotificationScheduler(noopNotificationScheduler);
   expect(fetchMock).not.toHaveBeenCalled();
@@ -216,7 +216,7 @@ type ReviewRow = { scheduled_for: number; recorded_at: number | null; fulfillmen
 const reviewRow = async () =>
   (await db().getFirst<ReviewRow>('SELECT scheduled_for, recorded_at, fulfillment, revealed_at FROM blind_review'))!;
 
-/** Escudo anti-retrospectiva: ningún dato sellado (ni la Confianza) en pantalla. */
+/** Anti-hindsight shield: no sealed data (not even the Confidence) on screen. */
 function expectNothingSealed(L: Lang, { allowCriterion = false } = {}) {
   const sealed = [L.user.preMortem, L.user.containment, L.user.lMax, L.user.keyAssumption, L.user.secondaryAssumption];
   if (!allowCriterion) sealed.push(L.user.criterion);
@@ -225,7 +225,7 @@ function expectNothingSealed(L: Lang, { allowCriterion = false } = {}) {
   expect(texts.filter((text) => /(^|\D)70(\D|$)/.test(text))).toEqual([]);
 }
 
-/** Escenario 1: Borrador por "Plantear un Dilema", Hechos por el formulario → Evaluación Ventana. */
+/** Scenario 1: Draft via "Plantear un Dilema", Facts via the form → Ventana Evaluation. */
 async function createDilemmaAndEvaluate(L: Lang) {
   await fireEvent.press(screen.getByRole('button', { name: L.newDilemma }));
   await waitFor(() => expect(screen).toHavePathname('/dilemma/new'));
@@ -251,7 +251,7 @@ async function createDilemmaAndEvaluate(L: Lang) {
   const sq = options.find((o) => o.is_status_quo === 1)!.id;
   const answer = (optionId: number, field: string, key: string) => fireEvent.press(screen.getByTestId(`fact-${optionId}-${field}-${key}`));
 
-  // Opción propia: irreversible, L_max acotada (texto y magnitud), sin abrir otras condicionales.
+  // Own Option: irreversible, bounded L_max (text and magnitude), without opening other conditionals.
   for (const [field, key] of [
     ['reversibility', 'no'],
     ['ruinRisk', 'no'],
@@ -266,7 +266,7 @@ async function createDilemmaAndEvaluate(L: Lang) {
     await answer(own, field, key);
   }
   await fireEvent.changeText(screen.getByTestId(`fact-${own}-lMaxText`), L.user.lMax);
-  // Statu quo: Canica.
+  // Status quo: Canica.
   for (const [field, key] of [
     ['reversibility', 'yes'],
     ['reversalCost', 'low'],
@@ -290,7 +290,7 @@ async function createDilemmaAndEvaluate(L: Lang) {
   return { dilemmaId: dilemma.id, own };
 }
 
-/** Escenario 2: compromiso de la Ventana con el Botón Ventana (pulsación larga). */
+/** Scenario 2: commitment of the Ventana with the Ventana Button (long press). */
 async function commitVentana(L: Lang, dilemmaId: number, own: number) {
   await fireEvent.press(screen.getByRole('button', { name: L.commitVentana }));
   await waitFor(() => expect(screen).toHavePathname(`/commit/${dilemmaId}`));
@@ -315,7 +315,7 @@ async function commitVentana(L: Lang, dilemmaId: number, own: number) {
   await waitFor(() => expect(request(`review-${decision.id}`)).toBeDefined());
   expect(request(`checkin-${decision.id}`)?.fireAt).toBe(T0 + 14 * DAY_MS);
   expect(request(`review-${decision.id}`)?.fireAt).toBe(T0 + 30 * DAY_MS);
-  // Plantillas sin contenido del usuario.
+  // Templates without user content.
   const visible = JSON.stringify(fake.requests().map(({ title, body }) => ({ title, body })));
   Object.values(L.user).forEach((value) => expect(visible).not.toContain(value));
   expectNothingSealed(L);
@@ -326,7 +326,7 @@ async function commitVentana(L: Lang, dilemmaId: number, own: number) {
   return decision.id;
 }
 
-/** Escenario 3: el Check-in vence en el día 14 exacto y un Clave Roto deja la Decisión Stale. */
+/** Scenario 3: the Check-in is due on exactly day 14 and a Broken Key leaves the Decision Stale. */
 async function checkinToStale(L: Lang, decisionId: number) {
   clock.set(new Date(T0 + 14 * DAY_MS - 1));
   await openTab(L.tabs.active, '/active', 'active-decisions-screen');
@@ -350,7 +350,7 @@ async function checkinToStale(L: Lang, decisionId: number) {
   await screen.findByTestId('checkin-saved');
   expect(screen.getByTestId('checkin-stale-note')).toBeTruthy();
 
-  await fireEvent.press(screen.getByRole('button', { name: L.backToActivas }));
+  await fireEvent.press(screen.getByRole('button', { name: L.backToActive }));
   await waitFor(() => expect(screen).toHavePathname('/active'));
   await waitFor(() => expect(chipText(`active-decision-validity-${decisionId}`)).toBe('STALE'));
   expect(within(screen.getByTestId(`active-decision-reevaluation-${decisionId}`)).getByText(L.reevaluationAlert)).toBeTruthy();
@@ -362,7 +362,7 @@ async function checkinToStale(L: Lang, decisionId: number) {
   expect(flatten(screen.getByTestId(`review-item-days-${decisionId}`).props.children)).toBe(L.availableIn16);
 }
 
-/** Escenario 4: la Revisión se abre en el día 30 exacto y se registra con Cumplimiento parcial. */
+/** Scenario 4: the Review opens on exactly day 30 and is recorded with partial Fulfillment. */
 async function recordReview(L: Lang, decisionId: number) {
   clock.set(new Date(T0 + 30 * DAY_MS - 1));
   await openTab(L.tabs.active, '/active', 'active-decisions-screen');
@@ -405,7 +405,7 @@ async function recordReview(L: Lang, decisionId: number) {
   expectNothingSealed(L);
 }
 
-/** Escenario 5: revelado (Día 0 frente a Día 30) e I_s en Calibración. */
+/** Scenario 5: reveal (Day 0 versus Day 30) and I_s in Calibration. */
 async function revealAndCalibrate(L: Lang) {
   await fireEvent.press(screen.getByTestId('blind-review-reveal-button'));
   await screen.findByTestId('blind-review-reveal');
@@ -432,9 +432,9 @@ async function revealAndCalibrate(L: Lang) {
   expect(allText().filter((text) => text.includes('%'))).toEqual([]);
 }
 
-describe.each(LANGS)('ciclo completo con reloj simulado ($lang)', (L) => {
+describe.each(LANGS)('full cycle with simulated clock ($lang)', (L) => {
   it(
-    'Dilema → Evaluación Ventana → compromiso → Check-in día 14 (Stale) → Revisión día 30 → revelado → I_s',
+    'Dilemma → Ventana Evaluation → commitment → day-14 Check-in (Stale) → day-30 Review → reveal → I_s',
     async () => {
       await renderRouter('./app', { initialUrl: '/' });
       await screen.findByTestId('drafts-empty');

@@ -1,5 +1,5 @@
-// Tests de contrato con respuestas LLM grabadas (fixtures redactadas a mano con la forma real de
-// la Messages API; sin llamar a la API) y del JSON Schema de la herramienta.
+// Contract tests with recorded LLM responses (hand-written fixtures with the real Messages API
+// shape; without calling the API) and for the tool's JSON Schema.
 import fs from 'fs';
 import path from 'path';
 
@@ -25,7 +25,7 @@ const INVALID_FIXTURES = [
   'invalid-text-201.json',
   'invalid-max-tokens.json',
 ];
-// llm-explanations: respuestas grabadas de record_explanations.
+// llm-explanations: recorded record_explanations responses.
 const EXPLANATION_VALID_FIXTURES = ['explanation-valid-es.json', 'explanation-valid-en.json'];
 const EXPLANATION_INVALID_FIXTURES = [
   'explanation-invalid-unknown-id.json',
@@ -38,8 +38,8 @@ const EXPLANATION_INVALID_FIXTURES = [
   'explanation-invalid-wrong-tool.json',
 ];
 
-describe('fixtures grabadas', () => {
-  it('cada fixture del directorio está cubierta por un test', () => {
+describe('recorded fixtures', () => {
+  it('every fixture in the directory is covered by a test', () => {
     const files = fs.readdirSync(path.join(__dirname, 'fixtures')).sort();
     expect(files).toEqual(
       [
@@ -52,7 +52,7 @@ describe('fixtures grabadas', () => {
     );
   });
 
-  it.each(VALID_FIXTURES)('%s tiene la forma de la Messages API y su input valida', (name) => {
+  it.each(VALID_FIXTURES)('%s has the Messages API shape and its input validates', (name) => {
     const response = fixtureJson(name);
     expect(response.type).toBe('message');
     expect(response.stop_reason).toBe('tool_use');
@@ -64,19 +64,19 @@ describe('fixtures grabadas', () => {
     if (parsed.ok) expect(parsed.value.options.filter((o) => o.isStatusQuo)).toHaveLength(1);
   });
 
-  it('la fixture de crisis lleva crisisSignal true', () => {
+  it('the crisis fixture has crisisSignal true', () => {
     expect(parseExtractionResult(fixtureToolInput('valid-crisis-es.json'))).toMatchObject({
       ok: true,
       value: { crisisSignal: true },
     });
   });
 
-  it.each(INVALID_FIXTURES)('%s no produce un resultado válido', (name) => {
+  it.each(INVALID_FIXTURES)('%s does not produce a valid result', (name) => {
     const toolUse = readToolUse(fixtureJson(name));
     expect(toolUse === null || !parseExtractionResult(toolUse.input).ok).toBe(true);
   });
 
-  it('invalid-json.txt no es JSON', () => {
+  it('invalid-json.txt is not JSON', () => {
     expect(() => JSON.parse(fixtureText('invalid-json.txt'))).toThrow();
   });
 
@@ -86,7 +86,7 @@ describe('fixtures grabadas', () => {
     return parsed.value;
   })();
 
-  it.each(EXPLANATION_VALID_FIXTURES)('%s tiene la forma de la Messages API y su input valida', (name) => {
+  it.each(EXPLANATION_VALID_FIXTURES)('%s has the Messages API shape and its input validates', (name) => {
     const response = fixtureJson(name);
     expect(response.type).toBe('message');
     expect(response.stop_reason).toBe('tool_use');
@@ -95,7 +95,7 @@ describe('fixtures grabadas', () => {
     expect(parseExplanationResult(toolUse?.input, explanationRequest).ok).toBe(true);
   });
 
-  it.each(EXPLANATION_INVALID_FIXTURES)('%s no produce un resultado válido', (name) => {
+  it.each(EXPLANATION_INVALID_FIXTURES)('%s does not produce a valid result', (name) => {
     const toolUse = readToolUse(fixtureJson(name), EXPLANATION_TOOL_NAME);
     expect(toolUse === null || !parseExplanationResult(toolUse.input, explanationRequest).ok).toBe(true);
   });
@@ -112,17 +112,17 @@ function walk(schema: unknown, visit: (node: Schema) => void): void {
   }
 }
 
-describe('JSON Schema de record_extraction', () => {
+describe('record_extraction JSON Schema', () => {
   const factsSchema = (
     ((EXTRACTION_INPUT_SCHEMA.properties as Schema).options as Schema).items as { properties: Schema }
   ).properties.facts as { properties: Record<string, Schema>; required: string[] };
 
-  it('herramienta única con el nombre del tool_choice', () => {
+  it('single tool with the tool_choice name', () => {
     expect(EXTRACTION_TOOL.name).toBe(EXTRACTION_TOOL_NAME);
     expect(EXTRACTION_TOOL.input_schema).toBe(EXTRACTION_INPUT_SCHEMA);
   });
 
-  it('todos los objetos tienen additionalProperties: false', () => {
+  it('every object has additionalProperties: false', () => {
     const objects: Schema[] = [];
     walk(EXTRACTION_INPUT_SCHEMA, (node) => {
       if (node.type === 'object') objects.push(node);
@@ -131,7 +131,7 @@ describe('JSON Schema de record_extraction', () => {
     for (const node of objects) expect(node.additionalProperties).toBe(false);
   });
 
-  it('ningún tipo numérico (sin probabilidades ni cifras)', () => {
+  it('no numeric type (no probabilities or numbers)', () => {
     const types: unknown[] = [];
     walk(EXTRACTION_INPUT_SCHEMA, (node) => {
       if ('type' in node) types.push(...[node.type].flat());
@@ -140,7 +140,7 @@ describe('JSON Schema de record_extraction', () => {
     expect(types).not.toContain('integer');
   });
 
-  it('los hechos enumeran exactamente los campos y valores del contrato', () => {
+  it('the facts enumerate exactly the contract fields and values', () => {
     expect(Object.keys(factsSchema.properties)).toEqual([
       ...EXTRACTED_FACT_FIELDS,
       'ruinDomains',
@@ -160,7 +160,7 @@ describe('JSON Schema de record_extraction', () => {
     expect((factsSchema.properties.ruinDomains.items as Schema).enum).toEqual([...EXTRACTED_RUIN_DOMAINS]);
   });
 
-  it('las claves de primer nivel son las del resultado', () => {
+  it('the top-level keys are those of the result', () => {
     expect(Object.keys(EXTRACTION_INPUT_SCHEMA.properties as Schema)).toEqual([
       'options',
       'candidateAssumptions',

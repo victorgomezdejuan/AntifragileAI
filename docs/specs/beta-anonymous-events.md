@@ -1,203 +1,203 @@
-# Feature Implementation Spec: Durante la beta se registran eventos anónimos con consentimiento
+# Feature Implementation Spec: During the beta, anonymous events are recorded with consent
 
 ## Source Feature
 
 - `id`: beta-anonymous-events
 - `area`: observability
 - `depends_on`: blind-review-reveal (accepted), checkin-reminders (accepted)
-- `status`: not_started (al planificar)
-- `source`: `feature_list.json` — "Si el usuario lo acepta, la app envía eventos anónimos (dilema_evaluado, decision_comprometida, checkin_completado, revision_revelada) sin ningún texto del usuario." Verificación: "Test: sin consentimiento no se envía nada" y "Test: el payload de cada evento no contiene campos de texto libre". Nota: necesario para medir los criterios de éxito 2 (≥ 3 Decisiones por usuario beta) y 3 (≥ 50 % completa su primera Revisión a Ciegas) de `docs/build-brief.md`.
+- `status`: not_started (at planning time)
+- `source`: `feature_list.json` — "If the user accepts, the app sends anonymous events (dilema_evaluado, decision_comprometida, checkin_completado, revision_revelada) without any user text." Verification: "Test: without consent nothing is sent" and "Test: the payload of each event contains no free-text fields". Note: needed to measure success criteria 2 (≥ 3 Decisions per beta user) and 3 (≥ 50 % complete their first Blind Review) from `docs/build-brief.md`.
 
 ## Goal
 
-Dar a la beta una forma de medir los criterios de éxito 2 y 3 sin romper la privacidad: un **consentimiento opt-in** en Ajustes (apagado por defecto) y, solo con él activo **y** con un endpoint `https://` configurado en `app.json` (`expo.extra.betaEventsEndpoint`, hoy sin fijar), la app envía cuatro **eventos anónimos** con un payload cerrado: nombre del evento, versión del esquema, un identificador aleatorio de la beta (no el token del proxy LLM) y, solo en `decision_comprometida`, la clase (`canica`/`ventana`). Ningún texto del usuario, id de entidad, fecha ni cifra. Sin consentimiento, o sin endpoint, no se lee ni genera el identificador y no hay red. Revocar o "Borrar todos mis datos" borra consentimiento e identificador.
+Give the beta a way to measure success criteria 2 and 3 without breaking privacy: an **opt-in consent** in Settings (off by default) and, only with it on **and** with an `https://` endpoint configured in `app.json` (`expo.extra.betaEventsEndpoint`, currently unset), the app sends four **anonymous events** with a closed payload: event name, schema version, a random beta identifier (not the LLM proxy token) and, only in `decision_comprometida`, the class (`canica`/`ventana`). No user text, entity id, date or figure. Without consent, or without an endpoint, the identifier is neither read nor generated and there is no network. Revoking or "Delete all my data" erases consent and identifier.
 
 ## Non-Goals
 
-- Servidor/receptor de eventos, panel de métricas o despliegue (no existe proxy desplegado; el endpoint queda sin fijar). Tampoco handler en `proxy/`.
-- Cola persistente, reintentos o envío diferido: un envío fallido se pierde (D7).
-- Crash reporting, métricas del proxy, eventos distintos de los cuatro, propiedades extra (idioma, plataforma, versión de la app, número de cambios del Check-in, Cumplimiento, Confianza).
-- Pedir el consentimiento en el onboarding o cambiar el texto `disclaimer.*` (no sube `DISCLAIMER_VERSION`; D9).
-- Migración SQLite (no hay almacén de dominio nuevo; el esquema sigue en v5).
+- Event server/receiver, metrics dashboard or deployment (there is no deployed proxy; the endpoint stays unset). Nor a handler in `proxy/`.
+- Persistent queue, retries or deferred sending: a failed send is lost (D7).
+- Crash reporting, proxy metrics, events other than the four, extra properties (language, platform, app version, number of Check-in changes, Fulfillment, Confidence).
+- Asking for consent in onboarding or changing the `disclaimer.*` text (`DISCLAIMER_VERSION` is not bumped; D9).
+- SQLite migration (there is no new domain store; the schema stays at v5).
 
 ## Job Story
 
-Cuando pruebo la beta y quiero ayudar a mejorarla,
-quiero poder activar (y desactivar) el envío de eventos de uso sin ningún texto mío,
-para que el equipo sepa si el ciclo Decisión → Revisión funciona sin exponer mis Dilemas.
+When I am trying the beta and want to help improve it,
+I want to be able to turn on (and off) the sending of usage events without any of my text,
+so the team knows whether the Decision → Review cycle works without exposing my Dilemmas.
 
 ## Users And Permissions
 
-- Usuario único local con el aviso aceptado; Ajustes ya está dentro de `Stack.Protected` (sin ruta nueva).
+- Single local user with the disclaimer accepted; Settings is already inside `Stack.Protected` (no new route).
 
-## Decisiones del planner
+## Planner decisions
 
-Sesión no interactiva: opción recomendada; las **[revisión humana]** conviene confirmarlas en la PR.
+Non-interactive session: recommended option; the **[human review]** ones should be confirmed in the PR.
 
-- **D1 — Módulo nuevo `src/telemetry/`** (sin React salvo `components/`): `events.ts` (TS puro: tipos, nombres, construcción y validación del payload), `consent.ts` (AsyncStorage), `config.ts` (`getBetaEventsEndpoint`, `expo-constants`, mismo patrón que `src/llm/config.ts`), `client.ts` (`sendBetaEventPayload`, `https://` obligatorio, timeout 10 s, nunca lanza), `gateway.ts` (puerta inyectable `getRecordBetaEvent`/`setRecordBetaEvent` + `createRecordBetaEvent(deps)`) y `track.ts` (`trackBetaEvent(event): Promise<BetaEventResult>`, que los llamadores usan con `void`). La red usa `platformFetch`/`ClientFetch` importados de `@/llm/client` (único `fetch(` de la app: **no** se toca `llm-boundaries.test.ts`).
-- **D2 — Payload cerrado** `BetaEventPayload` = `{ schema: 1, event: BetaEventName, betaId: string }` y, solo para `decision_comprometida`, además `decisionClass: 'canica' | 'ventana'`. `BETA_EVENT_NAMES = ['dilema_evaluado','decision_comprometida','checkin_completado','revision_revelada'] as const`. `BetaEvent` (entrada de `trackBetaEvent`) es la unión discriminada `{ name: 'decision_comprometida'; decisionClass } | { name: <otros tres> }`. `buildBetaEventPayload(event, betaId)` y `parseBetaEventPayload(unknown)` (claves exactas, `schema === 1`, nombre en lista, `betaId` UUID v4 por patrón, `decisionClass` presente solo y obligatoriamente en `decision_comprometida`); el gateway valida **antes** de enviar (`invalid` sin red). Cuerpo: `JSON.stringify(payload)`; cabeceras solo `content-type: application/json` (sin `authorization`).
-- **D3 [revisión humana] — Identificador aleatorio de la beta** `antifragile.betaEventsId` (UUID v4 de `expo-crypto`), distinto de `antifragile.installationToken` para no enlazar eventos con peticiones al LLM. Se crea al activar el consentimiento y se borra al revocarlo (re-activar = id nuevo). Es imprescindible para agrupar por usuario (criterios 2 y 3); no lleva datos personales. Si el consentimiento está activo y el id falta o es inválido, el gateway lo regenera antes de enviar.
-- **D4 — Consentimiento** `antifragile.betaEventsConsent` = JSON `{ version: 1, granted: true, decidedAt: <epoch ms del Clock> }`; ausente, inválido o con lectura fallida = **sin consentimiento** (nunca se asume). `loadBetaEventsConsent(): Promise<boolean>`, `grantBetaEventsConsent(clock)` (guarda consentimiento y crea id), `revokeBetaEventsConsent()` (borra ambas claves). Sin caché en memoria: el gateway relee el almacenamiento en cada evento (tras borrar los datos no queda nada que limpiar en memoria).
-- **D5 — Orden del gateway** (`createRecordBetaEvent({ loadConsent, getEndpoint, getOrCreateBetaId, fetchFn, timeoutMs })`): 1) consentimiento → si no, `{ ok: false, code: 'no_consent' }` sin leer endpoint ni id ni red; 2) endpoint → `null` = `not_configured` sin generar id ni red; 3) id; 4) construir + validar payload (`invalid`); 5) enviar. Códigos: `sent | no_consent | not_configured | id_unavailable | invalid | insecure_endpoint | network | timeout | server_error` (2xx = `sent`; respuesta ignorada). Nunca lanza ni registra (`console` prohibido en `src/telemetry`).
-- **D6 — Puntos de emisión en la capa de UI**, tras el éxito del servicio y sin bloquear el flujo (`void trackBetaEvent(...)`): `dilema_evaluado` en `FactsForm` tras `confirmFacts` (cada confirmación cuenta, también reconfirmar un Evaluado); `decision_comprometida` en `CommitCanicaScreen.seal` tras `commitCanicaDecision`/`commitVentanaDecision` con `decisionClass` de la vía (`isVentana ? 'ventana' : 'canica'`); `checkin_completado` en `CheckinScreen` tras `saveCheckin` **y** tras `recordUnchangedCheckin`; `revision_revelada` en `BlindReviewScreen.reveal` solo si `revealBlindReview` devuelve `{ revealed: true }`. Los servicios de dominio no importan `@/telemetry`.
-- **D7 [revisión humana] — Sin cola ni reintento:** envío inmediato best-effort; sin red se pierde el evento. Evita un almacén nuevo con datos de uso; la beta puede infracontar (riesgo registrado).
-- **D8 — `revealBlindReview` devuelve `Promise<{ revealed: boolean }>`**: `true` solo si `markRevealed` escribió; idempotente (ya revelada) → `false`. Cambio mínimo en código aceptado para emitir exactamente una vez.
-- **D9 [revisión humana] — UI: tarjeta `BetaEventsConsentCard` en Ajustes** (entre `LanguageSelector` y las filas de enlace): título "Eventos anónimos de la beta", texto de qué se envía (cuatro hechos de uso y la clase de la Decisión; nunca texto, Dilemas, Supuestos, fechas ni cifras), `Switch` de RN (`accessibilityRole="switch"`, `accessibilityLabel` por i18n, `trackColor`/`thumbColor` de `@/theme`, sin coral) apagado por defecto, y, si `getBetaEventsEndpoint()` es `null`, nota `settings.betaEvents.notConfigured` ("Esta versión no tiene servidor de eventos: aunque lo actives, no se envía nada"). Cambiar el switch llama a grant/revoke; si falla el guardado, el switch vuelve al valor anterior y se muestra `settings.betaEvents.error` (alert). El aviso legal no cambia (la política de privacidad de la beta debe revisarlo un humano).
-- **D10 — Borrado:** las dos claves llevan el prefijo `antifragile.`, así que `deleteAllData` ya las borra; se añaden al test y al copy `deleteData.items.preferences` ("…y tu elección sobre los eventos anónimos"; no es texto del aviso).
+- **D1 — New module `src/telemetry/`** (no React except `components/`): `events.ts` (pure TS: types, names, payload construction and validation), `consent.ts` (AsyncStorage), `config.ts` (`getBetaEventsEndpoint`, `expo-constants`, same pattern as `src/llm/config.ts`), `client.ts` (`sendBetaEventPayload`, `https://` required, 10 s timeout, never throws), `gateway.ts` (injectable gate `getRecordBetaEvent`/`setRecordBetaEvent` + `createRecordBetaEvent(deps)`) and `track.ts` (`trackBetaEvent(event): Promise<BetaEventResult>`, which callers use with `void`). The network uses `platformFetch`/`ClientFetch` imported from `@/llm/client` (the app's only `fetch(`: `llm-boundaries.test.ts` is **not** touched).
+- **D2 — Closed payload** `BetaEventPayload` = `{ schema: 1, event: BetaEventName, betaId: string }` and, only for `decision_comprometida`, additionally `decisionClass: 'canica' | 'ventana'`. `BETA_EVENT_NAMES = ['dilema_evaluado','decision_comprometida','checkin_completado','revision_revelada'] as const`. `BetaEvent` (input of `trackBetaEvent`) is the discriminated union `{ name: 'decision_comprometida'; decisionClass } | { name: <the other three> }`. `buildBetaEventPayload(event, betaId)` and `parseBetaEventPayload(unknown)` (exact keys, `schema === 1`, name in the list, `betaId` UUID v4 by pattern, `decisionClass` present only in, and required in, `decision_comprometida`); the gateway validates **before** sending (`invalid` with no network). Body: `JSON.stringify(payload)`; headers only `content-type: application/json` (no `authorization`).
+- **D3 [human review] — Random beta identifier** `antifragile.betaEventsId` (UUID v4 from `expo-crypto`), distinct from `antifragile.installationToken` so events cannot be linked to LLM requests. It is created when consent is turned on and deleted when it is revoked (turning it on again = new id). It is essential to group by user (criteria 2 and 3); it carries no personal data. If consent is on and the id is missing or invalid, the gateway regenerates it before sending.
+- **D4 — Consent** `antifragile.betaEventsConsent` = JSON `{ version: 1, granted: true, decidedAt: <epoch ms from the Clock> }`; absent, invalid or failed read = **no consent** (never assumed). `loadBetaEventsConsent(): Promise<boolean>`, `grantBetaEventsConsent(clock)` (stores consent and creates the id), `revokeBetaEventsConsent()` (deletes both keys). No in-memory cache: the gateway rereads storage on each event (after data deletion there is nothing left to clear in memory).
+- **D5 — Gateway order** (`createRecordBetaEvent({ loadConsent, getEndpoint, getOrCreateBetaId, fetchFn, timeoutMs })`): 1) consent → if not, `{ ok: false, code: 'no_consent' }` without reading the endpoint or id and without network; 2) endpoint → `null` = `not_configured` without generating the id or network; 3) id; 4) build + validate the payload (`invalid`); 5) send. Codes: `sent | no_consent | not_configured | id_unavailable | invalid | insecure_endpoint | network | timeout | server_error` (2xx = `sent`; response ignored). Never throws or logs (`console` forbidden in `src/telemetry`).
+- **D6 — Emission points in the UI layer**, after the service succeeds and without blocking the flow (`void trackBetaEvent(...)`): `dilema_evaluado` in `FactsForm` after `confirmFacts` (every confirmation counts, including reconfirming an Evaluated one); `decision_comprometida` in `CommitCanicaScreen.seal` after `commitCanicaDecision`/`commitVentanaDecision` with the path's `decisionClass` (`isVentana ? 'ventana' : 'canica'`); `checkin_completado` in `CheckinScreen` after `saveCheckin` **and** after `recordUnchangedCheckin`; `revision_revelada` in `BlindReviewScreen.reveal` only if `revealBlindReview` returns `{ revealed: true }`. Domain services do not import `@/telemetry`.
+- **D7 [human review] — No queue or retry:** immediate best-effort sending; without network the event is lost. Avoids a new store with usage data; the beta may undercount (risk recorded).
+- **D8 — `revealBlindReview` returns `Promise<{ revealed: boolean }>`**: `true` only if `markRevealed` wrote; idempotent (already revealed) → `false`. Minimal code change accepted to emit exactly once.
+- **D9 [human review] — UI: `BetaEventsConsentCard` card in Settings** (between `LanguageSelector` and the link rows): title "Eventos anónimos de la beta" (Anonymous beta events), text about what is sent (four usage facts and the Decision class; never text, Dilemmas, Assumptions, dates or figures), RN `Switch` (`accessibilityRole="switch"`, `accessibilityLabel` via i18n, `trackColor`/`thumbColor` from `@/theme`, no coral) off by default, and, if `getBetaEventsEndpoint()` is `null`, note `settings.betaEvents.notConfigured` ("Esta versión no tiene servidor de eventos: aunque lo actives, no se envía nada" / "This version has no events server: even if you turn this on, nothing is sent."). Changing the switch calls grant/revoke; if saving fails, the switch returns to its previous value and `settings.betaEvents.error` (alert) is shown. The disclaimer does not change (the beta privacy policy must be reviewed by a human).
+- **D10 — Deletion:** both keys carry the `antifragile.` prefix, so `deleteAllData` already deletes them; they are added to the test and to the `deleteData.items.preferences` copy ("…y tu elección sobre los eventos anónimos" / "…and your choice about anonymous events"; it is not disclaimer text).
 
 ## Acceptance Scenarios
 
-### Scenario 1: sin consentimiento no se envía nada
-Given consentimiento ausente (estado inicial) y un endpoint `https://` y `fetch` falsos inyectados
-When ocurre cada uno de los cuatro eventos (servicio y flujo completo)
-Then el resultado es `no_consent`, `fetch` no se llama y no existe `antifragile.betaEventsId`.
+### Scenario 1: without consent nothing is sent
+Given absent consent (initial state) and a fake `https://` endpoint and `fetch` injected
+When each of the four events occurs (service and full flow)
+Then the result is `no_consent`, `fetch` is not called and `antifragile.betaEventsId` does not exist.
 
-### Scenario 2: con consentimiento y endpoint, un evento por acción
-Given consentimiento activo y endpoint/`fetch` falsos
-When el usuario confirma Hechos, compromete una Canica (y una Ventana), completa un Check-in (con cambios y "Todo sigue igual") y revela una Revisión
-Then se envía exactamente un POST por acción al endpoint con `{ schema: 1, event, betaId }` (+ `decisionClass` correcto en el compromiso), el mismo `betaId` en todos; revelar de nuevo una ya revelada no envía.
+### Scenario 2: with consent and endpoint, one event per action
+Given consent on and fake endpoint/`fetch`
+When the user confirms Facts, commits a Canica (and a Ventana), completes a Check-in (with changes and "Todo sigue igual" / "Nothing has changed") and reveals a Review
+Then exactly one POST per action is sent to the endpoint with `{ schema: 1, event, betaId }` (+ correct `decisionClass` on commit), the same `betaId` in all; revealing an already revealed one again does not send.
 
-### Scenario 3: el payload no contiene texto libre
-Given cualquier `BetaEvent` válido
-When se construye y valida el payload
-Then sus claves son exactamente las de D2, cada valor es una constante cerrada o el UUID; el validador rechaza claves extra, nombres desconocidos, `decisionClass` fuera de lista o en otro evento y `betaId` no UUID. En el flujo, ningún cuerpo enviado contiene el texto del Dilema, Opciones, Criterio, Supuestos, Resultado Real ni ids numéricos de entidades.
+### Scenario 3: the payload contains no free text
+Given any valid `BetaEvent`
+When the payload is built and validated
+Then its keys are exactly those of D2, each value is a closed constant or the UUID; the validator rejects extra keys, unknown names, `decisionClass` outside the list or on another event, and a non-UUID `betaId`. In the flow, no sent body contains the text of the Dilemma, Options, Criterion, Assumptions, Actual Outcome or numeric entity ids.
 
-### Scenario 4: sin endpoint configurado
-Given consentimiento activo y `getBetaEventsEndpoint()` = `null` (estado real de `app.json`)
-When ocurre un evento
-Then `not_configured`, sin red y sin generar id; Ajustes muestra la nota de servidor no configurado.
+### Scenario 4: no endpoint configured
+Given consent on and `getBetaEventsEndpoint()` = `null` (actual state of `app.json`)
+When an event occurs
+Then `not_configured`, no network and no id generated; Settings shows the server-not-configured note.
 
-### Scenario 5: activar, desactivar y persistir
-Given Ajustes con el switch apagado
-When el usuario lo activa, reinicia la app y lo desactiva
-Then tras activar existen consentimiento (`decidedAt` = Reloj) e id; tras reiniciar el switch sigue activo; tras desactivar ambas claves desaparecen y los eventos vuelven a `no_consent`.
+### Scenario 5: turn on, turn off and persist
+Given Settings with the switch off
+When the user turns it on, restarts the app and turns it off
+Then after turning it on, consent (`decidedAt` = Clock) and id exist; after restarting the switch is still on; after turning it off both keys disappear and events go back to `no_consent`.
 
-### Scenario 6: borrar todos los datos revoca
-Given consentimiento e id guardados
-When "Borrar todos mis datos"
-Then ninguna de las dos claves existe y el siguiente evento es `no_consent`.
+### Scenario 6: deleting all data revokes
+Given consent and id stored
+When "Borrar todos mis datos" (Delete all my data)
+Then neither key exists and the next event is `no_consent`.
 
-### Scenario 7: fallos sin efecto en el flujo
-Given consentimiento y endpoint `http://`, o `fetch` que lanza, tarda más del timeout o responde 500
-When ocurre un evento
-Then `insecure_endpoint`/`network`/`timeout`/`server_error`, nada se registra en `console` y la pantalla completa su flujo normal (navegación y estados iguales que sin telemetría).
+### Scenario 7: failures with no effect on the flow
+Given consent and an `http://` endpoint, or a `fetch` that throws, takes longer than the timeout or responds 500
+When an event occurs
+Then `insecure_endpoint`/`network`/`timeout`/`server_error`, nothing is logged to `console` and the screen completes its normal flow (navigation and states the same as without telemetry).
 
-### Scenario 8: ES y EN
-Given idioma EN
-Then la tarjeta y la nota se ven en inglés (claves en ambos catálogos).
+### Scenario 8: ES and EN
+Given EN as the language
+Then the card and the note are shown in English (keys in both catalogs).
 
 ## Repository Research
 
 ### Files Inspected
 
-- `AGENTS.md`, `PROGRESS.md`, `CONSTRAINTS.md`, `ARCHITECTURE.md`, `docs/technical-discovery.md` (Observabilidad: "Eventos anónimos opt-in durante la beta…"), `docs/build-brief.md` (criterios 2 y 3), `docs/risks-and-open-questions.md` (sin entrada previa de telemetría).
-- `src/llm/{config,gateway,client,installationToken,index}.ts` — patrón de endpoint en `expo.extra`, puerta inyectable, `platformFetch` (único `fetch(`), token UUID con `expo-crypto`.
-- `src/llm/__tests__/llm-boundaries.test.ts` — `fetch(` solo en `src/llm/client.ts`.
-- `src/privacy/deleteAllData.ts` y `__tests__/deleteAllData.test.ts` — borra todas las claves `antifragile.*`.
-- `app/ajustes.tsx`, `src/components/LanguageSelector.tsx` (tarjeta con `Card`), `src/__tests__/settings-language.test.tsx` (patrón de flujo de Ajustes).
-- `src/intake/components/FactsForm.tsx` (l. ~306), `src/decision/components/CommitCanicaScreen.tsx` (`seal`, `isVentana`), `src/tracking/components/CheckinScreen.tsx` (`save`, `confirmUnchanged`), `src/review/components/BlindReviewScreen.tsx` (`reveal`), `src/review/reveal.ts` (`revealBlindReview` → `void`, idempotente).
-- `src/i18n/locales/es.ts` (`settings`, `deleteData`, `disclaimer` — este último sin mención de telemetría), `app.json` (sin `extra`).
+- `AGENTS.md`, `PROGRESS.md`, `CONSTRAINTS.md`, `ARCHITECTURE.md`, `docs/technical-discovery.md` (Observability: "Opt-in anonymous events during the beta…"), `docs/build-brief.md` (criteria 2 and 3), `docs/risks-and-open-questions.md` (no previous telemetry entry).
+- `src/llm/{config,gateway,client,installationToken,index}.ts` — endpoint pattern in `expo.extra`, injectable gate, `platformFetch` (the only `fetch(`), UUID token with `expo-crypto`.
+- `src/llm/__tests__/llm-boundaries.test.ts` — `fetch(` only in `src/llm/client.ts`.
+- `src/privacy/deleteAllData.ts` and `__tests__/deleteAllData.test.ts` — deletes all `antifragile.*` keys.
+- `app/settings.tsx`, `src/components/LanguageSelector.tsx` (card with `Card`), `src/__tests__/settings-language.test.tsx` (Settings flow pattern).
+- `src/intake/components/FactsForm.tsx` (l. ~306), `src/decision/components/CommitCanicaScreen.tsx` (`seal`, `isVentana`), `src/tracking/components/CheckinScreen.tsx` (`save`, `confirmUnchanged`), `src/review/components/BlindReviewScreen.tsx` (`reveal`), `src/review/reveal.ts` (`revealBlindReview` → `void`, idempotent).
+- `src/i18n/locales/es.ts` (`settings`, `deleteData`, `disclaimer` — the latter without mention of telemetry), `app.json` (no `extra`).
 
 ### Existing Patterns To Follow
 
-- Puerta inyectable con `get*/set*` y `create*(deps)` (`src/llm/gateway.ts`); configuración por `expo.extra` sin `.env`; errores por código sin contenido.
-- Flujos con `renderRouter` y `await fireEvent.*`; AsyncStorage mock oficial; `createFixedClock`.
+- Injectable gate with `get*/set*` and `create*(deps)` (`src/llm/gateway.ts`); configuration through `expo.extra` without `.env`; errors by code without content.
+- Flows with `renderRouter` and `await fireEvent.*`; official AsyncStorage mock; `createFixedClock`.
 
 ### Current Gaps
 
-- No hay receptor de eventos ni URL: en dispositivo solo se puede verificar la UI y la ausencia de envío. El envío real queda cubierto solo con `fetch` falso.
+- There is no event receiver or URL: on device only the UI and the absence of sending can be verified. Actual sending is covered only with a fake `fetch`.
 
 ## Technical Approach
 
-Ver D1–D10. Los cuatro puntos de emisión llaman a `trackBetaEvent` sin `await`; la decisión de enviar está íntegra en el gateway (consentimiento → endpoint → id → payload validado → `https` → `fetch`). Los tests sustituyen la puerta con `setRecordBetaEvent(createRecordBetaEvent({ getEndpoint: () => 'https://events.test/beta', fetchFn: fake }))` (consentimiento real de AsyncStorage) y la restauran en `afterEach`. Para afirmar ausencia de envío, envolver el recorder y esperar (`waitFor`) a que haya un resultado antes de comprobar `fetch` no llamado. Por defecto en Jest no hay endpoint (`app.json` sin `extra`): los tests existentes no cambian.
+See D1–D10. The four emission points call `trackBetaEvent` without `await`; the decision to send lives entirely in the gateway (consent → endpoint → id → validated payload → `https` → `fetch`). Tests replace the gate with `setRecordBetaEvent(createRecordBetaEvent({ getEndpoint: () => 'https://events.test/beta', fetchFn: fake }))` (real AsyncStorage consent) and restore it in `afterEach`. To assert the absence of sending, wrap the recorder and wait (`waitFor`) for a result before checking that `fetch` was not called. By default in Jest there is no endpoint (`app.json` without `extra`): existing tests do not change.
 
 ## Expected File Changes
 
-- `src/telemetry/{events,consent,config,client,gateway,track,index}.ts` — crear (D1–D5).
-- `src/telemetry/components/BetaEventsConsentCard.tsx` — crear (D9).
-- `src/telemetry/__tests__/{events,consent,gateway,telemetry-boundaries}.test.ts` — crear.
-- `src/__tests__/beta-anonymous-events.test.tsx` — crear (flujo: Ajustes + cuatro eventos).
-- `app/ajustes.tsx` — modificar (montar la tarjeta).
-- `src/intake/components/FactsForm.tsx`, `src/decision/components/CommitCanicaScreen.tsx`, `src/tracking/components/CheckinScreen.tsx`, `src/review/components/BlindReviewScreen.tsx` — modificar (una línea de emisión cada una).
-- `src/review/reveal.ts` + `src/review/__tests__/reveal.test.ts` — modificar (D8: `{ revealed }`).
-- `src/i18n/locales/{es,en}.ts` — claves nuevas `settings.betaEvents.*` y copy de `deleteData.items.preferences`.
-- `src/privacy/__tests__/deleteAllData.test.ts` (y, si aplica, `src/__tests__/delete-all-data.test.tsx`) — sembrar y comprobar las dos claves.
-- Docs: ver abajo.
+- `src/telemetry/{events,consent,config,client,gateway,track,index}.ts` — create (D1–D5).
+- `src/telemetry/components/BetaEventsConsentCard.tsx` — create (D9).
+- `src/telemetry/__tests__/{events,consent,gateway,telemetry-boundaries}.test.ts` — create.
+- `src/__tests__/beta-anonymous-events.test.tsx` — create (flow: Settings + four events).
+- `app/settings.tsx` — modify (mount the card).
+- `src/intake/components/FactsForm.tsx`, `src/decision/components/CommitCanicaScreen.tsx`, `src/tracking/components/CheckinScreen.tsx`, `src/review/components/BlindReviewScreen.tsx` — modify (one emission line each).
+- `src/review/reveal.ts` + `src/review/__tests__/reveal.test.ts` — modify (D8: `{ revealed }`).
+- `src/i18n/locales/{es,en}.ts` — new keys `settings.betaEvents.*` and `deleteData.items.preferences` copy.
+- `src/privacy/__tests__/deleteAllData.test.ts` (and, if applicable, `src/__tests__/delete-all-data.test.tsx`) — seed and check both keys.
+- Docs: see below.
 
 ## Visual Design Impact
 
-- UI: sí, solo Ajustes. Fuente: `DESIGN.md` (tokens de `@/theme`, `Card`, tipografía `labelLg`/body, objetivo táctil `MIN_TOUCH_TARGET`). Sin mockup específico en Stitch: se sigue el estilo de `LanguageSelector`. Estados: apagado, activado, nota "no configurado", error de guardado. Sin coral. Sin artefacto de diseño nuevo.
+- UI: yes, Settings only. Source: `DESIGN.md` (`@/theme` tokens, `Card`, `labelLg`/body typography, `MIN_TOUCH_TARGET` touch target). No specific Stitch mockup: follows the `LanguageSelector` style. States: off, on, "not configured" note, save error. No coral. No new design artifact.
 
 ## Durable Documentation Impact
 
-- `ARCHITECTURE.md`: actualizar — capa `src/telemetry` (dependencias: `@/llm/client` solo para `platformFetch`, AsyncStorage, `expo-crypto`, `expo-constants`; no importa `@/db`, `@/engine`, `@/intake`, `@/decision`, `@/tracking`, `@/review`, `@/safety`), salida de red opt-in e inventario AsyncStorage (dos claves).
-- `CONSTRAINTS.md`: actualizar la regla de claves de AsyncStorage (añadir `antifragile.betaEventsConsent`, `antifragile.betaEventsId`) y añadir regla nueva: los eventos de la beta **MUST** enviarse solo por `trackBetaEvent` → puerta del gateway, con consentimiento explícito y endpoint `https://`, payload cerrado validado por `parseBetaEventPayload` (sin texto, ids de entidades, fechas ni cifras), sin `authorization` ni token del LLM; ampliar el payload exige cambiar antes esta regla.
-- `AGENTS.md`: no necesario (la regla "contenido no sale del dispositivo" sigue igual).
-- `docs/architecture/modules.md`: sección `src/telemetry` y `app/ajustes.tsx`. `docs/technical-discovery.md`: "Datos y almacenamiento" (segunda salida opt-in, sin contenido) y Observabilidad ("implementado en `beta-anonymous-events`; endpoint sin fijar"). `docs/risks-and-open-questions.md`: entrada de decisiones D1–D10 y riesgo de infraconteo/receptor pendiente.
+- `ARCHITECTURE.md`: update — `src/telemetry` layer (dependencies: `@/llm/client` only for `platformFetch`, AsyncStorage, `expo-crypto`, `expo-constants`; does not import `@/db`, `@/engine`, `@/intake`, `@/decision`, `@/tracking`, `@/review`, `@/safety`), opt-in network output and AsyncStorage inventory (two keys).
+- `CONSTRAINTS.md`: update the AsyncStorage keys rule (add `antifragile.betaEventsConsent`, `antifragile.betaEventsId`) and add a new rule: beta events **MUST** be sent only through `trackBetaEvent` → gateway gate, with explicit consent and an `https://` endpoint, closed payload validated by `parseBetaEventPayload` (no text, entity ids, dates or figures), without `authorization` or the LLM token; extending the payload requires changing this rule first.
+- `AGENTS.md`: not needed (the "content does not leave the device" rule stays the same).
+- `docs/architecture/modules.md`: `src/telemetry` section and `app/settings.tsx`. `docs/technical-discovery.md`: "Data and storage" (second opt-in output, without content) and Observability ("implemented in `beta-anonymous-events`; endpoint unset"). `docs/risks-and-open-questions.md`: entry for decisions D1–D10 and the undercounting/pending receiver risk.
 
 ## Product Rules Impact
 
-- Motor Heurístico determinista: no aplica (no se toca `src/engine`; la clase enviada es la de la vía ya decidida).
-- Ventana sin gate: no aplica (se emite tras el compromiso, sin cambiar el gate).
-- Razonamiento Sellado: aplica indirectamente — el payload no lleva nada sellado; `revealBlindReview` solo cambia su retorno. Guardas: `events.test.ts`, `reveal.test.ts`.
-- Sin probabilidades inventadas: aplica — la UI no muestra cifras; el payload no lleva números salvo `schema: 1`.
-- Contenido del Dilema no sale del dispositivo: **aplica** — payload cerrado, test de cuerpos sin contenido sembrado, sin ids de entidad. Guardas: `events.test.ts`, `beta-anonymous-events.test.tsx`.
-- Señales de crisis: no aplica (sin texto nuevo del usuario).
-- i18n ES/EN: aplica — claves nuevas `settings.betaEvents.{title,body,toggleLabel,notConfigured,error}` y cambio de `deleteData.items.preferences`. Guardas: `catalogs.test.ts`, `no-hardcoded-ui-strings.test.ts`.
+- Deterministic Heuristic Engine: does not apply (`src/engine` is not touched; the class sent is that of the path already decided).
+- Ventana without gate: does not apply (emitted after the commit, without changing the gate).
+- Sealed Reasoning: applies indirectly — the payload carries nothing sealed; `revealBlindReview` only changes its return value. Guards: `events.test.ts`, `reveal.test.ts`.
+- No invented probabilities: applies — the UI shows no figures; the payload carries no numbers except `schema: 1`.
+- Dilemma content does not leave the device: **applies** — closed payload, test of bodies without seeded content, no entity ids. Guards: `events.test.ts`, `beta-anonymous-events.test.tsx`.
+- Crisis signals: does not apply (no new user text).
+- i18n ES/EN: applies — new keys `settings.betaEvents.{title,body,toggleLabel,notConfigured,error}` and change of `deleteData.items.preferences`. Guards: `catalogs.test.ts`, `no-hardcoded-ui-strings.test.ts`.
 
-Reglas de `CONSTRAINTS.md` tocadas: Clock (`decidedAt`), AsyncStorage con prefijo y documentado, `deleteAllData` cubre todo almacén nuevo, `fetch(` solo en `src/llm/client.ts`, contenido de Dilemas fuera de red (regla de privacidad), colores de `@/theme` y coral, `fontWeight` con Inter, texto ≥ 11px, i18n, `await` con `renderRouter`/`fireEvent`, nada en `app/` salvo la ruta. Sin migración (v5; la siguiente sería v6), sin `ENGINE_VERSION`, sin `DISCLAIMER_VERSION`.
+`CONSTRAINTS.md` rules touched: Clock (`decidedAt`), AsyncStorage with prefix and documented, `deleteAllData` covers every new store, `fetch(` only in `src/llm/client.ts`, Dilemma content off the network (privacy rule), colors from `@/theme` and coral, `fontWeight` with Inter, text ≥ 11px, i18n, `await` with `renderRouter`/`fireEvent`, nothing in `app/` except the route. No migration (v5; the next would be v6), no `ENGINE_VERSION`, no `DISCLAIMER_VERSION`.
 
 ## Implementation Plan
 
-1. `events.ts` + tests (payload cerrado, validador).
-2. `consent.ts`, `config.ts`, `client.ts`, `gateway.ts`, `track.ts` + tests (orden D5, códigos, sin `console`).
-3. D8 en `reveal.ts` y su test.
-4. Emisión en las cuatro pantallas.
-5. Tarjeta de Ajustes + i18n ES/EN.
-6. `deleteAllData` tests, guarda de fronteras, flujo `beta-anonymous-events.test.tsx`.
-7. Docs durables, negativas, `./init.sh`, emulador.
+1. `events.ts` + tests (closed payload, validator).
+2. `consent.ts`, `config.ts`, `client.ts`, `gateway.ts`, `track.ts` + tests (D5 order, codes, no `console`).
+3. D8 in `reveal.ts` and its test.
+4. Emission in the four screens.
+5. Settings card + ES/EN i18n.
+6. `deleteAllData` tests, boundaries guard, `beta-anonymous-events.test.tsx` flow.
+7. Durable docs, negative checks, `./init.sh`, emulator.
 
 ## Implementation Tasks
 
-- [ ] `buildBetaEventPayload`/`parseBetaEventPayload` con tests de claves exactas por evento y rechazos.
-- [ ] Consentimiento (grant/revoke/load) con tests de JSON inválido = sin consentimiento.
-- [ ] Gateway con dobles: `no_consent` sin endpoint/id/fetch; `not_configured` sin id; `http://` → `insecure_endpoint`; lanzamiento/timeout/500; 2xx → `sent`; cuerpo y cabeceras exactas.
-- [ ] `telemetry-boundaries.test.ts`: `src/telemetry` sin `console`, sin `fetch(`, sin imports de `@/db|@/engine|@/intake|@/decision|@/tracking|@/review|@/safety`; ningún servicio de dominio (`src/{intake,decision,tracking,review}/*.ts` fuera de `components/`) importa `@/telemetry`.
+- [ ] `buildBetaEventPayload`/`parseBetaEventPayload` with tests of exact keys per event and rejections.
+- [ ] Consent (grant/revoke/load) with tests of invalid JSON = no consent.
+- [ ] Gateway with doubles: `no_consent` without endpoint/id/fetch; `not_configured` without id; `http://` → `insecure_endpoint`; throw/timeout/500; 2xx → `sent`; exact body and headers.
+- [ ] `telemetry-boundaries.test.ts`: `src/telemetry` without `console`, without `fetch(`, without imports of `@/db|@/engine|@/intake|@/decision|@/tracking|@/review|@/safety`; no domain service (`src/{intake,decision,tracking,review}/*.ts` outside `components/`) imports `@/telemetry`.
 - [ ] `revealBlindReview` → `{ revealed }` + test.
-- [ ] Cuatro emisiones + `BetaEventsConsentCard` + `app/ajustes.tsx`.
-- [ ] Claves i18n y copy de borrado.
-- [ ] Tests de `deleteAllData` con las dos claves.
-- [ ] Flujo `src/__tests__/beta-anonymous-events.test.tsx` (escenarios 1, 2, 3, 5, 6, 8).
-- [ ] Docs durables y `PROGRESS.md`/`feature_list.json`.
+- [ ] Four emissions + `BetaEventsConsentCard` + `app/settings.tsx`.
+- [ ] i18n keys and deletion copy.
+- [ ] `deleteAllData` tests with both keys.
+- [ ] Flow `src/__tests__/beta-anonymous-events.test.tsx` (scenarios 1, 2, 3, 5, 6, 8).
+- [ ] Durable docs and `PROGRESS.md`/`feature_list.json`.
 
 ## Verification Plan
 
-- Unidad: `npx jest src/telemetry src/review/__tests__/reveal.test.ts src/privacy` — verde.
-- Flujo: `npx jest src/__tests__/beta-anonymous-events.test.tsx src/__tests__/settings-language.test.tsx src/__tests__/blind-review-reveal.test.tsx src/__tests__/commit-canica.test.tsx src/__tests__/assumption-checkin.test.tsx src/__tests__/facts-form.test.tsx`.
-- Gate estándar: `./init.sh` (feature_list + typecheck + lint + test; no arranca procesos largos).
-- Emulador Android + Expo Go (`npx expo start --android`), ES y EN: Ajustes muestra la tarjeta apagada con la nota de no configurado; activar, cerrar y reabrir la app → sigue activa; desactivar; activar y "Borrar todos mis datos" → tras el onboarding, apagada. Capturas en `docs/evidence/beta-anonymous-events/` (`settings-off-es.png`, `settings-on-en.png`, `settings-after-delete-es.png`). Envío real no verificable (sin receptor). iOS sin verificar (no hay macOS).
+- Unit: `npx jest src/telemetry src/review/__tests__/reveal.test.ts src/privacy` — green.
+- Flow: `npx jest src/__tests__/beta-anonymous-events.test.tsx src/__tests__/settings-language.test.tsx src/__tests__/blind-review-reveal.test.tsx src/__tests__/commit-canica.test.tsx src/__tests__/assumption-checkin.test.tsx src/__tests__/facts-form.test.tsx`.
+- Standard gate: `./init.sh` (feature_list + typecheck + lint + test; does not start long-running processes).
+- Android emulator + Expo Go (`npx expo start --android`), ES and EN: Settings shows the card off with the not-configured note; turn on, close and reopen the app → still on; turn off; turn on and "Borrar todos mis datos" (Delete all my data) → after onboarding, off. Screenshots in `docs/evidence/beta-anonymous-events/` (`settings-off-es.png`, `settings-on-en.png`, `settings-after-delete-es.png`). Actual sending not verifiable (no receiver). iOS not verified (no macOS).
 
 ### Negative Checks
 
-1. Quitar el paso de consentimiento del gateway → fallan `gateway.test.ts` (escenario 1) y el flujo.
-2. Añadir `dilemmaText` (o `decisionId`) al payload construido → fallan `events.test.ts` (claves exactas) y el flujo (cuerpo sin contenido/ids).
-3. Quitar la comprobación `https://` → falla el test `insecure_endpoint`.
-4. Guardar el consentimiento en una clave sin prefijo `antifragile.` → falla `deleteAllData.test.ts`.
-5. Emitir `revision_revelada` ignorando `revealed` → falla el flujo (re-revelar no envía) y `reveal.test.ts` si se fuerza `true`.
-6. Escribir un literal en `BetaEventsConsentCard` o quitar una clave de `en.ts` → fallan `no-hardcoded-ui-strings` / `catalogs`.
-7. Poner `fetch(` en `src/telemetry/client.ts` → falla `llm-boundaries.test.ts`; importar `@/telemetry` en `src/intake/facts.ts` → falla `telemetry-boundaries.test.ts`.
+1. Remove the consent step from the gateway → `gateway.test.ts` (scenario 1) and the flow fail.
+2. Add `dilemmaText` (or `decisionId`) to the built payload → `events.test.ts` (exact keys) and the flow (body without content/ids) fail.
+3. Remove the `https://` check → the `insecure_endpoint` test fails.
+4. Store consent in a key without the `antifragile.` prefix → `deleteAllData.test.ts` fails.
+5. Emit `revision_revelada` ignoring `revealed` → the flow (re-revealing does not send) and `reveal.test.ts` fail if `true` is forced.
+6. Write a literal in `BetaEventsConsentCard` or remove a key from `en.ts` → `no-hardcoded-ui-strings` / `catalogs` fail.
+7. Put `fetch(` in `src/telemetry/client.ts` → `llm-boundaries.test.ts` fails; import `@/telemetry` in `src/intake/facts.ts` → `telemetry-boundaries.test.ts` fails.
 
 ## Evidence To Capture
 
-- Salida de `./init.sh` (suites/tests), resultados de cada negativa (n.º de tests en rojo), capturas del emulador, lista de cuerpos capturados en el flujo (forma, no contenido) en `docs/evidence/beta-anonymous-events/evidence.md`.
+- Output of `./init.sh` (suites/tests), results of each negative check (number of red tests), emulator screenshots, list of bodies captured in the flow (shape, not content) in `docs/evidence/beta-anonymous-events/evidence.md`.
 
 ## Validator Checklist
 
-- [ ] Sin consentimiento o sin endpoint: cero llamadas a `fetch` y sin id (unidad y flujo).
-- [ ] Payload exactamente D2 para los cuatro eventos; ningún texto, id de entidad, fecha ni cifra salvo `schema`.
-- [ ] Un evento por acción; re-revelar no emite; Canica/Ventana correctas.
-- [ ] Revocar y `deleteAllData` borran ambas claves; test actualizado.
-- [ ] `fetch(` sigue solo en `src/llm/client.ts`; `src/telemetry` sin `console`; servicios de dominio sin `@/telemetry`.
-- [ ] UI con tokens de `@/theme`, i18n ES/EN, nota de no configurado; aviso legal y `DISCLAIMER_VERSION` intactos.
-- [ ] `CONSTRAINTS.md`, `ARCHITECTURE.md`, `modules.md`, `technical-discovery.md`, `risks-and-open-questions.md` actualizados.
-- [ ] Sin migración; `./init.sh` en verde; capturas ES/EN.
+- [ ] Without consent or without endpoint: zero `fetch` calls and no id (unit and flow).
+- [ ] Payload exactly D2 for the four events; no text, entity id, date or figure except `schema`.
+- [ ] One event per action; re-revealing does not emit; correct Canica/Ventana.
+- [ ] Revoking and `deleteAllData` delete both keys; test updated.
+- [ ] `fetch(` still only in `src/llm/client.ts`; `src/telemetry` without `console`; domain services without `@/telemetry`.
+- [ ] UI with `@/theme` tokens, ES/EN i18n, not-configured note; disclaimer and `DISCLAIMER_VERSION` intact.
+- [ ] `CONSTRAINTS.md`, `ARCHITECTURE.md`, `modules.md`, `technical-discovery.md`, `risks-and-open-questions.md` updated.
+- [ ] No migration; `./init.sh` green; ES/EN screenshots.

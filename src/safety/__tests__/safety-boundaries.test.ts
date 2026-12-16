@@ -1,7 +1,7 @@
 /// <reference types="node" />
-// crisis-signal-interruption: fronteras de `src/safety` (por texto, como `llm-boundaries.test.ts`).
-// Sin red ni logs (D8) y sin depender de `@/llm`, `@/db` ni `@/intake` (es `src/intake` quien
-// depende de `src/safety`). `CrisisSignalError` no lleva contenido.
+// crisis-signal-interruption: `src/safety` boundaries (text-based, like `llm-boundaries.test.ts`).
+// No network or logs (D8) and no dependency on `@/llm`, `@/db` or `@/intake` (it is `src/intake`
+// that depends on `src/safety`). `CrisisSignalError` carries no content.
 import fs from 'fs';
 import path from 'path';
 
@@ -24,19 +24,19 @@ const FORBIDDEN: { name: string; pattern: RegExp }[] = [
   { name: 'import @/llm', pattern: /from\s+['"]@\/llm/ },
   { name: 'import @/db', pattern: /from\s+['"]@\/db/ },
   { name: 'import @/intake', pattern: /from\s+['"]@\/intake/ },
-  { name: 'import fuera de src', pattern: /from\s+['"]\.\.\/\.\.\// },
+  { name: 'import outside src', pattern: /from\s+['"]\.\.\/\.\.\// },
 ];
 
-describe('fronteras de src/safety', () => {
+describe('src/safety boundaries', () => {
   const files = sourceFiles(SAFETY_DIR);
 
-  it('hay ficheros que vigilar (detección y pantalla)', () => {
+  it('there are files to watch (detection and screen)', () => {
     expect(files.map((file) => path.basename(file))).toEqual(
       expect.arrayContaining(['detection.ts', 'crisisPatterns.ts', 'CrisisResourcesScreen.tsx']),
     );
   });
 
-  it('sin fetch(, console., AsyncStorage ni imports de @/llm, @/db o @/intake', () => {
+  it('no fetch(, console., AsyncStorage or imports of @/llm, @/db or @/intake', () => {
     const violations = files.flatMap((file) =>
       fs
         .readFileSync(file, 'utf8')
@@ -50,7 +50,7 @@ describe('fronteras de src/safety', () => {
     expect(violations).toEqual([]);
   });
 
-  it('CrisisSignalError solo lleva el código y el origen', () => {
+  it('CrisisSignalError only carries the code and the origin', () => {
     const error = new CrisisSignalError('llm');
     expect(error).toBeInstanceOf(Error);
     expect(error).toMatchObject({ code: 'crisis_signal', source: 'llm', name: 'CrisisSignalError' });

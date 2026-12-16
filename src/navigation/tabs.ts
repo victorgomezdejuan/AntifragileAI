@@ -1,4 +1,4 @@
-// Pestañas principales: orden y clave i18n del título de cada una.
+// Main tabs: order and i18n title key of each one.
 export const TAB_TITLE_KEYS = {
   index: 'tabs.index',
   active: 'tabs.active',
@@ -8,5 +8,5 @@ export const TAB_TITLE_KEYS = {
 
 export type TabRoute = keyof typeof TAB_TITLE_KEYS;
 
-/** Orden de las pestañas en la barra inferior (DESIGN.md, sección Layout). */
+/** Order of the tabs in the bottom bar (DESIGN.md, Layout section). */
 export const TAB_ORDER: readonly TabRoute[] = ['index', 'active', 'review', 'calibration'];

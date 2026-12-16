@@ -1,10 +1,10 @@
 /**
- * Resumen defensivo de la Evaluación **sellada** para la Revisión revelada (`blind-review-reveal`,
- * D5). Puro y sin React. La Evaluación sellada es JSON `unknown` (puede venir de una versión
- * antigua del Motor o no ser una Evaluación): se valida con listas cerradas locales y, ante
- * cualquier forma desconocida, se devuelve `null` (la UI muestra "no disponible"), nunca lanza.
- * Nunca recalcula con el Motor actual: del Motor solo se importan **tipos** (`import type`).
- * Sin motivos, sin cifras: solo códigos y `byDoubt` para chips de plantilla.
+ * Defensive summary of the **sealed** Evaluation for the revealed Review (`blind-review-reveal`,
+ * D5). Pure and without React. The sealed Evaluation is `unknown` JSON (it may come from an old
+ * Engine version or not be an Evaluation at all): it is validated against local closed lists and,
+ * for any unknown shape, `null` is returned (the UI shows "not available"); it never throws.
+ * Never recomputes with the current Engine: only **types** are imported from the Engine (`import type`).
+ * No reasons, no numbers: only codes and `byDoubt` for template chips.
  */
 import type {
   AsymmetryProfile,
@@ -19,8 +19,8 @@ const CLASSES = ['canica', 'ventana'] as const satisfies readonly ReversibilityC
 const PROFILES = ['convex', 'linear', 'concave'] as const satisfies readonly AsymmetryProfile[];
 
 /**
- * Códigos de las Señales Heurísticas en orden de regla (R3 → R6), con la sección de la Evaluación
- * que las contiene (mismo orden que `SIGNAL_CODES` de `src/intake/evaluation.ts`).
+ * Heuristic Signal codes in rule order (R3 → R6), with the Evaluation section that contains them
+ * (same order as `SIGNAL_CODES` in `src/intake/evaluation.ts`).
  */
 export const SEALED_SIGNAL_SOURCES = [
   { code: 'barbell', section: 'barbell' },
@@ -34,16 +34,16 @@ export const SEALED_SIGNAL_SOURCES = [
 
 export type SealedSignalCode = (typeof SEALED_SIGNAL_SOURCES)[number]['code'];
 
-/** Resumen cerrado de la Evaluación sellada de la Opción elegida (D5). */
+/** Closed summary of the sealed Evaluation of the chosen Option (D5). */
 export interface SealedEvaluationSummary {
   optionClass: ReversibilityClass;
   classByDoubt: boolean;
   profile: AsymmetryProfile;
   profileByDoubt: boolean;
-  /** Aviso cóncavo sellado para la Opción elegida. */
+  /** Sealed concave Warning for the chosen Option. */
   concaveWarning: boolean;
   warningByDoubt: boolean;
-  /** Firmes primero y después por duda; dentro de cada grupo, R3 → R6. */
+  /** Firm ones first, then by-doubt ones; within each group, R3 → R6. */
   signals: { code: SealedSignalCode; byDoubt: boolean }[];
 }
 
@@ -53,14 +53,14 @@ const isObject = (value: unknown): value is Obj => typeof value === 'object' && 
 const isOneOf = <T extends string>(list: readonly T[], value: unknown): value is T =>
   typeof value === 'string' && (list as readonly string[]).includes(value);
 
-/** Entrada de la Opción elegida en `section.options`, o `null` si falta o está mal formada. */
+/** Entry of the chosen Option in `section.options`, or `null` if missing or malformed. */
 function optionEntry(section: unknown, chosenOptionId: number): Obj | null {
   if (!isObject(section) || !Array.isArray(section.options)) return null;
   const found = section.options.find((item) => isObject(item) && item.optionId === chosenOptionId);
   return isObject(found) ? found : null;
 }
 
-/** Elementos de `section[key]` de la Opción elegida; `null` si la lista está mal formada. */
+/** Items of `section[key]` for the chosen Option; `null` if the list is malformed. */
 function entriesFor(section: Obj, key: string, chosenOptionId: number): Obj[] | null {
   const list = section[key];
   if (!Array.isArray(list) || !list.every((item) => isObject(item) && typeof item.byDoubt === 'boolean')) return null;
@@ -68,9 +68,9 @@ function entriesFor(section: Obj, key: string, chosenOptionId: number): Obj[] | 
 }
 
 /**
- * Resume la Evaluación sellada para la Opción elegida. `null` si no es una Evaluación reconocible
- * (secciones de clase o perfil ausentes, Opción ausente, valores desconocidos o Señales mal
- * formadas). Una sección de Señales **ausente** (Motor anterior a esa regla) = sin Señales.
+ * Summarizes the sealed Evaluation for the chosen Option. `null` if it is not a recognizable
+ * Evaluation (missing class or profile sections, missing Option, unknown values, or malformed
+ * Signals). A **missing** Signals section (Engine older than that rule) = no Signals.
  */
 export function summarizeSealedEvaluation(sealed: unknown, chosenOptionId: number): SealedEvaluationSummary | null {
   if (!isObject(sealed)) return null;

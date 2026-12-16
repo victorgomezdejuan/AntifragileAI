@@ -1,5 +1,5 @@
-// evaluation-screen: servicio de Evaluación (vista con prioridad D4, mapeo de códigos a claves i18n,
-// carga y listado) sobre node:sqlite con migraciones reales y reloj fijo.
+// evaluation-screen: Evaluation service (view with D4 priority, mapping of codes to i18n keys,
+// loading and listing) on node:sqlite with real migrations and a fixed clock.
 import { createDilemmaRepository, createOptionRepository, runMigrations, type SqlDatabase } from '@/db';
 import { createNodeSqliteDatabase } from '@/db/testing/nodeSqliteDatabase';
 import { evaluate, type DilemmaFacts, type OptionFacts } from '@/engine';
@@ -44,11 +44,11 @@ function option(overrides: Partial<OptionFacts>): OptionFacts {
   };
 }
 
-const hechos = (options: OptionFacts[]): DilemmaFacts => ({ options, candidateAssumptions: [], confirmedByUser: true });
+const facts = (options: OptionFacts[]): DilemmaFacts => ({ options, candidateAssumptions: [], confirmedByUser: true });
 
-// 1: Canica lineal con Señales firmes (Barbell, Lindy) y por duda (Via Negativa, Skin in the Game).
-// 2: Ventana firme, cóncava firme. 3 (statu quo): Ventana por duda, cóncava por duda, Barbell por duda.
-const MIXED = hechos([
+// 1: linear Canica with firm Signals (Barbell, Lindy) and by-doubt ones (Via Negativa, Skin in the Game).
+// 2: firm Ventana, firm concave. 3 (status quo): Ventana by doubt, concave by doubt, Barbell by doubt.
+const MIXED = facts([
   option({
     optionId: 3,
     isStatusQuo: true,
@@ -72,19 +72,19 @@ const MIXED = hechos([
 describe('buildEvaluationView (D4)', () => {
   const view = buildEvaluationView(evaluate(MIXED), [{ id: 1 }, { id: 2 }, { id: 3 }]);
 
-  it('clase del Dilema: Ventana firme si alguna Opción es Ventana firme', () => {
+  it('Dilemma class: firm Ventana if any Option is a firm Ventana', () => {
     expect(view.dilemmaClass).toBe('ventana');
     expect(view.dilemmaByDoubt).toBe(false);
   });
 
-  it('Avisos cóncavos en el orden de las Opciones de presentación, con su duda', () => {
+  it('concave Warnings in the presentation order of the Options, with their doubt', () => {
     expect(view.warnings).toEqual([
       { code: 'concave_profile', optionId: 2, byDoubt: false },
       { code: 'concave_profile', optionId: 3, byDoubt: true },
     ]);
   });
 
-  it('tarjetas en el orden de presentación con clase, perfil y motivos de R1 y R2', () => {
+  it('cards in presentation order with class, profile and R1 and R2 reasons', () => {
     expect(view.options.map((o) => [o.optionId, o.class, o.classByDoubt, o.profile, o.profileByDoubt])).toEqual([
       [1, 'canica', false, 'linear', false],
       [2, 'ventana', false, 'concave', false],
@@ -95,7 +95,7 @@ describe('buildEvaluationView (D4)', () => {
     expect(view.options[2].reversibilityReasons).toEqual(['reversibility_unknown', 'ruin_risk_unknown']);
   });
 
-  it('Señales: firmes primero y después por duda; dentro de cada grupo R3 -> R6', () => {
+  it('Signals: firm first, then by doubt; within each group R3 -> R6', () => {
     expect(view.options[0].signals).toEqual([
       { code: 'barbell', byDoubt: false },
       { code: 'lindy', byDoubt: false },
@@ -106,8 +106,8 @@ describe('buildEvaluationView (D4)', () => {
     expect(view.options[2].signals).toEqual([{ code: 'barbell', byDoubt: true }]);
   });
 
-  it('Canica sin Avisos ni Señales', () => {
-    const canica = buildEvaluationView(evaluate(hechos([option({ optionId: 5 })])), [{ id: 5 }]);
+  it('Canica with no Warnings or Signals', () => {
+    const canica = buildEvaluationView(evaluate(facts([option({ optionId: 5 })])), [{ id: 5 }]);
     expect(canica).toEqual({
       dilemmaClass: 'canica',
       dilemmaByDoubt: false,
@@ -127,28 +127,28 @@ describe('buildEvaluationView (D4)', () => {
     });
   });
 
-  it('una Opción que no está en la Evaluación lanza (sin contenido en el error)', () => {
+  it('an Option missing from the Evaluation throws (no content in the error)', () => {
     expect(() => buildEvaluationView(evaluate(MIXED), [{ id: 99 }])).toThrow('evaluation_option_missing: 99');
   });
 });
 
-describe('textos de la Evaluación (D5, D6)', () => {
+describe('Evaluation texts (D5, D6)', () => {
   const lookup = (catalog: object, key: string): unknown =>
     key.split('.').reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], catalog);
 
-  it('cada código de motivo de R1 y R2 tiene clave en ES y EN', () => {
+  it('every R1 and R2 reason code has a key in ES and EN', () => {
     const keys = [...Object.values(REVERSIBILITY_REASON_KEYS), ...Object.values(ASYMMETRY_REASON_KEYS)];
     expect(keys).toHaveLength(11 + 9);
     for (const key of keys) {
       expect(typeof lookup(es, key)).toBe('string');
       expect(typeof lookup(en, key)).toBe('string');
     }
-    // Sin claves sobrantes en el catálogo.
+    // No leftover keys in the catalog.
     expect(Object.keys(es.evaluation.reasons.reversibility).sort()).toEqual(Object.keys(REVERSIBILITY_REASON_KEYS).sort());
     expect(Object.keys(en.evaluation.reasons.asymmetry).sort()).toEqual(Object.keys(ASYMMETRY_REASON_KEYS).sort());
   });
 
-  it('cada Señal, la clase Ventana y el Aviso cóncavo tienen plantilla firme y por duda distintas', () => {
+  it('every Signal, the Ventana class and the concave Warning have distinct firm and by-doubt templates', () => {
     for (const catalog of [es, en]) {
       for (const code of SIGNAL_CODES) {
         const signal = catalog.evaluation.signals[code];
@@ -159,19 +159,19 @@ describe('textos de la Evaluación (D5, D6)', () => {
     }
   });
 
-  it('plantillas de la UI: "~90/10" en Barbell y "¿qué puedes quitar primero?" en Via Negativa', () => {
+  it('UI templates: "~90/10" in Barbell and "What can you remove first?" in Via Negativa', () => {
     expect(es.evaluation.signals.barbell.firm).toContain('~90/10');
     expect(en.evaluation.signals.barbell.firm).toContain('~90/10');
     expect(es.evaluation.signals.via_negativa.firm).toContain('¿Qué puedes quitar primero?');
     expect(en.evaluation.signals.via_negativa.firm).toContain('What can you remove first?');
   });
 
-  it('ningún texto del bloque evaluation contiene "%" (sin probabilidades ni confianza del sistema)', () => {
+  it('no text in the evaluation block contains "%" (no probabilities or system confidence)', () => {
     expect(JSON.stringify(es.evaluation)).not.toContain('%');
     expect(JSON.stringify(en.evaluation)).not.toContain('%');
   });
 
-  it('las claves resuelven con i18next en ambos idiomas', () => {
+  it('the keys resolve with i18next in both languages', () => {
     for (const lng of ['es', 'en']) {
       expect(i18n.exists('evaluation.reasons.asymmetry.upside_unknown', { lng })).toBe(true);
       expect(i18n.exists('evaluation.signals.skin_in_the_game.doubt', { lng })).toBe(true);
@@ -179,7 +179,7 @@ describe('textos de la Evaluación (D5, D6)', () => {
   });
 });
 
-describe('loadEvaluation y listEvaluated', () => {
+describe('loadEvaluation and listEvaluated', () => {
   let db: SqlDatabase;
   let clock: FixedClock;
 
@@ -227,8 +227,8 @@ describe('loadEvaluation y listEvaluated', () => {
     return { id, own: draft.options.map((o) => o.id), sq: draft.statusQuo!.id };
   }
 
-  it('carga un Dilema evaluated: Opciones propias por position, statu quo al final y vista coherente', async () => {
-    const { id, own, sq } = await seed('Texto', full({ reversibility: 'no', lMaxBoundedness: 'unbounded' }));
+  it('loads an evaluated Dilemma: user Options by position, status quo last and a consistent view', async () => {
+    const { id, own, sq } = await seed('Text', full({ reversibility: 'no', lMaxBoundedness: 'unbounded' }));
     const loaded = await loadEvaluation(db, id);
     expect(loaded?.dilemma.status).toBe('evaluated');
     expect(loaded?.options.map((o) => o.id)).toEqual([...own, sq]);
@@ -238,27 +238,27 @@ describe('loadEvaluation y listEvaluated', () => {
     expect(loaded?.view.options.map((o) => o.optionId)).toEqual([...own, sq]);
   });
 
-  it('null si no existe, si es draft, committed o discarded, o si faltan Hechos', async () => {
+  it('null if it does not exist, if it is draft, committed or discarded, or if Facts are missing', async () => {
     expect(await loadEvaluation(db, 999)).toBeNull();
-    const { id: draftId } = await seed('Borrador', null);
+    const { id: draftId } = await seed('Draft', null);
     expect(await loadEvaluation(db, draftId)).toBeNull();
     for (const status of ['committed', 'discarded'] as const) {
       const dilemma = await createDilemmaRepository(db, clock).create({ text: 'x', language: 'es', status });
       await createOptionRepository(db, clock).create({ dilemmaId: dilemma.id, position: 1, description: 'A', isStatusQuo: false });
       expect(await loadEvaluation(db, dilemma.id)).toBeNull();
     }
-    // evaluated sin filas de Hechos (estado incoherente).
+    // evaluated without Facts rows (inconsistent state).
     const orphan = await createDilemmaRepository(db, clock).create({ text: 'x', language: 'es', status: 'evaluated' });
     await createOptionRepository(db, clock).create({ dilemmaId: orphan.id, position: 1, description: 'A', isStatusQuo: false });
     expect(await loadEvaluation(db, orphan.id)).toBeNull();
   });
 
-  it('listEvaluated: solo evaluated, del más reciente al más antiguo, con su clase', async () => {
+  it('listEvaluated: only evaluated, from newest to oldest, with their class', async () => {
     const { id: a } = await seed('Canica', full());
     clock.advanceBy(1000);
     const { id: b } = await seed('Ventana', full({ reversibility: 'no' }));
     clock.advanceBy(1000);
-    await seed('Borrador', null);
+    await seed('Draft', null);
     expect(await listEvaluated(db)).toEqual([
       { id: b, text: 'Ventana', dilemmaClass: 'ventana', updatedAt: NOW + 1000 },
       { id: a, text: 'Canica', dilemmaClass: 'canica', updatedAt: NOW },

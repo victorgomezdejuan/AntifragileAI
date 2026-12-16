@@ -2,25 +2,25 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { colors, radii, semantic, spacing, typography } from '@/theme';
 
-/** Reparto de plantilla de la Barra Barbell (DESIGN.md): fijo, nunca calculado por el Motor. */
+/** Template split of the Barbell bar (DESIGN.md): fixed, never computed by the Engine. */
 export const BARBELL_TEMPLATE = { safe: 9, bet: 1 } as const;
 
 const BAR_HEIGHT = 8;
 
 type Props = {
-  /** Etiqueta accesible de la barra completa (i18n en quien la usa). */
+  /** Accessible label of the whole bar (i18n done by the caller). */
   accessibilityLabel: string;
-  /** Leyenda del segmento neutro (~90). */
+  /** Legend of the neutral segment (~90). */
   safeLabel: string;
-  /** Leyenda del segmento esmeralda (~10). */
+  /** Legend of the emerald segment (~10). */
   betLabel: string;
   testID?: string;
 };
 
 /**
- * Barra Barbell (`decision-barbell-structure`, DESIGN.md): segmentada 9:1, neutro (parte segura) y
- * esmeralda (apuesta convexa), con leyenda de texto para no depender del color. Es una plantilla
- * estructural: no muestra cifras calculadas ni texto del usuario.
+ * Barbell bar (`decision-barbell-structure`, DESIGN.md): segmented 9:1, neutral (safe part) and
+ * emerald (convex bet), with a text legend so it does not depend on color. It is a structural
+ * template: it shows no computed figures and no user text.
  */
 export function BarbellBar({ accessibilityLabel, safeLabel, betLabel, testID }: Props) {
   return (
@@ -63,7 +63,7 @@ const styles = StyleSheet.create({
   betFlex: {
     flex: BARBELL_TEMPLATE.bet,
   },
-  // Neutro (parte segura) y esmeralda (apuesta convexa); nunca coral.
+  // Neutral (safe part) and emerald (convex bet); never coral.
   safeColor: {
     backgroundColor: colors.outline,
   },

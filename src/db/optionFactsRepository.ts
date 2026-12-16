@@ -56,13 +56,13 @@ const toRecord = (row: OptionFactsRow): OptionFactsRecord => ({
 });
 
 /**
- * Hechos Extraídos por Opción (`option_facts`). Una fila por Opción, escrita completa al confirmar;
- * se borra en cascada con su Opción. El trigger `option_facts_sealed_*` impide cambiarla o borrarla
- * si el Dilema está `committed`.
+ * Extracted Facts per Option (`option_facts`). One row per Option, written in full on confirmation;
+ * it is cascade-deleted with its Option. The `option_facts_sealed_*` trigger prevents changing or
+ * deleting it if the Dilemma is `committed`.
  */
 export function createOptionFactsRepository(db: SqlDatabase, clock: Clock) {
   return {
-    /** Inserta o reemplaza los Hechos de una Opción (`updated_at` del Clock). */
+    /** Inserts or replaces an Option's Facts (`updated_at` from the Clock). */
     async upsert(input: NewOptionFacts): Promise<void> {
       await db.run(
         `INSERT INTO option_facts (
@@ -113,7 +113,7 @@ export function createOptionFactsRepository(db: SqlDatabase, clock: Clock) {
       const row = await db.getFirst<OptionFactsRow>('SELECT * FROM option_facts WHERE option_id = ?', [optionId]);
       return row ? toRecord(row) : null;
     },
-    /** Hechos de las Opciones de un Dilema, en el orden de `option.position`. */
+    /** Facts of a Dilemma's Options, in `option.position` order. */
     async listByDilemma(dilemmaId: number): Promise<OptionFactsRecord[]> {
       const rows = await db.getAll<OptionFactsRow>(
         `SELECT f.* FROM option_facts f JOIN option o ON o.id = f.option_id

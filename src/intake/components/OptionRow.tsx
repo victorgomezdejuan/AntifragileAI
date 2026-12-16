@@ -6,18 +6,18 @@ import { colors, MIN_TOUCH_TARGET, radii, spacing, typography } from '@/theme';
 
 import { DRAFT_LIMITS } from '../drafts';
 
-// Glifo decorativo: la etiqueta accesible del botón sale de i18n.
+// Decorative glyph: the button's accessible label comes from i18n.
 const REMOVE_GLYPH = '✕';
 
 type OptionRowProps = {
-  /** Número visible de la Opción (1..n). */
+  /** Visible Option number (1..n). */
   index: number;
   value: string;
   onChangeText: (value: string) => void;
   onRemove: () => void;
 };
 
-/** Opción propia editable con botón de quitar (44 pt). */
+/** Editable user Option with a remove button (44 pt). */
 export function OptionRow({ index, value, onChangeText, onRemove }: OptionRowProps) {
   const { t } = useTranslation();
   return (
@@ -52,7 +52,7 @@ type StatusQuoRowProps = {
   description: string;
 };
 
-/** Opción de statu quo: siempre visible, no editable ni borrable en esta feature. */
+/** Status quo Option: always visible, neither editable nor removable in this feature. */
 export function StatusQuoRow({ description }: StatusQuoRowProps) {
   const { t } = useTranslation();
   return (

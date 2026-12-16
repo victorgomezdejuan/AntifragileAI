@@ -43,8 +43,8 @@ const options = (fetchFn: ClientFetch, extra: { endpoint?: string; timeoutMs?: n
   ...extra,
 });
 
-describe('requestExtraction (cliente del proxy)', () => {
-  it('rechaza endpoints que no son https:// sin llamar a fetch', async () => {
+describe('requestExtraction (proxy client)', () => {
+  it('rejects non-https:// endpoints without calling fetch', async () => {
     const fetchFn = fetchReturning(200, JSON.stringify({ result: VALID_RESULT }));
     for (const endpoint of ['http://proxy.example.test/extract', 'proxy.example.test', 'HTTP://x', '']) {
       await expect(requestExtraction(INPUT, options(fetchFn, { endpoint }))).resolves.toEqual({
@@ -55,7 +55,7 @@ describe('requestExtraction (cliente del proxy)', () => {
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
-  it('valida la entrada antes de enviar', async () => {
+  it('validates the input before sending', async () => {
     const fetchFn = fetchReturning(200, '{}');
     await expect(requestExtraction({ language: 'fr', text: 'x' }, options(fetchFn))).resolves.toEqual({
       ok: false,
@@ -64,7 +64,7 @@ describe('requestExtraction (cliente del proxy)', () => {
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
-  it('200 válido -> ok con el resultado validado; envía POST con token y JSON', async () => {
+  it('valid 200 -> ok with the validated result; sends POST with token and JSON', async () => {
     const fetchFn = fetchReturning(200, JSON.stringify({ result: VALID_RESULT }));
     const outcome = await requestExtraction(INPUT, options(fetchFn));
     expect(outcome).toEqual({ ok: true, result: VALID_RESULT });
@@ -77,9 +77,9 @@ describe('requestExtraction (cliente del proxy)', () => {
   });
 
   it.each([
-    ['200 fuera de esquema (confidence)', 200, JSON.stringify({ result: { ...VALID_RESULT, confidence: 0.8 } }), 'invalid_response'],
-    ['200 con clave extra en el sobre', 200, JSON.stringify({ result: VALID_RESULT, debug: 'x' }), 'invalid_response'],
-    ['200 sin JSON', 200, '<html>', 'invalid_response'],
+    ['200 out of schema (confidence)', 200, JSON.stringify({ result: { ...VALID_RESULT, confidence: 0.8 } }), 'invalid_response'],
+    ['200 with an extra key in the envelope', 200, JSON.stringify({ result: VALID_RESULT, debug: 'x' }), 'invalid_response'],
+    ['200 without JSON', 200, '<html>', 'invalid_response'],
     ['429', 429, '{"error":"rate_limited"}', 'rate_limited'],
     ['401', 401, '{"error":"unauthorized"}', 'unauthorized'],
     ['400', 400, '{"error":"invalid_request"}', 'invalid_input'],
@@ -90,14 +90,14 @@ describe('requestExtraction (cliente del proxy)', () => {
     await expect(requestExtraction(INPUT, options(fetchReturning(status, body)))).resolves.toEqual({ ok: false, code });
   });
 
-  it('fetch rechaza -> network (no lanza)', async () => {
+  it('fetch rejects -> network (does not throw)', async () => {
     const fetchFn: ClientFetch = async () => {
       throw new TypeError('Network request failed');
     };
     await expect(requestExtraction(INPUT, options(fetchFn))).resolves.toEqual({ ok: false, code: 'network' });
   });
 
-  it('timeout -> timeout y aborta la petición (timers falsos)', async () => {
+  it('timeout -> timeout and aborts the request (fake timers)', async () => {
     jest.useFakeTimers();
     try {
       let signal: AbortSignal | undefined;

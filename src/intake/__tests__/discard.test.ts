@@ -1,4 +1,4 @@
-// dilemma-discard: máquina de estados del descarte y borrado de Dilemas (servicio, sin React).
+// dilemma-discard: state machine for discarding and deleting Dilemmas (service, no React).
 import {
   createDecisionRepository,
   createDilemmaRepository,
@@ -30,7 +30,7 @@ import {
 
 const NOW = new Date('2026-12-08T09:00:00.000Z').getTime();
 const SQ_ES = 'No actuar / mantener la situación actual';
-const SECRET = 'CONTENIDO-PRIVADO-DESCARTE';
+const SECRET = 'PRIVATE-CONTENT-DISCARD';
 
 let db: SqlDatabase;
 let clock: FixedClock;
@@ -70,16 +70,16 @@ const seedDraft = (text = '¿Acepto la oferta de Lisboa?') =>
     statusQuoLabel: SQ_ES,
   });
 
-/** Dilema sembrado directamente en un estado (con statu quo y una Opción propia). */
-async function seedWithStatus(status: DilemmaStatus, text = 'Sembrado') {
+/** Dilemma seeded directly in a status (with a status quo and one user Option). */
+async function seedWithStatus(status: DilemmaStatus, text = 'Seeded') {
   const dilemma = await createDilemmaRepository(db, clock).create({ text, language: 'es', status });
   const options = createOptionRepository(db, clock);
   await options.create({ dilemmaId: dilemma.id, position: 0, description: SQ_ES, isStatusQuo: true });
-  const own = await options.create({ dilemmaId: dilemma.id, position: 1, description: 'Opción', isStatusQuo: false });
+  const own = await options.create({ dilemmaId: dilemma.id, position: 1, description: 'Option', isStatusQuo: false });
   return { id: dilemma.id, ownId: own.id };
 }
 
-/** Confirma Hechos completos ("No lo sé" en todo) para todas las Opciones del Borrador. */
+/** Confirms complete Facts ("I don't know" everywhere) for every Option of the Draft. */
 async function confirmAllUnknown(id: number) {
   const form = await loadFactsForm(db, id);
   const answers: Record<number, OptionFactsAnswers> = {};
@@ -92,10 +92,10 @@ async function confirmAllUnknown(id: number) {
   await confirmFacts(db, clock, id, answers as AnswersByOptionId);
 }
 
-describe('máquina de estados del Dilema: descarte', () => {
-  it('Evaluado (tras confirmar Hechos) -> Descartado: updated_at del Clock; texto, Opciones, Hechos y facts_confirmed_at intactos', async () => {
+describe('Dilemma state machine: discard', () => {
+  it('Evaluated (after confirming Facts) -> Discarded: updated_at from the Clock; text, Options, Facts and facts_confirmed_at untouched', async () => {
     const id = await seedDraft();
-    // Confirmar Hechos evalúa el Dilema (`evaluation-screen`): ya no es Borrador sino Evaluado.
+    // Confirming Facts evaluates the Dilemma (`evaluation-screen`): it is no longer a Draft but Evaluated.
     await confirmAllUnknown(id);
     expect((await listEvaluated(db)).map((item) => item.id)).toEqual([id]);
     const before = await snapshot();
@@ -110,12 +110,12 @@ describe('máquina de estados del Dilema: descarte', () => {
     expect(after.options).toEqual(before.options);
     expect(after.facts).toEqual(before.facts);
     expect(after.facts.length).toBeGreaterThan(0);
-    // Sale de la lista de Evaluados y aparece en Descartados.
+    // Leaves the Evaluated list and appears in Discarded.
     expect(await listEvaluated(db)).toEqual([]);
     expect(await listDiscarded(db)).toEqual([{ id, text: '¿Acepto la oferta de Lisboa?', updatedAt: NOW + 60_000 }]);
   });
 
-  it('Borrador (sin Hechos) -> Descartado: sale de Borradores', async () => {
+  it('Draft (no Facts) -> Discarded: leaves Drafts', async () => {
     const id = await seedDraft();
     expect((await listDrafts(db)).map((item) => item.id)).toEqual([id]);
     await discardDilemma(db, clock, id);
@@ -123,13 +123,13 @@ describe('máquina de estados del Dilema: descarte', () => {
     expect(await listDrafts(db)).toEqual([]);
   });
 
-  it('Evaluado -> Descartado', async () => {
+  it('Evaluated -> Discarded', async () => {
     const { id } = await seedWithStatus('evaluated');
     await discardDilemma(db, clock, id);
     expect((await createDilemmaRepository(db, clock).getById(id))?.status).toBe('discarded');
   });
 
-  it('Comprometido no puede descartarse: DilemmaNotDiscardableError y nada cambia (con Decisión sembrada)', async () => {
+  it('Committed cannot be discarded: DilemmaNotDiscardableError and nothing changes (with a seeded Decision)', async () => {
     const { id, ownId } = await seedWithStatus('committed', '¿Cambio de equipo?');
     await createDecisionRepository(db, clock).create(canicaDecision(id, ownId));
     const before = await snapshot();
@@ -142,14 +142,14 @@ describe('máquina de estados del Dilema: descarte', () => {
     expect(await snapshot()).toEqual(before);
   });
 
-  it('Comprometido sin Decisión tampoco puede descartarse', async () => {
+  it('Committed without a Decision cannot be discarded either', async () => {
     const { id } = await seedWithStatus('committed');
     const before = await snapshot();
     await expect(discardDilemma(db, clock, id)).rejects.toBeInstanceOf(DilemmaNotDiscardableError);
     expect(await snapshot()).toEqual(before);
   });
 
-  it('un Descartado no se re-descarta (updated_at no cambia) y un id inexistente lanza el mismo error', async () => {
+  it('a Discarded one is not re-discarded (updated_at does not change) and a missing id throws the same error', async () => {
     const id = await seedDraft();
     await discardDilemma(db, clock, id);
     const before = await snapshot();
@@ -161,11 +161,11 @@ describe('máquina de estados del Dilema: descarte', () => {
   });
 });
 
-describe('máquina de estados del Dilema: borrado', () => {
-  it('borra un Descartado con sus Opciones y Hechos sin tocar los demás Dilemas', async () => {
+describe('Dilemma state machine: delete', () => {
+  it('deletes a Discarded one with its Options and Facts without touching other Dilemmas', async () => {
     const id = await seedDraft();
     await confirmAllUnknown(id);
-    const other = await seedDraft('Otro Dilema');
+    const other = await seedDraft('Another Dilemma');
     await confirmAllUnknown(other);
     const committed = await seedWithStatus('committed');
     await discardDilemma(db, clock, id);
@@ -177,12 +177,12 @@ describe('máquina de estados del Dilema: borrado', () => {
     expect(await rowsOf(id)).toEqual({ dilemma: 0, option: 0, facts: 0 });
     expect({ other: await rowsOf(other), committed: await rowsOf(committed.id) }).toEqual(othersBefore);
     expect(await listDiscarded(db)).toEqual([]);
-    // Confirmar los Hechos evalúa el Dilema (`evaluation-screen`): el otro sigue en Evaluados.
+    // Confirming the Facts evaluates the Dilemma (`evaluation-screen`): the other one stays in Evaluated.
     expect((await listEvaluated(db)).map((d) => d.id)).toEqual([other]);
   });
 
   it.each(['draft', 'evaluated', 'committed'] as const)(
-    'solo se borran Descartados: %s lanza DilemmaNotDeletableError sin borrar nada',
+    'only Discarded ones are deleted: %s throws DilemmaNotDeletableError without deleting anything',
     async (status) => {
       const { id } = await seedWithStatus(status);
       const before = await snapshot();
@@ -193,7 +193,7 @@ describe('máquina de estados del Dilema: borrado', () => {
     },
   );
 
-  it('borrar un id inexistente (o ya borrado) lanza DilemmaNotDeletableError', async () => {
+  it('deleting a missing (or already deleted) id throws DilemmaNotDeletableError', async () => {
     const id = await seedDraft();
     await discardDilemma(db, clock, id);
     await deleteDiscardedDilemma(db, clock, id);
@@ -203,10 +203,10 @@ describe('máquina de estados del Dilema: borrado', () => {
 });
 
 describe('listDiscarded', () => {
-  it('solo Descartados, del descartado más recientemente al más antiguo', async () => {
+  it('only Discarded ones, from most recently discarded to oldest', async () => {
     const a = await seedDraft('A');
     const b = await seedDraft('B');
-    await seedDraft('Sigue en borrador');
+    await seedDraft('Still a draft');
     clock.advanceBy(1000);
     await discardDilemma(db, clock, b);
     clock.advanceBy(1000);
@@ -218,8 +218,8 @@ describe('listDiscarded', () => {
   });
 });
 
-describe('privacidad', () => {
-  it('descartar, listar, borrar y los errores no escriben contenido en console.* ni en los mensajes', async () => {
+describe('privacy', () => {
+  it('discard, list, delete and the errors write no content to console.* or to the messages', async () => {
     const methods = ['log', 'info', 'warn', 'error', 'debug'] as const;
     const spies = methods.map((m) => jest.spyOn(console, m).mockImplementation(() => undefined));
     const fetchMock = jest.fn();

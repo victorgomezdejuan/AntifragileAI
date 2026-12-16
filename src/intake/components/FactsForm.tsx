@@ -41,7 +41,7 @@ import {
 import { FactMultiQuestion, FactQuestion, type FactChoice } from './FactQuestion';
 
 type Props = {
-  /** `null` = id inválido (no disponible). */
+  /** `null` = invalid id (unavailable). */
   dilemmaId: number | null;
 };
 
@@ -65,7 +65,7 @@ const toAnswers = (form: LoadedFactsForm): Answers =>
 type PrefillNotice = PrefillErrorCode | 'noOptions' | 'addFailed';
 type PrefillNoticeKey = 'offline' | 'rateLimited' | 'generic' | 'noOptions';
 
-/** Aviso de error del prefill (D6): sin red, límite de peticiones, sin propuestas o genérico. */
+/** Prefill error notice (D6): no network, rate limit, no proposals or generic. */
 const prefillNoticeKey = (code: PrefillNotice): PrefillNoticeKey => {
   switch (code) {
     case 'network':
@@ -83,14 +83,14 @@ const prefillNoticeKey = (code: PrefillNotice): PrefillNoticeKey => {
 type Proposals = {
   result: ExtractionResult;
   descriptions: string[];
-  /** Índices seleccionados en `descriptions`. */
+  /** Selected indices in `descriptions`. */
   selected: number[];
 };
 
 /**
- * Formulario de Hechos Extraídos de un Dilema `draft` o `evaluated`: una tarjeta por Opción (statu
- * quo al final) con las preguntas que lee el Motor y un único botón "Confirmar Hechos", que evalúa
- * el Dilema y abre su Evaluación. Funciona sin conexión.
+ * Extracted Facts form of a `draft` or `evaluated` Dilemma: one card per Option (status quo last)
+ * with the questions the Engine reads and a single "Confirm Facts" button, which evaluates the
+ * Dilemma and opens its Evaluation. Works offline.
  */
 export function FactsForm({ dilemmaId }: Props) {
   const { t } = useTranslation();
@@ -105,14 +105,14 @@ export function FactsForm({ dilemmaId }: Props) {
   const [error, setError] = useState<ErrorCode | null>(null);
   const [saving, setSaving] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  // Prefill con la extracción del LLM: solo en memoria hasta "Confirmar Hechos" (D2).
+  // Prefill from the LLM extraction: in memory only until "Confirm Facts" (D2).
   const [analysis, setAnalysis] = useState<'idle' | 'running' | 'done' | 'error'>('idle');
   const [prefillError, setPrefillError] = useState<PrefillNotice | null>(null);
   const [partial, setPartial] = useState(false);
   const [proposals, setProposals] = useState<Proposals | null>(null);
   const [adding, setAdding] = useState(false);
   const mounted = useRef(true);
-  // Respuestas más recientes para aplicar el resultado al volver (el usuario pudo responder mientras).
+  // Latest answers, to apply the result on return (the user may have answered in the meantime).
   const answersRef = useRef(answers);
 
   useEffect(() => {
@@ -143,7 +143,7 @@ export function FactsForm({ dilemmaId }: Props) {
         setStatus(loaded.options.some(({ option }) => !option.isStatusQuo) ? 'ready' : 'needsOptions');
       },
       () => {
-        // Sin registrar el error: no debe acabar contenido del usuario en los logs.
+        // The error is not logged: user content must never end up in the logs.
         if (active) setStatus('unavailable');
       },
     );
@@ -168,8 +168,8 @@ export function FactsForm({ dilemmaId }: Props) {
     ]);
   });
 
-  // Señal de crisis (`crisis-signal-interruption`, D5): sin diálogo de salida (las respuestas sin
-  // confirmar se pierden a propósito) y pila Intake -> Recursos de ayuda.
+  // Crisis signal (`crisis-signal-interruption`, D5): no leave dialog (unconfirmed answers are lost
+  // on purpose) and an Intake -> help resources stack.
   const showCrisisResources = () => {
     setLeaving(true);
     disablePrevention();
@@ -207,10 +207,10 @@ export function FactsForm({ dilemmaId }: Props) {
     setPartial(false);
     setProposals(null);
     const outcome = await requestPrefill(getDatabase(), dilemmaId);
-    // Sin registrar nada: el resultado es contenido del usuario.
+    // Nothing is logged: the result is user content.
     if (!mounted.current) return;
     if (!outcome.ok && outcome.code === 'crisis_signal') {
-      // Ni se aplica ni se propone nada: se interrumpe el flujo.
+      // Nothing is applied or proposed: the flow is interrupted.
       setAnalysis('idle');
       showCrisisResources();
       return;
@@ -233,7 +233,7 @@ export function FactsForm({ dilemmaId }: Props) {
       setAnalysis('idle');
       return;
     }
-    // Solo cambia el estado del formulario (cuenta como cambio sin confirmar); nunca se evalúa aquí.
+    // Only changes the form state (counts as an unconfirmed change); never evaluates here.
     const applied = applyExtraction(form, answersRef.current, outcome.result);
     setError(null);
     setAnswers(applied.answers);
@@ -272,7 +272,7 @@ export function FactsForm({ dilemmaId }: Props) {
         return;
       }
       const loadedAnswers = toAnswers(loaded);
-      // Mismo resultado, sin segunda llamada al proxy (D5).
+      // Same result, without a second proxy call (D5).
       const applied = applyExtraction(loaded, loadedAnswers, proposals.result);
       setForm(loaded);
       setInitial(loadedAnswers);
@@ -305,12 +305,12 @@ export function FactsForm({ dilemmaId }: Props) {
     setSaving(true);
     try {
       await confirmFacts(getDatabase(), systemClock, dilemmaId, answers);
-      // Evento anónimo de la beta (`beta-anonymous-events`, D6): sin await, nunca lanza.
+      // Anonymous beta event (`beta-anonymous-events`, D6): not awaited, never throws.
       void trackBetaEvent({ name: 'dilema_evaluado' });
       setLeaving(true);
       disablePrevention();
-      // Confirmar evalúa el Dilema (D1): el editor de Borrador ya no aplica, así que la pila queda
-      // Intake -> Evaluación (D8), también al entrar desde "Corregir Hechos".
+      // Confirming evaluates the Dilemma (D1): the Draft editor no longer applies, so the stack is
+      // Intake -> Evaluation (D8), also when entering from "Correct Facts".
       router.dismissTo('/');
       router.push({ pathname: '/evaluation/[id]', params: { id: String(dilemmaId) } });
     } catch (caught) {
@@ -368,7 +368,7 @@ export function FactsForm({ dilemmaId }: Props) {
       ) : null}
       {proposals ? (
         <>
-          {/* Descripciones propuestas: texto del LLM sobre contenido del usuario, no pasa por i18n. */}
+          {/* Proposed descriptions: LLM text about user content, not routed through i18n. */}
           <FactMultiQuestion<number>
             testID="prefill-proposals"
             label={t('prefill.proposals.title')}
@@ -434,7 +434,7 @@ export function FactsForm({ dilemmaId }: Props) {
     return [...declared, { value: UNKNOWN, label: t('facts.answers.unknown'), testKey: UNKNOWN }];
   };
 
-  // Etiquetas de los valores enumerados (claves tipadas por pregunta).
+  // Labels of the enumerated values (keys typed per question).
   const enumLabel = (field: FactField, value: string): string => {
     switch (field) {
       case 'reversibility':
@@ -509,7 +509,7 @@ export function FactsForm({ dilemmaId }: Props) {
           return (
             <Card key={option.id} style={styles.card} testID={`facts-option-${option.id}`}>
               <View style={styles.optionHeader}>
-                {/* Descripción de la Opción: contenido del usuario, no pasa por i18n. */}
+                {/* Option description: user content, not routed through i18n. */}
                 <Text style={styles.optionTitle} accessibilityRole="header">
                   {option.description}
                 </Text>
@@ -548,7 +548,7 @@ export function FactsForm({ dilemmaId }: Props) {
           );
         })}
       </ScrollView>
-      {/* Botón fijo abajo, por encima de la barra de gestos. */}
+      {/* Button pinned to the bottom, above the gesture bar. */}
       <SafeAreaView edges={['bottom', 'left', 'right']} style={styles.footer}>
         <Text style={styles.progress} testID="facts-progress">
           {t('facts.progress', { answered: totalCount - missingCount, total: totalCount })}

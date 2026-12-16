@@ -7,12 +7,12 @@ type Props = {
   onPress: () => void;
   disabled?: boolean;
   accessibilityHint?: string;
-  /** Nombre accesible si el texto visible no basta (p. ej. varias filas con el mismo botón). */
+  /** Accessible name if the visible text is not enough (e.g. several rows with the same button). */
   accessibilityLabel?: string;
   testID?: string;
 };
 
-/** Botón secundario (ghost) de DESIGN.md: transparente, borde `outline-variant`, radio 8, alto >= 44. */
+/** Secondary (ghost) button from DESIGN.md: transparent, `outline-variant` border, radius 8, height >= 44. */
 export function GhostButton({
   label,
   onPress,

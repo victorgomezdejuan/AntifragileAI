@@ -1,30 +1,30 @@
-# Registro de sesiones archivado (017–019)
+# Archived session log (017–019)
 
-Copia literal de las sesiones 017–019 de `PROGRESS.md` (2026-12-02), archivadas el 2026-12-09 al superar el registro las 5 sesiones. Los riesgos que siguen abiertos están consolidados en `PROGRESS.md`, sección "Pendientes y riesgos abiertos".
+Verbatim copy of sessions 017–019 from `PROGRESS.md` (2026-12-02), archived on 2026-12-09 when the log exceeded 5 sessions. Risks that remain open are consolidated in `PROGRESS.md`, section "Open items and risks".
 
-### Sesión 017
+### Session 017
 
-- Fecha: 2026-12-02
-- Objetivo: reducir `feature_list.json` (~73 KB, dos tercios evidencia de features ya aceptadas) y evitar que los agentes lo lean entero. Solo tooling y docs; ninguna feature cambia de estado.
-- Completado: la evidencia de las 12 features `accepted` pasa literal a `docs/evidence/<id>/evidence.md` (con su lista `verification`); en la lista queda la línea de la validación independiente y el campo `evidence_file`. `scripts/features.mjs` para consultas de solo lectura (resumen, `ready`, `next`, `show <id>`, `list`, `--file`). `check-feature-list.mjs` valida `evidence_file`. Skills, `AGENTS.md`, `ARCHITECTURE.md` y `CONSTRAINTS.md` usan el comando y describen el archivado al aceptar (lo hace `feature-flow`).
-- Verificación ejecutada: script que compara la lista de `main` con la nueva: 0 líneas de evidencia perdidas y ningún otro campo cambiado. Negativas del chequeo: `evidence_file` inexistente, `evidence_file` en una feature no aceptada y feature `accepted` sin `evidence_file` -> exit 1; el chequeo resuelve `evidence_file` desde la raíz del repo, así que una copia de la lista en otra carpeta pasa igual. `./init.sh` exit 0 (33 features, 599 tests). `feature_list.json` 73 -> 31 KB.
-- Riesgos sin resolver: ninguno nuevo. El chequeo exige `evidence_file` en toda feature `accepted` (decisión del usuario), así que aceptar y archivar van en el mismo commit.
-- Siguiente paso: `facts-manual-form`.
+- Date: 2026-12-02
+- Goal: shrink `feature_list.json` (~73 KB, two thirds of it evidence of already accepted features) and stop agents from reading it whole. Tooling and docs only; no feature changes status.
+- Done: the evidence of the 12 `accepted` features moves verbatim to `docs/evidence/<id>/evidence.md` (with its `verification` list); the list keeps the independent validation line and the `evidence_file` field. `scripts/features.mjs` for read-only queries (summary, `ready`, `next`, `show <id>`, `list`, `--file`). `check-feature-list.mjs` validates `evidence_file`. Skills, `AGENTS.md`, `ARCHITECTURE.md` and `CONSTRAINTS.md` use the command and describe archiving on acceptance (done by `feature-flow`).
+- Verification run: script comparing the list from `main` with the new one: 0 evidence lines lost and no other field changed. Negative checks: non-existent `evidence_file`, `evidence_file` on a non-accepted feature and `accepted` feature without `evidence_file` -> exit 1; the check resolves `evidence_file` from the repo root, so a copy of the list in another folder passes just the same. `./init.sh` exit 0 (33 features, 599 tests). `feature_list.json` 73 -> 31 KB.
+- Unresolved risks: no new ones. The check requires `evidence_file` on every `accepted` feature (user decision), so accepting and archiving go in the same commit.
+- Next step: `facts-manual-form`.
 
-### Sesión 018
+### Session 018
 
-- Fecha: 2026-12-02
-- Objetivo: retirar las skills de la fase de descubrimiento, que ya terminó. Solo tooling; ninguna feature cambia de estado.
-- Completado: eliminadas `.claude/skills/build-brief/` y `.claude/skills/harness-starter/`. Sus artefactos siguen vigentes (`docs/build-brief.md`, `CONTEXT.md`, `docs/domain-model.md`, `AGENTS.md`, `init.sh`, `feature_list.json`); la fuente original está en `devexpert-io/ai-expert-project` y en el historial de git (commit anterior a esta sesión). `feature-spec` ya no remite a la skill de harness si falta `feature_list.json`.
-- Verificación ejecutada: búsqueda de referencias a ambas skills fuera de su carpeta (solo quedan menciones al documento `docs/build-brief.md` y registros históricos); `./init.sh` exit 0.
-- Riesgos sin resolver: si llega un cambio de producto grande (post-MVP), no hay skill de entrevista; recuperarla del historial o del repo de origen.
-- Siguiente paso: `facts-manual-form`.
+- Date: 2026-12-02
+- Goal: retire the discovery-phase skills, since that phase is over. Tooling only; no feature changes status.
+- Done: removed `.claude/skills/build-brief/` and `.claude/skills/harness-starter/`. Their artifacts remain in force (`docs/build-brief.md`, `CONTEXT.md`, `docs/domain-model.md`, `AGENTS.md`, `init.sh`, `feature_list.json`); the original source is in `devexpert-io/ai-expert-project` and in the git history (commit before this session). `feature-spec` no longer points to the harness skill if `feature_list.json` is missing.
+- Verification run: search for references to both skills outside their folder (only mentions of the `docs/build-brief.md` document and historical logs remain); `./init.sh` exit 0.
+- Unresolved risks: if a large product change arrives (post-MVP), there is no interview skill; recover it from the history or the source repo.
+- Next step: `facts-manual-form`.
 
-### Sesión 019
+### Session 019
 
-- Fecha: 2026-12-02
-- Objetivo: permisos de Claude Code y publicación automática: el agente hace push y abre la PR; los únicos pasos humanos son revisar y mergear (decisión del usuario). Solo tooling; ninguna feature cambia de estado.
-- Completado: `.claude/settings.json` (compartido) con **deny** (push forzado, push directo a `main`, `--no-verify`, `gh pr merge`, aprobar PRs, `npm audit fix --force`, leer/editar `.env` reales) y **ask** (`git reset --hard`, `git clean`, borrar ramas/worktrees, cerrar issues/PRs, `npm install`). Sin reglas allow (decisión personal en `.claude/settings.local.json`, ahora en `.gitignore`). `github-flow`: `execute` publica (push + PR) cada feature aceptada sin permiso por ejecución; `publish` vuelve a publicar y resuelve conflictos con un merge normal de `main` (revalidando si toca código de producto). `feature-flow` fuera de `github-flow`: trabaja en `feature/<id>`, nunca en `main`, y al aceptar hace push y abre la PR. `AGENTS.md` actualizado.
-- Verificación ejecutada: JSON válido; sintaxis de reglas contrastada con la documentación oficial de permisos. Las reglas no se han probado en vivo: los ajustes se cargan al iniciar sesión.
-- Riesgos sin resolver: las reglas de Bash casan por texto (`git push` sin argumentos estando en `main` no lo detectan); la protección real de `main` es la regla de rama en GitHub (paso manual recomendado). Sin reglas allow, la sesión puede pedir confirmación para el push según su modo de permisos.
-- Siguiente paso: activar la protección de `main` en GitHub y abrir una sesión nueva para comprobar las reglas; después, `facts-manual-form`.
+- Date: 2026-12-02
+- Goal: Claude Code permissions and automatic publishing: the agent pushes and opens the PR; the only human steps are reviewing and merging (user decision). Tooling only; no feature changes status.
+- Done: `.claude/settings.json` (shared) with **deny** (force push, direct push to `main`, `--no-verify`, `gh pr merge`, approving PRs, `npm audit fix --force`, reading/editing real `.env` files) and **ask** (`git reset --hard`, `git clean`, deleting branches/worktrees, closing issues/PRs, `npm install`). No allow rules (a personal decision in `.claude/settings.local.json`, now in `.gitignore`). `github-flow`: `execute` publishes (push + PR) each accepted feature without per-run permission; `publish` republishes and resolves conflicts with a normal merge of `main` (revalidating if it touches product code). `feature-flow` outside `github-flow`: works on `feature/<id>`, never on `main`, and on acceptance pushes and opens the PR. `AGENTS.md` updated.
+- Verification run: valid JSON; rule syntax checked against the official permissions documentation. The rules have not been tested live: settings are loaded at session start.
+- Unresolved risks: Bash rules match by text (`git push` without arguments while on `main` is not detected); the real protection of `main` is the branch rule on GitHub (recommended manual step). Without allow rules, the session may ask for confirmation for the push depending on its permission mode.
+- Next step: enable `main` protection on GitHub and open a new session to check the rules; then `facts-manual-form`.

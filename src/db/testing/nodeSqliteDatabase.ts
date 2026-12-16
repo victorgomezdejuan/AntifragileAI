@@ -1,6 +1,6 @@
 /// <reference types="node" />
-// Adaptador de tests sobre `node:sqlite` (Node >= 22.13). Solo para Jest: nunca se importa
-// desde código de la app (Metro no puede resolver `node:sqlite`).
+// Test adapter on top of `node:sqlite` (Node >= 22.13). Jest only: never imported
+// from app code (Metro cannot resolve `node:sqlite`).
 import { DatabaseSync } from 'node:sqlite';
 
 import { configureConnection } from '../connection';
@@ -8,7 +8,7 @@ import type { RunResult, SqlDatabase, SqlValue } from '../types';
 
 const params = (values?: readonly SqlValue[]) => (values ?? []) as SqlValue[];
 
-// `node:sqlite` devuelve filas con prototipo null: se copian a objetos planos.
+// `node:sqlite` returns rows with a null prototype: they are copied into plain objects.
 const plain = <T>(row: unknown): T => ({ ...(row as object) }) as T;
 
 export async function createNodeSqliteDatabase(path = ':memory:'): Promise<SqlDatabase> {

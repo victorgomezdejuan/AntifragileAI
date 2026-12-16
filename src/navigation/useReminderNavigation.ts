@@ -5,7 +5,7 @@ import { getNotificationScheduler } from '@/notifications';
 import { parseReviewReminderData } from '@/review';
 import { parseCheckinReminderData } from '@/tracking';
 
-/** Despacha por `kind`: Check-in → `/checkin/[id]`, Revisión → `/blind-review/[id]`; lo demás se ignora. */
+/** Dispatches by `kind`: Check-in → `/checkin/[id]`, Review → `/blind-review/[id]`; anything else is ignored. */
 function openReminder(data: unknown): void {
   const checkinId = parseCheckinReminderData(data);
   if (checkinId !== null) {
@@ -19,11 +19,11 @@ function openReminder(data: unknown): void {
 }
 
 /**
- * Abre la pantalla de un recordatorio al tocarlo (`checkin-reminders` D7, `review-reminder` D5). Un
- * único hook para todos los recordatorios: `getLastResponseData()` se consume una vez, así que dos
- * hooks independientes se pisarían en el arranque en frío. Con `enabled` (base lista y aviso
- * aceptado) lee una vez la notificación que abrió la app y escucha las siguientes; datos no válidos
- * se ignoran. Una Decisión ya no elegible muestra el "no disponible" de la pantalla de destino.
+ * Opens a reminder's screen when it is tapped (`checkin-reminders` D7, `review-reminder` D5). A
+ * single hook for all reminders: `getLastResponseData()` is consumed once, so two independent
+ * hooks would clash on a cold start. With `enabled` (database ready and disclaimer accepted) it
+ * reads once the notification that opened the app and listens for the following ones; invalid data
+ * is ignored. A Decision that is no longer eligible shows the target screen's "not available" state.
  */
 export function useReminderNavigation(enabled: boolean): void {
   useEffect(() => {

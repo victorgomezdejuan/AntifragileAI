@@ -1,11 +1,11 @@
 /// <reference types="node" />
-// Guarda de fronteras de los eventos anónimos de la beta (`beta-anonymous-events`, por texto):
-// - `src/telemetry` no usa `console`, no contiene `fetch(` (la red pasa por `platformFetch` de
-//   `@/llm/client`) y no importa capas de dominio ni la base (`@/db`, `@/engine`, `@/intake`,
-//   `@/decision`, `@/tracking`, `@/review`, `@/safety`, `@/calibration`) ni otro módulo de `@/llm`
-//   que no sea `@/llm/client`;
-// - ningún servicio de dominio (`src/{intake,decision,tracking,review}` fuera de `components/`)
-//   importa `@/telemetry`: los eventos se emiten solo desde la capa de UI (D6).
+// Boundary guard for the beta anonymous events (`beta-anonymous-events`, text-based):
+// - `src/telemetry` does not use `console`, contains no `fetch(` (the network goes through
+//   `platformFetch` from `@/llm/client`) and does not import domain layers or the database
+//   (`@/db`, `@/engine`, `@/intake`, `@/decision`, `@/tracking`, `@/review`, `@/safety`,
+//   `@/calibration`) nor any `@/llm` module other than `@/llm/client`;
+// - no domain service (`src/{intake,decision,tracking,review}` outside `components/`) imports
+//   `@/telemetry`: events are emitted only from the UI layer (D6).
 import fs from 'fs';
 import path from 'path';
 
@@ -31,16 +31,16 @@ const importsOf = (file: string) => [...fs.readFileSync(file, 'utf8').matchAll(I
 
 const FORBIDDEN_IN_TELEMETRY = /^@\/(db|engine|intake|decision|tracking|review|safety|calibration)(\/|$)/;
 
-describe('fronteras de src/telemetry', () => {
+describe('src/telemetry boundaries', () => {
   const files = sourceFiles(TELEMETRY_DIR);
 
-  it('hay ficheros que vigilar', () => {
+  it('there are files to watch', () => {
     expect(files).toEqual(
       expect.arrayContaining(['events.ts', 'consent.ts', 'config.ts', 'client.ts', 'gateway.ts', 'track.ts'].map((f) => path.join(TELEMETRY_DIR, f))),
     );
   });
 
-  it('sin console ni fetch(', () => {
+  it('no console or fetch(', () => {
     const violations = files.flatMap((file) =>
       fs
         .readFileSync(file, 'utf8')
@@ -57,7 +57,7 @@ describe('fronteras de src/telemetry', () => {
     expect(violations).toEqual([]);
   });
 
-  it('no importa capas de dominio, la base ni @/llm salvo @/llm/client', () => {
+  it('does not import domain layers, the database or @/llm except @/llm/client', () => {
     const violations = files.flatMap((file) =>
       importsOf(file)
         .filter(
@@ -72,8 +72,8 @@ describe('fronteras de src/telemetry', () => {
   });
 });
 
-describe('los servicios de dominio no emiten eventos', () => {
-  it('src/{intake,decision,tracking,review} fuera de components/ no importan @/telemetry', () => {
+describe('domain services do not emit events', () => {
+  it('src/{intake,decision,tracking,review} outside components/ do not import @/telemetry', () => {
     const files = DOMAIN_DIRS.flatMap((dir) => sourceFiles(dir, ['components']));
     expect(files).toContain(path.join(ROOT, 'src', 'intake', 'facts.ts'));
     const violations = files.flatMap((file) =>

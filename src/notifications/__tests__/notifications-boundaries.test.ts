@@ -1,8 +1,8 @@
 /// <reference types="node" />
-// Guarda de fronteras de las notificaciones locales (`checkin-reminders`, por texto como
-// `llm-boundaries.test.ts`): `expo-notifications` solo se importa en el adaptador
-// `src/notifications/expoNotificationScheduler.ts`; el resto de la app usa `NotificationScheduler`.
-// Así `deleteAllData` (`cancelAll`) cubre toda notificación programada.
+// Boundary guard for local notifications (`checkin-reminders`, text-based like
+// `llm-boundaries.test.ts`): `expo-notifications` is only imported in the adapter
+// `src/notifications/expoNotificationScheduler.ts`; the rest of the app uses `NotificationScheduler`.
+// This way `deleteAllData` (`cancelAll`) covers every scheduled notification.
 import fs from 'fs';
 import path from 'path';
 
@@ -23,15 +23,15 @@ function sourceFiles(dir: string): string[] {
 const importsOf = (file: string): string[] =>
   [...fs.readFileSync(file, 'utf8').matchAll(IMPORT_SPECIFIER)].map((match) => match[1]);
 
-describe('fronteras de src/notifications', () => {
+describe('src/notifications boundaries', () => {
   const files = [...sourceFiles(path.join(ROOT, 'app')), ...sourceFiles(path.join(ROOT, 'src'))];
 
-  it('escanea app/ y src/', () => {
+  it('scans app/ and src/', () => {
     expect(files.length).toBeGreaterThan(50);
     expect(files).toContain(ADAPTER);
   });
 
-  it('expo-notifications solo se importa en el adaptador', () => {
+  it('expo-notifications is only imported in the adapter', () => {
     const offenders = files
       .filter((file) => file !== ADAPTER)
       .filter((file) => importsOf(file).some((specifier) => specifier === 'expo-notifications' || specifier.startsWith('expo-notifications/')))
@@ -40,7 +40,7 @@ describe('fronteras de src/notifications', () => {
     expect(importsOf(ADAPTER)).toContain('expo-notifications');
   });
 
-  it('el adaptador no pide tokens de push ni usa red', () => {
+  it('the adapter does not request push tokens or use the network', () => {
     const source = fs.readFileSync(ADAPTER, 'utf8');
     for (const forbidden of ['getExpoPushTokenAsync', 'getDevicePushTokenAsync', 'fetch(']) {
       expect(source).not.toContain(forbidden);

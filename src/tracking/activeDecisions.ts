@@ -15,22 +15,22 @@ import { isCheckinDue } from './checkinSchedule';
 import { isReminderEligible, loadCheckinAnchor } from './reminders';
 import { deriveValidity, VALIDITY_VALUES, type Validity } from './validity';
 
-/** Estados "en curso" que lista la pestaña Activas (D1): Pendiente de revisión no desaparece antes de revisarse. */
+/** "In progress" statuses listed by the Active tab (D1): Pending review does not disappear before being reviewed. */
 export const ACTIVE_DECISION_STATUSES = ['active', 'pending_review'] as const satisfies readonly DecisionStatus[];
 
 /**
- * Estado de la Alerta de Reevaluación en la Tarjeta (`stale-reevaluation`, D8): `none` si no es
- * Stale en curso sin Resultado Real; si lo es, la última respuesta registrada (`maintained`/
- * `reopened`) o `pending` si no hay ninguna.
+ * State of the Reevaluation Alert on the Card (`stale-reevaluation`, D8): `none` if it is not Stale
+ * and in progress without an Actual Outcome; if it is, the last recorded response (`maintained`/
+ * `reopened`) or `pending` if there is none.
  */
 export type ReevaluationBadge = 'none' | 'pending' | 'maintained' | 'reopened';
 
 /**
- * Resumen cerrado de una Decisión para Activas (D3, escudo anti-retrospectiva): solo la Opción
- * elegida, el texto del Dilema, la clase sellada, la Validez derivada, si tiene Barbell (booleano),
- * si tiene el Check-in pendiente (booleano, `checkin-reminders` D9) y el código de la Alerta de
- * Reevaluación (`stale-reevaluation` D8, sin justificación). Nunca Criterio, Confianza,
- * Supuestos, L_max, Pre-mortem, Contención, partes del Barbell, Hechos/Evaluación sellados ni fechas.
+ * Closed summary of a Decision for Active (D3, anti-hindsight shield): only the chosen Option, the
+ * Dilemma text, the sealed class, the derived Validity, whether it has a Barbell (boolean), whether
+ * the Check-in is due (boolean, `checkin-reminders` D9) and the Reevaluation Alert code
+ * (`stale-reevaluation` D8, no justification). Never Criterion, Confidence, Assumptions, L_max,
+ * Pre-mortem, Containment, Barbell parts, sealed Facts/Evaluation, or dates.
  */
 export interface ActiveDecisionSummary {
   id: number;
@@ -39,18 +39,18 @@ export interface ActiveDecisionSummary {
   reversibilityClass: ReversibilityClass;
   validity: Validity;
   hasBarbell: boolean;
-  /** `active` sin Resultado Real y con 14 días o más desde el último Check-in (o el compromiso). */
+  /** `active` without an Actual Outcome and 14 or more days since the last Check-in (or the commitment). */
   checkinDue: boolean;
-  /** Alerta de Reevaluación (D8): solo un código, nunca la justificación ni fechas. */
+  /** Reevaluation Alert (D8): only a code, never the justification or dates. */
   reevaluation: ReevaluationBadge;
 }
 
-// Solo lectura: los repositorios piden un Clock pero las lecturas no lo usan.
+// Read-only: the repositories require a Clock but reads do not use it.
 const READ_ONLY_CLOCK: Clock = { now: () => new Date(0) };
 
 /**
- * Decisiones en curso (`active`/`pending_review`), de la más reciente a la más antigua. `clock` fija
- * el "ahora" del Check-in pendiente (`pending_review` nunca lo está: D3 de `checkin-reminders`).
+ * In-progress Decisions (`active`/`pending_review`), from newest to oldest. `clock` sets the "now"
+ * for the due Check-in (`pending_review` never is: D3 of `checkin-reminders`).
  */
 export async function listActiveDecisions(db: SqlDatabase, clock: Clock): Promise<ActiveDecisionSummary[]> {
   const now = clock.now().getTime();
@@ -86,7 +86,7 @@ export async function listActiveDecisions(db: SqlDatabase, clock: Clock): Promis
   return summaries;
 }
 
-/** Recuento por Validez (enteros) para la fila de filtros. */
+/** Count per Validity (integers) for the filter row. */
 type WithValidity = { validity: Validity };
 
 export function countByValidity(items: readonly WithValidity[]): Record<Validity, number> {

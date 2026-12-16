@@ -1,7 +1,7 @@
 /**
- * Eventos anónimos de la beta (`beta-anonymous-events`): payload cerrado, consentimiento opt-in,
- * configuración del endpoint, cliente, puerta inyectable y punto de emisión. Sin React (la tarjeta de
- * Ajustes está en `./components/`).
+ * Beta anonymous events (`beta-anonymous-events`): closed payload, opt-in consent, endpoint
+ * configuration, client, injectable gateway and emission point. No React (the Settings card is in
+ * `./components/`).
  */
 export * from './events';
 export * from './consent';

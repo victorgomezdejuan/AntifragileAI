@@ -1,8 +1,8 @@
-// decision-barbell-structure: al comprometer (Canica o Ventana), si la Opción elegida tiene Señal
-// Barbell, el formulario ofrece la sección opcional "Estructura Barbell" (Barra Barbell 90/10 de
-// plantilla, parte segura y apuesta convexa). Se sella en la misma transacción o queda NULL/NULL;
-// el estado comprometido solo muestra la barra de plantilla. Verificación de `feature_list.json`:
-// la sección aparece solo con Señal Barbell y es opcional. Sin red.
+// decision-barbell-structure: when committing (Canica or Ventana), if the chosen Option has a Barbell
+// Signal, the form offers the optional "Estructura Barbell" section (template 90/10 Barbell Bar,
+// safe part and convex bet). It is sealed in the same transaction or left NULL/NULL;
+// the committed state only shows the template bar. `feature_list.json` verification:
+// the section appears only with a Barbell Signal and is optional. No network.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { router } from 'expo-router';
@@ -76,7 +76,7 @@ const plain = (overrides: Partial<OptionFactsAnswers> = {}): OptionFactsAnswers 
   reliesOnAdviceWithoutSkin: false,
   ...overrides,
 });
-/** Término medio (regla 3): L_max acotada media, Upside acotado -> Señal Barbell firme. */
+/** Middle ground (rule 3): medium bounded L_max, bounded Upside -> firm Barbell Signal. */
 const middle = (overrides: Partial<OptionFactsAnswers> = {}): OptionFactsAnswers =>
   plain({ lMaxMagnitude: 'medium', upsideShape: 'bounded', ...overrides });
 const ventanaMiddle = () => middle({ reversibility: 'no', lMaxText: L_MAX, lMaxMagnitude: 'high' });
@@ -139,20 +139,20 @@ const barbellColumns = async (id: number) =>
   );
 const errorText = () => screen.getByRole('alert').props.children;
 
-/** Escudo anti-retrospectiva: tras comprometer no queda a la vista ningún texto del usuario. */
+/** Hindsight shield: after committing no user text remains visible. */
 const expectShield = () => {
   const sealed = [SAFE, BET, CRITERION, KEY_ASSUMPTION, SECONDARY_ASSUMPTION, PRE_MORTEM, CONTAINMENT, L_MAX];
   expect(allText().filter((text) => sealed.some((value) => text.includes(value)))).toEqual([]);
   expect(allInputValues()).toEqual([]);
 };
 
-describe('estructura Barbell al comprometer', () => {
-  it('escenario 1: la sección aparece solo al elegir una Opción con Señal Barbell y desaparece con el statu quo', async () => {
+describe('Barbell structure when committing', () => {
+  it('scenario 1: the section appears only when choosing an Option with a Barbell Signal and disappears with the status quo', async () => {
     await start();
     const { id, own, sq } = await seed();
     await openCommit(id);
 
-    // Sin Opción elegida: no hay sección.
+    // No chosen Option: no section.
     expect(screen.queryByTestId('commit-barbell')).toBeNull();
 
     await fireEvent.press(screen.getByTestId(`commit-option-${own}`));
@@ -170,13 +170,13 @@ describe('estructura Barbell al comprometer', () => {
     expect(screen.getByLabelText('Parte segura')).toBeTruthy();
     expect(screen.getByLabelText('Apuesta convexa')).toBeTruthy();
 
-    // El statu quo no tiene Señal: la sección desaparece.
+    // The status quo has no Signal: the section disappears.
     await fireEvent.press(screen.getByTestId(`commit-option-${sq}`));
     expect(screen.queryByTestId('commit-barbell')).toBeNull();
     expect(screen.queryByTestId('commit-barbell-bar')).toBeNull();
   });
 
-  it('escenario 1: sin Señal Barbell en ninguna Opción la sección nunca aparece', async () => {
+  it('scenario 1: with no Barbell Signal on any Option the section never appears', async () => {
     await start();
     const { id, own, sq } = await seed(plain());
     await openCommit(id);
@@ -186,7 +186,7 @@ describe('estructura Barbell al comprometer', () => {
     expect(screen.queryByTestId('commit-barbell')).toBeNull();
   });
 
-  it('escenario 2: Señal por duda muestra la introducción de duda', async () => {
+  it('scenario 2: a doubt Signal shows the doubt introduction', async () => {
     await start();
     const { id, own } = await seed(middle({ lMaxMagnitude: UNKNOWN }));
     await openCommit(id);
@@ -197,9 +197,9 @@ describe('estructura Barbell al comprometer', () => {
   });
 
   it.each([
-    ['vacías', '', ''],
-    ['solo espacios', '   ', ' \n '],
-  ])('escenario 3: opcional — con las partes %s se compromete con NULL/NULL y sin barra', async (_name, safe, bet) => {
+    ['empty', '', ''],
+    ['whitespace only', '   ', ' \n '],
+  ])('scenario 3: optional — with %s parts it commits with NULL/NULL and no bar', async (_name, safe, bet) => {
     await start();
     const { id, own } = await seed();
     await openCommit(id);
@@ -212,7 +212,7 @@ describe('estructura Barbell al comprometer', () => {
     expect(await dilemmaStatus(id)).toBe('committed');
   });
 
-  it('escenario 4 (Canica): sella ambas partes y el estado comprometido muestra solo la barra de plantilla', async () => {
+  it('scenario 4 (Canica): seals both parts and the committed state shows only the template bar', async () => {
     await start();
     const { id, own } = await seed();
     await openCommit(id);
@@ -229,13 +229,13 @@ describe('estructura Barbell al comprometer', () => {
     expectShield();
   });
 
-  it('escenario 4 (Ventana): sella el Barbell con la confirmación alternativa en diálogo', async () => {
+  it('scenario 4 (Ventana): seals the Barbell with the alternative dialog confirmation', async () => {
     const alert = spy(jest.spyOn(Alert, 'alert').mockImplementation(() => undefined));
     await start();
     const { id, own } = await seed(ventanaMiddle());
     await openCommit(id, 'Comprometer Ventana');
     await fillVentana(own);
-    // Posición (D8): tras el gate Ventana y antes del Criterio.
+    // Position (D8): after the Ventana gate and before the Criterion.
     const ids = screen.container
       .queryAll((node) => typeof node.props.testID === 'string')
       .map((node) => node.props.testID as string);
@@ -255,7 +255,7 @@ describe('estructura Barbell al comprometer', () => {
     expectShield();
   });
 
-  it('escenario 4 (Ventana): pulsación larga sin Barbell -> NULL/NULL', async () => {
+  it('scenario 4 (Ventana): long press without Barbell -> NULL/NULL', async () => {
     await start();
     const { id, own } = await seed(ventanaMiddle());
     await openCommit(id, 'Comprometer Ventana');
@@ -267,9 +267,9 @@ describe('estructura Barbell al comprometer', () => {
   });
 
   it.each([
-    ['solo la parte segura', SAFE, '', 'Para la estructura Barbell, escribe las dos partes o deja ambas vacías.'],
-    ['solo la apuesta', '  ', BET, 'Para la estructura Barbell, escribe las dos partes o deja ambas vacías.'],
-  ])('escenario 5 (Canica): %s muestra el error y no escribe', async (_name, safe, bet, message) => {
+    ['only the safe part', SAFE, '', 'Para la estructura Barbell, escribe las dos partes o deja ambas vacías.'],
+    ['only the bet', '  ', BET, 'Para la estructura Barbell, escribe las dos partes o deja ambas vacías.'],
+  ])('scenario 5 (Canica): %s shows the error and does not write', async (_name, safe, bet, message) => {
     await start();
     const { id, own } = await seed();
     await openCommit(id);
@@ -282,7 +282,7 @@ describe('estructura Barbell al comprometer', () => {
     expect(await dilemmaStatus(id)).toBe('evaluated');
   });
 
-  it('escenario 5: los campos limitan la longitud a 300 caracteres', async () => {
+  it('scenario 5: the fields limit the length to 300 characters', async () => {
     await start();
     const { id, own } = await seed();
     await openCommit(id);
@@ -291,7 +291,7 @@ describe('estructura Barbell al comprometer', () => {
     expect(screen.getByTestId('commit-barbell-bet-input').props.maxLength).toBe(300);
   });
 
-  it('escenario 5 (Ventana): Barbell incompleto bloquea la pulsación larga y el diálogo sin escribir', async () => {
+  it('scenario 5 (Ventana): an incomplete Barbell blocks the long press and the dialog without writing', async () => {
     const alert = spy(jest.spyOn(Alert, 'alert').mockImplementation(() => undefined));
     await start();
     const { id, own } = await seed(ventanaMiddle());
@@ -308,9 +308,9 @@ describe('estructura Barbell al comprometer', () => {
   });
 
   it.each([
-    ['parte segura', 'commit-barbell-safe-input'],
-    ['apuesta convexa', 'commit-barbell-bet-input'],
-  ])('escenario 6 (Canica): crisis en la %s muestra los Recursos de ayuda sin escribir', async (_where, testID) => {
+    ['safe part', 'commit-barbell-safe-input'],
+    ['convex bet', 'commit-barbell-bet-input'],
+  ])('scenario 6 (Canica): crisis in the %s shows the help resources without writing', async (_where, testID) => {
     await start();
     const { id, own } = await seed();
     await openCommit(id);
@@ -324,7 +324,7 @@ describe('estructura Barbell al comprometer', () => {
     expect(await dilemmaStatus(id)).toBe('evaluated');
   });
 
-  it.each(['longPress', 'dialog'] as const)('escenario 6 (Ventana, %s): crisis en el Barbell interrumpe sin escribir', async (how) => {
+  it.each(['longPress', 'dialog'] as const)('scenario 6 (Ventana, %s): crisis in the Barbell interrupts without writing', async (how) => {
     const alert = spy(jest.spyOn(Alert, 'alert').mockImplementation(() => undefined));
     await start();
     const { id, own } = await seed(ventanaMiddle());
@@ -338,17 +338,17 @@ describe('estructura Barbell al comprometer', () => {
     expect(await counts()).toEqual(NOTHING);
   });
 
-  it('escenario 8: cambiar a una Opción sin Señal oculta el Barbell y no lo envía, ni lo escanea, ni lo guarda', async () => {
+  it('scenario 8: switching to an Option without a Signal hides the Barbell and does not send, scan or save it', async () => {
     await start();
     const { id, own, sq } = await seed();
     await openCommit(id);
     await fillCommon(own);
-    // Texto de crisis en la parte oculta: si se escanease, iría a los Recursos de ayuda.
+    // Crisis text in the hidden part: if it were scanned, it would go to the help resources.
     await fillBarbell(CRISIS, BET);
     await fireEvent.press(screen.getByTestId(`commit-option-${sq}`));
     expect(screen.queryByTestId('commit-barbell')).toBeNull();
 
-    // Si vuelve, el texto sigue en memoria.
+    // If the user goes back, the text is still in memory.
     await fireEvent.press(screen.getByTestId(`commit-option-${own}`));
     expect(screen.getByTestId('commit-barbell-bet-input').props.value).toBe(BET);
     await fireEvent.press(screen.getByTestId(`commit-option-${sq}`));
@@ -362,7 +362,7 @@ describe('estructura Barbell al comprometer', () => {
     expect(screen.queryByTestId('commit-done-barbell')).toBeNull();
   });
 
-  it('escenario 9: en inglés la sección, la barra y los errores salen en inglés; el texto del usuario no se traduce', async () => {
+  it('scenario 9: in English the section, the bar and the errors are in English; user text is not translated', async () => {
     await start();
     const { id, own } = await seed();
     await act(async () => applyLanguagePreference('en'));
@@ -392,7 +392,7 @@ describe('estructura Barbell al comprometer', () => {
     expectShield();
   });
 
-  it('escenario 9: sin probabilidades del sistema; el único "%" es el sufijo de la Confianza', async () => {
+  it('scenario 9: no system probabilities; the only "%" is the Confidence suffix', async () => {
     await start();
     const { id, own } = await seed();
     await openCommit(id);
@@ -401,15 +401,15 @@ describe('estructura Barbell al comprometer', () => {
     expect(allText().filter((text) => text.includes('%'))).toEqual(['%']);
   });
 
-  it('escenario 9: el Barbell no acaba en console.*, AsyncStorage ni la ruta, y no usa la red', async () => {
+  it('scenario 9: the Barbell does not end up in console.*, AsyncStorage or the route, and does not use the network', async () => {
     const methods = ['log', 'info', 'warn', 'error', 'debug'] as const;
     const consoleSpies = methods.map((m) => spy(jest.spyOn(console, m).mockImplementation(() => undefined)));
-    const secret = 'CONTENIDO-PRIVADO-BARBELL';
+    const secret = 'PRIVATE-CONTENT-BARBELL';
     await start();
     const { id, own } = await seed();
     await openCommit(id);
     await fillCommon(own);
-    await fillBarbell(`${secret} segura`, `${secret} apuesta`);
+    await fillBarbell(`${secret} safe`, `${secret} bet`);
     await submit();
     await screen.findByTestId('commit-done');
     expect(screen).toHavePathname(`/commit/${id}`);

@@ -8,9 +8,9 @@ export interface Migration {
 }
 
 /**
- * Esquema v1: Dilema, Opción, Decisión, Supuesto (+ historial) y Revisión a Ciegas.
- * Fechas en INTEGER (epoch ms) escritas desde `Clock`: sin defaults de tiempo de SQLite.
- * El Razonamiento Sellado y el Resultado Real registrado se protegen con triggers.
+ * Schema v1: Dilemma, Option, Decision, Assumption (+ history) and Blind Review.
+ * Dates as INTEGER (epoch ms) written from `Clock`: no SQLite time defaults.
+ * The Sealed Reasoning and the recorded Actual Outcome are protected by triggers.
  */
 const V1 = `
 CREATE TABLE dilemma (
@@ -184,10 +184,10 @@ END;
 `;
 
 /**
- * Esquema v2 (`facts-manual-form`): Hechos Extraídos por Opción y confirmación del Dilema.
- * Una fila de `option_facts` por Opción (solo se escribe al confirmar, siempre completa); `NULL` =
- * "No lo sé" o pregunta no aplicable. `facts_confirmed_at` se anula al editar el Borrador.
- * Los Hechos de un Dilema `committed` son Razonamiento Sellado (trigger `option_facts_sealed`).
+ * Schema v2 (`facts-manual-form`): Extracted Facts per Option and Dilemma confirmation.
+ * One `option_facts` row per Option (only written on confirmation, always complete); `NULL` =
+ * "I don't know" or a question that does not apply. `facts_confirmed_at` is voided when the Draft is edited.
+ * The Facts of a `committed` Dilemma are Sealed Reasoning (trigger `option_facts_sealed`).
  */
 const V2 = `
 ALTER TABLE dilemma ADD COLUMN facts_confirmed_at INTEGER;
@@ -232,10 +232,10 @@ END;
 `;
 
 /**
- * Esquema v3 (`llm-explanations`): caché de las explicaciones redactadas por el LLM, una fila por
- * Dilema y por confirmación de Hechos (`facts_confirmed_at`). Es texto derivado, no la Evaluación
- * (que se recalcula siempre). La fila se escribe en `requested` **antes** de llamar al LLM: como
- * mucho una llamada por confirmación. `explanations_json` solo existe en `ready`.
+ * Schema v3 (`llm-explanations`): cache of the explanations written by the LLM, one row per
+ * Dilemma and per Facts confirmation (`facts_confirmed_at`). It is derived text, not the Evaluation
+ * (which is always recomputed). The row is written in `requested` **before** calling the LLM: at
+ * most one call per confirmation. `explanations_json` only exists in `ready`.
  */
 const V3 = `
 CREATE TABLE evaluation_explanation (
@@ -251,11 +251,11 @@ CREATE TABLE evaluation_explanation (
 `;
 
 /**
- * Esquema v4 (`checkin-reminders`): registro de Check-ins completados, **también sin cambios**, para
- * saber cuándo fue el último (ancla del recordatorio a 14 días). Append-only (trigger
- * `checkin_append_only`); borra en cascada con su Decisión. Rellena el histórico desde
- * `assumption_change` (`source = 'checkin'`), un Check-in por Decisión y `changed_at` (un Check-in
- * con cambios escribe todas sus filas con el mismo instante).
+ * Schema v4 (`checkin-reminders`): log of completed Check-ins, **including those with no changes**, to
+ * know when the last one was (anchor for the 14-day reminder). Append-only (trigger
+ * `checkin_append_only`); cascade-deleted with its Decision. It backfills history from
+ * `assumption_change` (`source = 'checkin'`), one Check-in per Decision and `changed_at` (a Check-in
+ * with changes writes all its rows with the same instant).
  */
 const V4 = `
 CREATE TABLE checkin (
@@ -283,11 +283,11 @@ ORDER BY c.changed_at, a.decision_id;
 `;
 
 /**
- * Esquema v5 (`stale-reevaluation`, D1): registro append-only de las respuestas a la Alerta de
- * Reevaluación de una Decisión Stale (mantener con justificación, revertir, reabrir con el Dilema
- * vinculado). El trigger `reevaluation_append_only` aborta todo `UPDATE` salvo el que solo anula
- * `dilemma_id` (el `ON DELETE SET NULL` al borrar un Dilema vinculado descartado). Como mucho un
- * Dilema vinculado ("reemplaza a") no descartado por Decisión (`dilemma_one_active_replacement`).
+ * Schema v5 (`stale-reevaluation`, D1): append-only log of the responses to the Reevaluation Alert
+ * of a Stale Decision (maintain with a justification, revert, reopen with the linked Dilemma).
+ * The `reevaluation_append_only` trigger aborts every `UPDATE` except the one that only nulls
+ * `dilemma_id` (the `ON DELETE SET NULL` when a discarded linked Dilemma is deleted). At most one
+ * non-discarded linked Dilemma ("replaces") per Decision (`dilemma_one_active_replacement`).
  */
 const V5 = `
 CREATE TABLE reevaluation (
@@ -324,7 +324,7 @@ CREATE UNIQUE INDEX dilemma_one_active_replacement ON dilemma (replaces_decision
 WHERE replaces_decision_id IS NOT NULL AND status <> 'discarded';
 `;
 
-/** Migraciones publicadas: nunca se editan; un cambio de esquema es una versión nueva. */
+/** Published migrations: never edited; a schema change is a new version. */
 export const MIGRATIONS: readonly Migration[] = [
   { version: 1, sql: V1 },
   { version: 2, sql: V2 },
@@ -349,9 +349,9 @@ async function readUserVersion(db: SqlDatabase): Promise<number> {
 }
 
 /**
- * Aplica las migraciones pendientes, cada una en su propia transacción junto con
- * `PRAGMA user_version = N` (transaccional en SQLite). Idempotente: con la base al día no
- * ejecuta nada. Lanza `DatabaseVersionError` sin tocar nada si la base es de una versión futura.
+ * Applies pending migrations, each in its own transaction together with
+ * `PRAGMA user_version = N` (transactional in SQLite). Idempotent: with an up-to-date database it
+ * runs nothing. Throws `DatabaseVersionError` without touching anything if the database is from a future version.
  */
 export async function runMigrations(
   db: SqlDatabase,
@@ -366,7 +366,7 @@ export async function runMigrations(
   for (const migration of migrations.slice(from)) {
     await withTransaction(db, async () => {
       await db.exec(migration.sql);
-      // `version` es un entero validado por `assertContiguous`, nunca un valor de usuario.
+      // `version` is an integer validated by `assertContiguous`, never a user value.
       await db.exec(`PRAGMA user_version = ${migration.version}`);
     });
   }

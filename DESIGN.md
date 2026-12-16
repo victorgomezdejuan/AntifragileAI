@@ -1,18 +1,18 @@
 ---
 name: AntifragileAI
-description: Asistente de decisiones estoico y analítico. Oscuro mate, superficies tonales, color reservado a la semántica del riesgo.
+description: Stoic, analytical decision assistant. Matte dark, tonal surfaces, colour reserved for risk semantics.
 designAssets:
   sourceOfTruth:
     - path: docs/design/source/stitch/stitch-design-system.md
-      role: Sistema de diseño original de Stitch (tokens en front matter)
+      role: Original Stitch design system (tokens in front matter)
     - path: docs/design/source/stitch/1_decision_intake.png
-      role: Intake del Dilema y clasificación heurística
+      role: Dilemma intake and heuristic classification
     - path: docs/design/source/stitch/2_convexity_debiasing_lab.png
-      role: Evaluación en profundidad (Pre-mortem, Via Negativa, Barbell, horizonte de revisión)
+      role: In-depth Evaluation (Pre-mortem, Via Negativa, Barbell, review horizon)
     - path: docs/design/source/stitch/3_active_decisions_dashboard.png
-      role: Decisiones activas y Validez
+      role: Active Decisions and Validity
     - path: docs/design/source/stitch/4_blind_retrospective_audit.png
-      role: Revisión a Ciegas e Índice de Sobreconfianza
+      role: Blind Review and Overconfidence Index
   generatedConcepts: []
 colors:
   background: "#10141a"
@@ -40,9 +40,9 @@ colors:
   hairline: "rgba(255,255,255,0.08)"
   hairline-strong: "rgba(255,255,255,0.15)"
 semantic:
-  convex: "{colors.primary}"        # Canica, convexidad, Fresh, acción principal
-  heuristic: "{colors.secondary}"   # Señales Heurísticas, Barbell, Aging
-  ruin: "{colors.tertiary}"         # Ventana, Ruina, concavidad, Stale
+  convex: "{colors.primary}"        # Canica, convexity, Fresh, primary action
+  heuristic: "{colors.secondary}"   # Heuristic Signals, Barbell, Aging
+  ruin: "{colors.tertiary}"         # Ventana, Ruin, concavity, Stale
 typography:
   display:      { fontFamily: Inter, fontSize: 34px, fontWeight: 700, lineHeight: 40px, letterSpacing: -0.025em }
   headline-lg:  { fontFamily: Inter, fontSize: 22px, fontWeight: 600, lineHeight: 28px, letterSpacing: -0.015em }
@@ -79,88 +79,88 @@ components:
 
 ## Overview
 
-Sensación estoica, analítica y precisa. Sin ruido, sin gamificación. El color no decora: codifica el riesgo. Base visual: paquete de Stitch en `docs/design/source/stitch/`.
+Stoic, analytical and precise feel. No noise, no gamification. Colour does not decorate: it encodes risk. Visual base: the Stitch package in `docs/design/source/stitch/`.
 
 ## Existing Design Assets
 
-- **Paquete Stitch** (`docs/design/source/stitch/`): sistema de diseño + 4 pantallas (PNG + HTML de referencia).
-- **Autoridad: fuente de verdad visual.** Tokens, tipografía, formas, componentes y semántica de color son vinculantes.
-- **Contenido y features de las pantallas: ilustrativos.** Los ejemplos son de negocio (B2B SaaS); el producto trata decisiones personales. Las features fuera del MVP (dictado por voz, revisiones 60/90, R_c, pestaña Convexity, "Live model", semillas, payload cifrado) no se implementan.
-- **Conflicto de tokens resuelto**: la prosa de Stitch cita hex tipo GitHub (`#0D1117`, `#10B981`, `#EF4444`), pero las pantallas usan los tokens del front matter (`#10141a`, `#4edea3`, `#ffb3ad`). **Mandan los tokens del front matter**, recogidos arriba.
+- **Stitch package** (`docs/design/source/stitch/`): design system + 4 screens (PNG + reference HTML).
+- **Authority: visual source of truth.** Tokens, typography, shapes, components and colour semantics are binding.
+- **Screen content and features: illustrative.** The examples are business ones (B2B SaaS); the product deals with personal decisions. Features outside the MVP (voice dictation, 60/90 reviews, R_c, Convexity tab, "Live model", seeds, encrypted payload) are not implemented.
+- **Token conflict resolved**: Stitch's prose cites GitHub-like hex values (`#0D1117`, `#10B981`, `#EF4444`), but the screens use the front matter tokens (`#10141a`, `#4edea3`, `#ffb3ad`). **The front matter tokens win**, collected above.
 
 ## Product Feel
 
-Cuaderno de un estratega: tranquilo, denso pero legible, números en monoespaciada. Transmite disciplina, no urgencia. Las notificaciones son pocas y sobrias.
+A strategist's notebook: calm, dense but readable, numbers in monospace. It conveys discipline, not urgency. Notifications are few and sober.
 
 ## Colors
 
-- **Esmeralda (`primary`)**: convexidad, Canica, Experimento, Fresh, acción principal.
-- **Ámbar (`secondary`)**: Señales Heurísticas (Barbell, Via Negativa, Lindy, Skin in the Game), Aging, avisos no críticos.
-- **Coral (`tertiary`)**: Ventana, Ruina, perfil cóncavo, Stale, acciones irreversibles.
-- Neutros: escalera tonal `surface-container-*`; bordes hairline. Nunca negro puro.
-- El color nunca es la única señal: siempre acompañado de etiqueta o icono.
+- **Emerald (`primary`)**: convexity, Canica, Experiment, Fresh, primary action.
+- **Amber (`secondary`)**: Heuristic Signals (Barbell, Via Negativa, Lindy, Skin in the Game), Aging, non-critical warnings.
+- **Coral (`tertiary`)**: Ventana, Ruin, concave profile, Stale, irreversible actions.
+- Neutrals: `surface-container-*` tonal ladder; hairline borders. Never pure black.
+- Colour is never the only signal: always accompanied by a label or icon.
 
 ## Typography
 
-- **Inter** para UI y prosa; titulares con tracking negativo.
-- **JetBrains Mono** para etiquetas cuantitativas y chips (`L_MAX: 12 MESES`, `CONFIANZA 85%`, `BARBELL 90/10`), con `tabular-nums`.
-- Tamaño mínimo 11px (se descarta el `label-sm` de 9px de Stitch por legibilidad). Soportar Dynamic Type / escala de fuente del sistema.
+- **Inter** for UI and prose; headlines with negative tracking.
+- **JetBrains Mono** for quantitative labels and chips (`L_MAX: 12 MONTHS`, `CONFIDENCE 85%`, `BARBELL 90/10`), with `tabular-nums`.
+- Minimum size 11px (Stitch's 9px `label-sm` is dropped for legibility). Support Dynamic Type / system font scale.
 
 ## Layout
 
-- Mobile-first, una columna, margen lateral 16px, separación entre tarjetas 12–16px, rejilla 4/8px.
-- Navegación inferior de 4 pestañas: **Intake**, **Activas**, **Revisión**, **Calibración** (sustituye a "Convexity"; en MVP muestra solo I_s; el historial queda diferido).
-- Acción principal anclada abajo, alcanzable con el pulgar.
-- Tablet: fuera de alcance MVP (la app debe funcionar, sin layout específico).
+- Mobile-first, one column, 16px side margin, 12–16px spacing between cards, 4/8px grid.
+- Bottom navigation with 4 tabs: **Intake**, **Active**, **Review**, **Calibration** (replaces "Convexity"; in the MVP it only shows I_s; the history is deferred).
+- Primary action anchored at the bottom, reachable with the thumb.
+- Tablet: out of MVP scope (the app must work, with no specific layout).
 
 ## Shapes
 
-Botones e inputs 8px; tarjetas 16px; chips y badges en píldora; barras de progreso planas.
+Buttons and inputs 8px; cards 16px; pill-shaped chips and badges; flat progress bars.
 
 ## Components
 
-- **Tarjeta de Decisión**: banda lateral de 3px con el color de su clase (esmeralda Canica / coral Ventana) y chip de Validez (Fresh/Aging/Stale).
-- **Selector Ventana/Canica**: segmentado; muestra la clase calculada por el Motor y su porqué. El usuario no lo cambia directamente: corrige los Hechos.
-- **Chips de Señal Heurística**: ámbar, monoespaciados, con explicación al pulsar.
-- **Barra Barbell**: segmentada 90/10 (neutro / esmeralda).
-- **Mini-curva de asimetría**: SVG esquemático (cóncavo/lineal/convexo) sin ejes numéricos inventados.
-- **Botón Ventana**: borde coral, confirmación por pulsación larga de 1,2 s.
-- **Escudo anti-retrospectiva**: bloque que oculta el Razonamiento Sellado hasta registrar el Resultado Real.
-- **Indicador de I_s**: brecha confianza vs cumplimiento, n de revisiones y etiqueta "provisional" si n < 5. En el MVP (`overconfidence-index`, D6) se dibuja sin dependencias nuevas: cifra de I_s con signo en JetBrains Mono ("+14 puntos", nunca `%`) y dos barras planas "N de 100" (Confianza media en `on-surface-variant`, Cumplimiento medio en `primary`) sobre una pista `surface-container-high`; sin coral ni ámbar. El anillo (requiere `react-native-svg`) queda diferido.
+- **Decision card**: 3px side band in its class colour (emerald Canica / coral Ventana) and a Validity chip (Fresh/Aging/Stale).
+- **Ventana/Canica selector**: segmented; shows the class computed by the Engine and its reason. The user does not change it directly: they correct the Facts.
+- **Heuristic Signal chips**: amber, monospaced, with an explanation on tap.
+- **Barbell bar**: segmented 90/10 (neutral / emerald).
+- **Asymmetry mini-curve**: schematic SVG (concave/linear/convex) with no invented numeric axes.
+- **Ventana button**: coral border, confirmation by a 1.2 s long press.
+- **Anti-hindsight shield**: block that hides the Sealed Reasoning until the Actual Outcome is recorded.
+- **I_s indicator**: confidence vs fulfilment gap, n of reviews and a "provisional" label if n < 5. In the MVP (`overconfidence-index`, D6) it is drawn with no new dependencies: signed I_s figure in JetBrains Mono ("+14 points", never `%`) and two flat "N out of 100" bars (average Confidence in `on-surface-variant`, average Fulfilment in `primary`) on a `surface-container-high` track; no coral or amber. The ring (requires `react-native-svg`) is deferred.
 
 ## Core Screens
 
-| Pantalla MVP | Referencia Stitch | Ajustes respecto al mockup |
+| MVP screen | Stitch reference | Adjustments to the mockup |
 | --- | --- | --- |
-| Intake del Dilema + confirmación de Hechos + Evaluación | `1_decision_intake.png` | Sin dictado por voz ni "% Conf" del sistema; añadir formulario de Hechos Extraídos editable y Opción "no actuar". |
-| Compromiso (gate Ventana, Barbell, Supuestos, Criterio, Confianza) | `2_convexity_debiasing_lab.png` | Horizonte fijo a 30 días; sin "P(Survival)"; añadir lista de Supuestos con peso Clave/Secundario. |
-| Decisiones activas + Check-in | `3_active_decisions_dashboard.png` | Sin R_c ni P(RUIN); mostrar Check-ins y Revisiones pendientes; acciones de Reevaluación en Stale. |
-| Revisión a Ciegas + I_s | `4_blind_retrospective_audit.png` | Cumplimiento cumplido/parcial/no cumplido; sin hashes ni "archivos" decorativos. |
-| Onboarding + disclaimer | — | Pantalla breve: qué hace y qué no hace la app; idioma. |
-| Interrupción por crisis | — | Pantalla calmada, sin colores de alarma agresivos, con recursos de ayuda por idioma/país. |
+| Dilemma intake + Facts confirmation + Evaluation | `1_decision_intake.png` | No voice dictation or system "% Conf"; add an editable Extracted Facts form and a "do nothing" Option. |
+| Commitment (Ventana gate, Barbell, Assumptions, Criterion, Confidence) | `2_convexity_debiasing_lab.png` | Fixed 30-day horizon; no "P(Survival)"; add a list of Assumptions with Key/Secondary weight. |
+| Active Decisions + Check-in | `3_active_decisions_dashboard.png` | No R_c or P(RUIN); show pending Check-ins and Reviews; Reevaluation actions on Stale. |
+| Blind Review + I_s | `4_blind_retrospective_audit.png` | Fulfilment met/partial/not met; no decorative hashes or "files". |
+| Onboarding + disclaimer | — | Short screen: what the app does and does not do; language. |
+| Crisis interruption | — | Calm screen, no aggressive alarm colours, with help resources by language/country. |
 
 ## Responsive Baseline
 
-Optimizado para 360–430 px de ancho. Textos en ES suelen ser ~20–30% más largos que en EN: ningún componente puede depender de longitud fija (evitar truncados como los de los mockups).
+Optimized for 360–430 px width. ES texts are usually ~20–30% longer than EN ones: no component may depend on a fixed length (avoid truncation like that in the mockups).
 
 ## Accessibility Baseline
 
-- Contraste WCAG AA para texto sobre todas las superficies.
-- Objetivos táctiles ≥ 44×44 pt.
-- Etiquetas de accesibilidad en ambos idiomas; estados comunicados sin depender del color.
-- Respetar "reducir movimiento" (sin brillos animados) y escala de fuente del sistema.
-- La pulsación larga del botón Ventana tiene alternativa accesible (confirmación explícita en diálogo).
+- WCAG AA contrast for text on all surfaces.
+- Touch targets ≥ 44×44 pt.
+- Accessibility labels in both languages; states communicated without relying on colour.
+- Respect "reduce motion" (no animated glows) and the system font scale.
+- The Ventana button's long press has an accessible alternative (explicit confirmation in a dialog).
 
 ## Do's and Don'ts
 
-- **Do**: mostrar solo números declarados por el usuario o derivados de sus registros (L_max, Confianza, I_s con n).
-- **Do**: explicar cada Señal Heurística en lenguaje llano con el término de Taleb como etiqueta.
-- **Don't**: inventar probabilidades (P(ruina), P(survival), "% Conf" del motor), versiones de modelo, semillas o hashes decorativos.
-- **Don't**: usar coral fuera de Ventana/Ruina/Stale, ni esmeralda para algo que no sea convexo/positivo.
-- **Don't**: gamificación, rachas, confeti.
-- **Don't**: avatares ni imágenes de personas reales.
+- **Do**: show only numbers declared by the user or derived from their records (L_max, Confidence, I_s with n).
+- **Do**: explain each Heuristic Signal in plain language with Taleb's term as the label.
+- **Don't**: invent probabilities (P(ruin), P(survival), engine "% Conf"), model versions, seeds or decorative hashes.
+- **Don't**: use coral outside Ventana/Ruin/Stale, or emerald for anything that is not convex/positive.
+- **Don't**: gamification, streaks, confetti.
+- **Don't**: avatars or images of real people.
 
 ## Open Design Questions
 
-- Icono y logotipo definitivos (los mockups usan un placeholder roto).
-- Ilustración/estado vacío de "Activas" y "Calibración" sin datos.
+- Final icon and logo (the mockups use a broken placeholder).
+- Illustration/empty state for "Active" and "Calibration" with no data.

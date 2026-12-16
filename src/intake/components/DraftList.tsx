@@ -13,7 +13,7 @@ const PREVIEW_LENGTH = 80;
 
 const preview = (text: string) => (text.length > PREVIEW_LENGTH ? `${text.slice(0, PREVIEW_LENGTH)}…` : text);
 
-/** Lista de Borradores de Intake (se refresca cada vez que la pestaña recibe el foco). */
+/** Intake Draft list (refreshed every time the tab gains focus). */
 export function DraftList() {
   const { t } = useTranslation();
   const router = useRouter();
@@ -27,7 +27,7 @@ export function DraftList() {
           if (active) setDrafts(result);
         },
         () => {
-          // Sin registrar el error: podría contener contenido del usuario en el futuro.
+          // The error is not logged: it could contain user content in the future.
           if (active) setDrafts([]);
         },
       );

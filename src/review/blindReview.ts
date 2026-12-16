@@ -1,10 +1,10 @@
 /**
- * Revisión a Ciegas: registro del Resultado Real (`blind-review-record`, sin React). La
- * disponibilidad se deriva de `scheduled_for` y del Reloj (D3); el registro es único e
- * irreversible y se escribe en **una** transacción con las guardas en el `WHERE` (D6). Los DTOs son
- * cerrados (D8, escudo anti-retrospectiva): nunca Confianza Inicial, Supuestos, L_max, Pre-mortem,
- * Contención, Barbell, Hechos o Evaluación sellados. Única excepción: el Criterio de Éxito en
- * `BlindReviewView` (D1). Nunca registra contenido del usuario: los errores llevan código e id.
+ * Blind Review: recording of the Actual Outcome (`blind-review-record`, no React). Availability is
+ * derived from `scheduled_for` and the Clock (D3); the record is unique and irreversible and is
+ * written in **one** transaction with the guards in the `WHERE` (D6). The DTOs are closed (D8,
+ * anti-hindsight shield): never Initial Confidence, Assumptions, L_max, Pre-mortem, Containment,
+ * Barbell, or sealed Facts or Evaluation. Only exception: the Success Criterion in
+ * `BlindReviewView` (D1). Never logs user content: errors carry a code and an id.
  */
 import {
   createBlindReviewRepository,
@@ -24,29 +24,29 @@ import { CrisisSignalError, hasCrisisSignal } from '@/safety';
 import { BlindReviewError, type BlindReviewErrorCode } from './errors';
 import { dayNumber, daysUntilAvailable, isReviewAvailable } from './schedule';
 
-/** Límites del registro (D6), longitudes tras `trim`. */
+/** Recording limits (D6), lengths after `trim`. */
 export const BLIND_REVIEW_LIMITS = {
   outcomeMax: 1000,
   shockMax: 160,
   shocksMax: 3,
 } as const;
 
-/** Cumplimiento del Criterio de Éxito, en el orden de la UI (sin valores numéricos). */
+/** Fulfillment of the Success Criterion, in UI order (no numeric values). */
 export const FULFILLMENT_VALUES = ['met', 'partial', 'not_met'] as const satisfies readonly Fulfillment[];
 
-/** Estados cuya Revisión sin registrar se puede registrar (D3): también Revertidas. */
+/** Statuses whose unrecorded Review can be recorded (D3): reverted ones too. */
 export const REVIEWABLE_STATUSES = ['active', 'pending_review', 'reverted'] as const satisfies readonly DecisionStatus[];
 
-/** Estados de una Revisión registrada (pendiente de revelar o revelada) que lista la pestaña (D9). */
+/** Statuses of a recorded Review (pending reveal or revealed) listed by the tab (D9). */
 export const RECORDED_STATUSES = ['reviewed', 'reverted'] as const satisfies readonly DecisionStatus[];
 
-/** `revealed` (`blind-review-reveal`, D8): Revisión registrada y ya revelada. */
+/** `revealed` (`blind-review-reveal`, D8): Review recorded and already revealed. */
 export type BlindReviewAvailability = 'available' | 'scheduled' | 'recorded' | 'revealed';
 
 /**
- * Resumen cerrado para la lista de Revisión (D8). Solo `scheduled` lleva días (enteros). Nunca
- * Criterio, Confianza, Supuestos, L_max, Pre-mortem, Contención, Barbell (ni `hasBarbell`, D2),
- * Hechos/Evaluación sellados, `engineVersion` ni la justificación de mantener.
+ * Closed summary for the Review list (D8). Only `scheduled` carries days (integers). Never
+ * Criterion, Confidence, Assumptions, L_max, Pre-mortem, Containment, Barbell (nor `hasBarbell`, D2),
+ * sealed Facts/Evaluation, `engineVersion`, or the keep justification.
  */
 export interface BlindReviewSummary {
   decisionId: number;
@@ -59,9 +59,9 @@ export interface BlindReviewSummary {
 }
 
 /**
- * Vista cerrada del formulario de registro (D8). `successCriterion` es la **única** excepción al
- * escudo (D1 de `blind-review-record`, `CONSTRAINTS.md`): el Cumplimiento se juzga contra él.
- * Para retirarla basta con quitar este campo, su lectura en `loadBlindReview` y su render.
+ * Closed view of the recording form (D8). `successCriterion` is the **only** exception to the
+ * shield (D1 of `blind-review-record`, `CONSTRAINTS.md`): Fulfillment is judged against it.
+ * To remove it, just drop this field, its read in `loadBlindReview`, and its render.
  */
 export interface BlindReviewView {
   decisionId: number;
@@ -69,9 +69,9 @@ export interface BlindReviewView {
   chosenOption: { description: string; isStatusQuo: boolean };
   reversibilityClass: ReversibilityClass;
   isReverted: boolean;
-  /** Día desde el compromiso (entero, `floor`). */
+  /** Day since commitment (integer, `floor`). */
   dayNumber: number;
-  /** D1: Criterio de Éxito sellado (contenido del usuario). */
+  /** D1: sealed Success Criterion (user content). */
   successCriterion: string;
 }
 
@@ -83,7 +83,7 @@ export type BlindReviewLoadResult =
   | { status: 'scheduled'; daysUntilAvailable: number }
   | { status: 'ready'; view: BlindReviewView };
 
-/** Lo que envía el formulario (sin normalizar). `fulfillment` sin valor por defecto. */
+/** What the form submits (not normalized). `fulfillment` has no default value. */
 export interface BlindReviewInput {
   actualOutcome: string;
   fulfillment: Fulfillment | null;
@@ -99,12 +99,12 @@ export type BlindReviewValidation =
   | { ok: true; value: { actualOutcome: string; fulfillment: Fulfillment; shocks: string[] } }
   | { ok: false; code: BlindReviewInputCode };
 
-// Las lecturas no usan el reloj; los repositorios lo piden en su constructor.
+// Reads do not use the clock; the repositories require it in their constructor.
 export const READ_ONLY_CLOCK: Clock = { now: () => new Date(0) };
 
 const isReviewable = (status: DecisionStatus): boolean => (REVIEWABLE_STATUSES as readonly string[]).includes(status);
 
-/** Cabecera cerrada común a los DTOs de Revisión (también la usa `reveal.ts`; no se exporta en `index`). */
+/** Closed header shared by the Review DTOs (also used by `reveal.ts`; not exported from `index`). */
 export async function headerOf(db: SqlDatabase, decision: DecisionRecord) {
   const option = await createOptionRepository(db, READ_ONLY_CLOCK).getById(decision.chosenOptionId);
   const dilemma = await createDilemmaRepository(db, READ_ONLY_CLOCK).getById(decision.dilemmaId);
@@ -118,10 +118,10 @@ export async function headerOf(db: SqlDatabase, decision: DecisionRecord) {
 }
 
 /**
- * Lista de la pestaña Revisión (D9): Disponibles (`scheduled_for ASC`), Programadas
- * (`scheduled_for ASC`), Registradas sin revelar (`recorded_at DESC`) y Reveladas (`revealed_at
- * DESC`, `blind-review-reveal` D8), en ese orden. Incluye `active`/`pending_review`/`reverted` sin
- * Resultado Real y `reviewed`/`reverted` registradas; excluye `archived`.
+ * Review tab list (D9): Available (`scheduled_for ASC`), Scheduled (`scheduled_for ASC`),
+ * Recorded but not revealed (`recorded_at DESC`) and Revealed (`revealed_at DESC`,
+ * `blind-review-reveal` D8), in that order. Includes `active`/`pending_review`/`reverted` without
+ * an Actual Outcome and recorded `reviewed`/`reverted`; excludes `archived`.
  */
 export async function listBlindReviews(db: SqlDatabase, clock: Clock): Promise<BlindReviewSummary[]> {
   const now = clock.now().getTime();
@@ -166,10 +166,10 @@ export async function listBlindReviews(db: SqlDatabase, clock: Clock): Promise<B
 }
 
 /**
- * Carga el formulario (D8): `not_found`, `recorded` (ya registrado, sin revelar), `revealed` (ya
- * revelado: la pantalla carga la comparación con `loadRevealedReview`), `not_eligible` (estado sin
- * Revisión registrable o sin Revisión), `scheduled` con los días que faltan o `ready` con la vista.
- * Los estados no `ready` no llevan contenido.
+ * Loads the form (D8): `not_found`, `recorded` (already recorded, not revealed), `revealed` (already
+ * revealed: the screen loads the comparison with `loadRevealedReview`), `not_eligible` (status
+ * without a recordable Review or without a Review), `scheduled` with the remaining days, or `ready`
+ * with the view. Non-`ready` states carry no content.
  */
 export async function loadBlindReview(db: SqlDatabase, clock: Clock, decisionId: number): Promise<BlindReviewLoadResult> {
   if (!Number.isSafeInteger(decisionId)) return { status: 'not_found' };
@@ -188,16 +188,16 @@ export async function loadBlindReview(db: SqlDatabase, clock: Clock, decisionId:
     view: {
       ...(await headerOf(db, decision)),
       dayNumber: dayNumber(decision.committedAt, now),
-      // D1 (excepción explícita del escudo): retirar aquí si se rechaza en la PR.
+      // D1 (explicit exception to the shield): remove here if rejected in the PR.
       successCriterion: decision.successCriterion,
     },
   };
 }
 
 /**
- * D4: pasa a `pending_review` las Decisiones `active` con la Revisión vencida y sin registrar (un
- * único `UPDATE` guardado). Nunca toca `reverted`. Nunca lanza ni registra contenido: devuelve el
- * número de filas cambiadas o `null` si falló (en desarrollo, solo un código).
+ * D4: moves `active` Decisions whose Review is due and unrecorded to `pending_review` (a single
+ * guarded `UPDATE`). Never touches `reverted`. Never throws or logs content: returns the number of
+ * changed rows, or `null` if it failed (in development, only a code).
  */
 export async function promoteDueReviews(db: SqlDatabase, clock: Clock): Promise<number | null> {
   try {
@@ -211,14 +211,14 @@ export async function promoteDueReviews(db: SqlDatabase, clock: Clock): Promise<
   }
 }
 
-/** Gate de crisis (D6): Resultado Real y shocks, local y sin red; solo booleano. */
+/** Crisis gate (D6): Actual Outcome and shocks, local and offline; boolean only. */
 export function blindReviewHasCrisisSignal(input: Pick<BlindReviewInput, 'actualOutcome' | 'shocks'>): boolean {
   return hasCrisisSignal([input.actualOutcome, ...input.shocks]);
 }
 
 /**
- * Validación pura (D6): Resultado Real 1–1000 tras `trim`; Cumplimiento conocido (sin valor por
- * defecto); shocks recortados, vacíos descartados, como mucho 3 y cada uno ≤ 160.
+ * Pure validation (D6): Actual Outcome 1–1000 after `trim`; known Fulfillment (no default value);
+ * shocks trimmed, empty ones discarded, at most 3 and each ≤ 160.
  */
 export function validateBlindReviewInput(input: BlindReviewInput): BlindReviewValidation {
   const actualOutcome = typeof input.actualOutcome === 'string' ? input.actualOutcome.trim() : '';
@@ -236,12 +236,12 @@ export function validateBlindReviewInput(input: BlindReviewInput): BlindReviewVa
 }
 
 /**
- * Registra el Resultado Real (D6): id válido (`not_found`), gate de crisis **antes** de validar y
- * de abrir la transacción (`CrisisSignalError('local')`, nada se escribe), validación por código y,
- * en **una** transacción: Decisión existente (`not_found`), `blindReviewRepository.record` guardado
- * (si no escribe: `already_recorded` / `not_eligible` / `not_available` / `state_conflict`) y, si
- * estaba en curso, `markReviewed` (`state_conflict` y ROLLBACK si no escribe). Una Revertida sigue
- * `reverted`. El llamante sincroniza después los recordatorios de Check-in.
+ * Records the Actual Outcome (D6): valid id (`not_found`), crisis gate **before** validating and
+ * opening the transaction (`CrisisSignalError('local')`, nothing is written), validation by code
+ * and, in **one** transaction: existing Decision (`not_found`), guarded `blindReviewRepository.record`
+ * (if it does not write: `already_recorded` / `not_eligible` / `not_available` / `state_conflict`)
+ * and, if it was in progress, `markReviewed` (`state_conflict` and ROLLBACK if it does not write). A
+ * reverted Decision stays `reverted`. The caller then syncs the Check-in reminders.
  */
 export async function recordBlindReview(
   db: SqlDatabase,

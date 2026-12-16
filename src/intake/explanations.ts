@@ -1,11 +1,11 @@
 /**
- * Explicaciones redactadas por el LLM para la Evaluación (`llm-explanations`), sin React.
+ * LLM-written explanations for the Evaluation (`llm-explanations`), no React.
  *
- * El Motor ya ha decidido todo (`LoadedEvaluation.view`); aquí solo se construye la petición de
- * huecos cerrados (cuerpo de cada Aviso cóncavo y de cada Señal), se gestiona el presupuesto de
- * llamadas (como mucho una por confirmación de Hechos, registrada en `evaluation_explanation`
- * antes de llamar) y se devuelve un mapa `id de hueco -> texto` que la pantalla usa en lugar de la
- * plantilla. Cualquier fallo devuelve un mapa vacío (plantillas). Nunca lanza ni registra nada.
+ * The Engine has already decided everything (`LoadedEvaluation.view`); this module only builds the
+ * request with closed slots (the body of each concave Warning and each Signal), manages the call
+ * budget (at most one per Facts confirmation, recorded in `evaluation_explanation` before calling)
+ * and returns a `slot id -> text` map that the screen uses instead of the template. Any failure
+ * returns an empty map (templates). It never throws or logs anything.
  */
 import { createExplanationRepository, type EvaluationExplanationRecord, type SqlDatabase } from '@/db';
 import { ENGINE_VERSION } from '@/engine';
@@ -23,15 +23,15 @@ import type { Clock } from '@/lib/clock';
 
 import type { EvaluationView, LoadedEvaluation } from './evaluation';
 
-/** Mapa `id de hueco` (`warning:o1`, `signal:o2:lindy`) -> texto del LLM ya validado. */
+/** Map `slot id` (`warning:o1`, `signal:o2:lindy`) -> already validated LLM text. */
 export type ExplanationTexts = ReadonlyMap<string, string>;
 
 const EMPTY: ExplanationTexts = new Map();
 
 /**
- * Errores que garantizan que el LLM no llegó a ejecutarse: se libera la reserva y se reintentará al
- * volver a abrir la pantalla. El resto (`timeout`, `server_error`, `invalid_response`, o una puerta
- * que lanza) pudo consumir la llamada: queda `failed` y se muestran plantillas sin reintento (D4).
+ * Errors that guarantee the LLM never ran: the reservation is released and the call is retried when
+ * the screen is reopened. The rest (`timeout`, `server_error`, `invalid_response`, or a gateway that
+ * throws) may have consumed the call: it stays `failed` and templates are shown without retry (D4).
  */
 export const NO_CALL_ERROR_CODES: readonly ExplainEvaluationErrorCode[] = [
   'not_configured',
@@ -45,7 +45,7 @@ export const NO_CALL_ERROR_CODES: readonly ExplainEvaluationErrorCode[] = [
 
 const optionKey = (index: number): ExplanationOptionKey | null => EXPLANATION_OPTION_KEYS[index] ?? null;
 
-/** Clave `o<n>` (posición en el orden de presentación) de cada Opción de la vista. */
+/** `o<n>` key (position in presentation order) of each Option in the view. */
 function optionKeys(view: EvaluationView): Map<number, ExplanationOptionKey> {
   const keys = new Map<number, ExplanationOptionKey>();
   view.options.forEach((option, index) => {
@@ -55,7 +55,7 @@ function optionKeys(view: EvaluationView): Map<number, ExplanationOptionKey> {
   return keys;
 }
 
-/** Huecos de la vista: Avisos (en su orden) y después las Señales de cada Opción. Pura. */
+/** Slots of the view: Warnings (in their order), then each Option's Signals. Pure. */
 export function explanationItemsFromView(view: EvaluationView): ExplanationItem[] {
   const keys = optionKeys(view);
   const items: ExplanationItem[] = [];
@@ -86,13 +86,13 @@ export function explanationItemsFromView(view: EvaluationView): ExplanationItem[
   return items;
 }
 
-/** `id` del hueco de un Aviso cóncavo, o `null` si la Opción no está en la vista. */
+/** Slot `id` of a concave Warning, or `null` if the Option is not in the view. */
 export function warningItemId(view: EvaluationView, optionId: number): string | null {
   const option = optionKeys(view).get(optionId);
   return option ? explanationItemId('warning', option, 'concave_profile') : null;
 }
 
-/** `id` del hueco de una Señal, o `null` si la Opción no está en la vista. */
+/** Slot `id` of a Signal, or `null` if the Option is not in the view. */
 export function signalItemId(view: EvaluationView, optionId: number, code: string): string | null {
   const option = optionKeys(view).get(optionId);
   return option ? explanationItemId('signal', option, code) : null;
@@ -100,13 +100,13 @@ export function signalItemId(view: EvaluationView, optionId: number, code: strin
 
 export interface BuiltExplanationRequest {
   readonly request: ExplanationRequest;
-  /** `o<n>` -> id de la Opción en SQLite (no sale del dispositivo). */
+  /** `o<n>` -> the Option's SQLite id (never leaves the device). */
   readonly keyToOptionId: ReadonlyMap<ExplanationOptionKey, number>;
 }
 
 /**
- * Petición de explicación a partir de la Evaluación ya calculada (pura). `null` si no hay huecos
- * que explicar o si la petición no cumple el contrato (no se llama al LLM).
+ * Explanation request built from the already computed Evaluation (pure). `null` if there are no
+ * slots to explain or the request does not meet the contract (the LLM is not called).
  */
 export function buildExplanationRequest(
   loaded: Pick<LoadedEvaluation, 'dilemma' | 'options' | 'view'>,
@@ -132,7 +132,7 @@ export function buildExplanationRequest(
   return parsed.ok ? { request: parsed.value, keyToOptionId } : null;
 }
 
-/** Contenido de `explanations_json`: los huecos pedidos y las explicaciones validadas. */
+/** Content of `explanations_json`: the requested slots and the validated explanations. */
 interface StoredExplanations {
   items: ExplanationItem[];
   explanations: { id: string; text: string }[];
@@ -152,15 +152,15 @@ function readStored(json: string): StoredExplanations | null {
     if (!item.ok) return null;
     items.push(item.value);
   }
-  // Se revalida al leer: ningún texto con cifras ni `id` no pedido llega a la UI desde la caché.
+  // Revalidated on read: no text with figures and no unrequested `id` reaches the UI from the cache.
   const result = parseExplanationResult({ explanations: (parsed as StoredExplanations).explanations }, { items });
   return result.ok ? { items, explanations: [...result.value.explanations] } : null;
 }
 
 /**
- * Textos del LLM aplicables a la vista actual (pura). Vacío si la fila no está `ready` o su idioma
- * no es el activo (D6). Un hueco solo se usa si en la vista actual existe el mismo `id` con el
- * mismo código y el mismo `byDoubt`; si no, ese hueco vuelve a la plantilla.
+ * LLM texts applicable to the current view (pure). Empty if the row is not `ready` or its language
+ * is not the active one (D6). A slot is only used if the current view has the same `id` with the
+ * same code and the same `byDoubt`; otherwise that slot falls back to the template.
  */
 export function mergeExplanations(
   view: EvaluationView,
@@ -185,7 +185,7 @@ export function mergeExplanations(
   return texts;
 }
 
-// Deduplicador en memoria: dos focos concurrentes del mismo Dilema comparten la misma llamada.
+// In-memory deduplicator: two concurrent focus events for the same Dilemma share the same call.
 const inFlight = new Map<number, Promise<void>>();
 
 async function requestOnce(
@@ -220,9 +220,9 @@ async function requestOnce(
 }
 
 /**
- * Explicaciones LLM de una Evaluación ya cargada. Si la confirmación de Hechos actual ya tiene fila,
- * la usa sin llamar (aunque esté `requested` o `failed`: plantillas). Si no, reserva la llamada,
- * llama una vez a la puerta y guarda el resultado. Nunca lanza: ante cualquier error, mapa vacío.
+ * LLM explanations for an already loaded Evaluation. If the current Facts confirmation already has a
+ * row, it uses it without calling (even if `requested` or `failed`: templates). Otherwise it reserves
+ * the call, calls the gateway once and stores the result. Never throws: on any error, an empty map.
  */
 export async function loadExplanations(
   db: SqlDatabase,
@@ -252,7 +252,7 @@ export async function loadExplanations(
     const stored = await repo.get(dilemma.id);
     return stored && stored.factsConfirmedAt === factsConfirmedAt ? mergeExplanations(view, stored, language) : EMPTY;
   } catch {
-    // Sin registrar el error: no debe acabar contenido del usuario en los logs.
+    // The error is not logged: user content must never end up in the logs.
     return EMPTY;
   }
 }

@@ -1,5 +1,5 @@
-// evaluation-screen: al confirmar los Hechos el Dilema pasa a Evaluado y se muestra su Evaluación
-// (clase, Avisos cóncavos, Perfil de Asimetría y Señales con textos de plantilla, sin red ni cifras).
+// evaluation-screen: when the Facts are confirmed the Dilemma becomes Evaluated and its Evaluation is shown
+// (class, concave Warnings, Asymmetry Profile and Signals with template texts, no network, no figures).
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { router } from 'expo-router';
@@ -28,7 +28,7 @@ beforeEach(async () => {
   await AsyncStorage.clear();
   await saveDisclaimerAcceptance(0);
   await i18n.changeLanguage('es');
-  // Cobertura automática del modo sin conexión: ningún paso del flujo usa la red.
+  // Automatic coverage of offline mode: no step of the flow uses the network.
   fetchMock = jest.fn(() => Promise.reject(new Error('offline')));
   global.fetch = fetchMock;
 });
@@ -49,7 +49,7 @@ const stackTitles = () =>
   screen.container
     .queryAll((node) => typeof node.props.title === 'string' && node.type === 'RNSScreenStackHeaderConfig')
     .map((node) => node.props.title as string);
-/** testIDs `evaluation-*` en orden de árbol (sin duplicados de componentes compuestos). */
+/** `evaluation-*` testIDs in tree order (without duplicates from composite components). */
 const evaluationIds = () => [
   ...new Set(
     screen.container
@@ -59,7 +59,7 @@ const evaluationIds = () => [
 ];
 const flatten = (children: unknown): string =>
   Array.isArray(children) ? children.map(flatten).join('') : typeof children === 'string' ? children : '';
-/** Todo el texto visible de la pantalla. */
+/** All the visible text of the screen. */
 const allText = () =>
   screen.container.queryAll((node) => node.type === 'Text').map((node) => flatten(node.props.children));
 const within = (testID: string) => flatten(
@@ -83,7 +83,7 @@ async function answerAll(optionId: number, pairs: [string, string][]) {
   for (const [field, key] of pairs) await answer(optionId, field, key);
 }
 
-/** Opción irreversible con L_max no acotada: Ventana firme y Aviso cóncavo firme, sin Señales. */
+/** Irreversible Option with unbounded L_max: firm Ventana and firm concave Warning, no Signals. */
 const VENTANA_UI: [string, string][] = [
   ['reversibility', 'no'],
   ['ruinRisk', 'no'],
@@ -94,7 +94,7 @@ const VENTANA_UI: [string, string][] = [
   ['affectsOthers', 'no'],
   ['reliesOnAdviceWithoutSkin', 'no'],
 ];
-/** Opción Canica convexa sin Señales. */
+/** Convex Canica Option without Signals. */
 const CANICA_UI: [string, string][] = [
   ['reversibility', 'yes'],
   ['reversalCost', 'low'],
@@ -140,8 +140,8 @@ async function openEvaluation(id: number) {
   await screen.findByTestId('evaluation-screen');
 }
 
-describe('pantalla de Evaluación', () => {
-  it('escenario 1 (verificación): Hechos de una Ventana producen la pantalla con clase Ventana y Aviso cóncavo', async () => {
+describe('Evaluation screen', () => {
+  it('scenario 1 (verification): Facts of a Ventana produce the screen with Ventana class and concave Warning', async () => {
     await start();
     const { id, own, sq } = await seed();
     await act(async () => router.push({ pathname: '/dilemma/[id]', params: { id: String(id) } }));
@@ -157,13 +157,13 @@ describe('pantalla de Evaluación', () => {
     expect(stackTitles()).toContain('Evaluación');
     expect(screen.getByTestId('evaluation-dilemma').props.children).toBe('¿Dejo mi empleo?');
 
-    // Clase del Dilema con su explicación firme y la nota de "corrige los Hechos".
+    // Dilemma class with its firm explanation and the "correct the Facts" note.
     expect(within('evaluation-class')).toContain('VENTANA');
     expect(screen.getByText(/^Es una Ventana: al menos una Opción no se puede deshacer/)).toBeTruthy();
     expect(screen.getByText('La clase la calcula el Motor con tus Hechos. Para cambiarla, corrige los Hechos.')).toBeTruthy();
     expect(screen.queryByTestId('evaluation-class-doubt')).toBeNull();
 
-    // Aviso cóncavo firme de "Emprender" antes de las tarjetas de Opción.
+    // Firm concave Warning for "Emprender" before the Option cards.
     expect(screen.getByText(/^«Emprender» tiene un perfil cóncavo/)).toBeTruthy();
     const ids = evaluationIds();
     expect(ids.indexOf(`evaluation-warning-${own[0]}`)).toBeGreaterThan(ids.indexOf('evaluation-class'));
@@ -171,9 +171,9 @@ describe('pantalla de Evaluación', () => {
     expect(ids.indexOf(`evaluation-option-${own[0]}`)).toBeLessThan(ids.indexOf(`evaluation-option-${sq}`));
     expect(ids.some((testID) => testID.startsWith(`evaluation-warning-${sq}`))).toBe(false);
 
-    // Tarjeta de "Emprender": VENTANA + motivos, CÓNCAVO + motivos; statu quo Canica convexo.
-    const emprender = within(`evaluation-option-${own[0]}`);
-    expect(emprender).toContain('Emprender');
+    // "Emprender" card: VENTANA + reasons, CÓNCAVO + reasons; status quo convex Canica.
+    const ownCard = within(`evaluation-option-${own[0]}`);
+    expect(ownCard).toContain('Emprender');
     expect(within(`evaluation-option-${own[0]}-class`)).toContain('VENTANA');
     expect(within(`evaluation-option-${own[0]}-class`)).toContain('• No se puede deshacer.');
     expect(within(`evaluation-option-${own[0]}-profile`)).toContain('CÓNCAVO');
@@ -183,14 +183,14 @@ describe('pantalla de Evaluación', () => {
     expect(within(`evaluation-option-${sq}`)).toContain('STATU QUO');
     expect(screen.queryByText('Señales Heurísticas')).toBeNull();
 
-    // commit-ventana-gate (D9): una Ventana no ofrece "Comprometer Decisión" sino la entrada al gate.
+    // commit-ventana-gate (D9): a Ventana does not offer "Comprometer Decisión" but the entry to the gate.
     expect(screen.queryByRole('button', { name: 'Comprometer Decisión' })).toBeNull();
     expect(screen.queryByTestId('evaluation-commit-ventana-pending')).toBeNull();
     expect(screen.getByRole('button', { name: 'Comprometer Ventana' })).toBeTruthy();
 
     expect((await dilemmaRow(id))?.status).toBe('evaluated');
 
-    // Atrás vuelve a Intake, que lista el Dilema en "Evaluados" con VENTANA.
+    // Back returns to Intake, which lists the Dilemma under "Evaluados" with VENTANA.
     await act(async () => router.back());
     await waitFor(() => expect(screen).toHavePathname('/'));
     expect(await screen.findByTestId(`evaluated-row-${id}`)).toBeTruthy();
@@ -199,13 +199,13 @@ describe('pantalla de Evaluación', () => {
     expect(within(`evaluated-class-${id}`)).toBe('VENTANA');
     expect(screen.queryByTestId(`draft-row-${id}`)).toBeNull();
 
-    // Pulsar la fila abre la Evaluación.
+    // Pressing the row opens the Evaluation.
     await fireEvent.press(screen.getByRole('button', { name: 'Abrir Evaluación: ¿Dejo mi empleo?' }));
     expect(screen).toHavePathname(`/evaluation/${id}`);
     await screen.findByTestId('evaluation-screen');
   });
 
-  it('escenario 2: Canica sin Avisos ni Señales, perfiles convexos', async () => {
+  it('scenario 2: Canica without Warnings or Signals, convex profiles', async () => {
     await start();
     expect(screen.queryByTestId('evaluated-list')).toBeNull();
     const { id, own, sq } = await seed();
@@ -221,13 +221,13 @@ describe('pantalla de Evaluación', () => {
     expect(screen.queryByText('POR DUDA')).toBeNull();
     expect(screen.queryByText('VENTANA')).toBeNull();
 
-    // commit-canica-decision: una Canica ofrece "Comprometer Decisión" y no la nota de Ventana.
+    // commit-canica-decision: a Canica offers "Comprometer Decisión" and not the Ventana note.
     expect(screen.getByRole('button', { name: 'Comprometer Decisión' })).toBeTruthy();
     expect(screen.queryByTestId('evaluation-commit-ventana-pending')).toBeNull();
     expect(screen.queryByTestId('evaluation-commit-ventana')).toBeNull();
   });
 
-  it('escenario 3: por duda usa las plantillas de duda y el chip POR DUDA; Señales firmes antes que por duda', async () => {
+  it('scenario 3: by doubt uses the doubt templates and the POR DUDA chip; firm Signals before by-doubt ones', async () => {
     await start();
     const { id, own, sq } = await seed();
     await confirmFacts(db(), PAST, id, {
@@ -277,11 +277,11 @@ describe('pantalla de Evaluación', () => {
     expect(within(`evaluation-option-${own[0]}-class`)).toContain('• No has declarado si se puede deshacer.');
     expect(screen.getByText('Señales Heurísticas')).toBeTruthy();
 
-    // Escenario 6: ningún texto de la pantalla (salvo el contenido del usuario) contiene "%".
+    // Scenario 6: no screen text (except user content) contains "%".
     expect(allText().filter((text) => text.includes('%'))).toEqual([]);
   });
 
-  it('escenario 4: "Corregir Hechos" reabre el formulario y reconfirmar re-evalúa; "Salir" no cambia nada', async () => {
+  it('scenario 4: "Corregir Hechos" reopens the form and reconfirming re-evaluates; "Salir" changes nothing', async () => {
     const alert = spy(jest.spyOn(Alert, 'alert').mockImplementation(() => undefined));
     await start();
     const { id, own, sq } = await seed();
@@ -290,7 +290,7 @@ describe('pantalla de Evaluación', () => {
     await openEvaluation(id);
     expect(within('evaluation-class')).toContain('VENTANA');
 
-    // Salir sin confirmar: nada cambia.
+    // Leaving without confirming: nothing changes.
     await fireEvent.press(screen.getByRole('button', { name: 'Corregir Hechos' }));
     expect(screen).toHavePathname(`/facts/${id}`);
     await screen.findByTestId('facts-form');
@@ -305,7 +305,7 @@ describe('pantalla de Evaluación', () => {
     });
     expect(within('evaluation-class')).toContain('VENTANA');
 
-    // Corregir a Canica y confirmar.
+    // Correct to Canica and confirm.
     await fireEvent.press(screen.getByRole('button', { name: 'Corregir Hechos' }));
     await screen.findByTestId('facts-form');
     await answerAll(own[0], CANICA_UI);
@@ -317,13 +317,13 @@ describe('pantalla de Evaluación', () => {
     expect(row?.status).toBe('evaluated');
     expect(row?.facts_confirmed_at).toBeGreaterThan(firstConfirmedAt!);
 
-    // La pila queda Intake -> Evaluación.
+    // The stack ends up Intake -> Evaluation.
     await act(async () => router.back());
     await waitFor(() => expect(screen).toHavePathname('/'));
     expect(within(`evaluated-class-${id}`)).toBe('CANICA');
   });
 
-  it.each(['abc', '0', '999'])('escenario 5: /evaluation/%s muestra el estado no disponible', async (raw) => {
+  it.each(['abc', '0', '999'])('scenario 5: /evaluation/%s shows the unavailable state', async (raw) => {
     await renderRouter('./app', { initialUrl: `/evaluation/${raw}` });
     expect(await screen.findByRole('header', { name: 'Esta Evaluación no está disponible' })).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
@@ -331,7 +331,7 @@ describe('pantalla de Evaluación', () => {
   });
 
   it.each(['draft', 'committed', 'discarded'] as const)(
-    'escenario 5: un Dilema %s no tiene Evaluación disponible',
+    'scenario 5: a %s Dilemma has no Evaluation available',
     async (status) => {
       await start();
       const dilemma = await createDilemmaRepository(db(), PAST).create({ text: 'x', language: 'es', status });
@@ -344,14 +344,14 @@ describe('pantalla de Evaluación', () => {
     },
   );
 
-  it('escenario 7: sin aviso aceptado /evaluation/1 redirige a /onboarding', async () => {
+  it('scenario 7: without an accepted disclaimer /evaluation/1 redirects to /onboarding', async () => {
     await AsyncStorage.clear();
     await renderRouter('./app', { initialUrl: '/evaluation/1' });
     await waitFor(() => expect(screen).toHavePathname('/onboarding'));
     expect(screen.queryByTestId('evaluation-screen')).toBeNull();
   });
 
-  it('escenario 7: en inglés todos los textos salen en inglés; el Dilema y las Opciones no se traducen', async () => {
+  it('scenario 7: in English all texts are in English; the Dilemma and the Options are not translated', async () => {
     await start();
     const { id, own, sq } = await seed();
     await confirmFacts(db(), PAST, id, { [own[0]]: ventana(), [sq]: canica({ affectsOthers: 'unknown' }) });
@@ -386,12 +386,12 @@ describe('pantalla de Evaluación', () => {
     expect(within(`evaluated-class-${id}`)).toBe('WINDOW');
   });
 
-  it('escenario 8: el flujo no escribe contenido en console.*, AsyncStorage ni la ruta, y no usa la red', async () => {
+  it('scenario 8: the flow writes no content to console.*, AsyncStorage or the route, and does not use the network', async () => {
     const methods = ['log', 'info', 'warn', 'error', 'debug'] as const;
     const consoleSpies = methods.map((m) => spy(jest.spyOn(console, m).mockImplementation(() => undefined)));
-    const secret = 'CONTENIDO-PRIVADO-789';
+    const secret = 'PRIVATE-CONTENT-789';
     await start();
-    const { id, own, sq } = await seed(`${secret} dilema`, [`${secret} opción`]);
+    const { id, own, sq } = await seed(`${secret} dilemma`, [`${secret} option`]);
     await act(async () => router.push({ pathname: '/facts/[id]', params: { id: String(id) } }));
     await screen.findByTestId('facts-form');
     await answerAll(own[0], VENTANA_UI);
@@ -399,7 +399,7 @@ describe('pantalla de Evaluación', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Confirmar Hechos' }));
     await waitFor(() => expect(screen).toHavePathname(`/evaluation/${id}`));
     await screen.findByTestId('evaluation-screen');
-    expect(screen.getByText(new RegExp(`«${secret} opción» tiene un perfil cóncavo`))).toBeTruthy();
+    expect(screen.getByText(new RegExp(`«${secret} option» tiene un perfil cóncavo`))).toBeTruthy();
     await act(async () => router.back());
     await waitFor(() => expect(screen).toHavePathname('/'));
     await screen.findByTestId(`evaluated-row-${id}`);

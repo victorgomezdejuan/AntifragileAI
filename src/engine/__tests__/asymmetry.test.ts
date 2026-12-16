@@ -1,6 +1,6 @@
-// Regla 2 (Asimetría): tabla literal de 27 combinaciones, propiedades, Dilema, negativos,
-// determinismo e independencia. Los esperados de la tabla están escritos a mano, no derivados de
-// la implementación.
+// Rule 2 (Asymmetry): literal table of 27 combinations, properties, Dilemma, negatives,
+// determinism and independence. The table's expected values are hand-written, not derived from
+// the implementation.
 import {
   classifyAsymmetry,
   classifyOptionAsymmetry,
@@ -37,7 +37,7 @@ function option(overrides: Partial<OptionFacts> = {}): OptionFacts {
   };
 }
 
-function hechos(options: OptionFacts[], overrides: Partial<DilemmaFacts> = {}): DilemmaFacts {
+function dilemmaFacts(options: OptionFacts[], overrides: Partial<DilemmaFacts> = {}): DilemmaFacts {
   return { options, candidateAssumptions: [], confirmedByUser: true, ...overrides };
 }
 
@@ -72,7 +72,7 @@ type Row = [
   boolean,
 ];
 
-// [ruinRisk, lMax.boundedness, upside.shape, perfil, reasons, byDoubt]
+// [ruinRisk, lMax.boundedness, upside.shape, profile, reasons, byDoubt]
 const TABLE: Row[] = [
   // ruinRisk = false
   [false, 'bounded', 'open', 'convex', ['no_ruin_risk', 'l_max_bounded', 'upside_open'], false],
@@ -132,7 +132,7 @@ function profileOf([r, b, s]: Combo): AsymmetryProfile {
   return classifyOptionAsymmetry(facts(r, b, s)).profile;
 }
 
-/** Todas las formas de completar los `null` de una combinación con valores conocidos. */
+/** All the ways to complete a combination's `null`s with known values. */
 function completions([r, b, s]: Combo): Combo[] {
   const rs = r === null ? [false, true] : [r];
   const bs: Boundedness[] = b === null ? ['bounded', 'unbounded'] : [b];
@@ -140,8 +140,8 @@ function completions([r, b, s]: Combo): Combo[] {
   return rs.flatMap((rv) => bs.flatMap((bv) => ss.map((sv): Combo => [rv, bv, sv])));
 }
 
-describe('regla 2: tabla de decisión literal', () => {
-  it('cubre las 27 combinaciones sin repetir', () => {
+describe('rule 2: literal decision table', () => {
+  it('covers the 27 combinations without repetition', () => {
     expect(TABLE).toHaveLength(27);
     const keys = TABLE.map(([r, b, s]) => JSON.stringify([r, b, s]));
     expect(new Set(keys).size).toBe(27);
@@ -162,28 +162,28 @@ describe('regla 2: tabla de decisión literal', () => {
     },
   );
 
-  it('Aviso sii cóncava: 24 de 27 combinaciones', () => {
+  it('Warning iff concave: 24 of 27 combinations', () => {
     const concave = TABLE.filter((row) => row[3] === 'concave');
     expect(concave).toHaveLength(24);
   });
 });
 
-describe('regla 2: propiedades sobre las 27 combinaciones', () => {
-  it('(a) convex sii false/bounded/open', () => {
+describe('rule 2: properties over the 27 combinations', () => {
+  it('(a) convex iff false/bounded/open', () => {
     for (const combo of COMBOS) {
       const [r, b, s] = combo;
       expect(profileOf(combo) === 'convex').toBe(r === false && b === 'bounded' && s === 'open');
     }
   });
 
-  it('(b) peor compatible: el perfil es el mínimo de sus completaciones', () => {
+  it('(b) worst compatible: the profile is the minimum of its completions', () => {
     for (const combo of COMBOS) {
       const ranks = completions(combo).map((c) => RANK[profileOf(c)]);
       expect(RANK[profileOf(combo)]).toBe(Math.min(...ranks));
     }
   });
 
-  it('(c) byDoubt sii alguna completación da un perfil estrictamente mejor', () => {
+  it('(c) byDoubt iff some completion gives a strictly better profile', () => {
     for (const combo of COMBOS) {
       const [r, b, s] = combo;
       const result = classifyOptionAsymmetry(facts(r, b, s));
@@ -192,7 +192,7 @@ describe('regla 2: propiedades sobre las 27 combinaciones', () => {
     }
   });
 
-  it('(d) monotonía: pasar a null o empeorar un hecho nunca mejora el perfil', () => {
+  it('(d) monotonicity: setting a fact to null or worsening it never improves the profile', () => {
     const worsen: ((c: Combo) => Combo | null)[] = [
       ([r, b, s]) => (r === null ? null : [null, b, s]),
       ([r, b, s]) => (b === null ? null : [r, null, s]),
@@ -213,7 +213,7 @@ describe('regla 2: propiedades sobre las 27 combinaciones', () => {
     expect(checked).toBeGreaterThan(0);
   });
 
-  it('(e) reasons no vacío, sin duplicados, en orden canónico; byDoubt implica algún *_unknown', () => {
+  it('(e) reasons non-empty, no duplicates, in canonical order; byDoubt implies some *_unknown', () => {
     for (const [r, b, s] of COMBOS) {
       const { reasons, byDoubt } = classifyOptionAsymmetry(facts(r, b, s));
       expect(reasons.length).toBeGreaterThan(0);
@@ -225,7 +225,7 @@ describe('regla 2: propiedades sobre las 27 combinaciones', () => {
     }
   });
 
-  it('(f) lMax.magnitude no altera la salida', () => {
+  it('(f) lMax.magnitude does not alter the output', () => {
     for (const [r, b, s] of COMBOS) {
       const base = classifyOptionAsymmetry(facts(r, b, s));
       for (const magnitude of ['low', 'medium', 'high', null] as const) {
@@ -235,7 +235,7 @@ describe('regla 2: propiedades sobre las 27 combinaciones', () => {
     }
   });
 
-  it('(g) coherencia con R1: ruinRisk true/null implica cóncava y Ventana', () => {
+  it('(g) consistency with R1: ruinRisk true/null implies concave and Ventana', () => {
     for (const [r, b, s] of COMBOS) {
       if (r === false) continue;
       const f = facts(r, b, s);
@@ -245,10 +245,10 @@ describe('regla 2: propiedades sobre las 27 combinaciones', () => {
   });
 });
 
-describe('regla 2: Dilema', () => {
-  it('escenario 1: canica convexa y statu quo lineal, sin Avisos', () => {
+describe('rule 2: Dilemma', () => {
+  it('scenario 1: convex canica and linear status quo, no Warnings', () => {
     const result = classifyAsymmetry(
-      hechos([
+      dilemmaFacts([
         facts(false, 'bounded', 'open', { optionId: 1 }),
         facts(false, 'bounded', 'bounded', { optionId: 2, isStatusQuo: true }),
       ]),
@@ -274,9 +274,9 @@ describe('regla 2: Dilema', () => {
     });
   });
 
-  it('escenario 2: cóncava firme genera Aviso', () => {
+  it('scenario 2: firm concave generates a Warning', () => {
     const result = classifyAsymmetry(
-      hechos([facts(true, 'unbounded', 'open', { optionId: 3, ruinDomains: ['finances'] })]),
+      dilemmaFacts([facts(true, 'unbounded', 'open', { optionId: 3, ruinDomains: ['finances'] })]),
     );
     expect(result.options).toEqual([
       { optionId: 3, profile: 'concave', byDoubt: false, reasons: ['ruin_risk', 'l_max_unbounded'] },
@@ -284,9 +284,9 @@ describe('regla 2: Dilema', () => {
     expect(result.warnings).toEqual([{ code: 'concave_profile', optionId: 3, byDoubt: false }]);
   });
 
-  it('escenario 3: la duda nunca mejora el perfil', () => {
+  it('scenario 3: doubt never improves the profile', () => {
     const result = classifyAsymmetry(
-      hechos([
+      dilemmaFacts([
         facts(false, null, 'open', { optionId: 1 }),
         facts(false, 'bounded', null, { optionId: 2 }),
       ]),
@@ -303,9 +303,9 @@ describe('regla 2: Dilema', () => {
     expect(result.warnings).toEqual([{ code: 'concave_profile', optionId: 1, byDoubt: true }]);
   });
 
-  it('un Aviso por cada cóncava en orden de entrada, incluido el statu quo; orden conservado', () => {
+  it('one Warning per concave Option in input order, including the status quo; order preserved', () => {
     const result = classifyAsymmetry(
-      hechos([
+      dilemmaFacts([
         facts(null, 'bounded', 'open', { optionId: 9 }),
         facts(false, 'bounded', 'open', { optionId: 4 }),
         facts(false, 'unbounded', 'bounded', { optionId: 2, isStatusQuo: true }),
@@ -319,9 +319,9 @@ describe('regla 2: Dilema', () => {
     ]);
   });
 
-  it('claves exactas y sin números salvo optionId', () => {
+  it('exact keys and no numbers except optionId', () => {
     const result = classifyAsymmetry(
-      hechos([
+      dilemmaFacts([
         facts(true, 'unbounded', 'open', { optionId: 1 }),
         facts(false, 'bounded', 'open', { optionId: 2 }),
       ]),
@@ -341,7 +341,7 @@ describe('regla 2: Dilema', () => {
   });
 });
 
-describe('regla 2: entrada rechazada', () => {
+describe('rule 2: rejected input', () => {
   function expectError(fn: () => unknown, code: EngineInputErrorCode, field?: string): void {
     let caught: unknown;
     try {
@@ -355,18 +355,18 @@ describe('regla 2: entrada rechazada', () => {
     expect(error.message).toBe(field ? `${code}: ${field}` : code);
   }
 
-  it('Hechos no confirmados', () => {
+  it('Facts not confirmed', () => {
     expectError(
-      () => classifyAsymmetry(hechos([option()], { confirmedByUser: false })),
+      () => classifyAsymmetry(dilemmaFacts([option()], { confirmedByUser: false })),
       'facts_not_confirmed',
     );
   });
 
-  it('sin Opciones', () => {
-    expectError(() => classifyAsymmetry(hechos([])), 'no_options');
+  it('no Options', () => {
+    expectError(() => classifyAsymmetry(dilemmaFacts([])), 'no_options');
   });
 
-  it('hechos no objeto', () => {
+  it('facts not an object', () => {
     expectError(
       () => classifyAsymmetry(null as unknown as DilemmaFacts),
       'invalid_fact_value',
@@ -374,15 +374,15 @@ describe('regla 2: entrada rechazada', () => {
     );
   });
 
-  it('optionId duplicado', () => {
+  it('duplicate optionId', () => {
     expectError(
-      () => classifyAsymmetry(hechos([option({ optionId: 2 }), option({ optionId: 2 })])),
+      () => classifyAsymmetry(dilemmaFacts([option({ optionId: 2 }), option({ optionId: 2 })])),
       'duplicate_option',
       'optionId',
     );
   });
 
-  it.each([0, 1.5, -2, '1'])('optionId inválido %p', (optionId) => {
+  it.each([0, 1.5, -2, '1'])('invalid optionId %p', (optionId) => {
     expectError(
       () => classifyOptionAsymmetry(option({ optionId: optionId as number })),
       'invalid_fact_value',
@@ -390,9 +390,9 @@ describe('regla 2: entrada rechazada', () => {
     );
   });
 
-  it('Opción no objeto', () => {
+  it('Option not an object', () => {
     expectError(
-      () => classifyAsymmetry(hechos([null as unknown as OptionFacts])),
+      () => classifyAsymmetry(dilemmaFacts([null as unknown as OptionFacts])),
       'invalid_fact_value',
       'option',
     );
@@ -406,10 +406,10 @@ describe('regla 2: entrada rechazada', () => {
     ['ruinRisk', { ruinRisk: 'yes' as unknown as boolean }, 'yes'],
   ];
 
-  it.each(invalidFields)('campo %s inválido: nombra el campo y no el valor', (field, overrides, value) => {
+  it.each(invalidFields)('invalid field %s: names the field and not the value', (field, overrides, value) => {
     expectError(() => classifyOptionAsymmetry(option(overrides)), 'invalid_fact_value', field);
-    expectError(() => classifyAsymmetry(hechos([option(overrides)])), 'invalid_fact_value', field);
-    // El mensaje es exactamente `código: campo`: nunca contiene el valor inválido.
+    expectError(() => classifyAsymmetry(dilemmaFacts([option(overrides)])), 'invalid_fact_value', field);
+    // The message is exactly `code: field`: it never contains the invalid value.
     expect(() => classifyOptionAsymmetry(option(overrides))).toThrow(
       new EngineInputError('invalid_fact_value', field),
     );
@@ -422,7 +422,7 @@ describe('regla 2: entrada rechazada', () => {
     expect(message.replace(field, '')).not.toContain(value);
   });
 
-  it('no valida campos que no usa (reversibility, reversalCost, ruinDomains, magnitude)', () => {
+  it('does not validate fields it does not use (reversibility, reversalCost, ruinDomains, magnitude)', () => {
     const odd = option({
       reversibility: 'maybe' as unknown as OptionFacts['reversibility'],
       reversalCost: 'huge' as unknown as OptionFacts['reversalCost'],
@@ -433,15 +433,15 @@ describe('regla 2: entrada rechazada', () => {
   });
 });
 
-describe('regla 2: determinismo, independencia y no regresión de R1', () => {
+describe('rule 2: determinism, independence and no R1 regression', () => {
   const input = (): DilemmaFacts =>
-    hechos([
+    dilemmaFacts([
       facts(false, 'bounded', 'open', { optionId: 1 }),
       facts(null, null, null, { optionId: 2, isStatusQuo: true }),
       facts(true, 'bounded', 'bounded', { optionId: 3, ruinDomains: ['health'] }),
     ]);
 
-  it('misma entrada congelada -> misma salida, sin mutar la entrada', () => {
+  it('same frozen input -> same output, without mutating the input', () => {
     const frozen = deepFreeze(input());
     const snapshot = JSON.stringify(frozen);
     const first = classifyAsymmetry(frozen);
@@ -450,9 +450,9 @@ describe('regla 2: determinismo, independencia y no regresión de R1', () => {
     expect(JSON.stringify(frozen)).toBe(snapshot);
   });
 
-  it('variar campos que R2 no usa no cambia su salida', () => {
+  it('varying fields R2 does not use does not change its output', () => {
     const base = classifyAsymmetry(input());
-    const varied = hechos(
+    const varied = dilemmaFacts(
       input().options.map((o) => ({
         ...o,
         reversibility: 'no' as const,
@@ -472,9 +472,9 @@ describe('regla 2: determinismo, independencia y no regresión de R1', () => {
     expect(classifyAsymmetry(varied)).toEqual(base);
   });
 
-  it('R1 no cambia salvo engineVersion y no valida campos de R2', () => {
+  it('R1 does not change except engineVersion and does not validate R2 fields', () => {
     const r1 = classifyReversibility(
-      hechos([
+      dilemmaFacts([
         option({
           optionId: 1,
           lMax: { text: '', boundedness: 'small' as Boundedness, magnitude: null },

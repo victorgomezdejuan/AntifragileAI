@@ -1,6 +1,6 @@
-// llm-explanations, escenario 6: handler de explicaciones con respuestas grabadas (sin red ni key
-// real). Mismo orden y códigos de error que el de extracción; el LLM solo puede devolver texto para
-// los huecos pedidos y sin cifras.
+// llm-explanations, scenario 6: explanations handler with recorded responses (no network, no real
+// key). Same order and error codes as the extraction one; the LLM can only return text for the
+// requested slots and without numbers.
 import { parseExplanationResult } from '../../src/llm/explanation/validate';
 import { ANTHROPIC_MESSAGES_URL, readToolUse } from '../anthropic';
 import { DEFAULT_ANTHROPIC_MODEL, readProxyConfig } from '../config';
@@ -30,11 +30,11 @@ function setup(overrides: Partial<ExplanationHandlerDeps> = {}) {
 
 const errorBody = (code: string) => JSON.stringify({ error: code });
 
-describe('explicación válida (respuesta grabada)', () => {
+describe('valid explanation (recorded response)', () => {
   it.each([
     ['es', 'explanation-valid-es.json'],
     ['en', 'explanation-valid-en.json'],
-  ] as const)('%s -> 200 con resultado validado contra los huecos pedidos', async (language, fixture) => {
+  ] as const)('%s -> 200 with result validated against the requested slots', async (language, fixture) => {
     const fetchFn = fakeFetch(200, fixtureText(fixture));
     const { handler, logger } = setup({ fetchFn });
     const request = explanationRequestJson(language);
@@ -58,7 +58,7 @@ describe('explicación válida (respuesta grabada)', () => {
     expect(call.body.tool_choice).toEqual({ type: 'tool', name: EXPLANATION_TOOL_NAME });
     const [tool] = call.body.tools as { name: string; input_schema: Record<string, unknown> }[];
     expect(tool.name).toBe('record_explanations');
-    // Esquema cerrado: solo los id pedidos, sin claves extra ni tipos numéricos.
+    // Closed schema: only the requested ids, no extra keys or numeric types.
     const schema = JSON.stringify(tool.input_schema);
     expect(schema).not.toMatch(/"(number|integer)"/);
     expect(tool.input_schema.additionalProperties).toBe(false);
@@ -69,7 +69,7 @@ describe('explicación válida (respuesta grabada)', () => {
     ]);
   });
 
-  it('usa ANTHROPIC_EXPLANATION_MODEL si está; si no, ANTHROPIC_MODEL (D9)', async () => {
+  it('uses ANTHROPIC_EXPLANATION_MODEL if set; otherwise ANTHROPIC_MODEL (D9)', async () => {
     const withOverride = setup({ env: { ...TEST_ENV, ANTHROPIC_MODEL: 'claude-a', ANTHROPIC_EXPLANATION_MODEL: 'claude-b' } });
     await withOverride.handler(proxyRequest({ json: explanationRequestJson() }));
     expect(withOverride.fetchFn.calls[0].body.model).toBe('claude-b');
@@ -83,7 +83,7 @@ describe('explicación válida (respuesta grabada)', () => {
   });
 });
 
-describe('el LLM no puede alterar conclusiones ni colar cifras: 502 invalid_upstream_response', () => {
+describe('the LLM cannot alter conclusions or slip in numbers: 502 invalid_upstream_response', () => {
   it.each([
     'explanation-invalid-unknown-id.json',
     'explanation-invalid-digit.json',
@@ -102,27 +102,27 @@ describe('el LLM no puede alterar conclusiones ni colar cifras: 502 invalid_upst
     expect(logger.events).toEqual([expect.objectContaining({ event: 'explanation', errorCode: 'invalid_upstream_response' })]);
   });
 
-  it('readToolUse por defecto sigue buscando record_extraction', () => {
+  it('readToolUse still looks for record_extraction by default', () => {
     const response = fixtureJson('explanation-valid-es.json');
     expect(readToolUse(response)).toBeNull();
     expect(readToolUse(response, EXPLANATION_TOOL_NAME)).not.toBeNull();
   });
 });
 
-describe('errores de petición, rate limit, config y upstream', () => {
+describe('request, rate limit, config and upstream errors', () => {
   const request = explanationRequestJson();
 
   it.each([
     ['405', { method: 'GET' }, 405, 'method_not_allowed'],
-    ['401 sin token', { headers: {} }, 401, 'unauthorized'],
-    ['401 token inválido', { headers: { authorization: 'Bearer corto' } }, 401, 'unauthorized'],
+    ['401 without token', { headers: {} }, 401, 'unauthorized'],
+    ['401 invalid token', { headers: { authorization: 'Bearer corto' } }, 401, 'unauthorized'],
     ['413', { json: { ...request, text: 'x'.repeat(17_000) } }, 413, 'payload_too_large'],
-    ['400 JSON roto', { body: '{' }, 400, 'invalid_request'],
-    ['400 clave extra', { json: { ...request, confidence: 'alta' } }, 400, 'invalid_request'],
-    ['400 hueco con id que no casa', { json: { ...request, items: [{ ...request.items[0], id: 'warning:o2' }] } }, 400, 'invalid_request'],
-    ['400 hueco de Opción inexistente', { json: { ...request, items: [{ id: 'warning:o3', kind: 'warning', option: 'o3', code: 'concave_profile', byDoubt: false }] } }, 400, 'invalid_request'],
-    ['400 sin huecos', { json: { ...request, items: [] } }, 400, 'invalid_request'],
-    ['400 petición de extracción', { json: { language: 'es', text: 'x', options: ['y'] } }, 400, 'invalid_request'],
+    ['400 broken JSON', { body: '{' }, 400, 'invalid_request'],
+    ['400 extra key', { json: { ...request, confidence: 'alta' } }, 400, 'invalid_request'],
+    ['400 slot with mismatching id', { json: { ...request, items: [{ ...request.items[0], id: 'warning:o2' }] } }, 400, 'invalid_request'],
+    ['400 slot for a nonexistent Option', { json: { ...request, items: [{ id: 'warning:o3', kind: 'warning', option: 'o3', code: 'concave_profile', byDoubt: false }] } }, 400, 'invalid_request'],
+    ['400 without slots', { json: { ...request, items: [] } }, 400, 'invalid_request'],
+    ['400 extraction request', { json: { language: 'es', text: 'x', options: ['y'] } }, 400, 'invalid_request'],
   ] as const)('%s', async (_name, overrides, status, code) => {
     const { handler, fetchFn, logger } = setup();
     const response = await handler(proxyRequest({ json: request, ...overrides }));
@@ -132,7 +132,7 @@ describe('errores de petición, rate limit, config y upstream', () => {
     expect(logger.events).toEqual([expect.objectContaining({ event: 'explanation', status, errorCode: code })]);
   });
 
-  it('429 con retry-after al superar el límite por token', async () => {
+  it('429 with retry-after when exceeding the per-token limit', async () => {
     let clock = 0;
     const now = () => clock;
     const { handler, fetchFn } = setup({ now, tokenLimiter: createFixedWindowRateLimiter({ limit: 1, windowMs: 60_000, now }) });
@@ -144,7 +144,7 @@ describe('errores de petición, rate limit, config y upstream', () => {
     expect(fetchFn.calls).toHaveLength(1);
   });
 
-  it('500 config_error sin API key y sin llamar al upstream', async () => {
+  it('500 config_error without API key and without calling the upstream', async () => {
     const { handler, fetchFn } = setup({ env: {} });
     const response = await handler(proxyRequest({ json: request }));
     expect(response.status).toBe(500);
@@ -152,14 +152,14 @@ describe('errores de petición, rate limit, config y upstream', () => {
     expect(fetchFn.calls).toHaveLength(0);
   });
 
-  it('502 upstream_error sin reenviar el cuerpo del upstream', async () => {
+  it('502 upstream_error without forwarding the upstream body', async () => {
     const { handler } = setup({ fetchFn: fakeFetch(529, '{"error":{"message":"Abrir la cafetería"}}') });
     const response = await handler(proxyRequest({ json: request }));
     expect(response.status).toBe(502);
     expect(response.body).toBe(errorBody('upstream_error'));
   });
 
-  it('502 upstream_error si fetch lanza', async () => {
+  it('502 upstream_error if fetch throws', async () => {
     const { handler } = setup({
       fetchFn: async () => {
         throw new Error('econnreset');

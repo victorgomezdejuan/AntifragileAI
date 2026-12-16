@@ -3,17 +3,17 @@ import { es } from '@/i18n/locales/es';
 
 import { ARCHETYPES, isArchetype } from '..';
 
-describe('arquetipos', () => {
-  it('son exactamente los cinco códigos decididos (Q1)', () => {
+describe('archetypes', () => {
+  it('are exactly the five decided codes (Q1)', () => {
     expect(ARCHETYPES).toEqual(['career', 'money', 'housing', 'relationships', 'learning']);
   });
 
-  it('isArchetype acepta solo esos códigos', () => {
+  it('isArchetype accepts only those codes', () => {
     ARCHETYPES.forEach((code) => expect(isArchetype(code)).toBe(true));
     [null, undefined, '', 'Career', 'astrology', 1].forEach((value) => expect(isArchetype(value)).toBe(false));
   });
 
-  it('cada arquetipo tiene etiqueta y plantilla en ES y EN, y el catálogo no tiene arquetipos de más', () => {
+  it('every archetype has a label and a template in ES and EN, and the catalog has no extra archetypes', () => {
     for (const catalog of [es, en]) {
       expect(Object.keys(catalog.intake.archetypes).sort()).toEqual([...ARCHETYPES].sort());
       ARCHETYPES.forEach((code) => {

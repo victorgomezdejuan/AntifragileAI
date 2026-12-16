@@ -1,5 +1,5 @@
-// Escenario 6: los logs del proxy no contienen cuerpos de petición, Opciones, token, IP ni textos
-// de la respuesta del modelo. Cada petición emite exactamente un ProxyLogEvent con claves permitidas.
+// Scenario 6: proxy logs contain no request bodies, Options, token, IP or model response texts.
+// Each request emits exactly one ProxyLogEvent with allowed keys.
 import { createExplanationHandler, type ExplanationHandlerDeps } from '../explanationHandler';
 import { createExtractionHandler, type ExtractionHandlerDeps, type ProxyRequest } from '../handler';
 import { consoleLogger, PROXY_LOG_EVENT_KEYS, sanitizeLogEvent, type ProxyLogEvent } from '../logger';
@@ -20,7 +20,7 @@ const OPTION_TEXT = 'Traspasar el local de la calle Argumosa';
 const CLIENT_IP = '198.51.100.23';
 const REQUEST = { language: 'es', text: DILEMMA_TEXT_ES, options: [OPTION_TEXT] };
 
-// Fragmentos que nunca deben aparecer en logs ni consola.
+// Fragments that must never appear in logs or the console.
 const SECRETS = [
   'Lavapiés',
   'consultora',
@@ -28,7 +28,7 @@ const SECRETS = [
   TEST_TOKEN,
   CLIENT_IP,
   'test-key',
-  // Textos de las fixtures (respuesta del modelo).
+  // Fixture texts (model response).
   'cafetería',
   'Lisbon',
   'baja',
@@ -69,7 +69,7 @@ const SCENARIOS: Scenario[] = [
   { name: '504 timeout', deps: { fetchFn: hangingFetch, timeoutMs: 10 } },
 ];
 
-describe('privacidad de los logs del proxy', () => {
+describe('proxy log privacy', () => {
   let consoleSpies: jest.SpyInstance[];
 
   beforeEach(() => {
@@ -84,7 +84,7 @@ describe('privacidad de los logs del proxy', () => {
 
   const consoleOutput = () => JSON.stringify(consoleSpies.map((spy) => spy.mock.calls));
 
-  it.each(SCENARIOS)('$name: un evento por petición, solo claves permitidas y sin contenido', async (scenario) => {
+  it.each(SCENARIOS)('$name: one event per request, only allowed keys and no content', async (scenario) => {
     const logger = memoryLogger();
     let clock = 0;
     const now = () => clock;
@@ -109,7 +109,7 @@ describe('privacidad de los logs del proxy', () => {
       expect(event.event).toBe('extraction');
     }
     const logged = JSON.stringify(logger.events) + consoleOutput();
-    // Las respuestas de error tampoco llevan contenido.
+    // Error responses carry no content either.
     const errorResponses = JSON.stringify(responses.filter((response) => response.status !== 200));
     for (const secret of SECRETS) {
       expect(logged).not.toContain(secret);
@@ -118,7 +118,7 @@ describe('privacidad de los logs del proxy', () => {
     expect(consoleSpies.every((spy) => spy.mock.calls.length === 0)).toBe(true);
   });
 
-  it('el logger por defecto escribe en consola solo las claves permitidas', () => {
+  it('the default logger writes only the allowed keys to the console', () => {
     const tampered = {
       event: 'extraction',
       status: 200,
@@ -135,7 +135,7 @@ describe('privacidad de los logs del proxy', () => {
     expect(Object.keys(sanitizeLogEvent(tampered))).toEqual(['event', 'status', 'latencyMs', 'model']);
   });
 
-  it('sin logger inyectado, el handler usa el logger por defecto sin contenido', async () => {
+  it('without an injected logger, the handler uses the default logger without content', async () => {
     const handler = createExtractionHandler({
       env: TEST_ENV,
       fetchFn: fakeFetch(200, fixtureText('valid-es.json')),
@@ -150,7 +150,7 @@ describe('privacidad de los logs del proxy', () => {
   });
 });
 
-// llm-explanations: el handler de explicaciones cumple las mismas reglas de logs (event 'explanation').
+// llm-explanations: the explanations handler follows the same log rules (event 'explanation').
 const EXPLANATION_REQUEST = {
   ...explanationRequestJson('es'),
   options: explanationRequestJson('es').options.map((option, index) =>
@@ -160,7 +160,7 @@ const EXPLANATION_REQUEST = {
 const EXPLANATION_SECRETS = [
   ...SECRETS,
   'Seguir como ahora',
-  // Textos de las fixtures de explicación (respuesta del modelo).
+  // Explanation fixture texts (model response).
   'Marta',
   'traspaso',
   'quitar primero',
@@ -198,7 +198,7 @@ const EXPLANATION_SCENARIOS: ExplanationScenario[] = [
   { name: '504 timeout', deps: { fetchFn: hangingFetch, timeoutMs: 10 } },
 ];
 
-describe('privacidad de los logs del proxy de explicaciones', () => {
+describe('explanations proxy log privacy', () => {
   let consoleSpies: jest.SpyInstance[];
 
   beforeEach(() => {
@@ -213,7 +213,7 @@ describe('privacidad de los logs del proxy de explicaciones', () => {
 
   const consoleOutput = () => JSON.stringify(consoleSpies.map((spy) => spy.mock.calls));
 
-  it.each(EXPLANATION_SCENARIOS)('$name: un evento por petición, solo claves permitidas y sin contenido', async (scenario) => {
+  it.each(EXPLANATION_SCENARIOS)('$name: one event per request, only allowed keys and no content', async (scenario) => {
     const logger = memoryLogger();
     let clock = 0;
     const now = () => clock;
@@ -248,7 +248,7 @@ describe('privacidad de los logs del proxy de explicaciones', () => {
     expect(consoleSpies.every((spy) => spy.mock.calls.length === 0)).toBe(true);
   });
 
-  it('sin logger inyectado, el handler usa el logger por defecto sin contenido', async () => {
+  it('without an injected logger, the handler uses the default logger without content', async () => {
     const handler = createExplanationHandler({
       env: TEST_ENV,
       fetchFn: fakeFetch(200, fixtureText('explanation-valid-es.json')),

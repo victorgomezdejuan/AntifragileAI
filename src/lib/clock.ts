@@ -1,6 +1,6 @@
 /**
- * Reloj inyectable: única fuente de tiempo para el código de dominio.
- * TypeScript puro, sin dependencias de React ni de Expo.
+ * Injectable clock: the only source of time for domain code.
+ * Pure TypeScript, with no React or Expo dependencies.
  */
 export interface Clock {
   now(): Date;
@@ -17,7 +17,7 @@ export interface FixedClock extends Clock {
   advanceBy(ms: number): void;
 }
 
-/** Reloj controlable para tests: devuelve siempre la fecha fijada hasta que se mueve. */
+/** Controllable clock for tests: always returns the set date until it is moved. */
 export function createFixedClock(initial: Date): FixedClock {
   let current = initial.getTime();
   return {

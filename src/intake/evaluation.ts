@@ -1,9 +1,9 @@
 /**
- * Servicio de Evaluación (sin React): lee los Hechos confirmados de un Dilema `evaluated`, ejecuta
- * el Motor Heurístico (`evaluate`, R1–R6) y prepara la vista con la prioridad de presentación (D4
- * de `evaluation-screen`). La Evaluación no se persiste: se recalcula con el `ENGINE_VERSION`
- * actual cada vez (D2); la copia sellada la hará el compromiso de la Decisión. Funciona sin
- * conexión y nunca registra contenido del usuario.
+ * Evaluation service (no React): reads the confirmed Facts of an `evaluated` Dilemma, runs the
+ * Heuristic Engine (`evaluate`, R1–R6) and prepares the view with the presentation priority (D4
+ * of `evaluation-screen`). The Evaluation is not persisted: it is recomputed with the current
+ * `ENGINE_VERSION` every time (D2); the sealed copy is made when the Decision is committed. Works
+ * offline and never logs user content.
  */
 import {
   createDilemmaRepository,
@@ -25,13 +25,13 @@ import type { Clock } from '@/lib/clock';
 
 import { loadConfirmedFacts } from './facts';
 
-/** Códigos de las Señales Heurísticas en orden de regla (R3 → R6). */
+/** Heuristic Signal codes in rule order (R3 → R6). */
 export const SIGNAL_CODES = ['barbell', 'via_negativa', 'lindy', 'skin_in_the_game'] as const;
 export type SignalCode = (typeof SIGNAL_CODES)[number];
 
 /**
- * Claves i18n de los motivos de R1 y R2 (D6). `Record` exhaustivo: un código nuevo del Motor rompe
- * el typecheck hasta que tenga su clave en `es.ts` y `en.ts`.
+ * i18n keys for the R1 and R2 reasons (D6). Exhaustive `Record`: a new Engine code breaks the
+ * typecheck until it has its key in `es.ts` and `en.ts`.
  */
 export const REVERSIBILITY_REASON_KEYS: {
   readonly [R in ReversibilityReason]: `evaluation.reasons.reversibility.${R}`;
@@ -82,17 +82,17 @@ export interface EvaluationOptionView {
   readonly profile: AsymmetryProfile;
   readonly profileByDoubt: boolean;
   readonly asymmetryReasons: readonly AsymmetryReason[];
-  /** Firmes primero y después por duda; dentro de cada grupo, R3 → R6. */
+  /** Firm ones first, then by-doubt ones; within each group, R3 → R6. */
   readonly signals: readonly EvaluationSignalView[];
 }
 
-/** Vista de la Evaluación en orden de presentación (D4): clase, Avisos, tarjetas por Opción. */
+/** Evaluation view in presentation order (D4): class, Warnings, per-Option cards. */
 export interface EvaluationView {
   readonly dilemmaClass: ReversibilityClass;
   readonly dilemmaByDoubt: boolean;
-  /** Un Aviso cóncavo por Opción cóncava, en el orden de las Opciones; se muestran antes de las Señales. */
+  /** One concave Warning per concave Option, in Option order; shown before the Signals. */
   readonly warnings: readonly EvaluationWarningView[];
-  /** Mismo orden que `options` (propias por `position`, statu quo al final). */
+  /** Same order as `options` (user Options by `position`, status quo last). */
   readonly options: readonly EvaluationOptionView[];
 }
 
@@ -103,8 +103,8 @@ const byOption = <T extends { readonly optionId: number }>(items: readonly T[], 
 };
 
 /**
- * Construye la vista de una Evaluación (pura). `options` fija el orden de presentación; cada una
- * debe estar en la Evaluación.
+ * Builds the view of an Evaluation (pure). `options` sets the presentation order; each one must
+ * be in the Evaluation.
  */
 export function buildEvaluationView(
   evaluation: Evaluation,
@@ -151,13 +151,13 @@ export function buildEvaluationView(
 
 export interface LoadedEvaluation {
   dilemma: DilemmaRecord;
-  /** Propias por `position` y el statu quo al final. */
+  /** User Options by `position`, with the status quo last. */
   options: OptionRecord[];
   evaluation: Evaluation;
   view: EvaluationView;
 }
 
-// Las lecturas no usan el reloj; los repositorios lo piden en su constructor.
+// Reads do not use the clock; the repositories require one in their constructor.
 const READ_ONLY_CLOCK: Clock = { now: () => new Date(0) };
 
 const formOrder = (options: readonly OptionRecord[]): OptionRecord[] => [
@@ -166,40 +166,40 @@ const formOrder = (options: readonly OptionRecord[]): OptionRecord[] => [
 ];
 
 /**
- * Carga y calcula la Evaluación de un Dilema. `null` si no existe, no está `evaluated` o sus Hechos
- * confirmados no están completos. Puede lanzar `EngineInputError` si los Hechos guardados no son
- * válidos (el error solo lleva códigos).
+ * Loads and computes a Dilemma's Evaluation. `null` if it does not exist, is not `evaluated` or its
+ * confirmed Facts are incomplete. May throw `EngineInputError` if the stored Facts are invalid
+ * (the error carries only codes).
  */
 export async function loadEvaluation(db: SqlDatabase, dilemmaId: number): Promise<LoadedEvaluation | null> {
   const dilemma = await createDilemmaRepository(db, READ_ONLY_CLOCK).getById(dilemmaId);
   if (!dilemma || dilemma.status !== 'evaluated') return null;
-  const hechos = await loadConfirmedFacts(db, dilemmaId);
-  if (!hechos) return null;
+  const facts = await loadConfirmedFacts(db, dilemmaId);
+  if (!facts) return null;
   const options = formOrder(await createOptionRepository(db, READ_ONLY_CLOCK).listByDilemma(dilemmaId));
-  const evaluation = evaluate(hechos);
+  const evaluation = evaluate(facts);
   return { dilemma, options, evaluation, view: buildEvaluationView(evaluation, options) };
 }
 
 export interface EvaluatedSummary {
   id: number;
   text: string;
-  /** `null` si los Hechos no se pueden leer (estado incoherente). */
+  /** `null` if the Facts cannot be read (inconsistent state). */
   dilemmaClass: ReversibilityClass | null;
   updatedAt: number;
 }
 
-/** Dilemas `evaluated` para Intake, del modificado más recientemente al más antiguo, con su clase. */
+/** `evaluated` Dilemmas for Intake, from most recently modified to oldest, with their class. */
 export async function listEvaluated(db: SqlDatabase): Promise<EvaluatedSummary[]> {
   const dilemmas = await createDilemmaRepository(db, READ_ONLY_CLOCK).listByStatus('evaluated');
   const summaries: EvaluatedSummary[] = [];
   for (const dilemma of dilemmas) {
-    const hechos = await loadConfirmedFacts(db, dilemma.id);
+    const facts = await loadConfirmedFacts(db, dilemma.id);
     let dilemmaClass: ReversibilityClass | null = null;
-    if (hechos) {
+    if (facts) {
       try {
-        dilemmaClass = classifyReversibility(hechos).class;
+        dilemmaClass = classifyReversibility(facts).class;
       } catch {
-        // Hechos guardados no válidos: se lista sin clase (sin registrar nada).
+        // Invalid stored Facts: listed without a class (nothing is logged).
       }
     }
     summaries.push({ id: dilemma.id, text: dilemma.text, dilemmaClass, updatedAt: dilemma.updatedAt });

@@ -1,7 +1,7 @@
 /// <reference types="node" />
-// delete-all-data: el usuario borra todos sus datos desde Ajustes y la app vuelve al primer arranque.
-// Base en fichero real (node:sqlite) con migraciones reales; `deleteExpoSqliteDatabase` borra el
-// fichero como `deleteDatabaseAsync` en el dispositivo; planificador de notificaciones falso.
+// delete-all-data: the user deletes all their data from Settings and the app returns to first launch.
+// Real file database (node:sqlite) with real migrations; `deleteExpoSqliteDatabase` deletes the
+// file like `deleteDatabaseAsync` on the device; fake notification scheduler.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getLocales } from 'expo-localization';
 import { router } from 'expo-router';
@@ -25,11 +25,13 @@ import { nonEmptyTables, SEEDED_SECRET, seedUserData } from '@/privacy/testing/s
 
 type Locales = ReturnType<typeof getLocales>;
 const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
-// `seedUserData` siembra en `FIXED_NOW` (compromiso, Check-in a +14 d, Revisión a +30 d). Las pantallas leen
-// `systemClock`, así que se fija a +15 d: Decisión `active` con Check-in (+28 d) y Revisión (+30 d) futuros,
-// sin depender de la fecha real (con la hora real, desde FIXED_NOW + 30 d `promoteDueReviews` la pasaba a
-// `pending_review` y quitaba sus recordatorios).
+// `seedUserData` seeds at `FIXED_NOW` (commit, Check-in at +14 d, Review at +30 d). The screens read
+// `systemClock`, so it is pinned to +15 d: an `active` Decision with future Check-in (+28 d) and Review (+30 d),
+// without depending on the real date (with real time, from FIXED_NOW + 30 d `promoteDueReviews` moved it to
+// `pending_review` and removed its reminders).
 const NOW = new Date(FIXED_NOW.getTime() + 15 * DAY_MS);
+// Marker prefix of the seeded user content, to look for it in the database file and in error messages.
+const SECRET_MARKER = SEEDED_SECRET.split(' ')[0];
 const SEEDED_TABLES = ['assumption', 'assumption_change', 'blind_review', 'checkin', 'decision', 'dilemma', 'evaluation_explanation', 'option', 'option_facts'];
 
 let tmpDir: string;
@@ -39,7 +41,7 @@ const spies: jest.SpyInstance[] = [];
 
 const appKeys = async () => (await AsyncStorage.getAllKeys()).filter((key) => key.startsWith(APP_STORAGE_PREFIX));
 
-/** Aviso aceptado, idioma `en` guardado, datos de usuario y 2 notificaciones programadas. */
+/** Accepted disclaimer, saved `en` language, user data and 2 scheduled notifications. */
 async function seedEverything() {
   await saveDisclaimerAcceptance(0);
   await AsyncStorage.setItem(LANGUAGE_PREFERENCE_KEY, 'en');
@@ -51,13 +53,13 @@ async function seedEverything() {
 async function expectNothingDeleted() {
   expect(await nonEmptyTables(getDatabase())).toEqual(SEEDED_TABLES);
   expect(await appKeys()).toEqual(expect.arrayContaining([LANGUAGE_PREFERENCE_KEY, DISCLAIMER_ACCEPTANCE_KEY]));
-  // `checkin-reminders`: al arrancar, la sincronización sustituye el `checkin-14` sembrado por el de la
-  // Decisión activa sembrada, y `review-reminder` programa su `review-<id>`; el `other-30` (otro prefijo) sigue intacto.
+  // `checkin-reminders`: on launch, the sync replaces the seeded `checkin-14` with the one for the seeded
+  // active Decision, and `review-reminder` schedules its `review-<id>`; `other-30` (another prefix) stays intact.
   const decision = await getDatabase().getFirst<{ id: number }>("SELECT id FROM decision WHERE status = 'active'");
   expect(scheduler.scheduled().sort()).toEqual([`checkin-${decision!.id}`, 'other-30', `review-${decision!.id}`]);
 }
 
-/** Desde Ajustes (en inglés por la preferencia guardada) abre la confirmación. */
+/** From Settings (in English due to the saved preference) opens the confirmation. */
 async function openConfirmation() {
   await renderRouter('./app', { initialUrl: '/settings' });
   await fireEvent.press(screen.getByRole('link', { name: 'Delete all my data' }));
@@ -103,12 +105,12 @@ afterEach(async () => {
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
-describe('borrar todos los datos', () => {
-  it('escenarios 1 y 2: borra base, notificaciones y claves, vuelve al onboarding en el idioma del sistema y la app sigue funcionando', async () => {
+describe('delete all data', () => {
+  it('scenarios 1 and 2: deletes database, notifications and keys, returns to onboarding in the system language and the app keeps working', async () => {
     await seedEverything();
     await openConfirmation();
 
-    // La confirmación explica qué se borra y que es irreversible.
+    // The confirmation explains what is deleted and that it is irreversible.
     expect(screen.getByText('Everything AntifragileAI keeps on this device will be deleted:')).toBeTruthy();
     expect(screen.getByText('Your Dilemmas, Drafts, Facts, Decisions, Assumptions and Reviews.')).toBeTruthy();
     expect(screen.getByText('Your language preference, the acceptance of the notice and your choice about anonymous events.')).toBeTruthy();
@@ -120,7 +122,7 @@ describe('borrar todos los datos', () => {
     await fireEvent.press(confirm);
 
     await waitFor(() => expect(screen).toHavePathname('/onboarding'));
-    // Onboarding en el idioma del sistema (es-ES).
+    // Onboarding in the system language (es-ES).
     expect(screen.getByRole('header', { name: 'Antes de empezar' })).toBeTruthy();
     expect(screen.queryByTestId('delete-data-screen')).toBeNull();
 
@@ -129,9 +131,9 @@ describe('borrar todos los datos', () => {
     expect(await db.getFirst('PRAGMA user_version')).toEqual({ user_version: LATEST_VERSION });
     expect(scheduler.scheduled()).toEqual([]);
     expect(await appKeys()).toEqual([]);
-    expect(fs.readFileSync(file).includes(Buffer.from('CONTENIDO-PRIVADO'))).toBe(false);
+    expect(fs.readFileSync(file).includes(Buffer.from(SECRET_MARKER))).toBe(false);
 
-    // Escenario 2: al aceptar, Intake vacío y crear un Borrador funciona sobre la base nueva.
+    // Scenario 2: after accepting, Intake is empty and creating a Draft works on the new database.
     await fireEvent.press(screen.getByRole('button', { name: 'Entiendo y acepto' }));
     await waitFor(() => expect(screen).toHavePathname('/'));
     expect(await screen.findByText('Aún no tienes borradores. Plantea tu primer Dilema.')).toBeTruthy();
@@ -144,7 +146,7 @@ describe('borrar todos los datos', () => {
     expect(await getDatabase().getAll('SELECT text FROM dilemma')).toEqual([{ text: 'Dilema tras borrar' }]);
   });
 
-  it('escenario 3: cancelar vuelve a Ajustes sin borrar nada', async () => {
+  it('scenario 3: cancel returns to Settings without deleting anything', async () => {
     await seedEverything();
     await openConfirmation();
 
@@ -154,7 +156,7 @@ describe('borrar todos los datos', () => {
     await expectNothingDeleted();
   });
 
-  it('escenario 4: si falla el borrado de la base, muestra el error, no toca nada más y el Dilema sigue en Intake', async () => {
+  it('scenario 4: if deleting the database fails, shows the error, touches nothing else and the Dilemma stays in Intake', async () => {
     await seedEverything();
     jest.mocked(deleteExpoSqliteDatabase).mockRejectedValueOnce(new Error(`disk error ${SEEDED_SECRET}`));
     await openConfirmation();
@@ -164,14 +166,14 @@ describe('borrar todos los datos', () => {
     const error = await screen.findByTestId('delete-data-error');
     expect(error).toHaveTextContent('Not all data could be deleted. Try again.');
     expect(error.props.accessibilityLiveRegion).toBe('polite');
-    expect(error).not.toHaveTextContent(/CONTENIDO-PRIVADO|disk error/);
+    expect(error).not.toHaveTextContent(new RegExp(`${SECRET_MARKER}|disk error`));
     expect(screen).toHavePathname('/delete-data');
     expect(confirmButton()).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Delete everything' })).toBeTruthy();
     await expectNothingDeleted();
 
-    // La base reabierta sigue usable: el Dilema sembrado aparece en Intake. `seedUserData` confirma sus
-    // Hechos y, desde `evaluation-screen`, confirmar evalúa: aparece en Evaluados, no en Borradores.
+    // The reopened database is still usable: the seeded Dilemma appears in Intake. `seedUserData` confirms its
+    // Facts and, since `evaluation-screen`, confirming evaluates: it appears in Evaluated, not in Drafts.
     await act(async () => router.navigate('/'));
     expect(await screen.findByRole('button', { name: `Open Evaluation: ${SEEDED_SECRET}` })).toBeTruthy();
   });
@@ -179,7 +181,7 @@ describe('borrar todos los datos', () => {
   it.each([
     ['notifications', () => jest.spyOn(scheduler, 'cancelAll').mockRejectedValueOnce(new Error('boom'))],
     ['AsyncStorage', () => jest.spyOn(AsyncStorage, 'multiRemove').mockRejectedValueOnce(new Error('boom'))],
-  ] as const)('escenario 5: si fallan %s, muestra el error, no sale al onboarding y reintentar completa el borrado', async (_step, breakStep) => {
+  ] as const)('scenario 5: if %s fail, shows the error, does not go to onboarding and retrying completes the deletion', async (_step, breakStep) => {
     await seedEverything();
     spies.push(breakStep());
     await openConfirmation();
@@ -198,7 +200,7 @@ describe('borrar todos los datos', () => {
     expect(await appKeys()).toEqual([]);
   });
 
-  it('escenario 6: deep link a /delete-data sin aviso aceptado -> onboarding', async () => {
+  it('scenario 6: deep link to /delete-data without an accepted disclaimer -> onboarding', async () => {
     await renderRouter('./app', { initialUrl: '/delete-data' });
 
     expect(screen).toHavePathname('/onboarding');

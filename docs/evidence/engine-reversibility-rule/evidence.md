@@ -1,18 +1,18 @@
-# Evidencia: engine-reversibility-rule
+# Evidence: engine-reversibility-rule
 
-El Motor clasifica un Dilema como Ventana o Canica. Estado: `accepted`. Spec: `docs/specs/engine-reversibility-rule.md`.
+The Engine classifies a Dilemma as Ventana or Canica. Status: `accepted`. Spec: `docs/specs/engine-reversibility-rule.md`.
 
-Copia literal del array `evidence` de `feature_list.json`, movida aquí el 2026-12-02 al aceptar la feature para reducir el tamaño de la lista. En `feature_list.json` queda la línea de la validación independiente y `evidence_file` apunta a este fichero.
+Verbatim copy of the `evidence` array from `feature_list.json`, moved here on 2026-12-02 when the feature was accepted to reduce the size of the list. The independent validation line stays in `feature_list.json` and `evidence_file` points to this file.
 
-## Verificación pedida
+## Requested verification
 
-- Tabla de tests unitarios con todos los casos de la regla 1 de docs/domain-model.md, incluido el caso de duda → Ventana
+- Unit test table with all the cases of rule 1 of docs/domain-model.md, including the doubt case → Ventana
 
-## Evidencia registrada
+## Recorded evidence
 
-- 2026-11-23 implementer. src/engine/ creado: facts.ts (HechosExtraidos, OptionFacts, REVERSIBILITY_VALUES/LEVEL_VALUES/RUIN_DOMAIN_VALUES), errors.ts (EngineInputError: facts_not_confirmed, no_options, duplicate_option, invalid_fact_value), version.ts (ENGINE_VERSION = '0.1.0'), reversibility.ts (classifyOptionReversibility, classifyReversibility), index.ts. Sin dependencias nuevas; sin cambios en app/, src/db/, src/i18n/ ni package.json.
-- npx jest src/engine -> 3 suites / 84 tests passed: reversibility.test.ts (tabla literal de 48 filas [reversibility, ruinRisk, reversalCost, clase, reasons, byDoubt] escrita a mano, incluido 'partial sin coste -> ventana por duda'; propiedades en bucle sobre las 48 combinaciones: canica sii predicado, reasons no vacío/sin duplicados/orden canónico, byDoubt => ventana, monotonía; escenarios 1-3 de Dilema, statu quo Ventana, orden de Opciones; negativos del escenario 4 + ruinDomains inválido, optionId 0/1.5/-2/'1'; determinismo con deepFreeze y variación de campos R2-R6/textos/ruinDomains), purity.test.ts, facts.test.ts (asignabilidad mutua con ReversibilityClass de @/db/records, constantes, semver).
-- ./init.sh -> exit 0: typecheck 0 errores, lint 0 problemas (--max-warnings=0), jest 22 suites / 275 tests passed (antes 19 / 191; los 191 previos en verde).
-- Negativa de la guarda (revertida, sha256 idéntico): añadir "import { Platform } from 'react-native';" y Date.now() a src/engine/reversibility.ts -> purity.test.ts falla 2 tests citando 'src\engine\reversibility.ts: react-native' y 'src\engine\reversibility.ts:166: Date'; tras revertir 4/4 en verde.
-- Docs: ARCHITECTURE.md (sección src/engine/), CONSTRAINTS.md (3 reglas: pureza, subir ENGINE_VERSION, null nunca por defecto), docs/domain-model.md (regla 1 concretada: Canica solo con hechos positivos, desconocido -> Ventana, agregación, códigos y claves), docs/risks-and-open-questions.md (Decided: umbrales/duda/agregación de R1; Umbrales del Motor queda abierto solo para Barbell). E2E/emulador: no aplica (sin UI).
+- 2026-11-23 implementer. src/engine/ created: facts.ts (DilemmaFacts, OptionFacts, REVERSIBILITY_VALUES/LEVEL_VALUES/RUIN_DOMAIN_VALUES), errors.ts (EngineInputError: facts_not_confirmed, no_options, duplicate_option, invalid_fact_value), version.ts (ENGINE_VERSION = '0.1.0'), reversibility.ts (classifyOptionReversibility, classifyReversibility), index.ts. No new dependencies; no changes in app/, src/db/, src/i18n/ or package.json.
+- npx jest src/engine -> 3 suites / 84 tests passed: reversibility.test.ts (hand-written literal 48-row table [reversibility, ruinRisk, reversalCost, class, reasons, byDoubt], including 'partial with no cost -> ventana by doubt'; looped properties over the 48 combinations: canica iff predicate, reasons non-empty/no duplicates/canonical order, byDoubt => ventana, monotonicity; Dilemma scenarios 1-3, status quo Ventana, Option order; negatives of scenario 4 + invalid ruinDomains, optionId 0/1.5/-2/'1'; determinism with deepFreeze and variation of fields R2-R6/texts/ruinDomains), purity.test.ts, facts.test.ts (mutual assignability with ReversibilityClass from @/db/records, constants, semver).
+- ./init.sh -> exit 0: typecheck 0 errors, lint 0 problems (--max-warnings=0), jest 22 suites / 275 tests passed (before 19 / 191; the previous 191 green).
+- Guard negative (reverted, identical sha256): adding "import { Platform } from 'react-native';" and Date.now() to src/engine/reversibility.ts -> purity.test.ts fails 2 tests citing 'src\engine\reversibility.ts: react-native' and 'src\engine\reversibility.ts:166: Date'; after reverting 4/4 green.
+- Docs: ARCHITECTURE.md (src/engine/ section), CONSTRAINTS.md (3 rules: purity, bump ENGINE_VERSION, null never by default), docs/domain-model.md (rule 1 made concrete: Canica only with positive facts, unknown -> Ventana, aggregation, codes and keys), docs/risks-and-open-questions.md (Decided: R1 thresholds/doubt/aggregation; Engine thresholds stays open only for Barbell). E2E/emulator: not applicable (no UI).
 - 2026-11-23 validator (independent): accept. ./init.sh exit 0 (22 suites / 275 tests), npx jest src/engine 3/84. Purity negatives (react-native import, Date.now()) fail purity.test.ts; logic negatives (partial+high -> canica: 5 fails; ruinRisk ignored: 34 fails) fail the hand-written 48-row table/properties; all reverted, tree sha256 identical. No changes in app/, src/db/, src/i18n/, package.json; docs coherent with code. Non-blocking: text-based purity guard; duplicate ruinDomains accepted (informative only).

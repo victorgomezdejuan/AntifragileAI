@@ -1,8 +1,8 @@
-// blind-review-reveal: tras registrar el Resultado Real, `/blind-review/[id]` ofrece revelar (sin diálogo)
-// y muestra "Lo que pensabas · Día 0" junto a "Lo que ocurrió · Día N", de solo lectura; la lista
-// gana la sección Reveladas, que abre directamente la comparación. Antes de revelar no aparece nada
-// sellado salvo el Criterio en el formulario. Las pantallas usan `systemClock`: las Decisiones se
-// siembran con `committed_at` relativo a la hora real. Planificador de notificaciones falso; sin red.
+// blind-review-reveal: after recording the Actual Outcome, `/blind-review/[id]` offers to reveal (no dialog)
+// and shows "Lo que pensabas · Día 0" next to "Lo que ocurrió · Día N", read-only; the list
+// gains the Revealed section, which opens the comparison directly. Before revealing nothing sealed
+// appears except the Criterion in the form. Screens use `systemClock`: Decisions are
+// seeded with `committed_at` relative to real time. Fake notification scheduler; no network.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 import { router } from 'expo-router';
@@ -21,16 +21,16 @@ import { semantic } from '@/theme';
 const DILEMMA = '¿Me mudo a Lisboa con mi pareja?';
 const CRITERION = 'Seguir en Lisboa dentro de un año con trabajo';
 const PREMORTEM = 'PREMORTEM-VISIBLE no encontramos piso';
-const CONTAINMENT = 'CONTENCION-VISIBLE mantener el piso de Madrid';
+const CONTAINMENT = 'CONTAINMENT-VISIBLE mantener el piso de Madrid';
 const HIDDEN_SENTINELS = [
-  'CENTINELA-LMAX',
-  'CENTINELA-SEGURA',
-  'CENTINELA-APUESTA',
-  'CENTINELA-SUPUESTO',
-  'CENTINELA-HECHO-LMAX',
-  'CENTINELA-HECHO-UPSIDE',
-  'CENTINELA-JUSTIFICACION',
-  'CENTINELA-ENGINE',
+  'SENTINEL-LMAX',
+  'SENTINEL-SAFE',
+  'SENTINEL-BET',
+  'SENTINEL-ASSUMPTION',
+  'SENTINEL-FACT-LMAX',
+  'SENTINEL-FACT-UPSIDE',
+  'SENTINEL-JUSTIFICATION',
+  'SENTINEL-ENGINE',
 ];
 
 const realFetch = global.fetch;
@@ -75,8 +75,8 @@ const facts = (optionId: number): OptionFacts => ({
   reversalCost: 'high',
   ruinRisk: false,
   ruinDomains: [],
-  lMax: { text: 'CENTINELA-HECHO-LMAX', boundedness: null, magnitude: 'low' },
-  upside: { text: 'CENTINELA-HECHO-UPSIDE', shape: 'bounded' },
+  lMax: { text: 'SENTINEL-FACT-LMAX', boundedness: null, magnitude: 'low' },
+  upside: { text: 'SENTINEL-FACT-UPSIDE', shape: 'bounded' },
   affectsOthers: false,
   reliesOnAdviceWithoutSkin: false,
   reliesOnUntestedNovelty: true,
@@ -90,15 +90,15 @@ type SeedOptions = {
   status?: DecisionStatus;
   option?: string;
   canica?: boolean;
-  /** Registra por SQL el día 31 con este Cumplimiento. */
+  /** Records via SQL on day 31 with this Fulfillment. */
   recorded?: Fulfillment;
   revealed?: boolean;
 };
 
 /**
- * Decisión comprometida hace `daysAgo` días (hora real). Ventana con Evaluación sellada real
- * (Opción elegida Ventana firme, cóncava por duda, Lindy firme), Pre-mortem y Contención; o Canica
- * con la Evaluación del fixture (no válida). Centinelas en todo lo que nunca debe mostrarse.
+ * Decision committed `daysAgo` days ago (real time). Ventana with a real sealed Evaluation
+ * (chosen Option firm Ventana, concave by doubt, firm Lindy), Pre-mortem and Containment; or Canica
+ * with the fixture Evaluation (invalid). Sentinels in everything that must never be shown.
  */
 async function seedDecision({ daysAgo, status = 'active', option = 'Aceptar la oferta de Lisboa', canica = false, recorded, revealed = false }: SeedOptions) {
   const committedAt = Date.now() - daysAgo * DAY_MS;
@@ -109,23 +109,23 @@ async function seedDecision({ daysAgo, status = 'active', option = 'Aceptar la o
   const decision = await repos.decisions.create({
     ...canicaDecision(dilemma.id, own.id),
     ...(canica
-      ? { sealedFacts: { options: [{ lMaxText: 'CENTINELA-HECHO-LMAX', upsideText: 'CENTINELA-HECHO-UPSIDE' }] } }
+      ? { sealedFacts: { options: [{ lMaxText: 'SENTINEL-FACT-LMAX', upsideText: 'SENTINEL-FACT-UPSIDE' }] } }
       : {
           reversibilityClass: 'ventana' as const,
           preMortem: PREMORTEM,
           containmentPlan: CONTAINMENT,
           sealedFacts,
-          sealedEvaluation: { ...evaluate(sealedFacts), engineVersion: 'CENTINELA-ENGINE' },
+          sealedEvaluation: { ...evaluate(sealedFacts), engineVersion: 'SENTINEL-ENGINE' },
         }),
     successCriterion: CRITERION,
     initialConfidence: 87,
-    lMax: 'CENTINELA-LMAX',
-    barbellSafe: 'CENTINELA-SEGURA',
-    barbellBet: 'CENTINELA-APUESTA',
-    engineVersion: 'CENTINELA-ENGINE',
+    lMax: 'SENTINEL-LMAX',
+    barbellSafe: 'SENTINEL-SAFE',
+    barbellBet: 'SENTINEL-BET',
+    engineVersion: 'SENTINEL-ENGINE',
     status,
   });
-  await repos.assumptions.create({ decisionId: decision.id, position: 0, text: 'CENTINELA-SUPUESTO', weight: 'key' });
+  await repos.assumptions.create({ decisionId: decision.id, position: 0, text: 'SENTINEL-ASSUMPTION', weight: 'key' });
   const review = await repos.reviews.create({ decisionId: decision.id, scheduledFor: committedAt + 30 * DAY_MS });
   if (recorded) {
     await db().run(
@@ -154,17 +154,17 @@ async function openForm(decisionId: number) {
   await act(async () => router.push({ pathname: '/blind-review/[id]', params: { id: String(decisionId) } }));
 }
 
-/** Antes de revelar: sin Confianza, Pre-mortem, Contención ni centinelas (el Criterio, aparte). */
+/** Before revealing: no Confidence, Pre-mortem, Containment or sentinels (the Criterion aside). */
 const expectNothingSealed = () => {
   const texts = allText().join('\n');
   HIDDEN_SENTINELS.forEach((sentinel) => expect(texts).not.toContain(sentinel));
   expect(texts).not.toContain('87');
   expect(texts).not.toContain('PREMORTEM-VISIBLE');
-  expect(texts).not.toContain('CONTENCION-VISIBLE');
+  expect(texts).not.toContain('CONTAINMENT-VISIBLE');
   expect(texts).not.toContain('%');
 };
 
-/** Tras revelar: siguen sin aparecer L_max, Supuestos, Barbell, Hechos, justificación, engineVersion ni `%`. */
+/** After revealing: L_max, Assumptions, Barbell, Facts, justification, engineVersion and `%` still do not appear. */
 const expectOnlyAllowedContent = () => {
   const texts = allText().join('\n');
   HIDDEN_SENTINELS.forEach((sentinel) => expect(texts).not.toContain(sentinel));
@@ -173,13 +173,13 @@ const expectOnlyAllowedContent = () => {
 
 const noEditableFields = () => expect(screen.container.queryAll((node) => node.type === 'TextInput')).toHaveLength(0);
 
-describe('Revisión a Ciegas: revelado (blind-review-reveal)', () => {
-  it('escenarios 1/4/6: registrar → Revelar → comparación de solo lectura; Reveladas abre directamente la comparación', async () => {
+describe('Blind Review: reveal (blind-review-reveal)', () => {
+  it('scenarios 1/4/6: record → Reveal → read-only comparison; Revealed opens the comparison directly', async () => {
     await start();
     const { decisionId, reviewId } = await seedDecision({ daysAgo: 30.5 });
     await openForm(decisionId);
     await screen.findByTestId('blind-review-screen');
-    // Formulario: solo el Criterio (D1 de blind-review-record).
+    // Form: only the Criterion (D1 of blind-review-record).
     expectNothingSealed();
 
     await fireEvent.changeText(screen.getByTestId('blind-review-outcome'), 'Me mudé y volví a los tres meses');
@@ -192,7 +192,7 @@ describe('Revisión a Ciegas: revelado (blind-review-reveal)', () => {
     const [, , buttons] = alert.mock.calls[0] as [string, string, AlertButton[]];
     await act(async () => buttons[1].onPress?.());
 
-    // Registrado: botón Revelar con su nota, sin nada sellado (ni el Criterio).
+    // Recorded: Reveal button with its note, nothing sealed (not even the Criterion).
     const recorded = await screen.findByTestId('blind-review-recorded');
     expect(within(recorded).getByText('El Resultado Real queda fijado: no podrás cambiarlo.')).toBeTruthy();
     expect(within(recorded).getByText('Revelar mi razonamiento original')).toBeTruthy();
@@ -200,21 +200,21 @@ describe('Revisión a Ciegas: revelado (blind-review-reveal)', () => {
     expect(allText().join('\n')).not.toContain(CRITERION);
     expect((await readRepos().reviews.getById(reviewId))?.revealedAt).toBeNull();
 
-    // D2: sin diálogo de confirmación.
+    // D2: no confirmation dialog.
     await fireEvent.press(screen.getByTestId('blind-review-reveal-button'));
     await screen.findByTestId('blind-review-reveal');
     expect(alert).toHaveBeenCalledTimes(1);
     expect((await readRepos().reviews.getById(reviewId))?.revealedAt).toEqual(expect.any(Number));
     expect((await readRepos().decisions.getById(decisionId))?.status).toBe('reviewed');
 
-    // D7: dos bloques apilados, original arriba.
+    // D7: two stacked blocks, original on top.
     const original = textOf('blind-review-reveal-original');
     expect(original).toContain('Lo que pensabas · Día 0');
     expect(textOf('blind-review-reveal-criterion')).toContain(CRITERION);
     expect(textOf('blind-review-reveal-confidence')).toBe('Tu Confianza Inicial (la escribiste tú)\n87 de 100');
     expect(textOf('blind-review-reveal-premortem')).toContain(PREMORTEM);
     expect(textOf('blind-review-reveal-containment')).toContain(CONTAINMENT);
-    // D5: Evaluación sellada como chips de plantilla.
+    // D5: sealed Evaluation as template chips.
     const evaluation = textOf('blind-review-reveal-evaluation');
     expect(evaluation).toContain('VENTANA');
     expect(evaluation).toContain('CÓNCAVO');
@@ -223,7 +223,7 @@ describe('Revisión a Ciegas: revelado (blind-review-reveal)', () => {
     expect(evaluation).toContain('LINDY');
     expect(screen.getByTestId('blind-review-reveal-eval-profile-doubt')).toBeTruthy();
     expect(screen.getByTestId('blind-review-reveal-eval-signal-lindy')).toBeTruthy();
-    // Coral solo en la clase Ventana y en el perfil cóncavo.
+    // Coral only on the Ventana class and the concave profile.
     const tone = (testID: string, label: string) =>
       StyleSheet.flatten(within(screen.getByTestId(testID)).getByText(label).props.style).color;
     expect(tone('blind-review-reveal-eval-class', 'VENTANA')).toBe(semantic.ruin);
@@ -239,7 +239,7 @@ describe('Revisión a Ciegas: revelado (blind-review-reveal)', () => {
     expectOnlyAllowedContent();
     noEditableFields();
 
-    // Lista: pasa a Reveladas (sale de Registradas) y abre directamente la comparación.
+    // List: moves to Revealed (leaves Recorded) and opens the comparison directly.
     await fireEvent.press(screen.getByTestId('blind-review-back-to-list'));
     await waitFor(() => expect(screen).toHavePathname('/review'));
     const revealedSection = await screen.findByTestId('review-section-revealed');
@@ -256,7 +256,7 @@ describe('Revisión a Ciegas: revelado (blind-review-reveal)', () => {
     expect(textOf('blind-review-reveal-confidence')).toContain('87 de 100');
   });
 
-  it('escenario 1: una Registrada abierta desde la lista se revela desde "ya registrado"', async () => {
+  it('scenario 1: a Recorded one opened from the list is revealed from "already recorded"', async () => {
     await start();
     const { decisionId } = await seedDecision({ daysAgo: 40, status: 'reviewed', recorded: 'met', option: 'Opción registrada' });
     await openReviewTab();
@@ -274,7 +274,7 @@ describe('Revisión a Ciegas: revelado (blind-review-reveal)', () => {
     expectOnlyAllowedContent();
   });
 
-  it('escenarios 5/6: Canica sin Pre-mortem ni Contención y Evaluación sellada no reconocible; Revertida sigue reverted', async () => {
+  it('scenarios 5/6: Canica without Pre-mortem or Containment and an unrecognizable sealed Evaluation; Reverted stays reverted', async () => {
     await start();
     const canica = await seedDecision({ daysAgo: 40, status: 'reviewed', recorded: 'not_met', canica: true });
     const reverted = await seedDecision({ daysAgo: 200, status: 'reverted', recorded: 'partial', option: 'Opción revertida' });
@@ -299,9 +299,9 @@ describe('Revisión a Ciegas: revelado (blind-review-reveal)', () => {
     expect((await readRepos().reviews.getById(reverted.reviewId))?.revealedAt).toEqual(expect.any(Number));
   });
 
-  it('error de revelado: se muestra el código como alerta sin revelar nada', async () => {
+  it('reveal error: the code is shown as an alert without revealing anything', async () => {
     await start();
-    // Registrada pero la Decisión sigue `active` (estado imposible por la app): la guarda no escribe.
+    // Recorded but the Decision is still `active` (a state the app cannot produce): the guard does not write.
     const { decisionId, reviewId } = await seedDecision({ daysAgo: 40, recorded: 'met' });
     await openForm(decisionId);
     await fireEvent.press(await screen.findByTestId('blind-review-reveal-button'));
@@ -313,7 +313,7 @@ describe('Revisión a Ciegas: revelado (blind-review-reveal)', () => {
     expectNothingSealed();
   });
 
-  it('escenario 7: en inglés el botón, los encabezados, las etiquetas y la sección Revealed salen del catálogo EN', async () => {
+  it('scenario 7: in English, the button, headings, labels and the Revealed section come from the EN catalog', async () => {
     await start();
     await act(async () => applyLanguagePreference('en'));
     const { decisionId } = await seedDecision({ daysAgo: 40, status: 'reviewed', recorded: 'partial' });
@@ -336,7 +336,7 @@ describe('Revisión a Ciegas: revelado (blind-review-reveal)', () => {
     expect(textOf('blind-review-reveal-fulfillment')).toContain('Partial');
     expect(textOf('blind-review-reveal-locked')).toBe('The Actual Outcome is final and can no longer be edited.');
     expect(screen.getByText('Back to Review')).toBeTruthy();
-    // El texto del usuario no se traduce.
+    // User text is not translated.
     expect(textOf('blind-review-reveal-criterion')).toContain(CRITERION);
     expectOnlyAllowedContent();
   });

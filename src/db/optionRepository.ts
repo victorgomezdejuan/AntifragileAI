@@ -52,14 +52,14 @@ export function createOptionRepository(db: SqlDatabase, clock: Clock) {
       ]);
       return rows.map(toRecord);
     },
-    /** Borra las Opciones propias (no el statu quo) de un Dilema; devuelve cuántas borró. */
+    /** Deletes a Dilemma's user Options (not the status quo); returns how many it deleted. */
     async deleteUserOptionsByDilemma(dilemmaId: number): Promise<number> {
       const { changes } = await db.run('DELETE FROM option WHERE dilemma_id = ? AND is_status_quo = 0', [dilemmaId]);
       return changes;
     },
     /**
-     * Cambia descripción y posición de una Opción propia (nunca el statu quo) conservando su id y
-     * sus Hechos. El trigger `option_sealed` lo impide en un Dilema `committed`.
+     * Changes the description and position of a user Option (never the status quo), keeping its id
+     * and its Facts. The `option_sealed` trigger prevents it on a `committed` Dilemma.
      */
     async updateUserOption(id: number, input: { description: string; position: number }): Promise<boolean> {
       const { changes } = await db.run(
@@ -68,9 +68,9 @@ export function createOptionRepository(db: SqlDatabase, clock: Clock) {
       );
       return changes > 0;
     },
-    /** Borra las Opciones propias de un Dilema salvo las de `keepIds` (sus Hechos caen en cascada). */
+    /** Deletes a Dilemma's user Options except those in `keepIds` (their Facts cascade). */
     async deleteUserOptionsExcept(dilemmaId: number, keepIds: readonly number[]): Promise<number> {
-      // Solo se generan marcadores `?`: los valores van siempre como parámetros.
+      // Only `?` placeholders are generated: values always go as parameters.
       const placeholders = keepIds.map(() => '?').join(', ');
       const keep = keepIds.length > 0 ? ` AND id NOT IN (${placeholders})` : '';
       const { changes } = await db.run(`DELETE FROM option WHERE dilemma_id = ? AND is_status_quo = 0${keep}`, [

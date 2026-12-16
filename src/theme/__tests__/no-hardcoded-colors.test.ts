@@ -1,5 +1,5 @@
 /// <reference types="node" />
-// Guarda: ningún literal de color fuera de `src/theme/`. Los colores salen siempre de `@/theme`.
+// Guard: no color literal outside `src/theme/`. Colors always come from `@/theme`.
 import fs from 'fs';
 import path from 'path';
 
@@ -30,8 +30,8 @@ function findColorLiterals(files: string[]): string[] {
   );
 }
 
-describe('literales de color', () => {
-  it('no hay literales #rgb/#rrggbb ni rgba( en app/ y src/ fuera de src/theme/', () => {
+describe('color literals', () => {
+  it('there are no #rgb/#rrggbb or rgba( literals in app/ and src/ outside src/theme/', () => {
     const files = SCANNED_DIRS.flatMap((dir) => sourceFiles(path.join(ROOT, dir)));
     expect(files.length).toBeGreaterThan(0);
     expect(findColorLiterals(files)).toEqual([]);

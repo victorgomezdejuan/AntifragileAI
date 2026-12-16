@@ -1,28 +1,28 @@
 /**
- * Calendario del recordatorio de Check-in (`checkin-reminders`, D2). Funciones puras sobre epoch ms:
- * sin `Date`, sin reloj (el instante actual llega como dato). Intervalo en ms fijos, como la
- * Revisión a 30 días.
+ * Check-in reminder schedule (`checkin-reminders`, D2). Pure functions over epoch ms: no `Date`,
+ * no clock (the current instant arrives as data). Interval in fixed ms, like the 30-day
+ * Review.
  */
 import { DAY_MS } from '@/lib/clock';
 
-/** Días entre Check-ins recordados. */
+/** Days between reminded Check-ins. */
 export const CHECKIN_INTERVAL_DAYS = 14;
-/** 14 días en ms fijos. */
+/** 14 days in fixed ms. */
 export const CHECKIN_INTERVAL_MS = CHECKIN_INTERVAL_DAYS * DAY_MS;
 
-/** Ancla: el último Check-in completado o, si no hubo ninguno, el compromiso. */
+/** Anchor: the last completed Check-in or, if there was none, the commitment. */
 export function checkinAnchor(committedAt: number, lastCheckinAt: number | null): number {
   return lastCheckinAt ?? committedAt;
 }
 
-/** Pendiente ⇔ han pasado al menos 14 días desde el ancla. */
+/** Due ⇔ at least 14 days have passed since the anchor. */
 export function isCheckinDue(anchor: number, now: number): boolean {
   return now >= anchor + CHECKIN_INTERVAL_MS;
 }
 
 /**
- * Próximo disparo: `anchor + k·14 d` con el menor `k ≥ 1` estrictamente posterior a `now` (si el
- * recordatorio se ignora, vuelve a avisar cada 14 días).
+ * Next trigger: `anchor + k·14 d` with the smallest `k ≥ 1` strictly after `now` (if the reminder
+ * is ignored, it notifies again every 14 days).
  */
 export function nextCheckinReminderAt(anchor: number, now: number): number {
   const elapsed = now - anchor;

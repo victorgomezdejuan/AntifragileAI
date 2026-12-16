@@ -1,18 +1,18 @@
 import { getExplanationEndpoint, getExtractionEndpoint } from '@/llm';
 
 describe('getExtractionEndpoint (expo.extra.extractionEndpoint)', () => {
-  it('hoy no está configurada en app.json: null', () => {
+  it('not configured in app.json today: null', () => {
     expect(getExtractionEndpoint()).toBeNull();
   });
 
-  it('devuelve la URL recortada si es una cadena no vacía', () => {
+  it('returns the trimmed URL if it is a non-empty string', () => {
     expect(getExtractionEndpoint({ extractionEndpoint: ' https://proxy.example.test/extract ' })).toBe(
       'https://proxy.example.test/extract',
     );
   });
 
   it.each([undefined, null, 'x', {}, { extractionEndpoint: '' }, { extractionEndpoint: '   ' }, { extractionEndpoint: 42 }])(
-    'sin valor utilizable (%p): null',
+    'no usable value (%p): null',
     (extra) => {
       expect(getExtractionEndpoint(extra)).toBeNull();
     },
@@ -20,11 +20,11 @@ describe('getExtractionEndpoint (expo.extra.extractionEndpoint)', () => {
 });
 
 describe('getExplanationEndpoint (expo.extra.explanationEndpoint)', () => {
-  it('hoy no está configurada en app.json: null', () => {
+  it('not configured in app.json today: null', () => {
     expect(getExplanationEndpoint()).toBeNull();
   });
 
-  it('devuelve la URL recortada si es una cadena no vacía; no se deriva de la de extracción', () => {
+  it('returns the trimmed URL if it is a non-empty string; it is not derived from the extraction one', () => {
     expect(getExplanationEndpoint({ explanationEndpoint: ' https://proxy.example.test/explain ' })).toBe(
       'https://proxy.example.test/explain',
     );
@@ -32,7 +32,7 @@ describe('getExplanationEndpoint (expo.extra.explanationEndpoint)', () => {
   });
 
   it.each([undefined, null, 'x', {}, { explanationEndpoint: '' }, { explanationEndpoint: '   ' }, { explanationEndpoint: 42 }])(
-    'sin valor utilizable (%p): null',
+    'no usable value (%p): null',
     (extra) => {
       expect(getExplanationEndpoint(extra)).toBeNull();
     },

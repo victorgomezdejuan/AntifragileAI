@@ -9,19 +9,19 @@ This is not a full repository audit. It is a feature-scoped review anchored to:
 - files changed by the implementation,
 - directly supporting files needed to understand the changed behavior.
 
-AntifragileAI is an offline-first mobile app (Expo / React Native) with no user accounts. Its main assets are the user's **Dilema content** (text, Opciones, Hechos, Supuestos, Pre-mortem, Razonamiento Sellado, Resultado Real), which may be highly personal, and the **integrity of sealed decisions**. Read `../../../../CONSTRAINTS.md` alongside this list: many of its rules are the controls checked here.
+AntifragileAI is an offline-first mobile app (Expo / React Native) with no user accounts. Its main assets are the user's **Dilemma content** (text, Options, Facts, Assumptions, Pre-mortem, Sealed Reasoning, Actual Outcome), which may be highly personal, and the **integrity of sealed decisions**. Read `../../../../CONSTRAINTS.md` alongside this list: many of its rules are the controls checked here.
 
 ## Review Principles
 
 - Stay diff-focused: changed behavior and directly supporting code.
-- Think in source -> control -> sink: where Dilema content or input comes from, what restricts it, where it ends up.
+- Think in source -> control -> sink: where Dilemma content or input comes from, what restricts it, where it ends up.
 - Cite evidence: file paths, code behavior, test names, command output, missing controls.
 - Prefer concrete findings over generic advice. A theoretical risk outside this slice is a note, not a blocker.
 - Every blocking finding gets a repair brief an implementer can execute.
 
 ## Core Checks
 
-### 1. Dilema Content Stays On Device
+### 1. Dilemma Content Stays On Device
 
 The content may only live in `antifragile.db` (SQLite). Check that it does not reach:
 
@@ -29,7 +29,7 @@ The content may only live in `antifragile.db` (SQLite). Check that it does not r
 - AsyncStorage (only `antifragile.`-prefixed UI preferences documented in `ARCHITECTURE.md`),
 - route params or deep links (only numeric ids),
 - error messages or error objects (codes only, never user text),
-- notifications (titles/bodies must be generic copy, never Dilema text),
+- notifications (titles/bodies must be generic copy, never Dilemma text),
 - analytics or beta events (`beta-anonymous-events`: counts and enums only),
 - screenshots or fixtures in `docs/evidence/` beyond synthetic test content,
 - network requests, except the explicit LLM proxy call designed for it (section 3).
@@ -38,11 +38,11 @@ Pass signal: a test asserts the absence of a sample secret string in the relevan
 
 ### 2. Sealed Data Integrity
 
-When the feature touches Decisiones, Supuestos, Revisión a ciegas or their tables, check:
+When the feature touches Decisions, Assumptions, Blind Review or their tables, check:
 
 - the sealing triggers/CHECKs (`decision_sealed`, `assumption_sealed`, `dilemma_text_sealed`, `option_sealed`, `blind_review_*`) are untouched or only tightened,
-- repositories expose no function that edits the Razonamiento Sellado or a recorded Resultado Real,
-- the Razonamiento Sellado is not rendered before the Resultado Real is recorded (blind review),
+- repositories expose no function that edits the Sealed Reasoning or a recorded Actual Outcome,
+- the Sealed Reasoning is not rendered before the Actual Outcome is recorded (blind review),
 - updates use `WHERE id = ? AND status = ...` guards so stale screens cannot write sealed rows.
 
 Pass signal: tests try the forbidden write and see it rejected.
@@ -55,7 +55,7 @@ When the feature calls the LLM proxy or any network service, check:
 - the proxy does not log request or response bodies (only status, latency, sizes),
 - no API keys ship in the app bundle; `EXPO_PUBLIC_*` variables hold only public values,
 - the payload carries only what extraction/drafting needs, never the whole history,
-- LLM output is treated as untrusted text: it is parsed/validated against a schema, never executed, never used to classify (the Motor classifies), and never shown as a probability,
+- LLM output is treated as untrusted text: it is parsed/validated against a schema, never executed, never used to classify (the Heuristic Engine classifies), and never shown as a probability,
 - timeouts and failures are bounded and the app keeps working offline with the manual flow.
 
 ### 4. Input Validation And SQL
@@ -69,7 +69,7 @@ When the feature handles user input or writes to SQLite, check:
 
 ### 5. Crisis Signals
 
-When the feature handles free text that could contain crisis signals (Dilema text, LLM extraction), check:
+When the feature handles free text that could contain crisis signals (Dilemma text, LLM extraction), check:
 
 - crisis detection runs before the content is sent anywhere or processed further,
 - a detected signal interrupts the flow and shows help resources (ES/EN),
@@ -77,7 +77,7 @@ When the feature handles free text that could contain crisis signals (Dilema tex
 
 ### 6. No False Precision
 
-Check that no UI, copy, notification or engine output shows invented probabilities, "% confianza", P(ruina), or numeric splits produced by the system. Motor outputs keep their exact-keys / no-digits tests.
+Check that no UI, copy, notification or engine output shows invented probabilities, "% confidence", P(ruin), or numeric splits produced by the system. Engine outputs keep their exact-keys / no-digits tests.
 
 ### 7. Local Data Inventory And Deletion
 
@@ -104,8 +104,8 @@ When dependencies change, check:
 
 Use the validator's required finding format. Security findings also add:
 
-- Leak/attack path: how content or control escapes (e.g. "error thrown with the Dilema text reaches the dev red box and crash logs").
-- Affected asset: Dilema content, sealed reasoning integrity, proxy credentials, user's trust in the evaluation.
+- Leak/attack path: how content or control escapes (e.g. "error thrown with the Dilemma text reaches the dev red box and crash logs").
+- Affected asset: Dilemma content, sealed reasoning integrity, proxy credentials, user's trust in the evaluation.
 - Closest missing or weak control: validation, parameterization, sealing trigger, generic notification copy, schema validation of LLM output, etc.
 
 Example (hypothetical, not a real finding in this repo):
@@ -116,13 +116,13 @@ Example (hypothetical, not a real finding in this repo):
 - Severity: High
 - Evidence: `src/intake/drafts.ts` throws an `Error` whose message interpolates `input.text` when the update affects 0 rows.
 - Leak path: the message reaches `console.error` in dev and any crash reporter in production.
-- Affected asset: Dilema content.
+- Affected asset: Dilemma content.
 - Closest missing control: error objects carry codes only (`DraftNotEditableError`).
-- Why it matters: Dilema content must never leave `antifragile.db` (AGENTS.md, non-negotiable).
+- Why it matters: Dilemma content must never leave `antifragile.db` (AGENTS.md, non-negotiable).
 - Required change: throw `DraftNotEditableError` without user text.
 - Suggested implementation:
   1. Replace the generic error with `DraftNotEditableError`.
-  2. Add a test that saves a non-draft Dilema with a sentinel text and asserts the sentinel is absent from the error and from `console` calls.
+  2. Add a test that saves a non-draft Dilemma with a sentinel text and asserts the sentinel is absent from the error and from `console` calls.
 - Verification after fix:
   - `npm test -- drafts`
   - `./init.sh` exits 0.
@@ -130,6 +130,6 @@ Example (hypothetical, not a real finding in this repo):
 
 ## Acceptance Guidance
 
-- Any leak of Dilema content, editable sealed data, or invented probabilities is at least High and produces `revise` or `block`.
-- Missing privacy tests for a feature that handles Dilema content usually produces `revise`.
+- Any leak of Dilemma content, editable sealed data, or invented probabilities is at least High and produces `revise` or `block`.
+- Missing privacy tests for a feature that handles Dilemma content usually produces `revise`.
 - Future-facing risks outside the feature scope are notes, not blockers; record them in `docs/risks-and-open-questions.md` when durable.

@@ -18,13 +18,13 @@ afterEach(async () => {
 });
 
 const SENTINELS = {
-  criterion: 'CENTINELA-CRITERIO',
-  lMax: 'CENTINELA-LMAX',
-  preMortem: 'CENTINELA-PREMORTEM',
-  containment: 'CENTINELA-CONTENCION',
-  safe: 'CENTINELA-SEGURA',
-  bet: 'CENTINELA-APUESTA',
-  assumption: 'CENTINELA-SUPUESTO',
+  criterion: 'SENTINEL-CRITERION',
+  lMax: 'SENTINEL-LMAX',
+  preMortem: 'SENTINEL-PREMORTEM',
+  containment: 'SENTINEL-CONTAINMENT',
+  safe: 'SENTINEL-SAFE',
+  bet: 'SENTINEL-BET',
+  assumption: 'SENTINEL-ASSUMPTION',
 };
 
 async function seed(
@@ -62,11 +62,11 @@ async function seed(
 }
 
 describe('listActiveDecisions (active-decisions-list)', () => {
-  it('lista solo active y pending_review (D1)', () => {
+  it('lists only active and pending_review (D1)', () => {
     expect(ACTIVE_DECISION_STATUSES).toEqual(['active', 'pending_review']);
   });
 
-  it('incluye active y pending_review, excluye reviewed/archived/reverted y ordena por committed_at desc', async () => {
+  it('includes active and pending_review, excludes reviewed/archived/reverted and sorts by committed_at desc', async () => {
     const first = await seed({ status: 'active', text: 'Primero' });
     clock.advanceBy(DAY_MS);
     const pending = await seed({ status: 'pending_review', text: 'Pendiente' });
@@ -79,7 +79,7 @@ describe('listActiveDecisions (active-decisions-list)', () => {
     expect(items.map((item) => item.dilemmaText)).toEqual(['Último', 'Pendiente', 'Primero']);
   });
 
-  it('devuelve exactamente las claves del DTO cerrado (D3) y ningún texto sellado', async () => {
+  it('returns exactly the closed DTO keys (D3) and no sealed text', async () => {
     await seed({ klass: 'ventana', barbell: true, assumptions: [['key', 'broken'], ['secondary', 'intact']] });
     const [item] = await listActiveDecisions(db, clock);
     expect(Object.keys(item).sort()).toEqual(
@@ -98,7 +98,7 @@ describe('listActiveDecisions (active-decisions-list)', () => {
     Object.values(SENTINELS).forEach((sentinel) => expect(json).not.toContain(sentinel));
   });
 
-  it('deriva la Validez de los Supuestos, marca statu quo y hasBarbell=false sin Barbell', async () => {
+  it('derives Validity from the Assumptions, marks status quo and hasBarbell=false without Barbell', async () => {
     const fresh = await seed();
     const aging = await seed({ assumptions: [['key', 'intact'], ['secondary', 'broken']], statusQuo: true });
     const items = await listActiveDecisions(db, clock);
@@ -110,12 +110,12 @@ describe('listActiveDecisions (active-decisions-list)', () => {
     });
   });
 
-  it('sin Decisiones devuelve []', async () => {
+  it('without Decisions returns []', async () => {
     await repos.dilemmas.create({ text: 'Sin comprometer', language: 'es' });
     await expect(listActiveDecisions(db, clock)).resolves.toEqual([]);
   });
 
-  it('no escribe en la base', async () => {
+  it('does not write to the database', async () => {
     await seed();
     const run = jest.spyOn(db, 'run');
     const exec = jest.spyOn(db, 'exec');
@@ -126,7 +126,7 @@ describe('listActiveDecisions (active-decisions-list)', () => {
 });
 
 describe('checkinDue (checkin-reminders, D2/D3/D9)', () => {
-  it('false antes de 14 días, true justo a los 14 días desde el compromiso', async () => {
+  it('false before 14 days, true exactly 14 days after the commitment', async () => {
     const decision = await seed();
     clock.advanceBy(14 * DAY_MS - 1);
     expect((await listActiveDecisions(db, clock))[0].checkinDue).toBe(false);
@@ -134,7 +134,7 @@ describe('checkinDue (checkin-reminders, D2/D3/D9)', () => {
     expect((await listActiveDecisions(db, clock))[0]).toMatchObject({ id: decision.id, checkinDue: true });
   });
 
-  it('el último Check-in (también sin cambios) es el ancla', async () => {
+  it('the last Check-in (unchanged ones too) is the anchor', async () => {
     const decision = await seed();
     clock.advanceBy(10 * DAY_MS);
     await createCheckinRepository(db, clock).insert({
@@ -148,13 +148,13 @@ describe('checkinDue (checkin-reminders, D2/D3/D9)', () => {
     expect((await listActiveDecisions(db, clock))[0].checkinDue).toBe(true);
   });
 
-  it('pending_review nunca tiene Check-in pendiente (D3)', async () => {
+  it('pending_review never has a due Check-in (D3)', async () => {
     await seed({ status: 'pending_review' });
     clock.advanceBy(40 * DAY_MS);
     expect((await listActiveDecisions(db, clock))[0].checkinDue).toBe(false);
   });
 
-  it('una Decisión active con Resultado Real registrado no tiene Check-in pendiente (D3)', async () => {
+  it('an active Decision with a recorded Actual Outcome has no due Check-in (D3)', async () => {
     const decision = await seed();
     const review = await repos.reviews.create({ decisionId: decision.id, scheduledFor: clock.now().getTime() + 30 * DAY_MS });
     await db.run("UPDATE blind_review SET recorded_at = ?, actual_outcome = 'x', fulfillment = 'met' WHERE id = ?", [
@@ -166,8 +166,8 @@ describe('checkinDue (checkin-reminders, D2/D3/D9)', () => {
   });
 });
 
-describe('checkinDue con la Revisión vencida (blind-review-record, D7)', () => {
-  it('una active con la Revisión vencida no tiene Check-in pendiente aunque su status siga active', async () => {
+describe('checkinDue with the Review due (blind-review-record, D7)', () => {
+  it('an active Decision with the Review due has no due Check-in even though its status is still active', async () => {
     const decision = await seed();
     await repos.reviews.create({ decisionId: decision.id, scheduledFor: clock.now().getTime() + 30 * DAY_MS });
     clock.advanceBy(30 * DAY_MS - 1);
@@ -182,12 +182,12 @@ describe('reevaluation (stale-reevaluation, D8)', () => {
     createReevaluationRepository(db, clock).insert({
       decisionId,
       action,
-      justification: action === 'maintain' ? 'CENTINELA-JUSTIFICACION' : null,
+      justification: action === 'maintain' ? 'SENTINEL-JUSTIFICATION' : null,
       dilemmaId,
       createdAt: at,
     });
 
-  it('none si no es Stale; pending si es Stale sin respuestas', async () => {
+  it('none if not Stale; pending if Stale without answers', async () => {
     const fresh = await seed();
     const aging = await seed({ assumptions: [['key', 'weakened'], ['secondary', 'broken']] });
     const stale = await seed({ assumptions: [['key', 'broken']] });
@@ -199,12 +199,12 @@ describe('reevaluation (stale-reevaluation, D8)', () => {
     expect(byId.get(pendingReview.id)).toBe('pending');
   });
 
-  it('la última respuesta registrada: maintained o reopened (sin la justificación en el DTO)', async () => {
+  it('the last recorded answer: maintained or reopened (without the justification in the DTO)', async () => {
     const decision = await seed({ assumptions: [['key', 'broken']] });
     await insert(decision.id, 'maintain', null, 10);
     let [item] = await listActiveDecisions(db, clock);
     expect(item.reevaluation).toBe('maintained');
-    expect(JSON.stringify(item)).not.toContain('CENTINELA-JUSTIFICACION');
+    expect(JSON.stringify(item)).not.toContain('SENTINEL-JUSTIFICATION');
     const linked = await repos.dilemmas.create({ text: 'n', language: 'es', replacesDecisionId: decision.id });
     await insert(decision.id, 'reopen', linked.id, 20);
     [item] = await listActiveDecisions(db, clock);
@@ -214,7 +214,7 @@ describe('reevaluation (stale-reevaluation, D8)', () => {
     expect(item.reevaluation).toBe('maintained');
   });
 
-  it('none si la Decisión Stale ya tiene Resultado Real registrado', async () => {
+  it('none if the Stale Decision already has a recorded Actual Outcome', async () => {
     const decision = await seed({ assumptions: [['key', 'broken']] });
     const review = await repos.reviews.create({ decisionId: decision.id, scheduledFor: clock.now().getTime() + 30 * DAY_MS });
     await db.run("UPDATE blind_review SET recorded_at = ?, actual_outcome = 'x', fulfillment = 'met' WHERE id = ?", [
@@ -226,7 +226,7 @@ describe('reevaluation (stale-reevaluation, D8)', () => {
 });
 
 describe('countByValidity', () => {
-  it('cuenta enteros por Validez, con ceros', () => {
+  it('counts integers per Validity, with zeros', () => {
     expect(countByValidity([])).toEqual({ fresh: 0, aging: 0, stale: 0 });
     expect(countByValidity([{ validity: 'stale' }, { validity: 'fresh' }, { validity: 'stale' }])).toEqual({
       fresh: 1,

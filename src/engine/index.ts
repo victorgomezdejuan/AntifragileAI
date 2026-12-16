@@ -1,5 +1,5 @@
 /**
- * API pública del Motor Heurístico (TypeScript puro, determinista y versionado).
+ * Public API of the Heuristic Engine (pure, deterministic and versioned TypeScript).
  */
 export * from './facts';
 export * from './errors';

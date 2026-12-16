@@ -37,16 +37,16 @@ const V1_TRIGGERS = [
   'dilemma_text_sealed',
   'option_sealed',
 ];
-// v2 (`facts-manual-form`): Hechos por Opción y su sellado.
+// v2 (`facts-manual-form`): Facts per Option and their sealing.
 const V2_TABLES = [...V1_TABLES, 'option_facts'].sort();
 const V2_TRIGGERS = [...V1_TRIGGERS, 'option_facts_sealed_delete', 'option_facts_sealed_update'].sort();
-// v3 (`llm-explanations`): caché de explicaciones LLM por Dilema.
+// v3 (`llm-explanations`): cache of LLM explanations per Dilemma.
 const V3_TABLES = [...V2_TABLES, 'evaluation_explanation'].sort();
-// v4 (`checkin-reminders`): registro append-only de Check-ins.
+// v4 (`checkin-reminders`): append-only log of Check-ins.
 const V4_TABLES = [...V3_TABLES, 'checkin'].sort();
 const V4_INDEXES = [...V1_INDEXES, 'checkin_decision_completed_at'].sort();
 const V4_TRIGGERS = [...V2_TRIGGERS, 'checkin_append_only'].sort();
-// v5 (`stale-reevaluation`): registro append-only de Reevaluaciones y un vinculado no descartado.
+// v5 (`stale-reevaluation`): append-only log of Reevaluations and one non-discarded linked Dilemma.
 const V5_TABLES = [...V4_TABLES, 'reevaluation'].sort();
 const V5_INDEXES = [...V4_INDEXES, 'dilemma_one_active_replacement', 'reevaluation_decision_created_at'].sort();
 const V5_TRIGGERS = [...V4_TRIGGERS, 'reevaluation_append_only'].sort();
@@ -63,7 +63,7 @@ afterEach(async () => {
 });
 
 describe('runMigrations', () => {
-  it('migra una base vacía a v1 con todas las tablas, índices y triggers (escenario 1)', async () => {
+  it('migrates an empty database to v1 with all tables, indexes and triggers (scenario 1)', async () => {
     expect(await userVersion(db)).toBe(0);
 
     await expect(runMigrations(db, MIGRATIONS.slice(0, 1))).resolves.toEqual({ from: 0, to: 1 });
@@ -74,7 +74,7 @@ describe('runMigrations', () => {
     expect(await schemaObjects(db, 'trigger')).toEqual(V1_TRIGGERS);
   });
 
-  it('migra una base vacía a v2 con option_facts, facts_confirmed_at y los triggers de sellado', async () => {
+  it('migrates an empty database to v2 with option_facts, facts_confirmed_at and the sealing triggers', async () => {
     await expect(runMigrations(db, MIGRATIONS.slice(0, 2))).resolves.toEqual({ from: 0, to: 2 });
 
     expect(await userVersion(db)).toBe(2);
@@ -85,7 +85,7 @@ describe('runMigrations', () => {
     expect(dilemmaColumns.map((c) => c.name)).toContain('facts_confirmed_at');
   });
 
-  it('migra v1 -> v2 sobre una base v1 con datos: las filas existentes quedan con facts_confirmed_at NULL', async () => {
+  it('migrates v1 -> v2 on a v1 database with data: existing rows end up with facts_confirmed_at NULL', async () => {
     await runMigrations(db, MIGRATIONS.slice(0, 1));
     await db.run("INSERT INTO dilemma (text, language, status, created_at, updated_at) VALUES ('d', 'es', 'draft', 1, 1)");
     await db.run(
@@ -101,7 +101,7 @@ describe('runMigrations', () => {
     expect(await db.getFirst('SELECT COUNT(*) AS n FROM option_facts')).toEqual({ n: 0 });
   });
 
-  it('v2: option_facts rechaza valores fuera de los CHECK y borra en cascada con su Opción', async () => {
+  it('v2: option_facts rejects values outside the CHECKs and cascade-deletes with its Option', async () => {
     await runMigrations(db);
     await db.run("INSERT INTO dilemma (text, language, status, created_at, updated_at) VALUES ('d', 'es', 'draft', 1, 1)");
     await db.run(
@@ -120,11 +120,11 @@ describe('runMigrations', () => {
     expect(await db.getFirst('SELECT COUNT(*) AS n FROM option_facts')).toEqual({ n: 0 });
   });
 
-  it('las claves foráneas están activas en la conexión', async () => {
+  it('foreign keys are enabled on the connection', async () => {
     expect(await db.getFirst('PRAGMA foreign_keys')).toEqual({ foreign_keys: 1 });
   });
 
-  it('es idempotente: con la base al día no ejecuta nada y conserva los datos (escenario 2)', async () => {
+  it('is idempotent: with an up-to-date database it runs nothing and keeps the data (scenario 2)', async () => {
     await runMigrations(db);
     await db.run("INSERT INTO dilemma (text, language, status, created_at, updated_at) VALUES ('d', 'es', 'draft', 1, 1)");
 
@@ -134,7 +134,7 @@ describe('runMigrations', () => {
     expect(await schemaObjects(db, 'table')).toEqual(V5_TABLES);
   });
 
-  it('lanza DatabaseVersionError con una base de una versión futura sin tocarla', async () => {
+  it('throws DatabaseVersionError on a database from a future version without touching it', async () => {
     await db.exec('PRAGMA user_version = 99');
 
     await expect(runMigrations(db)).rejects.toBeInstanceOf(DatabaseVersionError);
@@ -143,7 +143,7 @@ describe('runMigrations', () => {
     expect(await schemaObjects(db, 'table')).toEqual([]);
   });
 
-  it('revierte una migración que falla: user_version sigue en la última aplicada y no quedan objetos parciales', async () => {
+  it('rolls back a failing migration: user_version stays at the last applied one and no partial objects remain', async () => {
     const broken: Migration[] = [
       ...MIGRATIONS,
       { version: LATEST + 1, sql: 'CREATE TABLE v3_partial (id INTEGER); CREATE TABLE v3_broken (id INTEGER' },
@@ -155,7 +155,7 @@ describe('runMigrations', () => {
     expect(await schemaObjects(db, 'table')).toEqual(V5_TABLES);
   });
 
-  it('aplica una versión siguiente válida sobre la última en su propia transacción', async () => {
+  it('applies a valid next version on top of the latest one in its own transaction', async () => {
     await runMigrations(db);
     const next: Migration[] = [
       ...MIGRATIONS,
@@ -168,7 +168,7 @@ describe('runMigrations', () => {
     expect(await schemaObjects(db, 'table')).toContain('next_table');
   });
 
-  it('migra una base vacía a v3 con evaluation_explanation', async () => {
+  it('migrates an empty database to v3 with evaluation_explanation', async () => {
     await expect(runMigrations(db, MIGRATIONS.slice(0, 3))).resolves.toEqual({ from: 0, to: 3 });
 
     expect(await userVersion(db)).toBe(3);
@@ -187,7 +187,7 @@ describe('runMigrations', () => {
     ]);
   });
 
-  it('migra v2 -> v3 sobre una base v2 con datos sin tocarlos', async () => {
+  it('migrates v2 -> v3 on a v2 database with data without touching it', async () => {
     await runMigrations(db, MIGRATIONS.slice(0, 2));
     await db.run("INSERT INTO dilemma (text, language, status, created_at, updated_at) VALUES ('d', 'es', 'draft', 1, 1)");
 
@@ -197,7 +197,7 @@ describe('runMigrations', () => {
     expect(await db.getFirst('SELECT COUNT(*) AS n FROM evaluation_explanation')).toEqual({ n: 0 });
   });
 
-  it('v3: evaluation_explanation valida state, language y explanations_json, y borra en cascada con su Dilema', async () => {
+  it('v3: evaluation_explanation validates state, language and explanations_json, and cascade-deletes with its Dilemma', async () => {
     await runMigrations(db);
     await db.run("INSERT INTO dilemma (text, language, status, created_at, updated_at) VALUES ('d', 'es', 'evaluated', 1, 1)");
     const insert = (language: string, state: string, json: string | null) =>
@@ -208,11 +208,11 @@ describe('runMigrations', () => {
       );
     await expect(insert('fr', 'requested', null)).rejects.toThrow();
     await expect(insert('es', 'done', null)).rejects.toThrow();
-    // explanations_json solo (y siempre) en 'ready'.
+    // explanations_json only (and always) in 'ready'.
     await expect(insert('es', 'ready', null)).rejects.toThrow();
     await expect(insert('es', 'requested', '{}')).rejects.toThrow();
     await expect(insert('es', 'failed', '{}')).rejects.toThrow();
-    // Sin Dilema no hay fila (clave foránea).
+    // No Dilemma, no row (foreign key).
     await expect(
       db.run(
         `INSERT INTO evaluation_explanation (dilemma_id, facts_confirmed_at, language, engine_version, state, explanations_json, updated_at)
@@ -224,7 +224,7 @@ describe('runMigrations', () => {
     expect(await db.getFirst('SELECT COUNT(*) AS n FROM evaluation_explanation')).toEqual({ n: 0 });
   });
 
-  it('migra una base vacía a v4 con checkin, su índice y su trigger append-only', async () => {
+  it('migrates an empty database to v4 with checkin, its index and its append-only trigger', async () => {
     await expect(runMigrations(db, MIGRATIONS.slice(0, 4))).resolves.toEqual({ from: 0, to: 4 });
 
     expect(await userVersion(db)).toBe(4);
@@ -235,7 +235,7 @@ describe('runMigrations', () => {
     expect(columns.map((c) => c.name)).toEqual(['id', 'decision_id', 'completed_at', 'changed_count']);
   });
 
-  it('migra v3 -> v4 rellenando checkin desde assumption_change (source checkin), uno por Decisión e instante', async () => {
+  it('migrates v3 -> v4 backfilling checkin from assumption_change (source checkin), one per Decision and instant', async () => {
     await runMigrations(db, MIGRATIONS.slice(0, 3));
     const clock = createFixedClock(FIXED_NOW);
     const repos = repositories(db, clock);
@@ -249,7 +249,7 @@ describe('runMigrations', () => {
         "INSERT INTO assumption_change (assumption_id, from_state, to_state, source, changed_at) VALUES (?, 'intact', 'weakened', ?, ?)",
         [assumptionId, source, at],
       );
-    // Check-in de dos cambios (mismo instante), otro de uno más tarde, uno de otra Decisión y uno manual.
+    // A Check-in with two changes (same instant), another with one later, one from another Decision and a manual one.
     await change(a1.id, 'checkin', 1000);
     await change(a2.id, 'checkin', 1000);
     await change(a1.id, 'checkin', 5000);
@@ -267,7 +267,7 @@ describe('runMigrations', () => {
     ]);
   });
 
-  it('v4: checkin es append-only, valida changed_count y su Decisión, y borra en cascada', async () => {
+  it('v4: checkin is append-only, validates changed_count and its Decision, and cascade-deletes', async () => {
     await runMigrations(db);
     const repos = repositories(db, createFixedClock(FIXED_NOW));
     const { decision } = await committedDecision(repos);
@@ -283,7 +283,7 @@ describe('runMigrations', () => {
     expect(await db.getFirst('SELECT COUNT(*) AS n FROM checkin')).toEqual({ n: 0 });
   });
 
-  it('migra una base vacía a la última versión (v5) con reevaluation, sus índices y su trigger append-only', async () => {
+  it('migrates an empty database to the latest version (v5) with reevaluation, its indexes and its append-only trigger', async () => {
     expect(LATEST).toBe(5);
     await expect(runMigrations(db)).resolves.toEqual({ from: 0, to: 5 });
 
@@ -295,7 +295,7 @@ describe('runMigrations', () => {
     expect(columns.map((c) => c.name)).toEqual(['id', 'decision_id', 'action', 'justification', 'dilemma_id', 'created_at']);
   });
 
-  it('migra v4 -> v5 sobre una base v4 con datos sin tocarlos', async () => {
+  it('migrates v4 -> v5 on a v4 database with data without touching it', async () => {
     await runMigrations(db, MIGRATIONS.slice(0, 4));
     const repos = repositories(db, createFixedClock(FIXED_NOW));
     const { decision, dilemma } = await committedDecision(repos);
@@ -326,7 +326,7 @@ describe('runMigrations', () => {
       decisionId = (await committedDecision(repos)).decision.id;
     });
 
-    it('CHECK: acción conocida, justificación no vacía solo en maintain y dilemma_id solo en reopen', async () => {
+    it('CHECK: known action, non-empty justification only in maintain and dilemma_id only in reopen', async () => {
       await expect(insert({ decisionId, action: 'archive' })).rejects.toThrow(/CHECK/);
       await expect(insert({ decisionId, action: 'maintain' })).rejects.toThrow(/CHECK/);
       await expect(insert({ decisionId, action: 'maintain', justification: '   ' })).rejects.toThrow(/CHECK/);
@@ -337,29 +337,29 @@ describe('runMigrations', () => {
       await expect(insert({ decisionId, action: 'revert', dilemmaId: linked.id })).rejects.toThrow(/CHECK/);
       await expect(insert({ decisionId: 999, action: 'revert' })).rejects.toThrow(/FOREIGN KEY/);
 
-      await insert({ decisionId, action: 'maintain', justification: 'Sigo porque X' });
+      await insert({ decisionId, action: 'maintain', justification: 'Keeping it because X' });
       await insert({ decisionId, action: 'revert' });
       await insert({ decisionId, action: 'reopen', dilemmaId: linked.id });
       expect(await db.getFirst('SELECT COUNT(*) AS n FROM reevaluation')).toEqual({ n: 3 });
     });
 
-    it('es append-only: aborta todo UPDATE salvo anular dilemma_id', async () => {
+    it('is append-only: aborts every UPDATE except nulling dilemma_id', async () => {
       const linked = await repos.dilemmas.create({ text: 'n', language: 'es', replacesDecisionId: decisionId });
-      await insert({ decisionId, action: 'maintain', justification: 'Sigo porque X' });
+      await insert({ decisionId, action: 'maintain', justification: 'Keeping it because X' });
       await insert({ decisionId, action: 'reopen', dilemmaId: linked.id });
-      await expect(db.run("UPDATE reevaluation SET justification = 'otra' WHERE action = 'maintain'")).rejects.toThrow(
+      await expect(db.run("UPDATE reevaluation SET justification = 'other' WHERE action = 'maintain'")).rejects.toThrow(
         'reevaluation_append_only',
       );
       await expect(db.run('UPDATE reevaluation SET created_at = 20')).rejects.toThrow('reevaluation_append_only');
       await expect(db.run("UPDATE reevaluation SET action = 'revert', dilemma_id = NULL WHERE action = 'reopen'")).rejects.toThrow(
         'reevaluation_append_only',
       );
-      // Anular solo dilemma_id (lo que hace el ON DELETE SET NULL) está permitido.
+      // Nulling only dilemma_id (what ON DELETE SET NULL does) is allowed.
       await db.run("UPDATE reevaluation SET dilemma_id = NULL WHERE action = 'reopen'");
       expect(await db.getFirst("SELECT dilemma_id FROM reevaluation WHERE action = 'reopen'")).toEqual({ dilemma_id: null });
     });
 
-    it('borrar un Dilema vinculado descartado (deleteDiscarded) anula dilemma_id sin fallar; borrar la Decisión borra en cascada', async () => {
+    it('deleting a discarded linked Dilemma (deleteDiscarded) nulls dilemma_id without failing; deleting the Decision cascades', async () => {
       const linked = await repos.dilemmas.create({ text: 'n', language: 'es', replacesDecisionId: decisionId });
       await insert({ decisionId, action: 'reopen', dilemmaId: linked.id });
       expect(await repos.dilemmas.discard(linked.id)).toBe(true);
@@ -370,22 +370,22 @@ describe('runMigrations', () => {
       expect(await db.getFirst('SELECT COUNT(*) AS n FROM reevaluation')).toEqual({ n: 0 });
     });
 
-    it('índice único parcial: como mucho un Dilema vinculado no descartado por Decisión', async () => {
+    it('partial unique index: at most one non-discarded linked Dilemma per Decision', async () => {
       const first = await repos.dilemmas.create({ text: 'a', language: 'es', replacesDecisionId: decisionId });
       await expect(repos.dilemmas.create({ text: 'b', language: 'es', replacesDecisionId: decisionId })).rejects.toThrow(/UNIQUE/);
       expect(await repos.dilemmas.discard(first.id)).toBe(true);
       const second = await repos.dilemmas.create({ text: 'b', language: 'es', replacesDecisionId: decisionId });
       expect(second.replacesDecisionId).toBe(decisionId);
-      // Dilemas sin vínculo no cuentan.
+      // Dilemmas without a link do not count.
       await repos.dilemmas.create({ text: 'c', language: 'es' });
       await repos.dilemmas.create({ text: 'd', language: 'es' });
     });
   });
 
   it.each([
-    ['no contiguas (1, 3)', [MIGRATIONS[0], { version: 3, sql: 'SELECT 1;' }]],
-    ['sin empezar en 1', [{ version: 2, sql: 'SELECT 1;' }]],
-  ])('rechaza versiones %s antes de aplicar nada', async (_name, migrations) => {
+    ['non-contiguous (1, 3)', [MIGRATIONS[0], { version: 3, sql: 'SELECT 1;' }]],
+    ['not starting at 1', [{ version: 2, sql: 'SELECT 1;' }]],
+  ])('rejects %s versions before applying anything', async (_name, migrations) => {
     await expect(runMigrations(db, migrations as Migration[])).rejects.toBeInstanceOf(MigrationListError);
 
     expect(await userVersion(db)).toBe(0);

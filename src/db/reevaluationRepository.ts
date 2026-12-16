@@ -22,18 +22,18 @@ const toRecord = (row: ReevaluationRow): ReevaluationRecord => ({
 });
 
 /**
- * Registro de Reevaluaciones (`stale-reevaluation`, D1/D6; tabla `reevaluation`, v5). Append-only
- * (trigger `reevaluation_append_only`): no hay funciones de edición. Solo escriben
- * `maintainDecision`/`revertDecision`/`reopenDecision` (`src/tracking/reevaluation.ts`) dentro de su
- * transacción. `_clock` mantiene la firma común: el instante lo fija el llamante.
+ * Log of Reevaluations (`stale-reevaluation`, D1/D6; table `reevaluation`, v5). Append-only
+ * (trigger `reevaluation_append_only`): there are no edit functions. Only
+ * `maintainDecision`/`revertDecision`/`reopenDecision` (`src/tracking/reevaluation.ts`) write, inside
+ * their transaction. `_clock` keeps the common signature: the caller sets the instant.
  */
 export function createReevaluationRepository(db: SqlDatabase, _clock: Clock) {
   return {
     /**
-     * Inserta una Reevaluación solo si la Decisión sigue Stale y en curso (D2): `active`/
-     * `pending_review`, sin Resultado Real y con algún Supuesto Clave Roto, todo en el propio
-     * `INSERT … SELECT … WHERE`. Devuelve si escribió. Un `reopen` exige `dilemmaId` (el CHECK no lo
-     * impone porque el borrado de un vinculado descartado lo anula después).
+     * Inserts a Reevaluation only if the Decision is still Stale and in progress (D2): `active`/
+     * `pending_review`, with no Actual Outcome and some Broken Key Assumption, all in the
+     * `INSERT … SELECT … WHERE` itself. Returns whether it wrote. A `reopen` requires `dilemmaId` (the CHECK
+     * does not enforce it because deleting a discarded linked Dilemma nulls it later).
      */
     async insert(input: NewReevaluation): Promise<boolean> {
       if (input.action === 'reopen' && input.dilemmaId === null) {
@@ -60,7 +60,7 @@ export function createReevaluationRepository(db: SqlDatabase, _clock: Clock) {
       );
       return changes === 1;
     },
-    /** Última acción no terminal (`maintain`/`reopen`) registrada, o `null` si no hubo ninguna. */
+    /** Last recorded non-terminal action (`maintain`/`reopen`), or `null` if there was none. */
     async lastAction(decisionId: number): Promise<'maintain' | 'reopen' | null> {
       const row = await db.getFirst<{ action: 'maintain' | 'reopen' }>(
         `SELECT action FROM reevaluation WHERE decision_id = ? AND action IN ('maintain', 'reopen')
@@ -69,7 +69,7 @@ export function createReevaluationRepository(db: SqlDatabase, _clock: Clock) {
       );
       return row?.action ?? null;
     },
-    /** Reevaluaciones de la Decisión en orden cronológico. */
+    /** The Decision's Reevaluations in chronological order. */
     async listByDecision(decisionId: number): Promise<ReevaluationRecord[]> {
       const rows = await db.getAll<ReevaluationRow>(
         'SELECT * FROM reevaluation WHERE decision_id = ? ORDER BY created_at, id',

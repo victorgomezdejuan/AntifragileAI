@@ -1,207 +1,207 @@
-# Feature Implementation Spec: Un test de integración recorre el ciclo completo con reloj simulado
+# Feature Implementation Spec: An integration test walks through the full cycle with a simulated clock
 
 ## Source Feature
 
 - `id`: full-cycle-integration-test
 - `area`: verification
-- `depends_on`: commit-ventana-gate, stale-reevaluation, overconfidence-index (todas `accepted`)
-- `status`: not_started (al planificar)
-- `source`: `feature_list.json` (nota: "Criterio de éxito 1 del brief")
-- `verification`: (1) "El test pasa dentro del gate estándar de ./init.sh"; (2) "Recorrido E2E en emulador (p. ej. Maestro) en ambos idiomas"
+- `depends_on`: commit-ventana-gate, stale-reevaluation, overconfidence-index (all `accepted`)
+- `status`: not_started (at planning time)
+- `source`: `feature_list.json` (note: "Success criterion 1 of the brief")
+- `verification`: (1) "The test passes within the standard ./init.sh gate"; (2) "E2E walkthrough on an emulator (e.g. Maestro) in both languages"
 
 ## Goal
 
-Cerrar el criterio de éxito 1 de `docs/build-brief.md`: un único test de flujo (`renderRouter` sobre `./app`, dentro de `npm test` y por tanto de `./init.sh`) recorre **solo por la UI** Dilema → Hechos → Evaluación Ventana → compromiso de la Ventana → Check-in del día 14 que deja la Decisión Stale → Revisión a Ciegas del día 30 (registrar y revelar) → I_s en Calibración, una vez en ES y otra en EN, con todo el tiempo controlado por un reloj simulado (nunca la fecha real). Además, un recorrido en emulador Android en ES y EN con capturas.
+Close success criterion 1 of `docs/build-brief.md`: a single flow test (`renderRouter` over `./app`, within `npm test` and therefore `./init.sh`) walks **only through the UI** Dilemma → Facts → Ventana Evaluation → Ventana commitment → day-14 Check-in that leaves the Decision Stale → day-30 Blind Review (record and reveal) → I_s in Calibration, once in ES and once in EN, with all time controlled by a simulated clock (never the real date). In addition, an Android emulator walkthrough in ES and EN with screenshots.
 
-Es una feature de **verificación**: no cambia comportamiento de producto.
+It is a **verification** feature: it does not change product behavior.
 
 ## Non-Goals
 
-- Cambiar código de producto (`app/`, `src/` fuera de `src/__tests__/`), esquema, i18n, Motor o reglas. Si el test destapa un bug de producto, se para y se reporta (no se arregla aquí).
-- Introducir un `ClockProvider`/contexto React o cambiar cómo las pantallas obtienen `systemClock`.
-- Reevaluar la Decisión Stale (mantener/reabrir/revertir): ya cubierto por `stale-reevaluation.test.tsx`. Aquí la Decisión Stale sigue `active` hasta la Revisión.
-- LLM (prefill/explicaciones), Barbell, Canica, señales de crisis, eventos de la beta y borrado de datos: cubiertos por sus tests.
-- Añadir Maestro, Detox u otra herramienta E2E (dependencia npm, ficheros de flujo o paso en `init.sh`). Ver D4.
-- Arreglar `src/__tests__/delete-all-data.test.tsx` (bug de fecha de `PROGRESS.md`), salvo la excepción acotada de D6.
+- Changing product code (`app/`, `src/` outside `src/__tests__/`), schema, i18n, Engine or rules. If the test uncovers a product bug, stop and report it (it is not fixed here).
+- Introducing a `ClockProvider`/React context or changing how screens get `systemClock`.
+- Reevaluating the Stale Decision (keep/reopen/revert): already covered by `stale-reevaluation.test.tsx`. Here the Stale Decision stays `active` until the Review.
+- LLM (prefill/explanations), Barbell, Canica, crisis signals, beta events and data deletion: covered by their own tests.
+- Adding Maestro, Detox or another E2E tool (npm dependency, flow files or step in `init.sh`). See D4.
+- Fixing `src/__tests__/delete-all-data.test.tsx` (date bug from `PROGRESS.md`), except for the bounded exception in D6.
 
 ## Job Story
 
-Cuando cambio cualquier pieza del ciclo (Motor, compromiso, Check-in, Revisión, Calibración),
-quiero que un test recorra el ciclo completo como lo haría un usuario, en ES y EN, saltando 14 y 30 días sin esperar,
-para saber que el producto sigue cumpliendo su promesa central sin depender del día en que se ejecuta el test.
+When I change any piece of the cycle (Engine, commitment, Check-in, Review, Calibration),
+I want a test to walk through the full cycle as a user would, in ES and EN, skipping 14 and 30 days without waiting,
+so I know the product still fulfills its central promise without depending on the day the test runs.
 
 ## Users And Permissions
 
-- Desarrollador/agente: ejecuta `./init.sh` o `npx jest src/__tests__/full-cycle.test.tsx`. Sin red, sin permisos especiales.
+- Developer/agent: runs `./init.sh` or `npx jest src/__tests__/full-cycle.test.tsx`. No network, no special permissions.
 
-## Decisiones del planner
+## Planner decisions
 
-- **D1 — Reloj simulado sin tocar producto.** Las pantallas usan el objeto `systemClock` de `src/lib/clock.ts` y lo pasan a los servicios (`clock.now()` en cada llamada). El test crea `const clock = createFixedClock(T0)` y hace `jest.spyOn(systemClock, 'now').mockImplementation(() => clock.now())` **antes** de `renderRouter` (precedente: `onboarding.test.tsx` escenario 3). Avanza el tiempo solo con `clock.advanceBy(...)`/`clock.set(...)`. Se restaura el spy en `afterEach`. Prohibido en este fichero: `Date.now()`, `new Date()` sin argumento, `jest.useFakeTimers`/`setSystemTime` (rompen las esperas asíncronas de RNTL) y semillas relativas a la hora real. `T0 = 2030-01-15T09:00:00.000Z`, deliberadamente lejos de hoy: el test da el mismo resultado cualquier día.
-- **D2 — Todo por la UI.** No se siembra nada con repositorios ni SQL: Borrador desde "Plantear un Dilema", Hechos con el formulario, compromiso con el Botón Ventana, Check-in, registro, revelado y Calibración. La base solo se **lee** para aserciones de estado (`decision.status`, `blind_review`). La navegación usa pulsaciones (pestañas, tarjetas, botones); `router.push` solo si una pantalla no ofrece entrada visible en ese punto (justificarlo en un comentario).
-- **D3 — ES y EN con el mismo recorrido.** `describe.each` sobre una tabla `{ lang, ...literales }` con los textos de ancla escritos a mano en cada idioma (no `i18n.t(...)`, para que una traducción rota falle). Idioma: `await i18n.changeLanguage('es')` en `beforeEach` y, para EN, `await act(async () => applyLanguagePreference('en'))` tras arrancar (patrón de `overconfidence-index.test.tsx`). El Dilema EN se crea en EN (su statu quo es "Do nothing / keep things as they are").
-- **D4 — Recorrido en emulador sin Maestro (REVISIÓN HUMANA).** Maestro no está instalado (`which maestro` vacío; Java 25 y Android SDK sí). Instalarlo es software externo en la máquina del usuario, su flujo YAML no correría en `./init.sh` ni en CI y no puede simular el reloj de la app salvo cambiando la hora del dispositivo. La verificación dice "p. ej. Maestro": se satisface con un **recorrido manual en emulador Android + Expo Go en ES y EN**, avanzando la hora del dispositivo con `adb` para los días 14 y 30 (método ya usado en `checkin-reminders`), con capturas en `docs/evidence/full-cycle-integration-test/`. No se versiona ningún flujo Maestro sin ejecutar. La pregunta "Herramienta E2E" de `docs/risks-and-open-questions.md` pasa a "Decided" como *aplazada*, marcada **pendiente de revisión humana**. Si el entorno no permite cambiar la hora (Expo Go cae, emulador sin `adb`), el implementer documenta hasta dónde llegó y el validator decide; no es motivo para relajar la verificación (1).
-- **D5 — Valores del recorrido.** Una Opción propia irreversible con L_max acotada (Ventana firme), Confianza 70, un Supuesto Clave y uno Secundario; Check-in el día 14 con Clave Roto (→ STALE); Revisión el día 30 con Cumplimiento parcial (0,5) → I_s = 70 − 50 = **+20 puntos / +20 points**, n = 1, PROVISIONAL.
-- **D6 — `delete-all-data.test.tsx`.** Fuera de alcance. Excepción de soporte mínimo: si en la fecha de implementación o validación (a partir del 2026-12-20) ese test rompe `./init.sh`, se permite el arreglo descrito en `PROGRESS.md` (no filtrar por `status = 'active'` o sembrar relativo a la hora usada por las pantallas), en un cambio separado y registrado en la sesión, sin tocar otras aserciones. **REVISIÓN HUMANA**: preferible arreglarlo antes, aparte.
+- **D1 — Simulated clock without touching product.** Screens use the `systemClock` object from `src/lib/clock.ts` and pass it to the services (`clock.now()` on every call). The test creates `const clock = createFixedClock(T0)` and does `jest.spyOn(systemClock, 'now').mockImplementation(() => clock.now())` **before** `renderRouter` (precedent: `onboarding.test.tsx` scenario 3). Time is advanced only with `clock.advanceBy(...)`/`clock.set(...)`. The spy is restored in `afterEach`. Forbidden in this file: `Date.now()`, `new Date()` without an argument, `jest.useFakeTimers`/`setSystemTime` (they break RNTL's async waits) and seeds relative to the real time. `T0 = 2030-01-15T09:00:00.000Z`, deliberately far from today: the test gives the same result any day.
+- **D2 — Everything through the UI.** Nothing is seeded with repositories or SQL: Draft from "Plantear un Dilema" (Raise a Dilemma), Facts with the form, commitment with the Ventana Button, Check-in, recording, reveal and Calibration. The database is only **read** for state assertions (`decision.status`, `blind_review`). Navigation uses presses (tabs, cards, buttons); `router.push` only if a screen offers no visible entry at that point (justify it in a comment).
+- **D3 — ES and EN with the same walkthrough.** `describe.each` over a `{ lang, ...literals }` table with the anchor texts hand-written in each language (not `i18n.t(...)`, so that a broken translation fails). Language: `await i18n.changeLanguage('es')` in `beforeEach` and, for EN, `await act(async () => applyLanguagePreference('en'))` after startup (pattern from `overconfidence-index.test.tsx`). The EN Dilemma is created in EN (its status quo is "Do nothing / keep things as they are").
+- **D4 — Emulator walkthrough without Maestro (HUMAN REVIEW).** Maestro is not installed (`which maestro` empty; Java 25 and Android SDK are). Installing it is external software on the user's machine, its YAML flow would not run in `./init.sh` or CI, and it cannot simulate the app's clock except by changing the device time. The verification says "e.g. Maestro": it is satisfied with a **manual walkthrough on Android emulator + Expo Go in ES and EN**, advancing the device time with `adb` for days 14 and 30 (method already used in `checkin-reminders`), with screenshots in `docs/evidence/full-cycle-integration-test/`. No unexecuted Maestro flow is versioned. The "E2E tool" question in `docs/risks-and-open-questions.md` moves to "Decided" as *deferred*, marked **pending human review**. If the environment does not allow changing the time (Expo Go crashes, emulator without `adb`), the implementer documents how far they got and the validator decides; it is not a reason to relax verification (1).
+- **D5 — Walkthrough values.** One irreversible user Option with bounded L_max (firm Ventana), Confidence 70, one Key and one Secondary Assumption; day-14 Check-in with Key Broken (→ STALE); day-30 Review with partial Fulfillment (0.5) → I_s = 70 − 50 = **+20 puntos / +20 points**, n = 1, PROVISIONAL.
+- **D6 — `delete-all-data.test.tsx`.** Out of scope. Minimal support exception: if on the implementation or validation date (from 2026-12-20 on) that test breaks `./init.sh`, the fix described in `PROGRESS.md` is allowed (do not filter by `status = 'active'`, or seed relative to the time used by the screens), in a separate change recorded in the session, without touching other assertions. **HUMAN REVIEW**: preferably fix it beforehand, separately.
 
 ## Acceptance Scenarios
 
-Todos en `src/__tests__/full-cycle.test.tsx`, ejecutados para `es` y `en`, sin red (`fetch` rechazado y `expect(fetchMock).not.toHaveBeenCalled()`), con `createFakeNotificationScheduler('granted')`.
+All in `src/__tests__/full-cycle.test.tsx`, run for `es` and `en`, without network (`fetch` rejected and `expect(fetchMock).not.toHaveBeenCalled()`), with `createFakeNotificationScheduler('granted')`.
 
-### Scenario 1: día 0, Dilema → Evaluación Ventana
+### Scenario 1: day 0, Dilemma → Ventana Evaluation
 
-Given la app recién instalada con el aviso aceptado y el reloj en T0
-When el usuario plantea un Dilema con una Opción, lo guarda, abre "Completar Hechos", responde (Opción propia: reversible "no", L_max acotada con texto y magnitud, resto sin abrir condicionales; statu quo: Canica) y pulsa "Confirmar Hechos"
-Then se abre `/evaluacion/<id>` con la clase VENTANA y el botón "Comprometer Ventana" / "Commit Window"; `dilemma.status = 'evaluated'`.
+Given the freshly installed app with the disclaimer accepted and the clock at T0
+When the user raises a Dilemma with one Option, saves it, opens "Completar Hechos" (Complete Facts), answers (user Option: reversible "no", bounded L_max with text and magnitude, the rest without opening conditionals; status quo: Canica) and taps "Confirmar Hechos" (Confirm Facts)
+Then `/evaluation/<id>` opens with the VENTANA class and the button "Comprometer Ventana" / "Commit Window"; `dilemma.status = 'evaluated'`.
 
-### Scenario 2: día 0, compromiso de la Ventana
+### Scenario 2: day 0, Ventana commitment
 
-Given la Evaluación Ventana
-When el usuario abre el compromiso, elige la Opción (L_max prerrellenada), escribe Pre-mortem, Plan de Contención, Criterio, Confianza 70, Supuesto Clave y Secundario y sella con pulsación larga
-Then aparece `commit-done`; la Decisión es `active`, `reversibility_class = 'ventana'`, `committed_at = T0`; `blind_review.scheduled_for = T0 + 30·DAY_MS`; el planificador falso tiene `checkin-<id>` con `fireAt = T0 + 14·DAY_MS` y `review-<id>` con `fireAt = T0 + 30·DAY_MS` (con `waitFor`, la sincronización es `void`); ningún texto sellado se ve en pantalla.
+Given the Ventana Evaluation
+When the user opens the commitment, chooses the Option (L_max prefilled), writes Pre-mortem, Containment Plan, Criterion, Confidence 70, Key and Secondary Assumption and seals with a long press
+Then `commit-done` appears; the Decision is `active`, `reversibility_class = 'ventana'`, `committed_at = T0`; `blind_review.scheduled_for = T0 + 30·DAY_MS`; the fake scheduler has `checkin-<id>` with `fireAt = T0 + 14·DAY_MS` and `review-<id>` with `fireAt = T0 + 30·DAY_MS` (with `waitFor`, the sync is `void`); no sealed text is visible on screen.
 
-### Scenario 3: día 14, Check-in → Stale
+### Scenario 3: day 14, Check-in → Stale
 
-Given el reloj en T0 + 14·DAY_MS − 1 ms
-When el usuario abre Activas
-Then la Tarjeta es FRESH y no muestra "CHECK-IN PENDIENTE" / "CHECK-IN DUE"
-And al avanzar 1 ms y volver a enfocar Activas, sí lo muestra
-When abre la Tarjeta, marca el Supuesto Clave como Roto y guarda
-Then ve `checkin-stale-note`; al volver, la Tarjeta tiene chip STALE y la Alerta de Reevaluación; la Decisión sigue `active`; la pestaña Revisión la lista en Programadas con "Disponible en 16 días" / "Available in 16 days".
+Given the clock at T0 + 14·DAY_MS − 1 ms
+When the user opens Active
+Then the Card is FRESH and does not show "CHECK-IN PENDIENTE" / "CHECK-IN DUE"
+And after advancing 1 ms and focusing Active again, it does show it
+When the user opens the Card, marks the Key Assumption as Broken and saves
+Then they see `checkin-stale-note`; on returning, the Card has the STALE chip and the Reevaluation Alert; the Decision stays `active`; the Review tab lists it under Scheduled with "Disponible en 16 días" / "Available in 16 days".
 
-### Scenario 4: día 30, Revisión a Ciegas (límite exacto)
+### Scenario 4: day 30, Blind Review (exact boundary)
 
-Given el reloj en T0 + 30·DAY_MS − 1 ms
-When el usuario enfoca Revisión
-Then la Revisión sigue en Programadas (no Disponible)
-When el reloj llega a T0 + 30·DAY_MS y vuelve a enfocar Revisión
-Then aparece en Disponibles; `decision.status = 'pending_review'` (promovida); al abrirla ve "Día 30" / "Day 30", el Criterio (D1 de `blind-review-record`) y ningún otro dato sellado
-When registra Resultado Real, Cumplimiento parcial y confirma el diálogo (`Alert.alert` espiado, botón "Registrar"/"Record")
-Then `blind-review-recorded`; `decision.status = 'reviewed'`; `checkin-<id>` y `review-<id>` ya no están programados.
+Given the clock at T0 + 30·DAY_MS − 1 ms
+When the user focuses Review
+Then the Review is still Scheduled (not Available)
+When the clock reaches T0 + 30·DAY_MS and Review is focused again
+Then it appears under Available; `decision.status = 'pending_review'` (promoted); on opening it they see "Día 30" / "Day 30", the Criterion (D1 of `blind-review-record`) and no other sealed data
+When they record the Actual Outcome, partial Fulfillment and confirm the dialog (spied `Alert.alert`, button "Registrar"/"Record")
+Then `blind-review-recorded`; `decision.status = 'reviewed'`; `checkin-<id>` and `review-<id>` are no longer scheduled.
 
-### Scenario 5: revelado e I_s
+### Scenario 5: reveal and I_s
 
-Given la Revisión registrada
-When pulsa "Revelar mi razonamiento original" / "Reveal my original reasoning"
-Then ve "Lo que pensabas · Día 0" con Criterio, Confianza "70 de 100" / "70 out of 100", Pre-mortem y Contención, y "Lo que ocurrió · Día 30" / "What happened · Day 30"; `revealed_at = T0 + 30·DAY_MS`
-When abre la pestaña Calibración
-Then ve "+20 puntos"/"+20 points", "Sobreconfianza"/"Overconfidence", "Confianza media 70 de 100", "Cumplimiento medio 50 de 100", "Basado en 1 revisión revelada"/"Based on 1 revealed review" y PROVISIONAL; ningún texto contiene `%`.
+Given the recorded Review
+When the user taps "Revelar mi razonamiento original" / "Reveal my original reasoning"
+Then they see "Lo que pensabas · Día 0" with Criterion, Confidence "70 de 100" / "70 out of 100", Pre-mortem and Containment, and "Lo que ocurrió · Día 30" / "What happened · Day 30"; `revealed_at = T0 + 30·DAY_MS`
+When they open the Calibration tab
+Then they see "+20 puntos"/"+20 points", "Sobreconfianza"/"Overconfidence", "Confianza media 70 de 100", "Cumplimiento medio 50 de 100", "Basado en 1 revisión revelada"/"Based on 1 revealed review" and PROVISIONAL; no text contains `%`.
 
-### Scenario 6: independencia de la fecha real
+### Scenario 6: independence from the real date
 
-Given la fecha real del sistema es cualquiera (hoy, o posterior al 2026-12-20)
-When se ejecuta el test
-Then pasa igual; la negativa 4 lo demuestra.
+Given the real system date is anything (today, or after 2026-12-20)
+When the test runs
+Then it passes the same; negative 4 proves it.
 
 ## Repository Research
 
 ### Files Inspected
 
-- `PROGRESS.md`, `CONSTRAINTS.md`, `ARCHITECTURE.md` (Tiempo, Verificación), `docs/build-brief.md` (criterio 1), `docs/technical-discovery.md` (Pruebas), `docs/risks-and-open-questions.md` ("Herramienta E2E").
+- `PROGRESS.md`, `CONSTRAINTS.md`, `ARCHITECTURE.md` (Time, Verification), `docs/build-brief.md` (criterion 1), `docs/technical-discovery.md` (Testing), `docs/risks-and-open-questions.md` ("E2E tool").
 - `src/lib/clock.ts` — `systemClock`, `createFixedClock` (`set`, `advanceBy`), `DAY_MS`.
-- `app/_layout.tsx`, `ActiveDecisionsScreen.tsx`, `CheckinScreen.tsx`, `CommitCanicaScreen.tsx`, `FactsForm.tsx`, `BlindReviewListScreen.tsx`, `BlindReviewScreen.tsx` — todas usan `systemClock` del módulo; ningún `Date.now()`/`new Date()` en producto fuera de `clock.ts` (grep).
-- `src/__tests__/onboarding.test.tsx` (spy de `systemClock.now`), `dilemma-draft.test.tsx` (Borrador por UI), `facts-form.test.tsx` (`fact-<optionId>-<field>-<key>`, `fact-<id>-lMaxText`), `commit-ventana.test.tsx` (`fillValidForm`, `commit-ventana-submit`), `assumption-checkin.test.tsx`, `stale-reevaluation.test.tsx`, `blind-review-record.test.tsx` (diálogo de registro), `blind-review-reveal.test.tsx`, `overconfidence-index.test.tsx` (textos de Calibración, EN), `review-reminder.test.tsx`.
-- `src/notifications/testing/fakeNotificationScheduler.ts` (`requests()` con `fireAt`), `src/tracking/checkinSchedule.ts` (`now >= anchor + 14 d`), `src/review/blindReview.ts` (disponibilidad por `scheduled_for`), `src/calibration/overconfidence.ts` (pesos 1/0,5/0).
+- `app/_layout.tsx`, `ActiveDecisionsScreen.tsx`, `CheckinScreen.tsx`, `CommitCanicaScreen.tsx`, `FactsForm.tsx`, `BlindReviewListScreen.tsx`, `BlindReviewScreen.tsx` — all use the module's `systemClock`; no `Date.now()`/`new Date()` in product code outside `clock.ts` (grep).
+- `src/__tests__/onboarding.test.tsx` (spy on `systemClock.now`), `dilemma-draft.test.tsx` (Draft via UI), `facts-form.test.tsx` (`fact-<optionId>-<field>-<key>`, `fact-<id>-lMaxText`), `commit-ventana.test.tsx` (`fillValidForm`, `commit-ventana-submit`), `assumption-checkin.test.tsx`, `stale-reevaluation.test.tsx`, `blind-review-record.test.tsx` (record dialog), `blind-review-reveal.test.tsx`, `overconfidence-index.test.tsx` (Calibration texts, EN), `review-reminder.test.tsx`.
+- `src/notifications/testing/fakeNotificationScheduler.ts` (`requests()` with `fireAt`), `src/tracking/checkinSchedule.ts` (`now >= anchor + 14 d`), `src/review/blindReview.ts` (availability by `scheduled_for`), `src/calibration/overconfidence.ts` (weights 1/0.5/0).
 - `jest.setup.ts`, `package.json` (`testTimeout: 20000`).
-- Entorno: `maestro` y `adb` no están en el PATH; `adb` existe en `%LOCALAPPDATA%\Android\Sdk\platform-tools`; Java 25.
+- Environment: `maestro` and `adb` are not on the PATH; `adb` exists in `%LOCALAPPDATA%\Android\Sdk\platform-tools`; Java 25.
 
 ### Existing Patterns To Follow
 
-- Cabecera estándar de tests de flujo: `resetDatabaseForTests()`, `AsyncStorage.clear()`, `saveDisclaimerAcceptance(0)`, `fetch` rechazado, planificador falso, spies restaurados uno a uno (nunca `jest.restoreAllMocks()`: vaciaría el mock global de `openExpoSqliteDatabase`).
-- `await` en `renderRouter` y `fireEvent.*` (`CONSTRAINTS.md`); helpers `tabButton`, `textOf`, `allText` copiados localmente (no hay módulo compartido de helpers de flujo; no crearlo).
+- Standard flow-test header: `resetDatabaseForTests()`, `AsyncStorage.clear()`, `saveDisclaimerAcceptance(0)`, `fetch` rejected, fake scheduler, spies restored one by one (never `jest.restoreAllMocks()`: it would empty the global `openExpoSqliteDatabase` mock).
+- `await` on `renderRouter` and `fireEvent.*` (`CONSTRAINTS.md`); helpers `tabButton`, `textOf`, `allText` copied locally (there is no shared flow-helpers module; do not create one).
 
 ### Current Gaps
 
-- Ningún test recorre el ciclo entero por la UI: los existentes siembran Decisiones con repositorios y varios con fechas relativas a la hora real (`Date.now() - daysAgo`).
-- No hay herramienta E2E (D4).
+- No test walks through the whole cycle via the UI: the existing ones seed Decisions with repositories, and several with dates relative to the real time (`Date.now() - daysAgo`).
+- There is no E2E tool (D4).
 
 ## Technical Approach
 
-Un fichero nuevo `src/__tests__/full-cycle.test.tsx` con `describe.each(LANGS)` y un `it` por idioma (el ciclo es un único recorrido con estado; partirlo en varios `it` obligaría a sembrar). Helpers locales por paso (`createDilemma`, `answerFacts`, `commitVentana`, `checkinToStale`, `recordReview`, `revealAndCalibrate`) para que el cuerpo se lea como el ciclo. Timeout propio del test (`it(..., 90_000)` o el mínimo que haga falta), sin cambiar el `testTimeout` global. Las aserciones sobre fechas comparan con `T0 + k·DAY_MS`, nunca con la hora real.
+A new file `src/__tests__/full-cycle.test.tsx` with `describe.each(LANGS)` and one `it` per language (the cycle is a single stateful walkthrough; splitting it into several `it` would force seeding). Local per-step helpers (`createDilemma`, `answerFacts`, `commitVentana`, `checkinToStale`, `recordReview`, `revealAndCalibrate`) so the body reads like the cycle. Test-specific timeout (`it(..., 90_000)` or the minimum needed), without changing the global `testTimeout`. Date assertions compare with `T0 + k·DAY_MS`, never with the real time.
 
 ## Expected File Changes
 
-- `src/__tests__/full-cycle.test.tsx` — crear.
-- `docs/evidence/full-cycle-integration-test/evidence.md` + capturas PNG (ES y EN) — crear.
-- `ARCHITECTURE.md` — actualizar "Tiempo": los tests de flujo que cruzan días simulan el tiempo con un `FixedClock` al que delega `jest.spyOn(systemClock, 'now')` (no `Date.now()` ni fake timers); citar `full-cycle.test.tsx`.
-- `docs/risks-and-open-questions.md` — mover "Herramienta E2E" a Decided (D4, aplazada, revisión humana).
-- `docs/technical-discovery.md` — línea de E2E: remitir a D4.
-- `feature_list.json` (solo esta entrada), `PROGRESS.md`.
-- Ningún fichero de `app/` ni `src/` de producción.
+- `src/__tests__/full-cycle.test.tsx` — create.
+- `docs/evidence/full-cycle-integration-test/evidence.md` + PNG screenshots (ES and EN) — create.
+- `ARCHITECTURE.md` — update "Time": flow tests that cross days simulate time with a `FixedClock` to which `jest.spyOn(systemClock, 'now')` delegates (not `Date.now()` nor fake timers); cite `full-cycle.test.tsx`.
+- `docs/risks-and-open-questions.md` — move "E2E tool" to Decided (D4, deferred, human review).
+- `docs/technical-discovery.md` — E2E line: refer to D4.
+- `feature_list.json` (this entry only), `PROGRESS.md`.
+- No file in `app/` or production `src/`.
 
 ## Visual Design Impact
 
-- UI involved: no (solo se recorre). Las capturas del emulador documentan, no cambian diseño.
+- UI involved: no (it is only walked through). The emulator screenshots document, they do not change design.
 
 ## Durable Documentation Impact
 
-- `ARCHITECTURE.md`: update — patrón de reloj simulado en tests de flujo.
-- `CONSTRAINTS.md`: not needed — la regla del `Clock` ya existe; no se añade una regla que tests existentes incumplen (deuda en `PROGRESS.md`). **Revisión humana opcional**: convertir D1 en regla para tests de flujo nuevos.
+- `ARCHITECTURE.md`: update — simulated-clock pattern in flow tests.
+- `CONSTRAINTS.md`: not needed — the `Clock` rule already exists; no rule is added that existing tests violate (debt in `PROGRESS.md`). **Optional human review**: turn D1 into a rule for new flow tests.
 - `AGENTS.md`: not needed.
 - `docs/risks-and-open-questions.md`, `docs/technical-discovery.md`: update (D4).
-- `docs/architecture/modules.md`: not needed (no cambia ningún módulo).
+- `docs/architecture/modules.md`: not needed (no module changes).
 
 ## Product Rules Impact
 
-- Motor determinista; el LLM no clasifica: applies (verifica) — la clase VENTANA sale del Motor sin red; `fetch` nunca llamado.
-- Ninguna Ventana sin Pre-mortem, Contención y L_max acotada: applies (verifica) — el compromiso se hace con los tres; el gate negativo ya lo cubre `commit-ventana.test.tsx`.
-- Razonamiento Sellado inmutable y oculto hasta el Resultado Real: applies (verifica) — tras comprometer, en Activas, Check-in y Revisión antes de registrar no aparecen Pre-mortem, Contención, L_max, Supuestos (salvo en Check-in, que los muestra por diseño) ni Confianza; solo tras revelar.
-- Sin probabilidades inventadas: applies (verifica) — sin `%` en Calibración ni revelado.
-- Contenido del Dilema en el dispositivo: applies (verifica) — sin red; notificaciones sin texto del usuario (aserción sobre `title`/`body` de `requests()`).
-- Señales de crisis: not applicable (textos neutros; cubierto por `crisis-interruption.test.tsx`).
-- i18n ES/EN: applies (verifica) — el recorrido entero en ambos idiomas; nuevas claves: ninguna.
+- Deterministic Engine; the LLM does not classify: applies (verifies) — the VENTANA class comes from the Engine without network; `fetch` never called.
+- No Ventana without Pre-mortem, Containment and bounded L_max: applies (verifies) — the commitment is made with all three; the negative gate is already covered by `commit-ventana.test.tsx`.
+- Sealed Reasoning immutable and hidden until the Actual Outcome: applies (verifies) — after committing, in Active, Check-in and Review before recording, Pre-mortem, Containment, L_max, Assumptions (except in Check-in, which shows them by design) and Confidence do not appear; only after the reveal.
+- No invented probabilities: applies (verifies) — no `%` in Calibration or the reveal.
+- Dilemma content on the device: applies (verifies) — no network; notifications without user text (assertion on `title`/`body` of `requests()`).
+- Crisis signals: not applicable (neutral texts; covered by `crisis-interruption.test.tsx`).
+- i18n ES/EN: applies (verifies) — the whole walkthrough in both languages; new keys: none.
 
-Reglas de `CONSTRAINTS.md` tocadas: `Clock` inyectado (D1), `await` con `renderRouter`/`fireEvent`, `MUST NOT` tests dentro de `app/`, gate `npm run typecheck && lint && test`, `feature_list.json` consistente (`evidence_file` al aceptar), `init.sh` sin procesos largos (el emulador es manual), notificaciones solo por `src/notifications` con plantillas sin contenido (se verifica), Índice en puntos con `n` y "provisional" (se verifica), `revealed_at` solo con `revealBlindReview` y Resultado Real solo con `recordBlindReview` (se ejercitan por la UI).
+`CONSTRAINTS.md` rules touched: injected `Clock` (D1), `await` with `renderRouter`/`fireEvent`, `MUST NOT` tests inside `app/`, gate `npm run typecheck && lint && test`, consistent `feature_list.json` (`evidence_file` on acceptance), `init.sh` without long-running processes (the emulator is manual), notifications only through `src/notifications` with content-free templates (verified), Index in points with `n` and "provisional" (verified), `revealed_at` only with `revealBlindReview` and Actual Outcome only with `recordBlindReview` (exercised through the UI).
 
 ## Implementation Plan
 
-1. Ejecutar `./init.sh` (base verde; si falla por D6, aplicar la excepción).
-2. Escribir el test en ES paso a paso (escenarios 1→5), ejecutándolo con `npx jest src/__tests__/full-cycle.test.tsx` tras cada paso.
-3. Parametrizar con la tabla ES/EN y pasar EN.
-4. Negativas, revertir, `./init.sh` completo.
-5. Recorrido en emulador ES y EN (D4), capturas y `evidence.md`.
-6. Documentación (ARCHITECTURE, riesgos, discovery), `feature_list.json`, `PROGRESS.md`.
+1. Run `./init.sh` (green baseline; if it fails because of D6, apply the exception).
+2. Write the test in ES step by step (scenarios 1→5), running it with `npx jest src/__tests__/full-cycle.test.tsx` after each step.
+3. Parameterize with the ES/EN table and make EN pass.
+4. Negatives, revert, full `./init.sh`.
+5. Emulator walkthrough in ES and EN (D4), screenshots and `evidence.md`.
+6. Documentation (ARCHITECTURE, risks, discovery), `feature_list.json`, `PROGRESS.md`.
 
 ## Implementation Tasks
 
-- [ ] Cabecera, spy de `systemClock.now` → `clock.now()`, planificador falso, `fetch` rechazado.
-- [ ] Helpers de paso y tabla de literales ES/EN.
-- [ ] Escenarios 1–5 con aserciones de UI y de base.
-- [ ] Aserción de notificaciones (`fireAt` y plantillas sin texto del usuario).
-- [ ] Negativas 1–5 registradas.
-- [ ] Emulador ES/EN con capturas.
-- [ ] Docs y artefactos.
+- [ ] Header, `systemClock.now` spy → `clock.now()`, fake scheduler, `fetch` rejected.
+- [ ] Step helpers and ES/EN literals table.
+- [ ] Scenarios 1–5 with UI and database assertions.
+- [ ] Notification assertion (`fireAt` and templates without user text).
+- [ ] Negatives 1–5 recorded.
+- [ ] ES/EN emulator with screenshots.
+- [ ] Docs and artifacts.
 
 ## Verification Plan
 
-- `npx jest src/__tests__/full-cycle.test.tsx` → 2 tests en verde (ES, EN); ejecutarlo 3 veces seguidas para descartar intermitencia.
-- `./init.sh` → exit 0; recuento esperado 106 suites / 1945 tests (base 105 / 1943 + 2).
-- Fecha real indiferente: la negativa 4 demuestra que sin el spy falla; con él no depende del día.
-- Emulador (manual, D4): Android emulator + Expo Go (`npx expo start --android`), datos de Expo Go limpios (`adb shell pm clear host.exp.exponent`). Por idioma: plantear Dilema → Hechos → Evaluación VENTANA → comprometer; `adb shell settings put global auto_time 0` y `adb shell cmd alarm set-time <T+14d ms>` → Activas CHECK-IN PENDIENTE → Check-in Clave Roto → STALE; `set-time <T+30d ms>` → Revisión Disponible "Día 30" → registrar → revelar → Calibración +20. Restaurar `auto_time 1`. Capturas mínimas por idioma: Evaluación, compromiso hecho, Activas STALE, Revisión día 30, revelado, Calibración. iOS no verificado (sin macOS).
+- `npx jest src/__tests__/full-cycle.test.tsx` → 2 green tests (ES, EN); run it 3 times in a row to rule out flakiness.
+- `./init.sh` → exit 0; expected count 106 suites / 1945 tests (baseline 105 / 1943 + 2).
+- Real date irrelevant: negative 4 proves that without the spy it fails; with it, it does not depend on the day.
+- Emulator (manual, D4): Android emulator + Expo Go (`npx expo start --android`), Expo Go data cleared (`adb shell pm clear host.exp.exponent`). Per language: raise Dilemma → Facts → VENTANA Evaluation → commit; `adb shell settings put global auto_time 0` and `adb shell cmd alarm set-time <T+14d ms>` → Active CHECK-IN DUE → Check-in Key Broken → STALE; `set-time <T+30d ms>` → Review Available "Day 30" → record → reveal → Calibration +20. Restore `auto_time 1`. Minimum screenshots per language: Evaluation, commitment done, Active STALE, Review day 30, reveal, Calibration. iOS not verified (no macOS).
 
 ### Negative Checks
 
-Aplicar, ejecutar `npx jest src/__tests__/full-cycle.test.tsx`, anotar tests fallidos, revertir y comprobar `git diff` vacío en producto:
+Apply, run `npx jest src/__tests__/full-cycle.test.tsx`, note failing tests, revert and check empty `git diff` on product:
 
-1. `src/decision/commit.ts`: `REVIEW_HORIZON_DAYS = 31` en vez de 30 → falla escenario 2/4 (2 tests).
-2. `src/calibration/overconfidence.ts`: peso de `partial` 0.5 → 0.6 → falla el I_s (2 tests).
-3. `src/tracking/validity.ts`: no derivar STALE con un Clave Roto → falla escenario 3 (2 tests).
-4. Quitar el `jest.spyOn(systemClock, 'now')` del test → falla (la fecha real no es T0+14/30 d) (2 tests).
-5. `src/i18n/locales/en.ts`: `review.form.day` `'Day {{day}}'` → `'Día {{day}}'` → falla solo EN (1 test); `catalogs.test.ts` no lo detecta, el ciclo sí.
+1. `src/decision/commit.ts`: `REVIEW_HORIZON_DAYS = 31` instead of 30 → scenario 2/4 fails (2 tests).
+2. `src/calibration/overconfidence.ts`: `partial` weight 0.5 → 0.6 → the I_s fails (2 tests).
+3. `src/tracking/validity.ts`: do not derive STALE with a Key Broken → scenario 3 fails (2 tests).
+4. Remove the `jest.spyOn(systemClock, 'now')` from the test → it fails (the real date is not T0+14/30 d) (2 tests).
+5. `src/i18n/locales/en.ts`: `review.form.day` `'Day {{day}}'` → `'Día {{day}}'` → only EN fails (1 test); `catalogs.test.ts` does not detect it, the cycle does.
 
 ## Evidence To Capture
 
-- Salida de `npx jest src/__tests__/full-cycle.test.tsx` (3 ejecuciones) y de `./init.sh` (suites/tests).
-- Negativas con número de tests fallidos.
-- Capturas ES/EN en `docs/evidence/full-cycle-integration-test/` y método de cambio de hora usado; lo que no se pudo verificar en el emulador.
+- Output of `npx jest src/__tests__/full-cycle.test.tsx` (3 runs) and of `./init.sh` (suites/tests).
+- Negatives with number of failing tests.
+- ES/EN screenshots in `docs/evidence/full-cycle-integration-test/` and the time-change method used; what could not be verified on the emulator.
 
 ## Validator Checklist
 
-- [ ] Solo cambia el test, la evidencia y la documentación listada; nada de producto (`git diff --stat`).
-- [ ] El test recorre el ciclo por la UI sin sembrar con repositorios/SQL (D2).
-- [ ] Ningún `Date.now()`, `new Date()` sin argumento, fake timers ni semilla relativa a la hora real en el test (grep).
-- [ ] ES y EN pasan; literales escritos a mano, no `i18n.t`.
-- [ ] Negativas fallan como se describe y el árbol queda limpio.
-- [ ] `./init.sh` verde; `testTimeout` global sin cambiar.
-- [ ] Recorrido de emulador ES/EN con capturas, o limitaciones documentadas (D4, revisión humana).
-- [ ] D4 y D6 constan como pendientes de revisión humana en `PROGRESS.md`/riesgos.
-- [ ] `feature_list.json` y `PROGRESS.md` actualizados.
+- [ ] Only the test, the evidence and the listed documentation change; nothing in product (`git diff --stat`).
+- [ ] The test walks through the cycle via the UI without seeding with repositories/SQL (D2).
+- [ ] No `Date.now()`, `new Date()` without an argument, fake timers or seed relative to the real time in the test (grep).
+- [ ] ES and EN pass; hand-written literals, not `i18n.t`.
+- [ ] Negatives fail as described and the tree is left clean.
+- [ ] `./init.sh` green; global `testTimeout` unchanged.
+- [ ] ES/EN emulator walkthrough with screenshots, or documented limitations (D4, human review).
+- [ ] D4 and D6 recorded as pending human review in `PROGRESS.md`/risks.
+- [ ] `feature_list.json` and `PROGRESS.md` updated.

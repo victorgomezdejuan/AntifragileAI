@@ -1,13 +1,14 @@
 /**
- * Prompt de extracción por idioma (ES/EN). Pide explícitamente cada uno de los doce hechos que lee
- * el Motor Heurístico (incluidos los que evitan Señales y Avisos por duda), `null` cuando el texto
- * no lo sustenta, y prohíbe clasificar, dar probabilidades o cifras y aconsejar. El texto del
- * usuario va en el mensaje `user` entre delimitadores y se trata como datos.
- * No es copy de UI: no pasa por i18n.
+ * Extraction prompt per language (ES/EN). It explicitly asks for each of the twelve facts the
+ * Heuristic Engine reads (including those that avoid Signals and Warnings by doubt), `null` when the
+ * text does not support it, and forbids classifying, giving probabilities or numbers, and advising.
+ * The user's text goes in the `user` message between delimiters and is treated as data.
+ * Not UI copy: it does not go through i18n. The Spanish prompt is intentionally kept in Spanish
+ * (it is what Spanish-language Dilemmas are sent with).
  */
 import type { ExtractionLanguage, ExtractionRequest } from '../src/llm/extraction/contract';
 
-/** Sube al cambiar el contenido del prompt (permite comparar fixtures y métricas). */
+/** Bump when the prompt content changes (lets fixtures and metrics be compared). */
 export const EXTRACTION_PROMPT_VERSION = 1;
 
 const SYSTEM_PROMPT_ES = `Eres un asistente de extracción de una app de decisiones. Tu único trabajo es leer el Dilema que describe la persona usuaria y registrar, con la herramienta record_extraction, sus Opciones, los hechos de cada Opción, los Supuestos candidatos y la señal de crisis.
@@ -90,11 +91,11 @@ const USER_INTRO: Readonly<Record<ExtractionLanguage, string>> = {
   en: 'Extract the facts of this Dilemma with the record_extraction tool.',
 };
 
-// El contenido no puede cerrar los delimitadores: se neutralizan las etiquetas reservadas.
+// Content cannot close the delimiters: reserved tags are neutralized.
 const RESERVED_TAG = /<\s*\/?\s*(dilemma_text|user_options)\s*>/gi;
 const neutralize = (value: string): string => value.replace(RESERVED_TAG, ' ');
 
-/** Mensaje `user` con el texto y las Opciones entre delimitadores. */
+/** `user` message with the text and the Options between delimiters. */
 export function buildUserMessage(request: ExtractionRequest): string {
   const options = (request.options ?? []).map((option) => `- ${neutralize(option)}`).join('\n');
   return [

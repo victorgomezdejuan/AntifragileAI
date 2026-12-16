@@ -48,15 +48,15 @@ const newDraft = (overrides: Partial<NewDraftInput> = {}): NewDraftInput => ({
   ...overrides,
 });
 
-describe('textos del statu quo', () => {
-  it('el catálogo fija el texto del statu quo por idioma (getFixedT)', () => {
+describe('status quo texts', () => {
+  it('the catalog fixes the status quo text per language (getFixedT)', () => {
     expect(i18n.getFixedT('es')('intake.statusQuoOption')).toBe(SQ_ES);
     expect(i18n.getFixedT('en')('intake.statusQuoOption')).toBe(SQ_EN);
   });
 });
 
 describe('createDraft', () => {
-  it('crea el Dilema draft con statu quo (position 0) y 2 Opciones propias, fechas del Clock', async () => {
+  it('creates the draft Dilemma with a status quo (position 0) and 2 user Options, dates from the Clock', async () => {
     const id = await createDraft(db, clock, newDraft());
     const dilemma = await createDilemmaRepository(db, clock).getById(id);
     expect(dilemma).toEqual({
@@ -84,24 +84,24 @@ describe('createDraft', () => {
     ]);
   });
 
-  it('en inglés guarda language en y el statu quo en inglés', async () => {
+  it('in English stores language en and the status quo in English', async () => {
     const id = await createDraft(db, clock, newDraft({ language: 'en', statusQuoLabel: SQ_EN, archetype: null }));
     const loaded = await loadDraft(db, id);
     expect(loaded?.dilemma).toMatchObject({ language: 'en', archetype: null });
     expect(loaded?.statusQuo?.description).toBe(SQ_EN);
   });
 
-  it('admite 0 Opciones propias: solo el statu quo', async () => {
+  it('allows 0 user Options: only the status quo', async () => {
     const id = await createDraft(db, clock, newDraft({ options: [] }));
     const loaded = await loadDraft(db, id);
     expect(loaded?.options).toEqual([]);
     expect(loaded?.statusQuo).toMatchObject({ isStatusQuo: true, position: 0 });
   });
 
-  it('recorta el texto y las Opciones y descarta las Opciones vacías', async () => {
-    const id = await createDraft(db, clock, newDraft({ text: '  Dilema  ', options: ['  A ', '   ', '', 'B'] }));
+  it('trims the text and the Options and drops empty Options', async () => {
+    const id = await createDraft(db, clock, newDraft({ text: '  Dilemma  ', options: ['  A ', '   ', '', 'B'] }));
     const loaded = await loadDraft(db, id);
-    expect(loaded?.dilemma.text).toBe('Dilema');
+    expect(loaded?.dilemma.text).toBe('Dilemma');
     expect(loaded?.options.map((o) => [o.position, o.description])).toEqual([
       [1, 'A'],
       [2, 'B'],
@@ -109,7 +109,7 @@ describe('createDraft', () => {
   });
 });
 
-describe('validación (nada se escribe si falla)', () => {
+describe('validation (nothing is written on failure)', () => {
   const long = (n: number) => 'x'.repeat(n);
 
   it.each([
@@ -129,7 +129,7 @@ describe('validación (nada se escribe si falla)', () => {
     expect(await count('option')).toBe(0);
   });
 
-  it('acepta los límites exactos (2000 / 200 / 5) y medidos tras trim', () => {
+  it('accepts the exact limits (2000 / 200 / 5), measured after trim', () => {
     expect(
       validateDraftInput(
         newDraft({ text: ` ${long(DRAFT_LIMITS.textMax)} `, options: ['1', '2', '3', '4', long(DRAFT_LIMITS.optionMax)] }),
@@ -139,7 +139,7 @@ describe('validación (nada se escribe si falla)', () => {
     expect(validateDraftInput(newDraft({ options: ['1', '2', '3', '4', '5', '  '] }), SQ_ES)).toBeNull();
   });
 
-  it('normalizeDraftInput no toca el arquetipo', () => {
+  it('normalizeDraftInput leaves the archetype untouched', () => {
     expect(normalizeDraftInput({ text: ' a ', archetype: 'money', options: [' b ', ''] })).toEqual({
       text: 'a',
       archetype: 'money',
@@ -147,22 +147,22 @@ describe('validación (nada se escribe si falla)', () => {
     });
   });
 
-  it('el mensaje del error de validación no contiene el texto', async () => {
-    const error = await createDraft(db, clock, newDraft({ options: ['Secreto', 'secreto'] })).catch((e: unknown) => e);
+  it('the validation error message does not contain the text', async () => {
+    const error = await createDraft(db, clock, newDraft({ options: ['Secret', 'secret'] })).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(DraftValidationError);
-    expect(String((error as Error).message)).not.toMatch(/secreto/i);
+    expect(String((error as Error).message)).not.toMatch(/secret/i);
   });
 });
 
 describe('saveDraft', () => {
-  it('actualiza texto, arquetipo y updated_at; conserva created_at, idioma y el id del statu quo; actualiza en sitio las propias conservadas', async () => {
+  it('updates text, archetype and updated_at; keeps created_at, language and the status quo id; updates kept user Options in place', async () => {
     const id = await createDraft(db, clock, newDraft());
     const before = await loadDraft(db, id);
     clock.advanceBy(60_000);
-    const kept = before!.options[1]; // 'Negociar teletrabajo', antes en position 2
+    const kept = before!.options[1]; // 'Negociar teletrabajo', previously at position 2
 
     await saveDraft(db, clock, id, {
-      text: ' Nuevo texto ',
+      text: ' New text ',
       archetype: 'money',
       options: [{ id: kept.id, description: ' Negociar teletrabajo ' }, 'Esperar un año', ''],
     });
@@ -170,7 +170,7 @@ describe('saveDraft', () => {
     const after = await loadDraft(db, id);
     expect(after?.dilemma).toEqual({
       ...before!.dilemma,
-      text: 'Nuevo texto',
+      text: 'New text',
       archetype: 'money',
       updatedAt: NOW + 60_000,
     });
@@ -179,15 +179,15 @@ describe('saveDraft', () => {
       [1, 'Negociar teletrabajo', NOW],
       [2, 'Esperar un año', NOW + 60_000],
     ]);
-    // Q8 (decidida en facts-manual-form): la Opción conservada mantiene su id; la quitada se borra y
-    // la nueva (texto) recibe un id nuevo.
+    // Q8 (decided in facts-manual-form): the kept Option keeps its id; the removed one is deleted and
+    // the new one (text) gets a new id.
     expect(after?.options[0].id).toBe(kept.id);
     const beforeIds = before!.options.map((o) => o.id);
     expect(beforeIds).not.toContain(after?.options[1].id);
     expect(await count('option')).toBe(3);
   });
 
-  it('valida contra el statu quo guardado y no escribe nada si falla', async () => {
+  it('validates against the stored status quo and writes nothing on failure', async () => {
     const id = await createDraft(db, clock, newDraft());
     const before = await snapshot();
     clock.advanceBy(1000);
@@ -201,7 +201,7 @@ describe('saveDraft', () => {
   });
 
   it.each(['evaluated', 'committed', 'discarded'] as const)(
-    'lanza DraftNotEditableError en un Dilema %s sin cambios',
+    'throws DraftNotEditableError on a %s Dilemma without changes',
     async (status) => {
       const dilemma = await createDilemmaRepository(db, clock).create({ text: 'Original', language: 'es', status });
       await createOptionRepository(db, clock).create({
@@ -213,13 +213,13 @@ describe('saveDraft', () => {
       await createOptionRepository(db, clock).create({
         dilemmaId: dilemma.id,
         position: 1,
-        description: 'Propia',
+        description: 'Own',
         isStatusQuo: false,
       });
       const before = await snapshot();
       clock.advanceBy(1000);
 
-      await expect(saveDraft(db, clock, dilemma.id, { text: 'Otro', archetype: null, options: ['Nueva'] })).rejects.toBeInstanceOf(
+      await expect(saveDraft(db, clock, dilemma.id, { text: 'Other', archetype: null, options: ['New'] })).rejects.toBeInstanceOf(
         DraftNotEditableError,
       );
       expect(await snapshot()).toEqual(before);
@@ -227,8 +227,8 @@ describe('saveDraft', () => {
     },
   );
 
-  it('lanza DraftNotEditableError si el id no existe; el mensaje solo lleva el id', async () => {
-    const error = await saveDraft(db, clock, 4242, { text: 'Texto privado', archetype: null, options: [] }).catch(
+  it('throws DraftNotEditableError if the id does not exist; the message carries only the id', async () => {
+    const error = await saveDraft(db, clock, 4242, { text: 'Private text', archetype: null, options: [] }).catch(
       (e: unknown) => e,
     );
     expect(error).toBeInstanceOf(DraftNotEditableError);
@@ -239,12 +239,12 @@ describe('saveDraft', () => {
 });
 
 describe('listDrafts', () => {
-  it('lista solo draft, por updated_at desc y luego id desc, con el número de Opciones propias', async () => {
+  it('lists only draft, by updated_at desc then id desc, with the user Option count', async () => {
     const a = await createDraft(db, clock, newDraft({ text: 'A', options: [] }));
     const b = await createDraft(db, clock, newDraft({ text: 'B', options: ['x'] }));
     clock.advanceBy(1000);
     const c = await createDraft(db, clock, newDraft({ text: 'C' }));
-    await createDilemmaRepository(db, clock).create({ text: 'Descartado', language: 'es', status: 'discarded' });
+    await createDilemmaRepository(db, clock).create({ text: 'Discarded', language: 'es', status: 'discarded' });
 
     expect(await listDrafts(db)).toEqual([
       { id: c, text: 'C', archetype: 'career', userOptionCount: 2, updatedAt: NOW + 1000, factsConfirmed: false },
@@ -262,15 +262,15 @@ describe('listDrafts', () => {
   });
 });
 
-describe('privacidad', () => {
-  it('ninguna llamada a console.* contiene el texto del Dilema ni de las Opciones', async () => {
+describe('privacy', () => {
+  it('no console.* call contains the Dilemma or Option text', async () => {
     const methods = ['log', 'info', 'warn', 'error', 'debug'] as const;
     const spies = methods.map((m) => jest.spyOn(console, m).mockImplementation(() => undefined));
-    const secret = 'TEXTO-SECRETO-DEL-DILEMA';
-    const secretOption = 'OPCION-SECRETA';
+    const secret = 'SECRET-DILEMMA-TEXT';
+    const secretOption = 'SECRET-OPTION';
 
     const id = await createDraft(db, clock, newDraft({ text: secret, options: [secretOption] }));
-    await saveDraft(db, clock, id, { text: `${secret} 2`, archetype: null, options: [secretOption, 'otra'] });
+    await saveDraft(db, clock, id, { text: `${secret} 2`, archetype: null, options: [secretOption, 'other'] });
     await loadDraft(db, id);
     await listDrafts(db);
     await createDraft(db, clock, newDraft({ text: secret, options: [secretOption, secretOption] })).catch(() => undefined);

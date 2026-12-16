@@ -1,6 +1,6 @@
-// blind-review-reveal: máquina de estados Registrada → Revelada con reloj fijo (idempotente, sin
-// cambiar decision.status), no se revela sin registrar, no se edita tras revelar, DTO cerrado
-// (claves exactas, centinelas) y lectura sin contenido en todo estado no `ready`.
+// blind-review-reveal: Recorded → Revealed state machine with a fixed clock (idempotent, without
+// changing decision.status), no reveal without recording, no edits after revealing, closed DTO
+// (exact keys, sentinels) and content-free reads in every non-`ready` state.
 import type { DecisionStatus, SqlDatabase } from '@/db';
 import { canicaDecision, migratedDatabase, repositories } from '@/db/testing/fixtures';
 import { evaluate, type OptionFacts } from '@/engine';
@@ -28,16 +28,16 @@ const DILEMMA = '¿Me mudo a Lisboa?';
 const OPTION = 'Aceptar la oferta';
 const CRITERION = 'Seguir allí en un año';
 const PREMORTEM = 'PREMORTEM-VISIBLE no encuentro piso';
-const CONTAINMENT = 'CONTENCION-VISIBLE mantener el piso de Madrid';
+const CONTAINMENT = 'CONTAINMENT-VISIBLE mantener el piso de Madrid';
 const HIDDEN_SENTINELS = [
-  'CENTINELA-LMAX',
-  'CENTINELA-SEGURA',
-  'CENTINELA-APUESTA',
-  'CENTINELA-SUPUESTO',
-  'CENTINELA-HECHO-LMAX',
-  'CENTINELA-HECHO-UPSIDE',
-  'CENTINELA-JUSTIFICACION',
-  'CENTINELA-ENGINE',
+  'SENTINEL-LMAX',
+  'SENTINEL-SAFE',
+  'SENTINEL-BET',
+  'SENTINEL-ASSUMPTION',
+  'SENTINEL-FACT-LMAX',
+  'SENTINEL-FACT-UPSIDE',
+  'SENTINEL-JUSTIFICATION',
+  'SENTINEL-ENGINE',
 ];
 
 const facts = (optionId: number): OptionFacts => ({
@@ -47,8 +47,8 @@ const facts = (optionId: number): OptionFacts => ({
   reversalCost: 'high',
   ruinRisk: false,
   ruinDomains: [],
-  lMax: { text: 'CENTINELA-HECHO-LMAX', boundedness: null, magnitude: 'low' },
-  upside: { text: 'CENTINELA-HECHO-UPSIDE', shape: 'bounded' },
+  lMax: { text: 'SENTINEL-FACT-LMAX', boundedness: null, magnitude: 'low' },
+  upside: { text: 'SENTINEL-FACT-UPSIDE', shape: 'bounded' },
   affectsOthers: false,
   reliesOnAdviceWithoutSkin: false,
   reliesOnUntestedNovelty: true,
@@ -57,7 +57,7 @@ const facts = (optionId: number): OptionFacts => ({
   subtractiveAlternativeExists: false,
 });
 
-/** Decisión Ventana comprometida en T con Evaluación sellada real y Razonamiento Sellado centinela. */
+/** Ventana Decision committed at T with a real sealed Evaluation and sentinel Sealed Reasoning. */
 async function seed(opts: { status?: DecisionStatus; canica?: boolean } = {}) {
   const dilemma = await repos.dilemmas.create({ text: DILEMMA, language: 'es', status: 'committed' });
   const option = await repos.options.create({ dilemmaId: dilemma.id, position: 0, description: OPTION, isStatusQuo: false });
@@ -71,17 +71,17 @@ async function seed(opts: { status?: DecisionStatus; canica?: boolean } = {}) {
           preMortem: PREMORTEM,
           containmentPlan: CONTAINMENT,
           sealedFacts,
-          sealedEvaluation: { ...evaluate(sealedFacts), engineVersion: 'CENTINELA-ENGINE' },
+          sealedEvaluation: { ...evaluate(sealedFacts), engineVersion: 'SENTINEL-ENGINE' },
         }),
     successCriterion: CRITERION,
     initialConfidence: 87,
-    lMax: 'CENTINELA-LMAX',
-    barbellSafe: 'CENTINELA-SEGURA',
-    barbellBet: 'CENTINELA-APUESTA',
-    engineVersion: 'CENTINELA-ENGINE',
+    lMax: 'SENTINEL-LMAX',
+    barbellSafe: 'SENTINEL-SAFE',
+    barbellBet: 'SENTINEL-BET',
+    engineVersion: 'SENTINEL-ENGINE',
     status: opts.status ?? 'active',
   });
-  await repos.assumptions.create({ decisionId: decision.id, position: 0, text: 'CENTINELA-SUPUESTO', weight: 'key' });
+  await repos.assumptions.create({ decisionId: decision.id, position: 0, text: 'SENTINEL-ASSUMPTION', weight: 'key' });
   const review = await repos.reviews.create({ decisionId: decision.id, scheduledFor: T + 30 * DAY_MS });
   return { decision, review };
 }
@@ -93,7 +93,7 @@ const input = (overrides: Partial<BlindReviewInput> = {}): BlindReviewInput => (
   ...overrides,
 });
 
-/** Registra en T + 31 d (la Decisión pasa a reviewed, o sigue reverted). */
+/** Records at T + 31 d (the Decision moves to reviewed, or stays reverted). */
 async function seedRecorded(opts: { status?: DecisionStatus; canica?: boolean } = {}) {
   const seeded = await seed(opts);
   clock.set(new Date(T + 31 * DAY_MS));
@@ -111,8 +111,8 @@ const codeOf = async (promise: Promise<unknown>) => {
   return 'resolved';
 };
 
-describe('escenario 1: Registrada → Revelada (reloj fijo)', () => {
-  it('escribe revealed_at = Reloj sin cambiar decision.status; pasa de Registradas a Reveladas; idempotente', async () => {
+describe('scenario 1: Recorded → Revealed (fixed clock)', () => {
+  it('writes revealed_at = Clock without changing decision.status; moves from Recorded to Revealed; idempotent', async () => {
     const { decision, review } = await seedRecorded();
     const recorded = await repos.reviews.getById(review.id);
     const decisionBefore = await repos.decisions.getById(decision.id);
@@ -122,7 +122,7 @@ describe('escenario 1: Registrada → Revelada (reloj fijo)', () => {
 
     clock.set(new Date(T + 40 * DAY_MS));
     const revealedAt = clock.now().getTime();
-    // D8 de `beta-anonymous-events`: `revealed: true` solo cuando esta llamada escribe.
+    // D8 of `beta-anonymous-events`: `revealed: true` only when this call writes.
     await expect(revealBlindReview(db, clock, decision.id)).resolves.toEqual({ revealed: true });
     expect(await repos.reviews.getById(review.id)).toEqual({ ...recorded, revealedAt });
     expect(await repos.decisions.getById(decision.id)).toEqual(decisionBefore);
@@ -130,7 +130,7 @@ describe('escenario 1: Registrada → Revelada (reloj fijo)', () => {
     expect((await loadRevealedReview(db, decision.id)).status).toBe('ready');
     expect((await listBlindReviews(db, clock)).map((i) => i.availability)).toEqual(['revealed']);
 
-    // Segunda llamada (T + 1): éxito sin escribir.
+    // Second call (T + 1): success without writing.
     clock.advanceBy(1);
     const run = jest.spyOn(db, 'run');
     await expect(revealBlindReview(db, clock, decision.id)).resolves.toEqual({ revealed: false });
@@ -140,7 +140,7 @@ describe('escenario 1: Registrada → Revelada (reloj fijo)', () => {
     expect(await status(decision.id)).toBe('reviewed');
   });
 
-  it('escenario 5: una Revertida registrada se revela y sigue reverted', async () => {
+  it('scenario 5: a recorded reverted Decision is revealed and stays reverted', async () => {
     const { decision, review } = await seedRecorded({ status: 'reverted' });
     await expect(revealBlindReview(db, clock, decision.id)).resolves.toEqual({ revealed: true });
     expect((await repos.reviews.getById(review.id))?.revealedAt).toBe(clock.now().getTime());
@@ -150,9 +150,9 @@ describe('escenario 1: Registrada → Revelada (reloj fijo)', () => {
   });
 });
 
-describe('escenario 2: no se revela sin registrar', () => {
+describe('scenario 2: no reveal without recording', () => {
   it.each(['active', 'pending_review', 'reverted'] as const)(
-    'Programada o Disponible sin registrar (%s) → not_recorded; revealed_at sigue NULL; sin contenido',
+    'Scheduled or Available without recording (%s) → not_recorded; revealed_at stays NULL; no content',
     async (decisionStatus) => {
       const { decision, review } = await seed({ status: decisionStatus });
       for (const at of [T + DAY_MS, T + 31 * DAY_MS]) {
@@ -165,7 +165,7 @@ describe('escenario 2: no se revela sin registrar', () => {
     },
   );
 
-  it('id inexistente o no entero → not_found; sin Revisión → not_eligible; archived registrada → state_conflict', async () => {
+  it('missing or non-integer id → not_found; no Review → not_eligible; recorded archived → state_conflict', async () => {
     expect(await codeOf(revealBlindReview(db, clock, 999))).toBe('not_found');
     expect(await codeOf(revealBlindReview(db, clock, 1.5))).toBe('not_found');
     expect(await codeOf(revealBlindReview(db, clock, Number.NaN))).toBe('not_found');
@@ -183,7 +183,7 @@ describe('escenario 2: no se revela sin registrar', () => {
     expect((await repos.reviews.getById(archived.review.id))?.revealedAt).toBeNull();
   });
 
-  it('el error lleva solo código e id', async () => {
+  it('the error carries only code and id', async () => {
     const { decision } = await seed();
     const error = await revealBlindReview(db, clock, decision.id).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(BlindReviewError);
@@ -191,8 +191,8 @@ describe('escenario 2: no se revela sin registrar', () => {
   });
 });
 
-describe('escenario 3: no se edita tras revelar', () => {
-  it('recordBlindReview → already_recorded; UPDATE directo aborta por los triggers', async () => {
+describe('scenario 3: no edits after revealing', () => {
+  it('recordBlindReview → already_recorded; a direct UPDATE is aborted by the triggers', async () => {
     const { decision, review } = await seedRecorded();
     await revealBlindReview(db, clock, decision.id);
     const revealed = await repos.reviews.getById(review.id);
@@ -215,8 +215,8 @@ describe('escenario 3: no se edita tras revelar', () => {
   });
 });
 
-describe('escenario 4: DTO cerrado (D4) solo tras revelar', () => {
-  it('BlindReviewRevealView tiene exactamente sus claves (también anidadas) y solo el contenido permitido', async () => {
+describe('scenario 4: closed DTO (D4) only after revealing', () => {
+  it('BlindReviewRevealView has exactly its keys (nested ones too) and only the allowed content', async () => {
     const { decision } = await seedRecorded();
     await revealBlindReview(db, clock, decision.id);
     const loaded = await loadRevealedReview(db, decision.id);
@@ -272,7 +272,7 @@ describe('escenario 4: DTO cerrado (D4) solo tras revelar', () => {
     expect(serialized).not.toContain('%');
   });
 
-  it('antes de revelar ninguna lectura lleva Confianza, Pre-mortem ni Contención', async () => {
+  it('before revealing no read carries Confidence, Pre-mortem or Containment', async () => {
     const { decision } = await seedRecorded();
     const results = [
       await loadRevealedReview(db, decision.id),
@@ -282,12 +282,12 @@ describe('escenario 4: DTO cerrado (D4) solo tras revelar', () => {
     const serialized = JSON.stringify(results);
     expect(serialized).not.toContain('87');
     expect(serialized).not.toContain('PREMORTEM-VISIBLE');
-    expect(serialized).not.toContain('CONTENCION-VISIBLE');
+    expect(serialized).not.toContain('CONTAINMENT-VISIBLE');
     expect(serialized).not.toContain(CRITERION);
     HIDDEN_SENTINELS.forEach((sentinel) => expect(serialized).not.toContain(sentinel));
   });
 
-  it('escenario 5/6: Canica sin Pre-mortem ni Contención y con la Evaluación sellada del fixture (no válida) → null', async () => {
+  it('scenario 5/6: Canica without Pre-mortem or Containment and with the fixture sealed Evaluation (invalid) → null', async () => {
     const { decision } = await seedRecorded({ canica: true });
     await revealBlindReview(db, clock, decision.id);
     const loaded = await loadRevealedReview(db, decision.id);
@@ -296,7 +296,7 @@ describe('escenario 4: DTO cerrado (D4) solo tras revelar', () => {
     expect(loaded.view.original).toMatchObject({ preMortem: null, containmentPlan: null, evaluation: null });
   });
 
-  it('las lecturas no escriben', async () => {
+  it('reads do not write', async () => {
     const { decision } = await seedRecorded();
     await revealBlindReview(db, clock, decision.id);
     const run = jest.spyOn(db, 'run');

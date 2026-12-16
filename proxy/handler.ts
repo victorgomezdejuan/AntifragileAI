@@ -1,12 +1,12 @@
 /**
- * Handler del proxy de extracción LLM, independiente de plataforma: `ProxyRequest` ->
- * `ProxyResponse`. Un adaptador serverless (fuera de alcance) traduce su petición a estos tipos y
- * pasa el entorno, `fetch` y el reloj.
+ * Platform-independent LLM extraction proxy handler: `ProxyRequest` -> `ProxyResponse`. A
+ * serverless adapter (out of scope) translates its request into these types and passes the
+ * environment, `fetch` and the clock.
  *
- * Orden: método -> token -> tamaño -> JSON/validación -> rate limit -> config -> upstream (timeout)
- * -> validación -> 200. Los errores son `{ "error": "<code>" }` sin contenido; el cuerpo del
- * upstream nunca se reenvía ni se registra. Cada petición emite exactamente un `ProxyLogEvent`.
- * No persiste nada (sin disco ni caché de contenido).
+ * Order: method -> token -> size -> JSON/validation -> rate limit -> config -> upstream (timeout)
+ * -> validation -> 200. Errors are content-free `{ "error": "<code>" }`; the upstream body is
+ * never forwarded or logged. Each request emits exactly one `ProxyLogEvent`.
+ * Nothing is persisted (no disk, no content cache).
  */
 import { EXTRACTION_LIMITS, INSTALLATION_TOKEN_PATTERN, type ExtractionResult } from '../src/llm/extraction/contract';
 import { parseExtractionRequest, parseExtractionResult } from '../src/llm/extraction/validate';
@@ -24,11 +24,11 @@ import {
 
 export interface ProxyRequest {
   readonly method: string;
-  /** Cabeceras; los nombres se comparan sin distinguir mayúsculas. */
+  /** Headers; names are compared case-insensitively. */
   readonly headers: Readonly<Record<string, string | undefined>>;
-  /** Cuerpo en bruto. */
+  /** Raw body. */
   readonly body: string;
-  /** IP del cliente si el adaptador la conoce (solo para el rate limiting en memoria). */
+  /** Client IP if the adapter knows it (only for in-memory rate limiting). */
   readonly clientIp?: string;
 }
 
@@ -41,7 +41,7 @@ export interface ProxyResponse {
 export interface ExtractionHandlerDeps {
   readonly env: ProxyEnv;
   readonly fetchFn: ProxyFetch;
-  /** Epoch ms actual (el proxy no lee el reloj directamente). */
+  /** Current epoch ms (the proxy does not read the clock directly). */
   readonly now: () => number;
   readonly logger?: ProxyLogger;
   readonly tokenLimiter?: RateLimiter;
@@ -49,7 +49,7 @@ export interface ExtractionHandlerDeps {
   readonly timeoutMs?: number;
 }
 
-/** Token anónimo de instalación (definido en el contrato compartido). */
+/** Anonymous installation token (defined in the shared contract). */
 export { INSTALLATION_TOKEN_PATTERN };
 
 const BASE_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } as const;
@@ -111,7 +111,7 @@ export function createExtractionHandler(deps: ExtractionHandlerDeps): (req: Prox
         body: JSON.stringify(body),
         signal: controller.signal,
       });
-      // El cuerpo de un error del upstream nunca se lee, reenvía ni registra.
+      // The body of an upstream error is never read, forwarded or logged.
       if (response.status < 200 || response.status >= 300) throw new HandlerError('upstream_error');
       return response.text();
     })();
@@ -199,7 +199,7 @@ export function createExtractionHandler(deps: ExtractionHandlerDeps): (req: Prox
           ...(outputTokens !== undefined ? { outputTokens } : {}),
         });
       } catch {
-        // Un fallo del logger no cambia la respuesta ni expone contenido.
+        // A logger failure neither changes the response nor exposes content.
       }
     }
   };

@@ -1,12 +1,12 @@
 /**
- * Cliente del proxy de explicaciones LLM (`llm-explanations`): segunda salida permitida del
- * contenido de un Dilema (texto y Opciones) fuera del dispositivo, junto con `client.ts`. Solo
- * llama a endpoints `https://`, valida la petición antes de enviar y vuelve a validar la respuesta
- * contra los huecos pedidos con el mismo validador que el proxy. Usa el `fetchFn` inyectado.
- * Nunca lanza, no registra nada y sus errores son códigos sin contenido.
+ * LLM explanations proxy client (`llm-explanations`): the second allowed way for Dilemma content
+ * (text and Options) to leave the device, alongside `client.ts`. It only calls `https://`
+ * endpoints, validates the request before sending and re-validates the response against the
+ * requested slots with the same validator as the proxy. It uses the injected `fetchFn`.
+ * It never throws, logs nothing and its errors are content-free codes.
  *
- * Mismo comportamiento que `requestExtraction`; consolidar ambos clientes es un pendiente de
- * mantenimiento (`PROGRESS.md`). Solo lo llama la puerta `explanationGateway.ts`.
+ * Same behavior as `requestExtraction`; consolidating both clients is a pending maintenance item
+ * (`PROGRESS.md`). Only the `explanationGateway.ts` gateway calls it.
  */
 import type { ClientFetch } from './client';
 import type { ExplanationResult } from './explanation/contract';
@@ -30,7 +30,7 @@ export interface ExplanationClientOptions {
   endpoint: string;
   installationToken: string;
   fetchFn: ClientFetch;
-  /** Por defecto 35 s (algo más que el timeout del proxy hacia el LLM). */
+  /** Defaults to 35 s (slightly more than the proxy's timeout towards the LLM). */
   timeoutMs?: number;
 }
 
@@ -83,7 +83,7 @@ export async function requestExplanations(
       const parsed = parseExplanationResult((body as { result: unknown }).result, request.value);
       return parsed.ok ? ({ ok: true, result: parsed.value } as const) : ({ ok: false, code: 'invalid_response' } as const);
     })();
-    // Un rechazo tardío (tras el timeout) no debe quedar sin capturar.
+    // A late rejection (after the timeout) must not go uncaught.
     call.catch(() => undefined);
     const outcome = await Promise.race([call, timeout]);
     if (outcome === TIMEOUT) return { ok: false, code: 'timeout' };

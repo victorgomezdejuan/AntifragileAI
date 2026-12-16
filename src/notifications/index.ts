@@ -1,4 +1,4 @@
-// Registro del planificador de notificaciones locales (sin React). Ver `scheduler.ts`.
+// Registry of the local notifications scheduler (no React). See `scheduler.ts`.
 import { noopNotificationScheduler, type NotificationScheduler } from './scheduler';
 
 export {
@@ -11,12 +11,12 @@ export {
 
 let current: NotificationScheduler = noopNotificationScheduler;
 
-/** El planificador activo (por defecto, el adaptador sin efecto). */
+/** The active scheduler (by default, the no-op adapter). */
 export function getNotificationScheduler(): NotificationScheduler {
   return current;
 }
 
-/** Sustituye el planificador activo (adaptador real al arrancar, o uno falso en tests). */
+/** Replaces the active scheduler (the real adapter at startup, or a fake one in tests). */
 export function setNotificationScheduler(scheduler: NotificationScheduler): void {
   current = scheduler;
 }

@@ -1,7 +1,7 @@
 /**
- * Puerta única al SQL. Los repositorios y las migraciones dependen solo de esta interfaz;
- * el adaptador de dispositivo (`expoSqliteDatabase.ts`) y el de tests
- * (`testing/nodeSqliteDatabase.ts`) la implementan.
+ * Single gateway to SQL. Repositories and migrations depend only on this interface;
+ * the device adapter (`expoSqliteDatabase.ts`) and the test adapter
+ * (`testing/nodeSqliteDatabase.ts`) implement it.
  */
 export type SqlValue = string | number | null;
 
@@ -11,10 +11,10 @@ export interface RunResult {
 }
 
 export interface SqlDatabase {
-  /** Ejecuta una o varias sentencias sin parámetros. */
+  /** Executes one or more statements without parameters. */
   exec(sql: string): Promise<void>;
   run(sql: string, params?: readonly SqlValue[]): Promise<RunResult>;
-  // Firmas en varias líneas: la guarda de literales de UI es por línea y confunde `>(...)<` con JSX.
+  // Multi-line signatures: the UI-literal guard works per line and mistakes `>(...)<` for JSX.
   getFirst<T>(
     sql: string,
     params?: readonly SqlValue[],

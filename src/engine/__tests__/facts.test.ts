@@ -1,4 +1,4 @@
-// Tipos y constantes de Hechos Extraídos y versión del Motor.
+// Extracted Facts types and constants and Engine version.
 import type { ReversibilityClass as DbReversibilityClass } from '@/db/records';
 import {
   BOUNDEDNESS_VALUES,
@@ -12,17 +12,17 @@ import {
   type UpsideShape,
 } from '@/engine';
 
-// Asignabilidad mutua (comprobada por el typecheck): la clase del Motor y la persistida coinciden.
+// Mutual assignability (checked by the typecheck): the Engine class and the persisted one match.
 const engineToDb = (value: ReversibilityClass): DbReversibilityClass => value;
 const dbToEngine = (value: DbReversibilityClass): ReversibilityClass => value;
 
-describe('Hechos Extraídos', () => {
-  it('ReversibilityClass del Motor y de @/db/records son el mismo conjunto', () => {
+describe('Extracted Facts', () => {
+  it('ReversibilityClass from the Engine and from @/db/records are the same set', () => {
     expect(engineToDb('ventana')).toBe('ventana');
     expect(dbToEngine('canica')).toBe('canica');
   });
 
-  it('constantes de categorías', () => {
+  it('category constants', () => {
     expect(REVERSIBILITY_VALUES).toEqual(['yes', 'partial', 'no']);
     expect(LEVEL_VALUES).toEqual(['low', 'medium', 'high']);
     expect(RUIN_DOMAIN_VALUES).toEqual(['health', 'finances', 'reputation', 'relationships', 'legal']);
@@ -30,14 +30,14 @@ describe('Hechos Extraídos', () => {
     expect(UPSIDE_SHAPE_VALUES).toEqual(['open', 'bounded']);
   });
 
-  it('Boundedness y UpsideShape se derivan de sus constantes', () => {
+  it('Boundedness and UpsideShape are derived from their constants', () => {
     const boundedness: readonly Boundedness[] = BOUNDEDNESS_VALUES;
     const shapes: readonly UpsideShape[] = UPSIDE_SHAPE_VALUES;
     expect(boundedness).toHaveLength(2);
     expect(shapes).toHaveLength(2);
   });
 
-  it('ENGINE_VERSION es semver y vale 0.6.0', () => {
+  it('ENGINE_VERSION is semver and equals 0.6.0', () => {
     expect(ENGINE_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
     expect(ENGINE_VERSION).toBe('0.6.0');
   });

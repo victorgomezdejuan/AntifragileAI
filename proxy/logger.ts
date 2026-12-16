@@ -1,7 +1,7 @@
 /**
- * Logger del proxy. Solo acepta `ProxyLogEvent` (sin campos de texto libre) y el logger por defecto
- * serializa únicamente sus claves permitidas. Único fichero de `proxy/` que usa `console`.
- * Nunca se registran el cuerpo de la petición, el token, la IP ni la respuesta del modelo.
+ * Proxy logger. It only accepts `ProxyLogEvent` (no free-text fields) and the default logger
+ * serializes only its allowed keys. The only file in `proxy/` that uses `console`.
+ * The request body, the token, the IP and the model response are never logged.
  */
 export type ProxyErrorCode =
   | 'method_not_allowed'
@@ -15,7 +15,7 @@ export type ProxyErrorCode =
   | 'upstream_timeout';
 
 export interface ProxyLogEvent {
-  /** `extraction` (`handler.ts`) o `explanation` (`explanationHandler.ts`). */
+  /** `extraction` (`handler.ts`) or `explanation` (`explanationHandler.ts`). */
   readonly event: 'extraction' | 'explanation';
   readonly status: number;
   readonly errorCode?: ProxyErrorCode;
@@ -39,7 +39,7 @@ export const PROXY_LOG_EVENT_KEYS = [
   'outputTokens',
 ] as const;
 
-/** Copia solo las claves permitidas (defensa ante casts que añadan campos). */
+/** Copies only the allowed keys (defense against casts that add fields). */
 export function sanitizeLogEvent(event: ProxyLogEvent): ProxyLogEvent {
   const source = event as unknown as Record<string, unknown>;
   const clean: Record<string, unknown> = {};

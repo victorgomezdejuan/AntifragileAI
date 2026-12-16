@@ -1,5 +1,5 @@
-// commit-canica-decision: servicio de compromiso de una Canica (node:sqlite + migraciones reales +
-// reloj fijo). Gate, sellado, Revisión a Ciegas a 30 días, atomicidad e inmutabilidad.
+// commit-canica-decision: Canica commit service (node:sqlite + real migrations + fixed clock).
+// Gate, sealing, 30-day Blind Review, atomicity and immutability.
 import {
   createDecisionRepository,
   createDilemmaRepository,
@@ -38,7 +38,7 @@ import {
 
 const NOW = new Date('2026-12-09T09:00:00.000Z').getTime();
 const SQ_ES = 'No actuar / mantener la situación actual';
-const SECRET = 'CONTENIDO-PRIVADO-COMPROMISO';
+const SECRET = 'PRIVATE-CONTENT-COMMIT';
 
 let db: SqlDatabase;
 let clock: FixedClock;
@@ -70,7 +70,7 @@ const canica = (overrides: Partial<OptionFactsAnswers> = {}): OptionFactsAnswers
 });
 const ventana = (): OptionFactsAnswers => canica({ reversibility: 'no', lMaxBoundedness: 'unbounded' });
 
-/** Dilema `evaluated` con una Opción propia y el statu quo. */
+/** `evaluated` Dilemma with one own Option and the status quo. */
 async function seedEvaluated(kind: 'canica' | 'ventana' = 'canica', text = '¿Pruebo un curso de cerámica?') {
   const id = await createDraft(db, clock, {
     text,
@@ -112,10 +112,10 @@ const snapshot = async () => ({
   reviews: await count('blind_review'),
 });
 
-describe('commitCanicaDecision: compromiso feliz (escenario 1)', () => {
-  it('compromete en una transacción: Dilema committed, Decisión sellada, Supuestos intact y Revisión al día 30', async () => {
+describe('commitCanicaDecision: happy commit (scenario 1)', () => {
+  it('commits in one transaction: Dilemma committed, Decision sealed, Assumptions intact and Review on day 30', async () => {
     const { id, own } = await seedEvaluated();
-    const hechos = (await loadConfirmedFacts(db, id))!;
+    const confirmedFacts = (await loadConfirmedFacts(db, id))!;
     const committedAt = clock.now().getTime();
 
     const { decisionId } = await commitCanicaDecision(db, clock, id, validInput(own));
@@ -138,9 +138,9 @@ describe('commitCanicaDecision: compromiso feliz (escenario 1)', () => {
       committedAt,
       status: 'active',
     });
-    // Sellado: los Hechos confirmados exactos y la Evaluación íntegra recalculada (D3).
-    expect(decision!.sealedFacts).toEqual(JSON.parse(JSON.stringify(hechos)));
-    expect(decision!.sealedEvaluation).toEqual(JSON.parse(JSON.stringify(evaluate(hechos))));
+    // Sealed: the exact confirmed Facts and the full recalculated Evaluation (D3).
+    expect(decision!.sealedFacts).toEqual(JSON.parse(JSON.stringify(confirmedFacts)));
+    expect(decision!.sealedEvaluation).toEqual(JSON.parse(JSON.stringify(evaluate(confirmedFacts))));
 
     expect(
       await db.getAll('SELECT position, text, weight, state FROM assumption WHERE decision_id = ? ORDER BY position', [
@@ -158,7 +158,7 @@ describe('commitCanicaDecision: compromiso feliz (escenario 1)', () => {
     expect(REVIEW_HORIZON_DAYS).toBe(30);
   });
 
-  it('el statu quo también se puede comprometer; su L_max vacía se sella como texto vacío', async () => {
+  it('the status quo can also be committed; its empty L_max is sealed as empty text', async () => {
     const { id, sq } = await seedEvaluated();
     const { decisionId } = await commitCanicaDecision(db, clock, id, validInput(sq, { initialConfidence: 0 }));
     expect(await createDecisionRepository(db, clock).getById(decisionId)).toMatchObject({
@@ -168,7 +168,7 @@ describe('commitCanicaDecision: compromiso feliz (escenario 1)', () => {
     });
   });
 
-  it('acepta 4 Supuestos, Confianza 100 y los límites exactos de longitud', async () => {
+  it('accepts 4 Assumptions, Confidence 100 and the exact length limits', async () => {
     const { id, own } = await seedEvaluated();
     await commitCanicaDecision(
       db,
@@ -188,7 +188,7 @@ describe('commitCanicaDecision: compromiso feliz (escenario 1)', () => {
     expect(await count('assumption')).toBe(4);
   });
 
-  it('loadCommitForm devuelve el Dilema y sus Opciones (propias y statu quo al final)', async () => {
+  it('loadCommitForm returns the Dilemma and its Options (own ones and status quo last)', async () => {
     const { id, own, sq } = await seedEvaluated();
     const form = await loadCommitForm(db, id);
     expect(form?.dilemma.id).toBe(id);
@@ -196,11 +196,11 @@ describe('commitCanicaDecision: compromiso feliz (escenario 1)', () => {
   });
 });
 
-describe('gate de validación (escenario 2)', () => {
+describe('validation gate (scenario 2)', () => {
   const cases: [string, (own: number) => CommitInput, string, number | null][] = [
-    ['1 Supuesto', (own) => validInput(own, { assumptions: [{ text: 'Solo uno', weight: 'key' }] }), 'assumptions_count', null],
+    ['1 Assumption', (own) => validInput(own, { assumptions: [{ text: 'Only one', weight: 'key' }] }), 'assumptions_count', null],
     [
-      '5 Supuestos',
+      '5 Assumptions',
       (own) =>
         validInput(own, {
           assumptions: ['a', 'b', 'c', 'd', 'e'].map((text) => ({ text, weight: 'key' as const })),
@@ -209,7 +209,7 @@ describe('gate de validación (escenario 2)', () => {
       null,
     ],
     [
-      'ningún Supuesto Clave',
+      'no Key Assumption',
       (own) =>
         validInput(own, {
           assumptions: [
@@ -220,15 +220,15 @@ describe('gate de validación (escenario 2)', () => {
       'assumption_key_missing',
       null,
     ],
-    ['Criterio vacío', (own) => validInput(own, { successCriterion: '' }), 'criterion_empty', null],
-    ['Criterio solo espacios', (own) => validInput(own, { successCriterion: '   \n ' }), 'criterion_empty', null],
-    ['Criterio de 301', (own) => validInput(own, { successCriterion: 'x'.repeat(301) }), 'criterion_too_long', null],
-    ['Confianza sin escribir', (own) => validInput(own, { initialConfidence: null }), 'confidence_missing', null],
-    ['Confianza -1', (own) => validInput(own, { initialConfidence: -1 }), 'confidence_invalid', null],
-    ['Confianza 101', (own) => validInput(own, { initialConfidence: 101 }), 'confidence_invalid', null],
-    ['Confianza 50.5', (own) => validInput(own, { initialConfidence: 50.5 }), 'confidence_invalid', null],
+    ['empty Criterion', (own) => validInput(own, { successCriterion: '' }), 'criterion_empty', null],
+    ['Criterion only spaces', (own) => validInput(own, { successCriterion: '   \n ' }), 'criterion_empty', null],
+    ['Criterion of 301', (own) => validInput(own, { successCriterion: 'x'.repeat(301) }), 'criterion_too_long', null],
+    ['Confidence not typed', (own) => validInput(own, { initialConfidence: null }), 'confidence_missing', null],
+    ['Confidence -1', (own) => validInput(own, { initialConfidence: -1 }), 'confidence_invalid', null],
+    ['Confidence 101', (own) => validInput(own, { initialConfidence: 101 }), 'confidence_invalid', null],
+    ['Confidence 50.5', (own) => validInput(own, { initialConfidence: 50.5 }), 'confidence_invalid', null],
     [
-      'Supuesto vacío',
+      'empty Assumption',
       (own) =>
         validInput(own, {
           assumptions: [
@@ -240,7 +240,7 @@ describe('gate de validación (escenario 2)', () => {
       1,
     ],
     [
-      'Supuesto de 201',
+      'Assumption of 201',
       (own) =>
         validInput(own, {
           assumptions: [
@@ -251,11 +251,11 @@ describe('gate de validación (escenario 2)', () => {
       'assumption_too_long',
       0,
     ],
-    ['sin Opción', (own) => validInput(own, { chosenOptionId: null }), 'option_missing', null],
-    ['Opción de otro Dilema', () => validInput(99999), 'option_not_in_dilemma', null],
+    ['no Option', (own) => validInput(own, { chosenOptionId: null }), 'option_missing', null],
+    ['Option from another Dilemma', () => validInput(99999), 'option_not_in_dilemma', null],
   ];
 
-  it.each(cases)('%s -> %s, sin escribir nada', async (_name, build, code, index) => {
+  it.each(cases)('%s -> %s, without writing anything', async (_name, build, code, index) => {
     const { id, own } = await seedEvaluated();
     const before = await snapshot();
     const error = await commitCanicaDecision(db, clock, id, build(own)).catch((caught: unknown) => caught);
@@ -264,7 +264,7 @@ describe('gate de validación (escenario 2)', () => {
     expect(await snapshot()).toEqual(before);
   });
 
-  it('la Opción de otro Dilema (que existe) se rechaza', async () => {
+  it('the Option of another (existing) Dilemma is rejected', async () => {
     const { id } = await seedEvaluated();
     const other = await seedEvaluated('canica', 'Otro');
     await expect(commitCanicaDecision(db, clock, id, validInput(other.own))).rejects.toMatchObject({
@@ -273,7 +273,7 @@ describe('gate de validación (escenario 2)', () => {
     expect(await count('decision')).toBe(0);
   });
 
-  it('validateCommitInput devuelve el primer código en orden: Opción, Criterio, Confianza, Supuestos', () => {
+  it('validateCommitInput returns the first code in order: Option, Criterion, Confidence, Assumptions', () => {
     const empty: CommitInput = { chosenOptionId: null, successCriterion: '', initialConfidence: null, assumptions: [] };
     expect(validateCommitInput([1, 2], empty)).toEqual({ code: 'option_missing' });
     expect(validateCommitInput([1, 2], { ...empty, chosenOptionId: 1 })).toEqual({ code: 'criterion_empty' });
@@ -286,7 +286,7 @@ describe('gate de validación (escenario 2)', () => {
     expect(validateCommitInput([1, 2], validInput(2))).toBeNull();
   });
 
-  it('parseConfidence: solo enteros 0–100 escritos con dígitos; vacío = null (sin valor por defecto)', () => {
+  it('parseConfidence: only integers 0–100 written with digits; empty = null (no default value)', () => {
     expect(parseConfidence('')).toBeNull();
     expect(parseConfidence('   ')).toBeNull();
     expect(parseConfidence('0')).toBe(0);
@@ -298,7 +298,7 @@ describe('gate de validación (escenario 2)', () => {
     }
   });
 
-  it('los errores no llevan contenido del usuario', async () => {
+  it('errors carry no user content', async () => {
     const { id, own } = await seedEvaluated();
     const error = await commitCanicaDecision(
       db,
@@ -306,7 +306,7 @@ describe('gate de validación (escenario 2)', () => {
       id,
       validInput(own, { successCriterion: `${SECRET}`, assumptions: [{ text: SECRET, weight: 'key' }] }),
     ).then(
-      () => new Error('no lanzó'),
+      () => new Error('did not throw'),
       (caught: Error) => caught,
     );
     expect(error).toBeInstanceOf(CommitValidationError);
@@ -314,8 +314,8 @@ describe('gate de validación (escenario 2)', () => {
   });
 });
 
-describe('solo Canica (escenario 4) y estados no comprometibles (escenario 5)', () => {
-  it('una Ventana lanza not_canica sin escribir; su formulario es el de Ventana (commit-ventana-gate)', async () => {
+describe('Canica only (scenario 4) and non-committable states (scenario 5)', () => {
+  it('a Ventana throws not_canica without writing; its form is the Ventana one (commit-ventana-gate)', async () => {
     const { id, own, sq } = await seedEvaluated('ventana');
     const before = await snapshot();
     const error = await commitCanicaDecision(db, clock, id, validInput(own)).catch((caught: unknown) => caught);
@@ -330,7 +330,7 @@ describe('solo Canica (escenario 4) y estados no comprometibles (escenario 5)', 
     });
   });
 
-  it('el formulario de una Canica expone su clase y la L_max de los Hechos por Opción', async () => {
+  it('a Canica form exposes its class and the Facts L_max per Option', async () => {
     const { id, own, sq } = await seedEvaluated();
     const form = await loadCommitForm(db, id);
     expect(form).toMatchObject({ dilemmaClass: 'canica' });
@@ -340,7 +340,7 @@ describe('solo Canica (escenario 4) y estados no comprometibles (escenario 5)', 
     });
   });
 
-  it.each(['draft', 'discarded', 'committed'] as const)('un Dilema %s lanza not_evaluated sin escribir', async (status) => {
+  it.each(['draft', 'discarded', 'committed'] as const)('a %s Dilemma throws not_evaluated without writing', async (status) => {
     const { id, own } = await seedEvaluated();
     if (status === 'committed') {
       await commitCanicaDecision(db, clock, id, validInput(own));
@@ -356,12 +356,12 @@ describe('solo Canica (escenario 4) y estados no comprometibles (escenario 5)', 
     expect(await loadCommitForm(db, id)).toBeNull();
   });
 
-  it('un id inexistente lanza not_evaluated', async () => {
+  it('a nonexistent id throws not_evaluated', async () => {
     await expect(commitCanicaDecision(db, clock, 999, validInput(1))).rejects.toMatchObject({ reason: 'not_evaluated' });
     expect(await loadCommitForm(db, 999)).toBeNull();
   });
 
-  /** Ejecuta `sql` justo antes del primer `BEGIN` (entre la carga y la transacción). */
+  /** Runs `sql` right before the first `BEGIN` (between the load and the transaction). */
   const beforeFirstBegin = (sql: string, params: SqlValue[]) => {
     const exec = db.exec.bind(db);
     let done = false;
@@ -374,7 +374,7 @@ describe('solo Canica (escenario 4) y estados no comprometibles (escenario 5)', 
     };
   };
 
-  it('Hechos reconfirmados entre la carga y la transacción (facts_confirmed_at distinto) -> not_evaluated y ROLLBACK', async () => {
+  it('Facts reconfirmed between the load and the transaction (different facts_confirmed_at) -> not_evaluated and ROLLBACK', async () => {
     const { id, own } = await seedEvaluated();
     beforeFirstBegin('UPDATE dilemma SET facts_confirmed_at = facts_confirmed_at + 1 WHERE id = ?', [id]);
     const error = await commitCanicaDecision(db, clock, id, validInput(own)).catch((caught: unknown) => caught);
@@ -385,7 +385,7 @@ describe('solo Canica (escenario 4) y estados no comprometibles (escenario 5)', 
     expect(await count('blind_review')).toBe(0);
   });
 
-  it('Dilema descartado entre la carga y la transacción -> not_evaluated y ROLLBACK', async () => {
+  it('Dilemma discarded between the load and the transaction -> not_evaluated and ROLLBACK', async () => {
     const { id, own } = await seedEvaluated();
     beforeFirstBegin("UPDATE dilemma SET status = 'discarded' WHERE id = ?", [id]);
     await expect(commitCanicaDecision(db, clock, id, validInput(own))).rejects.toMatchObject({ reason: 'not_evaluated' });
@@ -394,11 +394,11 @@ describe('solo Canica (escenario 4) y estados no comprometibles (escenario 5)', 
   });
 });
 
-describe('atomicidad (escenario 8)', () => {
+describe('atomicity (scenario 8)', () => {
   it.each([
-    ['un Supuesto', 'INSERT INTO assumption'],
-    ['la Revisión a Ciegas', 'INSERT INTO blind_review'],
-  ])('si falla la inserción de %s no queda Decisión y el Dilema sigue evaluated', async (_name, prefix) => {
+    ['an Assumption', 'INSERT INTO assumption'],
+    ['the Blind Review', 'INSERT INTO blind_review'],
+  ])('if inserting %s fails no Decision remains and the Dilemma stays evaluated', async (_name, prefix) => {
     const { id, own } = await seedEvaluated();
     const before = await snapshot();
     const run = db.run.bind(db);
@@ -415,7 +415,7 @@ describe('atomicidad (escenario 8)', () => {
     expect((await createDilemmaRepository(db, clock).getById(id))?.status).toBe('evaluated');
   });
 
-  it('dos compromisos simultáneos del mismo Dilema: uno gana y el otro lanza not_evaluated', async () => {
+  it('two simultaneous commits of the same Dilemma: one wins and the other throws not_evaluated', async () => {
     const { id, own } = await seedEvaluated();
     const results = await Promise.allSettled([
       commitCanicaDecision(db, clock, id, validInput(own)),
@@ -430,7 +430,7 @@ describe('atomicidad (escenario 8)', () => {
   });
 });
 
-describe('Razonamiento Sellado inmutable (escenario 6)', () => {
+describe('immutable Sealed Reasoning (scenario 6)', () => {
   async function committed() {
     const seeded = await seedEvaluated();
     const { decisionId } = await commitCanicaDecision(db, clock, seeded.id, validInput(seeded.own));
@@ -438,16 +438,16 @@ describe('Razonamiento Sellado inmutable (escenario 6)', () => {
   }
 
   it.each([
-    ['success_criterion', "'Otro criterio'"],
+    ['success_criterion', "'Other criterion'"],
     ['initial_confidence', '99'],
     ['chosen_option_id', 'chosen_option_id + 1'],
-    ['l_max', "'otra'"],
+    ['l_max', "'other'"],
     ['sealed_facts_json', "'{}'"],
     ['sealed_evaluation_json', "'{}'"],
     ['engine_version', "'9.9.9'"],
     ['committed_at', 'committed_at + 1'],
     ['reversibility_class', "'ventana'"],
-  ])('UPDATE de decision.%s aborta con sealed_reasoning_immutable', async (column, value) => {
+  ])('UPDATE of decision.%s aborts with sealed_reasoning_immutable', async (column, value) => {
     const { decisionId } = await committed();
     const before = await db.getFirst('SELECT * FROM decision WHERE id = ?', [decisionId]);
     await expect(db.run(`UPDATE decision SET ${column} = ${value} WHERE id = ?`, [decisionId])).rejects.toThrow(
@@ -457,9 +457,9 @@ describe('Razonamiento Sellado inmutable (escenario 6)', () => {
   });
 
   it.each([
-    ['text', "'Otro'"],
+    ['text', "'Other'"],
     ['weight', "'secondary'"],
-  ])('UPDATE de assumption.%s aborta con sealed_reasoning_immutable', async (column, value) => {
+  ])('UPDATE of assumption.%s aborts with sealed_reasoning_immutable', async (column, value) => {
     const { decisionId } = await committed();
     await expect(
       db.run(`UPDATE assumption SET ${column} = ${value} WHERE decision_id = ? AND position = 0`, [decisionId]),
@@ -470,14 +470,14 @@ describe('Razonamiento Sellado inmutable (escenario 6)', () => {
     });
   });
 
-  it('scheduled_for de la Revisión no cambia', async () => {
+  it('the Review scheduled_for does not change', async () => {
     const { decisionId } = await committed();
     await expect(
       db.run('UPDATE blind_review SET scheduled_for = scheduled_for + 1 WHERE decision_id = ?', [decisionId]),
     ).rejects.toThrow('scheduled_for_immutable');
   });
 
-  it('confirmFacts, saveDraft y discardDilemma sobre el Dilema comprometido lanzan y no cambian nada', async () => {
+  it('confirmFacts, saveDraft and discardDilemma on the committed Dilemma throw and change nothing', async () => {
     const { id, own, sq } = await committed();
     const before = await snapshot();
     await expect(confirmFacts(db, clock, id, { [own]: ventana(), [sq]: canica() })).rejects.toBeInstanceOf(
@@ -490,7 +490,7 @@ describe('Razonamiento Sellado inmutable (escenario 6)', () => {
     expect(await snapshot()).toEqual(before);
   });
 
-  it('option_facts y option del Dilema comprometido no se pueden cambiar ni borrar', async () => {
+  it('option_facts and option of the committed Dilemma cannot be changed or deleted', async () => {
     const { id, own } = await committed();
     await expect(db.run('UPDATE option_facts SET reversibility = ? WHERE option_id = ?', ['no', own])).rejects.toThrow(
       'sealed_reasoning_immutable',
@@ -508,13 +508,13 @@ describe('Razonamiento Sellado inmutable (escenario 6)', () => {
   });
 });
 
-describe('gate de crisis en el compromiso de una Canica (commit-ventana-gate, D7)', () => {
+describe('crisis gate when committing a Canica (commit-ventana-gate, D7)', () => {
   const CRISIS = 'A veces pienso en quitarme la vida';
 
   it.each([
-    ['el Criterio de Éxito', (own: number) => validInput(own, { successCriterion: CRISIS })],
+    ['the Success Criterion', (own: number) => validInput(own, { successCriterion: CRISIS })],
     [
-      'un Supuesto',
+      'an Assumption',
       (own: number) =>
         validInput(own, {
           assumptions: [
@@ -523,7 +523,7 @@ describe('gate de crisis en el compromiso de una Canica (commit-ventana-gate, D7
           ],
         }),
     ],
-  ])('una Señal de crisis en %s lanza CrisisSignalError(local) sin escribir', async (_where, build) => {
+  ])('a crisis signal in %s throws CrisisSignalError(local) without writing', async (_where, build) => {
     const { id, own } = await seedEvaluated();
     const before = await snapshot();
     const error = await commitCanicaDecision(db, clock, id, build(own)).catch((caught: unknown) => caught);
@@ -532,7 +532,7 @@ describe('gate de crisis en el compromiso de una Canica (commit-ventana-gate, D7
     expect(await snapshot()).toEqual(before);
   });
 
-  it('la crisis se comprueba antes de validar: con texto de crisis y un campo inválido gana la crisis', async () => {
+  it('crisis is checked before validating: with crisis text and an invalid field, crisis wins', async () => {
     const { id, own } = await seedEvaluated();
     await expect(
       commitCanicaDecision(db, clock, id, validInput(own, { successCriterion: CRISIS, initialConfidence: null })),

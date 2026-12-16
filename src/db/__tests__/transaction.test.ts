@@ -1,4 +1,4 @@
-// commit-canica-decision (D9): `withTransaction` serializa las transacciones de una conexión.
+// commit-canica-decision (D9): `withTransaction` serializes a connection's transactions.
 import { withTransaction } from '../transaction';
 import { migratedDatabase } from '../testing/fixtures';
 import type { SqlDatabase } from '../types';
@@ -16,11 +16,11 @@ afterEach(async () => {
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('withTransaction', () => {
-  it('dos transacciones concurrentes sobre la misma conexión terminan las dos, en orden', async () => {
+  it('two concurrent transactions on the same connection both finish, in order', async () => {
     const order: string[] = [];
     const first = withTransaction(db, async () => {
       order.push('first:start');
-      // Cede el turno: sin cola, la segunda haría `BEGIN` dentro de esta transacción.
+      // Yields: without the queue, the second one would `BEGIN` inside this transaction.
       await tick();
       await db.run("INSERT INTO dilemma (text, language, status, created_at, updated_at) VALUES ('a', 'es', 'draft', 1, 1)");
       await tick();
@@ -39,7 +39,7 @@ describe('withTransaction', () => {
     expect(await db.getAll('SELECT text FROM dilemma ORDER BY id')).toEqual([{ text: 'a' }, { text: 'b' }]);
   });
 
-  it('un fallo hace ROLLBACK, se relanza y no bloquea la cola', async () => {
+  it('a failure rolls back, is rethrown and does not block the queue', async () => {
     const failing = withTransaction(db, async () => {
       await db.run("INSERT INTO dilemma (text, language, status, created_at, updated_at) VALUES ('x', 'es', 'draft', 1, 1)");
       await tick();
@@ -53,11 +53,11 @@ describe('withTransaction', () => {
     await expect(failing).rejects.toThrow('boom');
     await expect(next).resolves.toBe('ok');
     expect(await db.getAll('SELECT text FROM dilemma ORDER BY id')).toEqual([{ text: 'y' }]);
-    // La conexión queda fuera de transacción: otra transacción funciona.
+    // The connection is left outside any transaction: another transaction works.
     await expect(withTransaction(db, async () => 'again')).resolves.toBe('again');
   });
 
-  it('las colas son por conexión: otra conexión no espera', async () => {
+  it('queues are per connection: another connection does not wait', async () => {
     const other = (await migratedDatabase()).db;
     try {
       let release: () => void = () => undefined;

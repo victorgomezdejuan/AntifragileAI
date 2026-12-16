@@ -1,7 +1,7 @@
-// stale-reevaluation: una Decisión Stale muestra la Alerta de Reevaluación en Activas y en el Check-in;
-// la pantalla `/reevaluation/[id]` permite mantener (justificación con gate de crisis), revertir (sale
-// de Activas y se cancela su recordatorio) o reabrir (Dilema `draft` vinculado "reemplaza a"). Nunca
-// muestra Razonamiento Sellado, la justificación guardada ni `%`. Planificador falso; sin red.
+// stale-reevaluation: a Stale Decision shows the Reevaluation Alert in Active and in the Check-in;
+// the `/reevaluation/[id]` screen allows keeping it (justification with a crisis gate), reverting it (it leaves
+// Active and its reminder is cancelled) or reopening it (linked `draft` Dilemma "replaces"). It never
+// shows Sealed Reasoning, the saved justification or `%`. Fake scheduler; no network.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 import { router } from 'expo-router';
@@ -27,11 +27,11 @@ const SQ_ES = 'No actuar / mantener la situación actual';
 const DILEMMA = '¿Me mudo a Lisboa con mi pareja?';
 const OPTION = 'Aceptar la oferta de Lisboa';
 const SEALED_SENTINELS = [
-  'CENTINELA-CRITERIO',
-  'CENTINELA-LMAX',
-  'CENTINELA-SEGURA',
-  'CENTINELA-APUESTA',
-  'CENTINELA-SUPUESTO-INTACTO',
+  'SENTINEL-CRITERION',
+  'SENTINEL-LMAX',
+  'SENTINEL-SAFE',
+  'SENTINEL-BET',
+  'SENTINEL-ASSUMPTION-INTACT',
 ];
 const CRISIS_TEXT = 'Sigo porque a veces pienso en quitarme la vida';
 
@@ -74,7 +74,7 @@ type SeedOptions = {
   recorded?: boolean;
 };
 
-/** Decisión comprometida ahora (epoch del sistema, como las pantallas) con Opciones O1, O2 + statu quo. */
+/** Decision committed now (system epoch, like the screens) with Options O1, O2 + status quo. */
 async function seedDecision(opts: SeedOptions = {}) {
   const now = Date.now();
   const clock = createFixedClock(new Date(now));
@@ -85,11 +85,11 @@ async function seedDecision(opts: SeedOptions = {}) {
   await repos.options.create({ dilemmaId: dilemma.id, position: 2, description: SQ_ES, isStatusQuo: true });
   const decision = await repos.decisions.create({
     ...canicaDecision(dilemma.id, own.id),
-    successCriterion: 'CENTINELA-CRITERIO',
+    successCriterion: 'SENTINEL-CRITERION',
     initialConfidence: 73,
-    lMax: 'CENTINELA-LMAX',
-    barbellSafe: 'CENTINELA-SEGURA',
-    barbellBet: 'CENTINELA-APUESTA',
+    lMax: 'SENTINEL-LMAX',
+    barbellSafe: 'SENTINEL-SAFE',
+    barbellBet: 'SENTINEL-BET',
     status: opts.status ?? 'active',
   });
   const specs = opts.assumptions ?? [
@@ -98,7 +98,7 @@ async function seedDecision(opts: SeedOptions = {}) {
   ];
   const ids: number[] = [];
   for (const [position, [weight, state]] of specs.entries()) {
-    const text = weight === 'key' && state === 'broken' ? `Mi pareja encuentra trabajo ${position + 1}` : 'CENTINELA-SUPUESTO-INTACTO';
+    const text = weight === 'key' && state === 'broken' ? `Mi pareja encuentra trabajo ${position + 1}` : 'SENTINEL-ASSUMPTION-INTACT';
     ids.push((await repos.assumptions.create({ decisionId: decision.id, position, text, weight, state })).id);
   }
   const review = await repos.reviews.create({ decisionId: decision.id, scheduledFor: now + 30 * DAY_MS });
@@ -116,14 +116,14 @@ async function start() {
   await screen.findByTestId('drafts-empty');
 }
 
-async function openActivas(title = 'Activas') {
+async function openActive(title = 'Activas') {
   await fireEvent.press(tabButton(title));
   await waitFor(() => expect(screen).toHavePathname('/active'));
   await screen.findByTestId('active-decisions-screen');
 }
 
-/** Desde una pantalla apilada: vuelve a la pestaña Activas (se recarga al enfocarse). */
-async function backToActivas() {
+/** From a stacked screen: returns to the Active tab (it reloads on focus). */
+async function backToActive() {
   await act(async () => router.dismissTo('/active'));
   await waitFor(() => expect(screen).toHavePathname('/active'));
   await screen.findByTestId('active-decisions-screen');
@@ -133,13 +133,13 @@ async function openReevaluation(decisionId: number) {
   await act(async () => router.push({ pathname: '/reevaluation/[id]', params: { id: String(decisionId) } }));
 }
 
-describe('Reevaluación de una Decisión Stale (stale-reevaluation)', () => {
-  it('escenario 1: Activas muestra la Alerta coral y el botón Reevaluar solo en la Stale; abre la Reevaluación', async () => {
+describe('Reevaluation of a Stale Decision (stale-reevaluation)', () => {
+  it('scenario 1: Active shows the coral Alert and the Reevaluate button only on the Stale one; opens the Reevaluation', async () => {
     await start();
     const fresh = await seedDecision({ assumptions: [['key', 'intact']] });
     const aging = await seedDecision({ assumptions: [['key', 'weakened'], ['secondary', 'broken']] });
     const stale = await seedDecision();
-    await openActivas();
+    await openActive();
     await screen.findByTestId(`active-decision-${stale.decisionId}`);
 
     for (const { decisionId } of [fresh, aging]) {
@@ -149,7 +149,7 @@ describe('Reevaluación de una Decisión Stale (stale-reevaluation)', () => {
     const block = screen.getByTestId(`active-decision-reevaluation-${stale.decisionId}`);
     expect(within(block).getByText('ALERTA DE REEVALUACIÓN')).toBeTruthy();
     expect(StyleSheet.flatten(within(block).getByText('ALERTA DE REEVALUACIÓN').props.style).color).toBe(semantic.ruin);
-    // La banda sigue en la tarjeta y el botón es hermano del contenido pulsable (no anidado).
+    // The band stays on the card and the button is a sibling of the pressable content (not nested).
     expect(StyleSheet.flatten(screen.getByTestId(`active-decision-band-${stale.decisionId}`).props.style).borderLeftColor).toBe(
       semantic.convex,
     );
@@ -166,21 +166,21 @@ describe('Reevaluación de una Decisión Stale (stale-reevaluation)', () => {
     expect(screen.getByTestId(`reevaluation-broken-${stale.ids[0]}`).props.children).toBe('Mi pareja encuentra trabajo 1');
     expect(chipText('reevaluation-validity')).toBe('STALE');
     expect(screen.getByTestId('reevaluation-alert').props.accessibilityRole).toBe('alert');
-    // Escudo: ningún texto sellado, Supuesto no roto, Confianza ni %.
+    // Shield: no sealed text, non-broken Assumption, Confidence or %.
     const texts = allText().join('\n');
     SEALED_SENTINELS.forEach((sentinel) => expect(texts).not.toContain(sentinel));
     expect(texts).not.toContain('73');
     expect(texts).not.toContain('%');
   });
 
-  it('escenario 1: el Check-in que deja la Decisión Stale ofrece Reevaluar junto a la nota Stale', async () => {
+  it('scenario 1: the Check-in that leaves the Decision Stale offers Reevaluate next to the Stale note', async () => {
     await start();
     const { decisionId, ids } = await seedDecision({ assumptions: [['key', 'intact'], ['secondary', 'intact']] });
     await act(async () => router.push({ pathname: '/checkin/[id]', params: { id: String(decisionId) } }));
     await screen.findByTestId('checkin-screen');
     expect(screen.queryByTestId('checkin-reevaluate')).toBeNull();
     await fireEvent.press(screen.getByTestId(`checkin-assumption-${ids[0]}-broken`));
-    // Solo con lo guardado, no con la selección.
+    // Only with what is saved, not with the selection.
     expect(screen.queryByTestId('checkin-reevaluate')).toBeNull();
     await fireEvent.press(screen.getByTestId('checkin-save'));
     await screen.findByTestId('checkin-saved');
@@ -190,14 +190,14 @@ describe('Reevaluación de una Decisión Stale (stale-reevaluation)', () => {
     await screen.findByTestId('reevaluation-screen');
   });
 
-  it('escenario 2: mantener con justificación inserta la fila recortada; Activas pasa a bloque atenuado con GhostButton', async () => {
+  it('scenario 2: keeping with a justification inserts the trimmed row; Active switches to a muted block with GhostButton', async () => {
     await start();
     const { decisionId } = await seedDecision();
     await openReevaluation(decisionId);
     await screen.findByTestId('reevaluation-screen');
     expect(screen.getByTestId('reevaluation-maintain')).toBeDisabled();
 
-    // > 500 tras trim no se puede escribir (maxLength) y vacío no habilita el botón.
+    // > 500 after trim cannot be typed (maxLength) and empty does not enable the button.
     expect(screen.getByTestId('reevaluation-justification').props.maxLength).toBe(500);
     await fireEvent.changeText(screen.getByTestId('reevaluation-justification'), '   ');
     expect(screen.getByTestId('reevaluation-maintain')).toBeDisabled();
@@ -207,7 +207,7 @@ describe('Reevaluación de una Decisión Stale (stale-reevaluation)', () => {
     await fireEvent.press(screen.getByTestId('reevaluation-maintain'));
     expect(await screen.findByTestId('reevaluation-maintained')).toBeTruthy();
     expect(screen.getByTestId('reevaluation-last-maintain')).toBeTruthy();
-    // La justificación guardada no se vuelve a mostrar.
+    // The saved justification is not shown again.
     expect(allText().join('\n')).not.toContain('Sigo porque X');
     expect(screen.getByTestId('reevaluation-justification').props.value).toBe('');
 
@@ -216,18 +216,18 @@ describe('Reevaluación de una Decisión Stale (stale-reevaluation)', () => {
     ]);
     expect((await repositories(db(), createFixedClock(new Date(0))).decisions.getById(decisionId))?.status).toBe('active');
 
-    await backToActivas();
+    await backToActive();
     const block = await screen.findByTestId(`active-decision-reevaluation-${decisionId}`);
     expect(within(block).queryByText('ALERTA DE REEVALUACIÓN')).toBeNull();
     const muted = within(block).getByText('La mantuviste tras la Alerta de Reevaluación: sigue Stale hasta su Revisión.');
     expect(StyleSheet.flatten(muted.props.style).color).toBe(colors.onSurfaceVariant);
     expect(chipText(`active-decision-validity-${decisionId}`)).toBe('STALE');
-    // GhostButton (transparente), no PrimaryButton.
+    // GhostButton (transparent), not PrimaryButton.
     const button = screen.getByTestId(`active-decision-reevaluate-${decisionId}`);
     expect(StyleSheet.flatten(button.props.style).backgroundColor).toBe('transparent');
   });
 
-  it('escenario 3: una justificación con Señal de crisis abre los Recursos de ayuda y no escribe nada', async () => {
+  it('scenario 3: a justification with a crisis signal opens the help resources and writes nothing', async () => {
     await start();
     const { decisionId } = await seedDecision();
     await openReevaluation(decisionId);
@@ -238,11 +238,11 @@ describe('Reevaluación de una Decisión Stale (stale-reevaluation)', () => {
     expect(await reevaluationRows(decisionId)).toEqual([]);
   });
 
-  it('escenario 4: revertir pide confirmación; Cancelar no escribe; Revertir saca la Decisión de Activas y cancela su recordatorio', async () => {
+  it('scenario 4: reverting asks for confirmation; Cancel writes nothing; Revert removes the Decision from Active and cancels its reminder', async () => {
     await start();
     const { decisionId, dilemmaId, reviewId } = await seedDecision();
     const other = await seedDecision({ assumptions: [['key', 'intact']] });
-    await openActivas();
+    await openActive();
     await screen.findByTestId(`active-decision-${decisionId}`);
     await waitFor(() => expect(fake.scheduled()).toEqual(expect.arrayContaining([`checkin-${decisionId}`, `checkin-${other.decisionId}`])));
     const reviewBefore = await db().getFirst('SELECT * FROM blind_review WHERE id = ?', [reviewId]);
@@ -261,7 +261,7 @@ describe('Reevaluación de una Decisión Stale (stale-reevaluation)', () => {
       ['Cancelar', 'cancel'],
       ['Revertir', 'destructive'],
     ]);
-    // Cancelar no escribe nada.
+    // Cancel writes nothing.
     await act(async () => buttons[0].onPress?.());
     expect(await reevaluationRows(decisionId)).toEqual([]);
 
@@ -287,7 +287,7 @@ describe('Reevaluación de una Decisión Stale (stale-reevaluation)', () => {
     expect(await screen.findByTestId('checkin-unavailable')).toBeTruthy();
   });
 
-  it('escenario 5: reabrir crea un Borrador vinculado con el texto y las Opciones, abre su editor con la nota y la original queda atenuada', async () => {
+  it('scenario 5: reopening creates a linked Draft with the text and the Options, opens its editor with the note and the original is muted', async () => {
     await start();
     const { decisionId, dilemmaId } = await seedDecision();
     await openReevaluation(decisionId);
@@ -326,13 +326,13 @@ describe('Reevaluación de una Decisión Stale (stale-reevaluation)', () => {
     );
     expect((await repos.decisions.getById(decisionId))?.status).toBe('active');
 
-    await backToActivas();
+    await backToActive();
     const block = await screen.findByTestId(`active-decision-reevaluation-${decisionId}`);
     expect(within(block).getByText('La reabriste como un Dilema nuevo: esta Decisión sigue hasta su Revisión.')).toBeTruthy();
     expect(chipText(`active-decision-validity-${decisionId}`)).toBe('STALE');
   });
 
-  it('escenario 6: con un vinculado draft o evaluated ofrece abrirlo en lugar de reabrir; descartado permite reabrir otro', async () => {
+  it('scenario 6: with a linked draft or evaluated Dilemma it offers to open it instead of reopening; discarded allows reopening another', async () => {
     await start();
     const { decisionId } = await seedDecision();
     const repos = repositories(db(), createFixedClock(new Date(Date.now())));
@@ -356,7 +356,7 @@ describe('Reevaluación de una Decisión Stale (stale-reevaluation)', () => {
     expect(screen.queryByTestId('reevaluation-open-linked')).toBeNull();
   });
 
-  it('escenario 6: con el vinculado ya comprometido muestra una nota sin botón', async () => {
+  it('scenario 6: with the linked one already committed it shows a note without a button', async () => {
     await start();
     const { decisionId } = await seedDecision();
     const repos = repositories(db(), createFixedClock(new Date(Date.now())));
@@ -372,8 +372,8 @@ describe('Reevaluación de una Decisión Stale (stale-reevaluation)', () => {
     ['Fresh', { assumptions: [['key', 'intact']] }],
     ['reverted', { status: 'reverted' }],
     ['reviewed', { status: 'reviewed' }],
-    ['con Resultado Real', { recorded: true }],
-  ])('escenario 7: una Decisión %s no está disponible', async (_name, opts) => {
+    ['with Actual Outcome', { recorded: true }],
+  ])('scenario 7: a %s Decision is not available', async (_name, opts) => {
     await start();
     const { decisionId } = await seedDecision(opts);
     await openReevaluation(decisionId);
@@ -381,7 +381,7 @@ describe('Reevaluación de una Decisión Stale (stale-reevaluation)', () => {
     expect(screen.queryByTestId('reevaluation-maintain')).toBeNull();
   });
 
-  it('escenario 7: un id inexistente o no numérico no está disponible', async () => {
+  it('scenario 7: a nonexistent or non-numeric id is not available', async () => {
     await start();
     await act(async () => router.push('/reevaluation/999'));
     expect(await screen.findByTestId('reevaluation-unavailable')).toBeTruthy();
@@ -390,7 +390,7 @@ describe('Reevaluación de una Decisión Stale (stale-reevaluation)', () => {
     expect(await screen.findByTestId('reevaluation-unavailable')).toBeTruthy();
   });
 
-  it('una carrera (la Decisión deja de ser Stale) muestra el error por código sin escribir ni registrar en consola', async () => {
+  it('a race (the Decision stops being Stale) shows the error by code without writing or logging to the console', async () => {
     const warn = jest.spyOn(console, 'warn');
     const error = jest.spyOn(console, 'error');
     spies.push(warn, error);
@@ -414,11 +414,11 @@ describe('Reevaluación de una Decisión Stale (stale-reevaluation)', () => {
     expect(error).not.toHaveBeenCalled();
   });
 
-  it('en inglés la Alerta, la pantalla, el diálogo y la nota del editor salen del catálogo EN; el texto del usuario no se traduce', async () => {
+  it('in English the Alert, the screen, the dialog and the editor note come from the EN catalog; user text is not translated', async () => {
     await start();
     await act(async () => applyLanguagePreference('en'));
     const { decisionId } = await seedDecision();
-    await openActivas('Active');
+    await openActive('Active');
     const block = await screen.findByTestId(`active-decision-reevaluation-${decisionId}`);
     expect(within(block).getByText('RE-EVALUATION ALERT')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: `Re-evaluate the Decision ${OPTION}` }));

@@ -14,12 +14,12 @@ beforeEach(async () => {
   await AsyncStorage.clear();
 });
 
-describe('token anónimo de instalación', () => {
-  it('se guarda con el prefijo antifragile. (lo borra deleteAllData)', () => {
+describe('anonymous installation token', () => {
+  it('is stored with the antifragile. prefix (deleteAllData erases it)', () => {
     expect(INSTALLATION_TOKEN_KEY).toBe('antifragile.installationToken');
   });
 
-  it('el generador por defecto produce tokens válidos y distintos (expo-crypto)', () => {
+  it('the default generator produces valid, distinct tokens (expo-crypto)', () => {
     const first = randomInstallationToken();
     const second = randomInstallationToken();
     expect(first).toMatch(INSTALLATION_TOKEN_PATTERN);
@@ -27,7 +27,7 @@ describe('token anónimo de instalación', () => {
     expect(first).not.toBe(second);
   });
 
-  it('la primera llamada genera y guarda; la siguiente reutiliza el guardado', async () => {
+  it('the first call generates and stores; the next one reuses the stored one', async () => {
     const generate = jest.fn().mockReturnValueOnce(TOKEN_A).mockReturnValueOnce(TOKEN_B);
     await expect(getOrCreateInstallationToken(generate)).resolves.toBe(TOKEN_A);
     expect(await AsyncStorage.getItem(INSTALLATION_TOKEN_KEY)).toBe(TOKEN_A);
@@ -35,19 +35,19 @@ describe('token anónimo de instalación', () => {
     expect(generate).toHaveBeenCalledTimes(1);
   });
 
-  it('un valor guardado inválido se regenera', async () => {
+  it('an invalid stored value is regenerated', async () => {
     await AsyncStorage.setItem(INSTALLATION_TOKEN_KEY, 'corto');
     await expect(getOrCreateInstallationToken(() => TOKEN_B)).resolves.toBe(TOKEN_B);
     expect(await AsyncStorage.getItem(INSTALLATION_TOKEN_KEY)).toBe(TOKEN_B);
   });
 
-  it('sin caché en memoria: tras borrar la clave se genera otro', async () => {
+  it('no in-memory cache: after deleting the key a new one is generated', async () => {
     await getOrCreateInstallationToken(() => TOKEN_A);
     await AsyncStorage.removeItem(INSTALLATION_TOKEN_KEY);
     await expect(getOrCreateInstallationToken(() => TOKEN_B)).resolves.toBe(TOKEN_B);
   });
 
-  it('un generador que produce un valor inválido lanza y no guarda nada', async () => {
+  it('a generator that produces an invalid value throws and stores nothing', async () => {
     await expect(getOrCreateInstallationToken(() => 'no valido!')).rejects.toThrow();
     expect(await AsyncStorage.getItem(INSTALLATION_TOKEN_KEY)).toBeNull();
   });

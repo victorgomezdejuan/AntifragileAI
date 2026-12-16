@@ -1,7 +1,7 @@
-// checkin-reminders: cada Decisión `active` sin Resultado Real tiene un recordatorio local
-// `checkin-<id>` a 14 días de su último Check-in (o del compromiso); comprometer lo programa, un
-// Check-in (también "Todo sigue igual") lo reprograma, tocarlo abre el Check-in y, con las
-// notificaciones denegadas, Activas marca y explica los pendientes. Planificador falso; sin red.
+// checkin-reminders: every `active` Decision without an Actual Outcome has a local reminder
+// `checkin-<id>` 14 days after its last Check-in (or the commit); committing schedules it, a
+// Check-in (also "Todo sigue igual") reschedules it, tapping it opens the Check-in and, with
+// notifications denied, Active flags and explains the due ones. Fake scheduler; no network.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 import { router } from 'expo-router';
@@ -48,7 +48,7 @@ const chipText = (testID: string) => flatten(within(screen.getByTestId(testID)).
 const tabButton = (title: string) => screen.getByRole('button', { name: new RegExp(`^${title}, tab,`) });
 const reminderFor = (decisionId: number) => fake.requests().find((request) => request.id === `checkin-${decisionId}`);
 
-/** Decisión `active` comprometida en `committedAt` (epoch ms del sistema, como usan las pantallas). */
+/** `active` Decision committed at `committedAt` (system epoch ms, as the screens use). */
 async function seedDecision(committedAt: number) {
   const clock = createFixedClock(new Date(committedAt));
   const repos = repositories(db(), clock);
@@ -66,7 +66,7 @@ async function start() {
   await screen.findByTestId('drafts-empty');
 }
 
-async function openActivas(title = 'Activas') {
+async function openActive(title = 'Activas') {
   await fireEvent.press(tabButton(title));
   await waitFor(() => expect(screen).toHavePathname('/active'));
   await screen.findByTestId('active-decisions-screen');
@@ -86,8 +86,8 @@ const canica = (): OptionFactsAnswers => ({
   reliesOnAdviceWithoutSkin: false,
 });
 
-describe('recordatorios de Check-in (checkin-reminders)', () => {
-  it('escenario 1 / flujo (a): comprometer una Canica pide el permiso y programa checkin-<id> a committed_at + 14 d', async () => {
+describe('Check-in reminders (checkin-reminders)', () => {
+  it('scenario 1 / flow (a): committing a Canica requests permission and schedules checkin-<id> at committed_at + 14 d', async () => {
     fake.setPermission('undetermined');
     await start();
     expect(fake.permissionRequests()).toBe(0);
@@ -119,24 +119,24 @@ describe('recordatorios de Check-in (checkin-reminders)', () => {
       data: { kind: 'checkin', decisionId: decision.id },
       channel: { id: 'checkin', name: 'Recordatorios de Check-in' },
     });
-    // Escenario 8: nada del Dilema, la Opción ni los Supuestos en la notificación.
+    // Scenario 8: nothing from the Dilemma, the Option or the Assumptions in the notification.
     const visible = JSON.stringify(reminderFor(decision.id));
     for (const fragment of ['Lisboa', 'pareja', 'alquiler', 'Seguir allí']) expect(visible).not.toContain(fragment);
   });
 
-  it('escenario 2 / flujo (b): "Todo sigue igual" registra el Check-in y reprograma a completed_at + 14 d', async () => {
+  it('scenario 2 / flow (b): "Todo sigue igual" records the Check-in and reschedules to completed_at + 14 d', async () => {
     const committedAt = Date.now() - 10 * DAY_MS;
     await start();
     const decision = await seedDecision(committedAt);
-    await openActivas();
+    await openActive();
     await screen.findByTestId(`active-decision-${decision.id}`);
-    // Al enfocar Activas se programa desde el compromiso; a 10 días aún no está pendiente.
+    // Focusing Active schedules from the commit; at 10 days it is not due yet.
     await waitFor(() => expect(reminderFor(decision.id)?.fireAt).toBe(committedAt + 14 * DAY_MS));
     expect(screen.queryByTestId(`active-decision-checkin-due-${decision.id}`)).toBeNull();
 
     await act(async () => router.push({ pathname: '/checkin/[id]', params: { id: String(decision.id) } }));
     await screen.findByTestId('checkin-screen');
-    // Sin cambios: "Guardar Check-in" deshabilitado y "Todo sigue igual" visible.
+    // No changes: "Guardar Check-in" disabled and "Todo sigue igual" visible.
     expect(screen.getByTestId('checkin-save')).toBeDisabled();
     const unchanged = screen.getByRole('button', { name: 'Todo sigue igual' });
     await fireEvent.press(unchanged);
@@ -152,11 +152,11 @@ describe('recordatorios de Check-in (checkin-reminders)', () => {
     expect(rows[0].changed_count).toBe(0);
     expect(rows[0].completed_at).toBeGreaterThan(committedAt);
     await waitFor(() => expect(reminderFor(decision.id)?.fireAt).toBe(rows[0].completed_at + 14 * DAY_MS));
-    // Ningún Supuesto cambió.
+    // No Assumption changed.
     expect(await db().getAll('SELECT state FROM assumption WHERE decision_id = ?', [decision.id])).toEqual([{ state: 'intact' }]);
   });
 
-  it('flujo (b bis): guardar un Check-in con cambios también reprograma y oculta "Todo sigue igual" mientras hay cambios', async () => {
+  it('flow (b bis): saving a Check-in with changes also reschedules and hides "Todo sigue igual" while there are changes', async () => {
     await start();
     const decision = await seedDecision(Date.now() - 20 * DAY_MS);
     const assumption = (await db().getFirst<{ id: number }>('SELECT id FROM assumption WHERE decision_id = ?', [decision.id]))!;
@@ -178,7 +178,7 @@ describe('recordatorios de Check-in (checkin-reminders)', () => {
     ['es', 'Activas', 'CHECK-IN PENDIENTE', 'Recordatorios desactivados', 'Check-ins pendientes: 1.'],
     ['en', 'Active', 'CHECK-IN DUE', 'Reminders turned off', 'Check-ins due: 1.'],
   ] as const)(
-    'escenario 4 / flujo (c) (%s): permiso denegado y Decisión de hace 15 días: chip, aviso con 1 pendiente y nada programado',
+    'scenario 4 / flow (c) (%s): permission denied and a 15-day-old Decision: chip, warning with 1 due and nothing scheduled',
     async (language, tab, chip, title, count) => {
       fake.setPermission('denied');
       fake.schedule('other-9');
@@ -187,12 +187,12 @@ describe('recordatorios de Check-in (checkin-reminders)', () => {
       await act(async () => applyLanguagePreference(language));
       const due = await seedDecision(Date.now() - 15 * DAY_MS);
       const fresh = await seedDecision(Date.now() - 3 * DAY_MS);
-      await openActivas(tab);
+      await openActive(tab);
       await screen.findByTestId(`active-decision-checkin-due-${due.id}`);
 
       expect(chipText(`active-decision-checkin-due-${due.id}`)).toBe(chip);
       expect(screen.queryByTestId(`active-decision-checkin-due-${fresh.id}`)).toBeNull();
-      // Ámbar (aviso no crítico), nunca coral.
+      // Amber (non-critical warning), never coral.
       expect(JSON.stringify(screen.getByTestId(`active-decision-checkin-due-${due.id}`).props.style)).not.toContain(semantic.ruin);
       const off = await screen.findByTestId('active-decisions-reminders-off');
       expect(within(off).getByText(title)).toBeTruthy();
@@ -202,20 +202,20 @@ describe('recordatorios de Check-in (checkin-reminders)', () => {
     },
   );
 
-  it('con permiso concedido el chip sigue visible y no hay aviso de recordatorios desactivados', async () => {
+  it('with permission granted the chip stays visible and there is no reminders-off warning', async () => {
     await start();
     const due = await seedDecision(Date.now() - 15 * DAY_MS);
-    await openActivas();
+    await openActive();
     await screen.findByTestId(`active-decision-checkin-due-${due.id}`);
     await waitFor(() => expect(reminderFor(due.id)).toBeDefined());
     expect(screen.queryByTestId('active-decisions-reminders-off')).toBeNull();
   });
 
-  it('escenario 5 / flujo (d): tocar la notificación abre su Check-in; datos inválidos no navegan', async () => {
+  it('scenario 5 / flow (d): tapping the notification opens its Check-in; invalid data does not navigate', async () => {
     await start();
     const decision = await seedDecision(Date.now() - 15 * DAY_MS);
 
-    for (const invalid of [{ kind: 'checkin', decisionId: String(decision.id) }, { kind: 'checkin', decisionId: 1.5 }, { kind: 'otro', decisionId: decision.id }, null]) {
+    for (const invalid of [{ kind: 'checkin', decisionId: String(decision.id) }, { kind: 'checkin', decisionId: 1.5 }, { kind: 'other', decisionId: decision.id }, null]) {
       await act(async () => fake.emitResponse(invalid));
     }
     expect(screen).toHavePathname('/');
@@ -225,8 +225,8 @@ describe('recordatorios de Check-in (checkin-reminders)', () => {
     await screen.findByTestId('checkin-screen');
   });
 
-  it('flujo (e): arranque en frío desde una notificación abre el Check-in de esa Decisión', async () => {
-    // La Decisión existe en una base anterior: se siembra tras abrir la base y antes de leer la respuesta.
+  it('flow (e): a cold start from a notification opens that Decision Check-in', async () => {
+    // The Decision exists in an earlier database: it is seeded after opening the database and before reading the response.
     await start();
     const decision = await seedDecision(Date.now() - 15 * DAY_MS);
     await screen.unmount();
@@ -235,18 +235,18 @@ describe('recordatorios de Check-in (checkin-reminders)', () => {
     await renderRouter('./app', { initialUrl: '/' });
     await waitFor(() => expect(screen).toHavePathname(`/checkin/${decision.id}`));
     await screen.findByTestId('checkin-screen');
-    // La respuesta se consume una vez.
+    // The response is consumed once.
     await expect(fake.getLastResponseData()).resolves.toBeNull();
   });
 
-  it('una notificación de una Decisión que ya no admite Check-in muestra el "no disponible"', async () => {
+  it('a notification for a Decision that no longer allows a Check-in shows "unavailable"', async () => {
     await start();
     await act(async () => fake.emitResponse({ kind: 'checkin', decisionId: 999 }));
     await waitFor(() => expect(screen).toHavePathname('/checkin/999'));
     await screen.findByTestId('checkin-unavailable');
   });
 
-  it('sin aviso aceptado no se navega desde una notificación ni se pide el permiso', async () => {
+  it('without an accepted disclaimer it does not navigate from a notification or request permission', async () => {
     await AsyncStorage.clear();
     fake.setPermission('undetermined');
     fake.setLastResponse({ kind: 'checkin', decisionId: 1 });

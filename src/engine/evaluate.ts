@@ -1,9 +1,9 @@
 /**
- * Evaluación del Motor Heurístico: composición de las reglas R1–R6 sobre los mismos Hechos
- * Extraídos. Solo agrupa las salidas íntegras de cada regla (mismo orden de Opciones que la
- * entrada); no deriva datos nuevos, por eso no cambia `ENGINE_VERSION`. Es la forma que se sellará
- * con la Decisión. Pura y determinista: no muta la entrada, sin reloj, azar ni IO. Cada regla valida
- * la entrada y lanza `EngineInputError` si no es válida.
+ * Heuristic Engine Evaluation: composition of rules R1–R6 over the same Extracted Facts. It only
+ * groups the full outputs of each rule (same Option order as the input); it derives no new data,
+ * so it does not change `ENGINE_VERSION`. This is the shape that will be sealed with the Decision.
+ * Pure and deterministic: does not mutate the input, no clock, randomness or IO. Each rule validates
+ * the input and throws `EngineInputError` if it is invalid.
  */
 import { classifyAsymmetry, type AsymmetryEvaluation } from './asymmetry';
 import { classifyBarbell, type BarbellEvaluation } from './barbell';
@@ -16,9 +16,9 @@ import { classifyViaNegativa, type ViaNegativaEvaluation } from './viaNegativa';
 
 export interface Evaluation {
   readonly engineVersion: string;
-  /** R1: clase Ventana/Canica del Dilema y de cada Opción. */
+  /** R1: Ventana/Canica class of the Dilemma and of each Option. */
   readonly reversibility: ReversibilityEvaluation;
-  /** R2: Perfil de Asimetría por Opción y Avisos cóncavos. */
+  /** R2: Asymmetry Profile per Option and concave Warnings. */
   readonly asymmetry: AsymmetryEvaluation;
   /** R3. */
   readonly barbell: BarbellEvaluation;
@@ -30,15 +30,15 @@ export interface Evaluation {
   readonly skinInTheGame: SkinInTheGameEvaluation;
 }
 
-/** Ejecuta R1–R6 sobre los Hechos confirmados y devuelve una única Evaluación. */
-export function evaluate(hechos: DilemmaFacts): Evaluation {
+/** Runs R1–R6 over the confirmed Facts and returns a single Evaluation. */
+export function evaluate(facts: DilemmaFacts): Evaluation {
   return {
     engineVersion: ENGINE_VERSION,
-    reversibility: classifyReversibility(hechos),
-    asymmetry: classifyAsymmetry(hechos),
-    barbell: classifyBarbell(hechos),
-    viaNegativa: classifyViaNegativa(hechos),
-    lindy: classifyLindy(hechos),
-    skinInTheGame: classifySkinInTheGame(hechos),
+    reversibility: classifyReversibility(facts),
+    asymmetry: classifyAsymmetry(facts),
+    barbell: classifyBarbell(facts),
+    viaNegativa: classifyViaNegativa(facts),
+    lindy: classifyLindy(facts),
+    skinInTheGame: classifySkinInTheGame(facts),
   };
 }

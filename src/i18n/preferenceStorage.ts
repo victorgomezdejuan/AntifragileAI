@@ -3,12 +3,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { isLanguagePreference, type LanguagePreference } from './language';
 
 /**
- * Clave de la preferencia de idioma en AsyncStorage (valores `es`/`en`; ausente = `system`).
- * Debe borrarla `delete-all-data`.
+ * AsyncStorage key of the language preference (values `es`/`en`; absent = `system`).
+ * `delete-all-data` must remove it.
  */
 export const LANGUAGE_PREFERENCE_KEY = 'antifragile.languagePreference';
 
-/** Lee la preferencia guardada. Valor ausente, inválido o error de lectura -> `system`. */
+/** Reads the stored preference. Absent value, invalid value or read error -> `system`. */
 export async function loadLanguagePreference(): Promise<LanguagePreference> {
   try {
     const value = await AsyncStorage.getItem(LANGUAGE_PREFERENCE_KEY);
@@ -18,7 +18,7 @@ export async function loadLanguagePreference(): Promise<LanguagePreference> {
   }
 }
 
-/** Guarda la preferencia (`system` borra la clave). Devuelve `false` si falla, sin lanzar. */
+/** Saves the preference (`system` removes the key). Returns `false` on failure, without throwing. */
 export async function saveLanguagePreference(preference: LanguagePreference): Promise<boolean> {
   try {
     if (preference === 'system') {
