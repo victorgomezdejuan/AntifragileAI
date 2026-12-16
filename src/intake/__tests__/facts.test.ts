@@ -618,7 +618,7 @@ describe('loadConfirmedFacts (contrato para evaluation-screen)', () => {
     expect(await loadConfirmedFacts(db, 999)).toBeNull();
   });
 
-  it('devuelve HechosExtraidos confirmados con "No lo sé" como null, aceptados por las 6 reglas del Motor', async () => {
+  it('devuelve DilemmaFacts confirmados con "No lo sé" como null, aceptados por las 6 reglas del Motor', async () => {
     const { id, own, statusQuo } = await seedDraft();
     await confirmFacts(db, clock, id, {
       [own[0].id]: full({

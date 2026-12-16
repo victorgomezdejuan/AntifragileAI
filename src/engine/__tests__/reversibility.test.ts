@@ -6,7 +6,7 @@ import {
   ENGINE_VERSION,
   EngineInputError,
   type EngineInputErrorCode,
-  type HechosExtraidos,
+  type DilemmaFacts,
   type Level,
   type OptionFacts,
   type Reversibility,
@@ -34,7 +34,7 @@ function option(overrides: Partial<OptionFacts> = {}): OptionFacts {
   };
 }
 
-function hechos(options: OptionFacts[], overrides: Partial<HechosExtraidos> = {}): HechosExtraidos {
+function hechos(options: OptionFacts[], overrides: Partial<DilemmaFacts> = {}): DilemmaFacts {
   return { options, candidateAssumptions: [], confirmedByUser: true, ...overrides };
 }
 

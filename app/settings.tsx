@@ -15,12 +15,12 @@ export default function AjustesScreen() {
       <BetaEventsConsentCard />
       <SettingsLinkRow
         label={t('settings.disclaimerLink')}
-        onPress={() => router.push('/aviso')}
+        onPress={() => router.push('/disclaimer')}
         testID="settings-disclaimer-link"
       />
       <SettingsLinkRow
         label={t('settings.deleteDataLink')}
-        onPress={() => router.push('/borrar-datos')}
+        onPress={() => router.push('/delete-data')}
         testID="settings-delete-data-link"
       />
     </View>

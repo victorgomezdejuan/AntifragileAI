@@ -5,7 +5,7 @@ import { getNotificationScheduler } from '@/notifications';
 import { parseReviewReminderData } from '@/review';
 import { parseCheckinReminderData } from '@/tracking';
 
-/** Despacha por `kind`: Check-in → `/checkin/[id]`, Revisión → `/revisar/[id]`; lo demás se ignora. */
+/** Despacha por `kind`: Check-in → `/checkin/[id]`, Revisión → `/blind-review/[id]`; lo demás se ignora. */
 function openReminder(data: unknown): void {
   const checkinId = parseCheckinReminderData(data);
   if (checkinId !== null) {
@@ -14,7 +14,7 @@ function openReminder(data: unknown): void {
   }
   const reviewId = parseReviewReminderData(data);
   if (reviewId !== null) {
-    router.push({ pathname: '/revisar/[id]', params: { id: String(reviewId) } });
+    router.push({ pathname: '/blind-review/[id]', params: { id: String(reviewId) } });
   }
 }
 

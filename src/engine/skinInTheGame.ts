@@ -10,7 +10,7 @@
  * Pura y determinista: no muta la entrada, sin reloj, azar ni IO. Independiente de R1–R5.
  */
 import { EngineInputError } from './errors';
-import type { HechosExtraidos, OptionFacts } from './facts';
+import type { DilemmaFacts, OptionFacts } from './facts';
 import { createDuplicateGuard, validateEnvelope, validateOptionBase } from './validation';
 import { ENGINE_VERSION } from './version';
 
@@ -90,7 +90,7 @@ export function classifyOptionSkinInTheGame(facts: OptionFacts): OptionSkinInThe
  * lista de Señales en el orden de entrada. Solo evalúa Hechos confirmados por el usuario. Sin
  * agregación al Dilema ni referencias entre Opciones.
  */
-export function classifySkinInTheGame(hechos: HechosExtraidos): SkinInTheGameEvaluation {
+export function classifySkinInTheGame(hechos: DilemmaFacts): SkinInTheGameEvaluation {
   validateEnvelope(hechos);
 
   const checkDuplicate = createDuplicateGuard();

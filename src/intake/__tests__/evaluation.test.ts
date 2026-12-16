@@ -2,7 +2,7 @@
 // carga y listado) sobre node:sqlite con migraciones reales y reloj fijo.
 import { createDilemmaRepository, createOptionRepository, runMigrations, type SqlDatabase } from '@/db';
 import { createNodeSqliteDatabase } from '@/db/testing/nodeSqliteDatabase';
-import { evaluate, type HechosExtraidos, type OptionFacts } from '@/engine';
+import { evaluate, type DilemmaFacts, type OptionFacts } from '@/engine';
 import { i18n } from '@/i18n';
 import { en } from '@/i18n/locales/en';
 import { es } from '@/i18n/locales/es';
@@ -44,7 +44,7 @@ function option(overrides: Partial<OptionFacts>): OptionFacts {
   };
 }
 
-const hechos = (options: OptionFacts[]): HechosExtraidos => ({ options, candidateAssumptions: [], confirmedByUser: true });
+const hechos = (options: OptionFacts[]): DilemmaFacts => ({ options, candidateAssumptions: [], confirmedByUser: true });
 
 // 1: Canica lineal con Señales firmes (Barbell, Lindy) y por duda (Via Negativa, Skin in the Game).
 // 2: Ventana firme, cóncava firme. 3 (statu quo): Ventana por duda, cóncava por duda, Barbell por duda.

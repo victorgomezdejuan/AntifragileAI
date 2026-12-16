@@ -149,7 +149,7 @@ async function start() {
   await screen.findByTestId('drafts-empty');
 }
 
-const push = (pathname: '/hechos/[id]' | '/compromiso/[id]' | '/checkin/[id]' | '/revisar/[id]', id: number) =>
+const push = (pathname: '/facts/[id]' | '/commit/[id]' | '/checkin/[id]' | '/blind-review/[id]', id: number) =>
   act(async () => router.push({ pathname, params: { id: String(id) } }));
 
 async function fillCommon(own: number) {
@@ -172,7 +172,7 @@ async function runAllActions() {
   // 1) dilema_evaluado: formulario de Hechos.
   const facts = await seedDraft(SECRETS.facts);
   ids.push(facts.id, facts.own, facts.sq);
-  await push('/hechos/[id]', facts.id);
+  await push('/facts/[id]', facts.id);
   await screen.findByTestId('facts-form');
   for (const optionId of [facts.own, facts.sq]) {
     for (const [field, key] of [
@@ -189,13 +189,13 @@ async function runAllActions() {
     }
   }
   await fireEvent.press(screen.getByRole('button', { name: 'Confirmar Hechos' }));
-  await waitFor(() => expect(screen).toHavePathname(`/evaluacion/${facts.id}`));
+  await waitFor(() => expect(screen).toHavePathname(`/evaluation/${facts.id}`));
   await waitForResults(1);
 
   // 2) decision_comprometida (Canica).
   const canicaSeed = await seedEvaluated('canica');
   ids.push(canicaSeed.id, canicaSeed.own);
-  await push('/compromiso/[id]', canicaSeed.id);
+  await push('/commit/[id]', canicaSeed.id);
   await screen.findByTestId('commit-screen');
   await fillCommon(canicaSeed.own);
   await fireEvent.press(screen.getByRole('button', { name: 'Sellar y comprometer' }));
@@ -205,7 +205,7 @@ async function runAllActions() {
   // 3) decision_comprometida (Ventana), con pulsación larga.
   const ventanaSeed = await seedEvaluated('ventana');
   ids.push(ventanaSeed.id, ventanaSeed.own);
-  await push('/compromiso/[id]', ventanaSeed.id);
+  await push('/commit/[id]', ventanaSeed.id);
   await screen.findByTestId('commit-screen');
   await fillCommon(ventanaSeed.own);
   await fireEvent.changeText(screen.getByTestId('commit-ventana-pre-mortem-input'), SECRETS.premortem);
@@ -230,14 +230,14 @@ async function runAllActions() {
   // 6) revision_revelada.
   const review = await seedDecision(SECRETS.review, true);
   ids.push(review.decisionId, review.reviewId);
-  await push('/revisar/[id]', review.decisionId);
+  await push('/blind-review/[id]', review.decisionId);
   await fireEvent.press(await screen.findByTestId('blind-review-reveal-button'));
   await screen.findByTestId('blind-review-reveal');
   await waitForResults(6);
 
   // 7) Revelar una Revisión que ya se reveló (p. ej. desde otra pantalla): `revealed: false`, sin evento.
   const again = await seedDecision(`${SECRETS.review}-2`, true);
-  await push('/revisar/[id]', again.decisionId);
+  await push('/blind-review/[id]', again.decisionId);
   const revealButton = await screen.findByTestId('blind-review-reveal-button');
   await db().run('UPDATE blind_review SET revealed_at = ? WHERE id = ?', [Date.now(), again.reviewId]);
   await fireEvent.press(revealButton);
@@ -309,7 +309,7 @@ describe('eventos anónimos de la beta: emisión', () => {
     fakeFetch.mockImplementation(async () => ({ status: 500, text: async () => 'boom' }));
     await start();
     const canicaSeed = await seedEvaluated('canica');
-    await push('/compromiso/[id]', canicaSeed.id);
+    await push('/commit/[id]', canicaSeed.id);
     await screen.findByTestId('commit-screen');
     await fillCommon(canicaSeed.own);
     await fireEvent.press(screen.getByRole('button', { name: 'Sellar y comprometer' }));
@@ -323,7 +323,7 @@ describe('eventos anónimos de la beta: Ajustes', () => {
   const toggle = () => screen.getByRole('switch', { name: 'Enviar eventos anónimos de la beta' });
 
   async function openSettings() {
-    await renderRouter('./app', { initialUrl: '/ajustes' });
+    await renderRouter('./app', { initialUrl: '/settings' });
     await screen.findByTestId('beta-events-card');
     await waitFor(() => expect(toggle()).toBeEnabled());
   }
@@ -396,7 +396,7 @@ describe('eventos anónimos de la beta: Ajustes', () => {
     expect(await AsyncStorage.getItem(BETA_EVENTS_CONSENT_KEY)).toBeNull();
     expect(await AsyncStorage.getItem(BETA_EVENTS_ID_KEY)).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Entiendo y acepto' }));
-    await act(async () => router.push('/ajustes'));
+    await act(async () => router.push('/settings'));
     await screen.findByTestId('beta-events-card');
     await waitFor(() => expect(toggle()).toBeEnabled());
     expect(toggle().props.value).toBe(false);
@@ -404,7 +404,7 @@ describe('eventos anónimos de la beta: Ajustes', () => {
 
   it('escenario 8: en inglés, la tarjeta y la nota salen traducidas', async () => {
     await AsyncStorage.setItem(LANGUAGE_PREFERENCE_KEY, 'en');
-    await renderRouter('./app', { initialUrl: '/ajustes' });
+    await renderRouter('./app', { initialUrl: '/settings' });
     await screen.findByTestId('beta-events-card');
     expect(screen.getByRole('header', { name: 'Anonymous beta events' })).toBeTruthy();
     expect(screen.getByRole('switch', { name: 'Send anonymous beta events' })).toBeTruthy();

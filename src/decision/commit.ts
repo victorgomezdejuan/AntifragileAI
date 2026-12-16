@@ -23,7 +23,7 @@ import {
   type OptionRecord,
   type SqlDatabase,
 } from '@/db';
-import { evaluate, type Boundedness, type Evaluation, type HechosExtraidos, type ReversibilityClass } from '@/engine';
+import { evaluate, type Boundedness, type Evaluation, type DilemmaFacts, type ReversibilityClass } from '@/engine';
 import { loadConfirmedFacts } from '@/intake';
 import { DAY_MS, type Clock } from '@/lib/clock';
 import { CrisisSignalError, hasCrisisSignal } from '@/safety';
@@ -259,7 +259,7 @@ const formOrder = (options: readonly OptionRecord[]): OptionRecord[] => [
 interface CommittableState {
   dilemma: DilemmaRecord;
   factsConfirmedAt: number;
-  hechos: HechosExtraidos;
+  hechos: DilemmaFacts;
   evaluation: Evaluation;
   dilemmaClass: ReversibilityClass;
 }
@@ -312,7 +312,7 @@ export async function loadCommitForm(db: SqlDatabase, dilemmaId: number): Promis
 interface SealParams {
   dilemmaId: number;
   factsConfirmedAt: number;
-  hechos: HechosExtraidos;
+  hechos: DilemmaFacts;
   evaluation: Evaluation;
   reversibilityClass: ReversibilityClass;
   chosenOptionId: number;

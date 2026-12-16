@@ -10,7 +10,7 @@ import {
   ENGINE_VERSION,
   EngineInputError,
   evaluate,
-  type HechosExtraidos,
+  type DilemmaFacts,
   type OptionFacts,
 } from '@/engine';
 
@@ -34,7 +34,7 @@ function option(overrides: Partial<OptionFacts> = {}): OptionFacts {
   };
 }
 
-function hechos(options: OptionFacts[], overrides: Partial<HechosExtraidos> = {}): HechosExtraidos {
+function hechos(options: OptionFacts[], overrides: Partial<DilemmaFacts> = {}): DilemmaFacts {
   return { options, candidateAssumptions: ['supuesto 789'], confirmedByUser: true, ...overrides };
 }
 

@@ -174,14 +174,14 @@ export function FactsForm({ dilemmaId }: Props) {
     setLeaving(true);
     disablePrevention();
     router.dismissTo('/');
-    router.push('/recursos-ayuda');
+    router.push('/help-resources');
   };
 
   const goBack = () => {
     if (router.canGoBack()) {
       router.back();
     } else if (dilemmaId !== null && status !== 'unavailable') {
-      router.replace({ pathname: '/dilema/[id]', params: { id: String(dilemmaId) } });
+      router.replace({ pathname: '/dilemma/[id]', params: { id: String(dilemmaId) } });
     } else {
       router.replace('/');
     }
@@ -312,7 +312,7 @@ export function FactsForm({ dilemmaId }: Props) {
       // Confirmar evalúa el Dilema (D1): el editor de Borrador ya no aplica, así que la pila queda
       // Intake -> Evaluación (D8), también al entrar desde "Corregir Hechos".
       router.dismissTo('/');
-      router.push({ pathname: '/evaluacion/[id]', params: { id: String(dilemmaId) } });
+      router.push({ pathname: '/evaluation/[id]', params: { id: String(dilemmaId) } });
     } catch (caught) {
       setSaving(false);
       if (caught instanceof CrisisSignalError) {

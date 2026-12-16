@@ -15,7 +15,7 @@ export function isOneOf<T extends string>(values: readonly T[], value: unknown):
  */
 export function validateEnvelope(hechos: unknown): readonly unknown[] {
   if (hechos === null || typeof hechos !== 'object') {
-    throw new EngineInputError('invalid_fact_value', 'hechos');
+    throw new EngineInputError('invalid_fact_value', 'facts');
   }
   const { confirmedByUser, options } = hechos as Record<string, unknown>;
   if (confirmedByUser !== true) {

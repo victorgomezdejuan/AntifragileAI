@@ -11,7 +11,7 @@ import {
   ENGINE_VERSION,
   EngineInputError,
   type EngineInputErrorCode,
-  type HechosExtraidos,
+  type DilemmaFacts,
   type LindyReason,
   type OptionFacts,
 } from '@/engine';
@@ -36,7 +36,7 @@ function option(overrides: Partial<OptionFacts> = {}): OptionFacts {
   };
 }
 
-function hechos(options: OptionFacts[], overrides: Partial<HechosExtraidos> = {}): HechosExtraidos {
+function hechos(options: OptionFacts[], overrides: Partial<DilemmaFacts> = {}): DilemmaFacts {
   return { options, candidateAssumptions: [], confirmedByUser: true, ...overrides };
 }
 
@@ -404,9 +404,9 @@ describe('regla 5: entrada rechazada', () => {
 
   it('hechos no objeto', () => {
     expectError(
-      () => classifyLindy(null as unknown as HechosExtraidos),
+      () => classifyLindy(null as unknown as DilemmaFacts),
       'invalid_fact_value',
-      'hechos',
+      'facts',
     );
   });
 
@@ -505,7 +505,7 @@ describe('regla 5: entrada rechazada', () => {
 });
 
 describe('regla 5: determinismo, independencia y no regresión de R1-R4', () => {
-  const input = (): HechosExtraidos =>
+  const input = (): DilemmaFacts =>
     hechos([
       facts(true, true, { optionId: 1 }),
       facts(null, null, { optionId: 2, isStatusQuo: true }),

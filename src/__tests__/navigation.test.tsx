@@ -67,9 +67,9 @@ describe('navegación de pestañas', () => {
     [[], 'No calibration yet'],
     [['ca-ES', 'es-ES'], 'Aún no hay calibración'],
     [['de-DE', 'en-GB', 'es-ES'], 'No calibration yet'],
-  ])('sistema %j -> estado vacío de Calibración "%s" (en /calibracion)', async (tags, emptyTitle) => {
+  ])('sistema %j -> estado vacío de Calibración "%s" (en /calibration)', async (tags, emptyTitle) => {
     jest.mocked(getLocales).mockReturnValue(systemLocales(...tags));
-    await renderRouter('./app', { initialUrl: '/calibracion' });
+    await renderRouter('./app', { initialUrl: '/calibration' });
     expect(await screen.findByText(emptyTitle)).toBeTruthy();
   });
 
@@ -83,8 +83,8 @@ describe('navegación de pestañas', () => {
     expect(screen.getByRole('button', { name: 'Plantear un Dilema' })).toBeTruthy();
   });
 
-  it('aplica el tema oscuro: Calibración (/calibracion) muestra su tarjeta de estado vacío sobre el fondo del tema', async () => {
-    await renderRouter('./app', { initialUrl: '/calibracion' });
+  it('aplica el tema oscuro: Calibración (/calibration) muestra su tarjeta de estado vacío sobre el fondo del tema', async () => {
+    await renderRouter('./app', { initialUrl: '/calibration' });
 
     expect(StyleSheet.flatten(screen.getByTestId('calibration-screen').props.style)).toMatchObject({
       backgroundColor: colors.background,
@@ -94,7 +94,7 @@ describe('navegación de pestañas', () => {
   });
 
   it('Calibración muestra su encabezado y el estado vacío, sin botón primario', async () => {
-    await renderRouter('./app', { initialUrl: '/calibracion' });
+    await renderRouter('./app', { initialUrl: '/calibration' });
 
     expect(screen.getByRole('header', { name: 'Calibración' })).toBeTruthy();
     expect(await screen.findByTestId('calibration-empty')).toBeTruthy();
@@ -102,12 +102,12 @@ describe('navegación de pestañas', () => {
   });
 
   it.each([
-    ['/activas', 'Activas'],
-    ['/revision', 'Revisión'],
-    ['/calibracion', 'Calibración'],
+    ['/active', 'Activas'],
+    ['/review', 'Revisión'],
+    ['/calibration', 'Calibración'],
     ['/', 'Intake'],
   ])('al pulsar la pestaña %s se muestra su pantalla "%s"', async (pathname, title) => {
-    await renderRouter('./app', { initialUrl: pathname === '/' ? '/calibracion' : '/' });
+    await renderRouter('./app', { initialUrl: pathname === '/' ? '/calibration' : '/' });
 
     await fireEvent.press(tabButton(title));
 

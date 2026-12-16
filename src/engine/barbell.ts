@@ -12,7 +12,7 @@ import {
   BOUNDEDNESS_VALUES,
   LEVEL_VALUES,
   UPSIDE_SHAPE_VALUES,
-  type HechosExtraidos,
+  type DilemmaFacts,
   type OptionFacts,
 } from './facts';
 import { createDuplicateGuard, isOneOf, validateEnvelope, validateOptionBase } from './validation';
@@ -115,7 +115,7 @@ export function classifyOptionBarbell(facts: OptionFacts): OptionBarbell {
  * Señales en el orden de entrada. Solo evalúa Hechos confirmados por el usuario. Sin agregación
  * al Dilema: "la Opción elegida" la resuelve quien consuma la Señal de esa Opción.
  */
-export function classifyBarbell(hechos: HechosExtraidos): BarbellEvaluation {
+export function classifyBarbell(hechos: DilemmaFacts): BarbellEvaluation {
   validateEnvelope(hechos);
 
   const checkDuplicate = createDuplicateGuard();

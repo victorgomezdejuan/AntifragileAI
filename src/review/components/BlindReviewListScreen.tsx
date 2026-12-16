@@ -52,7 +52,7 @@ export function BlindReviewListScreen() {
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} testID="review-screen">
       <Text style={styles.title} accessibilityRole="header">
-        {t(TAB_TITLE_KEYS.revision)}
+        {t(TAB_TITLE_KEYS.review)}
       </Text>
       <Text style={styles.body}>{t('review.list.intro')}</Text>
       {state.kind === 'error' ? (

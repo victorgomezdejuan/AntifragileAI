@@ -60,7 +60,7 @@ async function openNewEditor() {
   await renderRouter('./app', { initialUrl: '/' });
   expect(await screen.findByText('Aún no tienes borradores. Plantea tu primer Dilema.')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Plantear un Dilema' }));
-  expect(screen).toHavePathname('/dilema/nuevo');
+  expect(screen).toHavePathname('/dilemma/new');
   expect(stackTitles()).toContain('Nuevo Dilema');
 }
 
@@ -76,7 +76,7 @@ async function createDraftThroughUi(text = '¿Acepto la oferta de Lisboa?') {
 
 /** Navega dentro de la app ya renderizada (los parámetros de ruta son solo el id numérico). */
 async function openDraft(id: number) {
-  await act(async () => router.push({ pathname: '/dilema/[id]', params: { id: String(id) } }));
+  await act(async () => router.push({ pathname: '/dilemma/[id]', params: { id: String(id) } }));
   await screen.findByTestId('draft-editor');
 }
 
@@ -167,7 +167,7 @@ describe('captura de Borradores', () => {
     // Tras reabrir otra vez, el editor del Borrador muestra todo su contenido. Se abre por URL: tras
     // desmontar y volver a montar dentro del mismo test, el router de pruebas de expo-router no aplica
     // `push` (abrir pulsando la fila se prueba en el escenario 4 y en el de privacidad).
-    await restartApp(`/dilema/${draftId}`);
+    await restartApp(`/dilemma/${draftId}`);
     await screen.findByTestId('draft-editor');
     expect(stackTitles()).toContain('Borrador');
     expect(dilemmaInput().props.value).toBe('¿Acepto la oferta de Lisboa?');
@@ -253,7 +253,7 @@ describe('captura de Borradores', () => {
     expect(error.props.children).toBe(message);
     expect(error.props.accessibilityLiveRegion).toBe('polite');
     expect(error.props.accessibilityRole).toBe('alert');
-    expect(screen).toHavePathname('/dilema/nuevo');
+    expect(screen).toHavePathname('/dilemma/new');
     expect(await count('dilemma')).toBe(0);
     expect(await count('option')).toBe(0);
 
@@ -321,7 +321,7 @@ describe('captura de Borradores', () => {
     expect(title).toBe('¿Salir sin guardar?');
     expect(body).toBe('Los cambios que no has guardado se perderán.');
     expect(buttons.map((b) => b.text)).toEqual(['Seguir editando', 'Salir']);
-    expect(screen).toHavePathname('/dilema/nuevo');
+    expect(screen).toHavePathname('/dilemma/new');
 
     // "Seguir editando" (cancel) no hace nada: el editor sigue con el texto.
     expect(buttons[0].onPress).toBeUndefined();
@@ -342,7 +342,7 @@ describe('captura de Borradores', () => {
       status: 'discarded',
     });
 
-    await act(async () => router.push({ pathname: '/dilema/[id]', params: { id: String(discarded.id) } }));
+    await act(async () => router.push({ pathname: '/dilemma/[id]', params: { id: String(discarded.id) } }));
     expect(await screen.findByRole('header', { name: 'Este Dilema ya no está disponible' })).toBeTruthy();
     expect(screen.queryByTestId('draft-editor')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Guardar borrador' })).toBeNull();
@@ -353,20 +353,20 @@ describe('captura de Borradores', () => {
     expect(screen.queryByRole('button', { name: /^Abrir borrador:/ })).toBeNull();
   });
 
-  it.each(['abc', '0', '-1', '1.5', '999'])('una ruta /dilema/%s no editable muestra el estado no disponible', async (id) => {
-    await renderRouter('./app', { initialUrl: `/dilema/${id}` });
+  it.each(['abc', '0', '-1', '1.5', '999'])('una ruta /dilemma/%s no editable muestra el estado no disponible', async (id) => {
+    await renderRouter('./app', { initialUrl: `/dilemma/${id}` });
     expect(await screen.findByRole('header', { name: 'Este Dilema ya no está disponible' })).toBeTruthy();
   });
 
-  it('escenario 10: sin aviso aceptado, /dilema/nuevo y /dilema/1 redirigen a /onboarding', async () => {
+  it('escenario 10: sin aviso aceptado, /dilemma/new y /dilemma/1 redirigen a /onboarding', async () => {
     await AsyncStorage.clear();
-    await renderRouter('./app', { initialUrl: '/dilema/nuevo' });
+    await renderRouter('./app', { initialUrl: '/dilemma/new' });
     await waitFor(() => expect(screen).toHavePathname('/onboarding'));
     expect(screen.queryByTestId('draft-editor')).toBeNull();
 
     await screen.unmount();
     resetDatabaseForTests();
-    await renderRouter('./app', { initialUrl: '/dilema/1' });
+    await renderRouter('./app', { initialUrl: '/dilemma/1' });
     await waitFor(() => expect(screen).toHavePathname('/onboarding'));
   });
 
@@ -384,7 +384,7 @@ describe('captura de Borradores', () => {
     expect(await AsyncStorage.getItem(LANGUAGE_PREFERENCE_KEY)).toBe('en');
 
     // Volver a enfocar Intake (cambiando de pestaña) refresca la lista con el Borrador sembrado.
-    await act(async () => router.navigate('/activas'));
+    await act(async () => router.navigate('/active'));
     await act(async () => router.navigate('/'));
     expect(await screen.findByRole('header', { name: 'Drafts' })).toBeTruthy();
     expect(await screen.findByText('1 Option + status quo')).toBeTruthy();
@@ -437,7 +437,7 @@ describe('captura de Borradores', () => {
     await createDraftThroughUi(secret);
     await fireEvent.press(await screen.findByRole('button', { name: `Abrir borrador: ${secret}` }));
     await screen.findByTestId('draft-editor');
-    expect(screen).toHavePathname(expect.stringMatching(/^\/dilema\/\d+$/));
+    expect(screen).toHavePathname(expect.stringMatching(/^\/dilemma\/\d+$/));
     await fireEvent.changeText(dilemmaInput(), `${secret} editado`);
     await fireEvent.press(saveButton());
     await waitFor(() => expect(screen).toHavePathname('/'));

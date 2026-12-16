@@ -1,4 +1,4 @@
-// blind-review-reveal: tras registrar el Resultado Real, `/revisar/[id]` ofrece revelar (sin diálogo)
+// blind-review-reveal: tras registrar el Resultado Real, `/blind-review/[id]` ofrece revelar (sin diálogo)
 // y muestra "Lo que pensabas · Día 0" junto a "Lo que ocurrió · Día N", de solo lectura; la lista
 // gana la sección Reveladas, que abre directamente la comparación. Antes de revelar no aparece nada
 // sellado salvo el Criterio en el formulario. Las pantallas usan `systemClock`: las Decisiones se
@@ -146,12 +146,12 @@ async function start() {
 
 async function openReviewTab(title = 'Revisión') {
   await fireEvent.press(tabButton(title));
-  await waitFor(() => expect(screen).toHavePathname('/revision'));
+  await waitFor(() => expect(screen).toHavePathname('/review'));
   await screen.findByTestId('review-screen');
 }
 
 async function openForm(decisionId: number) {
-  await act(async () => router.push({ pathname: '/revisar/[id]', params: { id: String(decisionId) } }));
+  await act(async () => router.push({ pathname: '/blind-review/[id]', params: { id: String(decisionId) } }));
 }
 
 /** Antes de revelar: sin Confianza, Pre-mortem, Contención ni centinelas (el Criterio, aparte). */
@@ -241,7 +241,7 @@ describe('Revisión a Ciegas: revelado (blind-review-reveal)', () => {
 
     // Lista: pasa a Reveladas (sale de Registradas) y abre directamente la comparación.
     await fireEvent.press(screen.getByTestId('blind-review-back-to-list'));
-    await waitFor(() => expect(screen).toHavePathname('/revision'));
+    await waitFor(() => expect(screen).toHavePathname('/review'));
     const revealedSection = await screen.findByTestId('review-section-revealed');
     expect(within(revealedSection).getByRole('header', { name: 'Reveladas' })).toBeTruthy();
     expect(screen.queryByTestId('review-section-recorded')).toBeNull();
@@ -250,7 +250,7 @@ describe('Revisión a Ciegas: revelado (blind-review-reveal)', () => {
     expect(within(card).getByText('Revelada: vuelve a ver tu razonamiento original junto a lo que ocurrió.')).toBeTruthy();
     expectNothingSealed();
     await fireEvent.press(card);
-    await waitFor(() => expect(screen).toHavePathname(`/revisar/${decisionId}`));
+    await waitFor(() => expect(screen).toHavePathname(`/blind-review/${decisionId}`));
     await screen.findByTestId('blind-review-reveal');
     expect(screen.queryByTestId('blind-review-reveal-button')).toBeNull();
     expect(textOf('blind-review-reveal-confidence')).toContain('87 de 100');

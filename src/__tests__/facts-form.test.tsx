@@ -90,14 +90,14 @@ async function start() {
 }
 
 async function openEditor(id: number) {
-  await act(async () => router.push({ pathname: '/dilema/[id]', params: { id: String(id) } }));
+  await act(async () => router.push({ pathname: '/dilemma/[id]', params: { id: String(id) } }));
   await screen.findByTestId('draft-editor');
 }
 
 async function openFactsFromEditor(id: number, label = 'Completar Hechos') {
   await openEditor(id);
   await fireEvent.press(screen.getByRole('button', { name: label }));
-  expect(screen).toHavePathname(`/hechos/${id}`);
+  expect(screen).toHavePathname(`/facts/${id}`);
   await screen.findByTestId('facts-form');
 }
 
@@ -131,7 +131,7 @@ describe('formulario de Hechos', () => {
     await openEditor(id);
     expect(screen.getByText('Pendientes de confirmar')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Completar Hechos' }));
-    expect(screen).toHavePathname(`/hechos/${id}`);
+    expect(screen).toHavePathname(`/facts/${id}`);
     await screen.findByTestId('facts-form');
     expect(stackTitles()).toContain('Hechos');
 
@@ -149,7 +149,7 @@ describe('formulario de Hechos', () => {
 
     const before = Date.now();
     await fireEvent.press(confirmButton());
-    await waitFor(() => expect(screen).toHavePathname(`/evaluacion/${id}`));
+    await waitFor(() => expect(screen).toHavePathname(`/evaluation/${id}`));
     const after = Date.now();
     expect(await screen.findByTestId('evaluation-screen')).toBeTruthy();
 
@@ -194,7 +194,7 @@ describe('formulario de Hechos', () => {
       }
     }
     expect(screen.getAllByText('Responde esta pregunta.')).toHaveLength(16);
-    expect(screen).toHavePathname(`/hechos/${id}`);
+    expect(screen).toHavePathname(`/facts/${id}`);
     expect(await count('option_facts')).toBe(0);
     expect(await confirmedAt(id)).toBeNull();
 
@@ -214,7 +214,7 @@ describe('formulario de Hechos', () => {
     await answer(sq, 'affectsOthers', 'unknown');
     expect(screen.queryByTestId('facts-error')).toBeNull();
     await fireEvent.press(confirmButton());
-    await waitFor(() => expect(screen).toHavePathname(`/evaluacion/${id}`));
+    await waitFor(() => expect(screen).toHavePathname(`/evaluation/${id}`));
     expect(await count('option_facts')).toBe(2);
     expect(await confirmedAt(id)).not.toBeNull();
   });
@@ -262,7 +262,7 @@ describe('formulario de Hechos', () => {
     await answerBase(o, ['reversibility', 'ruinRisk', 'lMaxBoundedness', 'addsComplexity', 'reliesOnUntestedNovelty']);
     await answerBase(sq);
     await fireEvent.press(confirmButton());
-    await waitFor(() => expect(screen).toHavePathname(`/evaluacion/${id}`));
+    await waitFor(() => expect(screen).toHavePathname(`/evaluation/${id}`));
 
     expect(
       await db().getFirst(
@@ -291,7 +291,7 @@ describe('formulario de Hechos', () => {
     await confirmFacts(db(), PAST, id, { [own[0]]: full({ affectsOthers: 'unknown' }), [sq]: full() });
 
     // Un Dilema evaluado reabre sus Hechos directamente (desde "Corregir Hechos").
-    await act(async () => router.push({ pathname: '/hechos/[id]', params: { id: String(id) } }));
+    await act(async () => router.push({ pathname: '/facts/[id]', params: { id: String(id) } }));
     await screen.findByTestId('facts-form');
     expect(pick(own[0], 'affectsOthers', 'unknown')).toBeChecked();
     expect(pick(own[0], 'reversibility', 'no')).toBeChecked();
@@ -300,7 +300,7 @@ describe('formulario de Hechos', () => {
 
     await answer(own[0], 'affectsOthers', 'yes');
     await fireEvent.press(confirmButton());
-    await waitFor(() => expect(screen).toHavePathname(`/evaluacion/${id}`));
+    await waitFor(() => expect(screen).toHavePathname(`/evaluation/${id}`));
     expect(await db().getFirst('SELECT affects_others FROM option_facts WHERE option_id = ?', [own[0]])).toEqual({
       affects_others: 1,
     });
@@ -333,7 +333,7 @@ describe('formulario de Hechos', () => {
     expect(screen.getByRole('header', { name: 'Mudarme a Oporto' })).toBeTruthy();
     expect(pick(own[0], 'affectsOthers', 'yes')).toBeChecked();
     await fireEvent.press(confirmButton());
-    await waitFor(() => expect(screen).toHavePathname(`/evaluacion/${id}`));
+    await waitFor(() => expect(screen).toHavePathname(`/evaluation/${id}`));
     expect(await confirmedAt(id)).not.toBeNull();
   });
 
@@ -367,7 +367,7 @@ describe('formulario de Hechos', () => {
 
     await answerBase(added);
     await fireEvent.press(confirmButton());
-    await waitFor(() => expect(screen).toHavePathname(`/evaluacion/${id}`));
+    await waitFor(() => expect(screen).toHavePathname(`/evaluation/${id}`));
     expect(await count('option_facts')).toBe(3);
   });
 
@@ -376,7 +376,7 @@ describe('formulario de Hechos', () => {
     const { id } = await seed([]);
     await openEditor(id);
     await fireEvent.press(screen.getByRole('button', { name: 'Completar Hechos' }));
-    expect(screen).toHavePathname(`/hechos/${id}`);
+    expect(screen).toHavePathname(`/facts/${id}`);
     expect(await screen.findByTestId('facts-needs-options')).toBeTruthy();
     expect(
       screen.getByText(
@@ -385,7 +385,7 @@ describe('formulario de Hechos', () => {
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Confirmar Hechos' })).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Volver al borrador' }));
-    expect(screen).toHavePathname(`/dilema/${id}`);
+    expect(screen).toHavePathname(`/dilemma/${id}`);
     expect(await count('option_facts')).toBe(0);
   });
 
@@ -396,7 +396,7 @@ describe('formulario de Hechos', () => {
       const dilemma = await createDilemmaRepository(db(), PAST).create({ text: 'x', language: 'es', status });
       await createOptionRepository(db(), PAST).create({ dilemmaId: dilemma.id, position: 1, description: 'A', isStatusQuo: false });
 
-      await act(async () => router.push({ pathname: '/hechos/[id]', params: { id: String(dilemma.id) } }));
+      await act(async () => router.push({ pathname: '/facts/[id]', params: { id: String(dilemma.id) } }));
       expect(await screen.findByRole('header', { name: 'Los Hechos de este Dilema no se pueden editar' })).toBeTruthy();
       expect(screen.queryByRole('button', { name: 'Confirmar Hechos' })).toBeNull();
       await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
@@ -405,8 +405,8 @@ describe('formulario de Hechos', () => {
     },
   );
 
-  it.each(['abc', '0', '-1', '999'])('una ruta /hechos/%s muestra el estado no disponible', async (id) => {
-    await renderRouter('./app', { initialUrl: `/hechos/${id}` });
+  it.each(['abc', '0', '-1', '999'])('una ruta /facts/%s muestra el estado no disponible', async (id) => {
+    await renderRouter('./app', { initialUrl: `/facts/${id}` });
     expect(await screen.findByRole('header', { name: 'Los Hechos de este Dilema no se pueden editar' })).toBeTruthy();
   });
 
@@ -418,7 +418,7 @@ describe('formulario de Hechos', () => {
 
     // Sin cambios se sale sin diálogo.
     await act(async () => router.back());
-    expect(screen).toHavePathname(`/dilema/${id}`);
+    expect(screen).toHavePathname(`/dilemma/${id}`);
     expect(alert).not.toHaveBeenCalled();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Completar Hechos' }));
@@ -428,16 +428,16 @@ describe('formulario de Hechos', () => {
     expect(alert).toHaveBeenCalledTimes(1);
     const [title, , buttons] = alert.mock.calls[0] as [string, string, AlertButton[]];
     expect(title).toBe('¿Salir sin guardar?');
-    expect(screen).toHavePathname(`/hechos/${id}`);
+    expect(screen).toHavePathname(`/facts/${id}`);
     await act(async () => buttons[1].onPress?.());
-    await waitFor(() => expect(screen).toHavePathname(`/dilema/${id}`));
+    await waitFor(() => expect(screen).toHavePathname(`/dilemma/${id}`));
     expect(await count('option_facts')).toBe(0);
     expect(await confirmedAt(id)).toBeNull();
   });
 
-  it('escenario 10: sin aviso aceptado /hechos/1 redirige a /onboarding', async () => {
+  it('escenario 10: sin aviso aceptado /facts/1 redirige a /onboarding', async () => {
     await AsyncStorage.clear();
-    await renderRouter('./app', { initialUrl: '/hechos/1' });
+    await renderRouter('./app', { initialUrl: '/facts/1' });
     await waitFor(() => expect(screen).toHavePathname('/onboarding'));
     expect(screen.queryByTestId('facts-form')).toBeNull();
   });
@@ -446,7 +446,7 @@ describe('formulario de Hechos', () => {
     await start();
     const { id, own } = await seed();
     await act(async () => applyLanguagePreference('en'));
-    await act(async () => router.push({ pathname: '/hechos/[id]', params: { id: String(id) } }));
+    await act(async () => router.push({ pathname: '/facts/[id]', params: { id: String(id) } }));
     await screen.findByTestId('facts-form');
 
     expect(stackTitles()).toContain('Facts');
@@ -476,7 +476,7 @@ describe('formulario de Hechos', () => {
     await answerBase(own[0]);
     await answerBase(sq);
     await fireEvent.press(confirmButton());
-    await waitFor(() => expect(screen).toHavePathname(`/evaluacion/${id}`));
+    await waitFor(() => expect(screen).toHavePathname(`/evaluation/${id}`));
 
     const logged = consoleSpies.flatMap((s) => s.mock.calls).map((args) => JSON.stringify(args));
     expect(logged.filter((line) => line.includes(secret))).toEqual([]);

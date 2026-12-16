@@ -10,7 +10,7 @@
  * Pura y determinista: no muta la entrada, sin reloj, azar ni IO. Independiente de R1–R4.
  */
 import { EngineInputError } from './errors';
-import type { HechosExtraidos, OptionFacts } from './facts';
+import type { DilemmaFacts, OptionFacts } from './facts';
 import { createDuplicateGuard, validateEnvelope, validateOptionBase } from './validation';
 import { ENGINE_VERSION } from './version';
 
@@ -88,7 +88,7 @@ export function classifyOptionLindy(facts: OptionFacts): OptionLindy {
  * Señales en el orden de entrada. Solo evalúa Hechos confirmados por el usuario. Sin agregación al
  * Dilema ni referencias entre Opciones.
  */
-export function classifyLindy(hechos: HechosExtraidos): LindyEvaluation {
+export function classifyLindy(hechos: DilemmaFacts): LindyEvaluation {
   validateEnvelope(hechos);
 
   const checkDuplicate = createDuplicateGuard();

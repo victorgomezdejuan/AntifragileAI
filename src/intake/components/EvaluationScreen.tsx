@@ -39,7 +39,7 @@ const PROFILE_TONE: Record<AsymmetryProfile, ChipTone> = { convex: 'convex', lin
  * `llm-explanations`: el cuerpo de cada Aviso cóncavo y de cada Señal puede sustituirse por el
  * texto validado del LLM (`loadExplanations`, sin bloquear la render: mientras tanto, plantillas).
  * Chips, clase, perfil y motivos siguen siendo plantilla. Con texto del LLM se muestra una nota.
- * Una Canica ofrece "Comprometer Decisión" (`/compromiso/[id]`); una Ventana, solo una nota.
+ * Una Canica ofrece "Comprometer Decisión" (`/commit/[id]`); una Ventana, solo una nota.
  */
 export function EvaluationScreen({ dilemmaId }: Props) {
   const { t, i18n } = useTranslation();
@@ -280,7 +280,7 @@ export function EvaluationScreen({ dilemmaId }: Props) {
           <PrimaryButton
             label={t('evaluation.commit.action')}
             accessibilityHint={t('evaluation.commit.hint')}
-            onPress={() => router.push({ pathname: '/compromiso/[id]', params: { id: String(dilemma.id) } })}
+            onPress={() => router.push({ pathname: '/commit/[id]', params: { id: String(dilemma.id) } })}
             disabled={discarding}
             testID="evaluation-commit"
           />
@@ -288,7 +288,7 @@ export function EvaluationScreen({ dilemmaId }: Props) {
           <GhostButton
             label={t('evaluation.commit.ventanaAction')}
             accessibilityHint={t('evaluation.commit.ventanaHint')}
-            onPress={() => router.push({ pathname: '/compromiso/[id]', params: { id: String(dilemma.id) } })}
+            onPress={() => router.push({ pathname: '/commit/[id]', params: { id: String(dilemma.id) } })}
             disabled={discarding}
             testID="evaluation-commit-ventana"
           />
@@ -296,7 +296,7 @@ export function EvaluationScreen({ dilemmaId }: Props) {
         <GhostButton
           label={t('evaluation.correctFacts')}
           accessibilityHint={t('evaluation.correctFactsHint')}
-          onPress={() => router.push({ pathname: '/hechos/[id]', params: { id: String(dilemma.id) } })}
+          onPress={() => router.push({ pathname: '/facts/[id]', params: { id: String(dilemma.id) } })}
           disabled={discarding}
           testID="evaluation-correct-facts"
         />

@@ -17,7 +17,7 @@ type Props = { item: BlindReviewSummary };
  * Tarjeta de la lista de Revisión (D10). Solo muestra lo que trae `BlindReviewSummary` (clase,
  * statu quo, Opción elegida, Dilema y chip `REVERTIDA` neutro): nunca Razonamiento Sellado ni
  * Barra Barbell (D2). Disponible, Registrada y Revelada (`blind-review-reveal`) abren
- * `/revisar/[id]`; Programada no es pulsable y muestra los días enteros que faltan.
+ * `/blind-review/[id]`; Programada no es pulsable y muestra los días enteros que faltan.
  */
 export function BlindReviewCard({ item }: Props) {
   const { t } = useTranslation();
@@ -67,7 +67,7 @@ export function BlindReviewCard({ item }: Props) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={t('review.list.a11yOpen', { option: item.chosenOption.description })}
-      onPress={() => router.push({ pathname: '/revisar/[id]', params: { id: String(id) } })}
+      onPress={() => router.push({ pathname: '/blind-review/[id]', params: { id: String(id) } })}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
       testID={`review-item-${id}`}
     >

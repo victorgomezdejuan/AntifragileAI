@@ -59,9 +59,9 @@ async function expectNothingDeleted() {
 
 /** Desde Ajustes (en inglés por la preferencia guardada) abre la confirmación. */
 async function openConfirmation() {
-  await renderRouter('./app', { initialUrl: '/ajustes' });
+  await renderRouter('./app', { initialUrl: '/settings' });
   await fireEvent.press(screen.getByRole('link', { name: 'Delete all my data' }));
-  expect(screen).toHavePathname('/borrar-datos');
+  expect(screen).toHavePathname('/delete-data');
   expect(await screen.findByTestId('delete-data-screen')).toBeTruthy();
 }
 
@@ -150,7 +150,7 @@ describe('borrar todos los datos', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
 
-    expect(screen).toHavePathname('/ajustes');
+    expect(screen).toHavePathname('/settings');
     await expectNothingDeleted();
   });
 
@@ -165,7 +165,7 @@ describe('borrar todos los datos', () => {
     expect(error).toHaveTextContent('Not all data could be deleted. Try again.');
     expect(error.props.accessibilityLiveRegion).toBe('polite');
     expect(error).not.toHaveTextContent(/CONTENIDO-PRIVADO|disk error/);
-    expect(screen).toHavePathname('/borrar-datos');
+    expect(screen).toHavePathname('/delete-data');
     expect(confirmButton()).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Delete everything' })).toBeTruthy();
     await expectNothingDeleted();
@@ -187,7 +187,7 @@ describe('borrar todos los datos', () => {
     await fireEvent.press(confirmButton());
 
     expect(await screen.findByTestId('delete-data-error')).toHaveTextContent('Not all data could be deleted. Try again.');
-    expect(screen).toHavePathname('/borrar-datos');
+    expect(screen).toHavePathname('/delete-data');
     expect(await AsyncStorage.getItem(DISCLAIMER_ACCEPTANCE_KEY)).not.toBeNull();
 
     await fireEvent.press(confirmButton());
@@ -198,8 +198,8 @@ describe('borrar todos los datos', () => {
     expect(await appKeys()).toEqual([]);
   });
 
-  it('escenario 6: deep link a /borrar-datos sin aviso aceptado -> onboarding', async () => {
-    await renderRouter('./app', { initialUrl: '/borrar-datos' });
+  it('escenario 6: deep link a /delete-data sin aviso aceptado -> onboarding', async () => {
+    await renderRouter('./app', { initialUrl: '/delete-data' });
 
     expect(screen).toHavePathname('/onboarding');
     expect(screen.queryByTestId('delete-data-screen')).toBeNull();

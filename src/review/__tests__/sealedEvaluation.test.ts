@@ -5,7 +5,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { evaluate, type HechosExtraidos, type OptionFacts } from '@/engine';
+import { evaluate, type DilemmaFacts, type OptionFacts } from '@/engine';
 
 import { summarizeSealedEvaluation } from '../sealedEvaluation';
 
@@ -29,7 +29,7 @@ function option(overrides: Partial<OptionFacts> = {}): OptionFacts {
   };
 }
 
-const hechos = (options: OptionFacts[]): HechosExtraidos => ({ options, candidateAssumptions: [], confirmedByUser: true });
+const hechos = (options: OptionFacts[]): DilemmaFacts => ({ options, candidateAssumptions: [], confirmedByUser: true });
 
 /** Opción 7: Ventana firme (irreversible), cóncava por duda (L_max sin declarar), Lindy firme y Via Negativa por duda. */
 const CHOSEN = option({

@@ -18,10 +18,10 @@ type Props = {
 export function ValidityFilter({ value, counts, onChange }: Props) {
   const { t } = useTranslation();
   return (
-    <View style={styles.row} accessibilityLabel={t('activas.filters.label')} testID="activas-filters">
+    <View style={styles.row} accessibilityLabel={t('activeDecisions.filters.label')} testID="active-decisions-filters">
       {VALIDITY_FILTERS.map((filter) => {
         const selected = filter === value;
-        const label = t('activas.filters.option', { filter: t(`activas.filters.${filter}`), count: counts[filter] });
+        const label = t('activeDecisions.filters.option', { filter: t(`activeDecisions.filters.${filter}`), count: counts[filter] });
         return (
           <Pressable
             key={filter}
@@ -30,7 +30,7 @@ export function ValidityFilter({ value, counts, onChange }: Props) {
             accessibilityLabel={label}
             onPress={() => onChange(filter)}
             style={({ pressed }) => [styles.filter, selected && styles.selected, pressed && styles.pressed]}
-            testID={`activas-filter-${filter}`}
+            testID={`active-decisions-filter-${filter}`}
           >
             <Text style={[styles.text, selected && styles.selectedText]}>{label}</Text>
           </Pressable>

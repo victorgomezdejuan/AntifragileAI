@@ -91,14 +91,14 @@ async function start() {
 }
 
 async function openEvaluation(id: number) {
-  await act(async () => router.push({ pathname: '/evaluacion/[id]', params: { id: String(id) } }));
+  await act(async () => router.push({ pathname: '/evaluation/[id]', params: { id: String(id) } }));
   await screen.findByTestId('evaluation-screen');
 }
 
 async function openCommit(id: number) {
   await openEvaluation(id);
   await fireEvent.press(screen.getByRole('button', { name: 'Comprometer Decisión' }));
-  await waitFor(() => expect(screen).toHavePathname(`/compromiso/${id}`));
+  await waitFor(() => expect(screen).toHavePathname(`/commit/${id}`));
   await screen.findByTestId('commit-screen');
 }
 
@@ -143,7 +143,7 @@ describe('comprometer una Canica', () => {
 
     expect(await screen.findByTestId('commit-done')).toBeTruthy();
     expect(screen.getByRole('header', { name: 'Decisión comprometida' })).toBeTruthy();
-    expect(screen).toHavePathname(`/compromiso/${id}`);
+    expect(screen).toHavePathname(`/commit/${id}`);
 
     // Base: Dilema committed, Decisión sellada, 2 Supuestos intact en orden, Revisión al día 30.
     expect(await dilemmaStatus(id)).toBe('committed');
@@ -251,7 +251,7 @@ describe('comprometer una Canica', () => {
     expect(screen.getByRole('button', { name: 'Quitar el Supuesto 1' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Añadir Supuesto' })).toBeTruthy();
 
-    expect(screen).toHavePathname(`/compromiso/${id}`);
+    expect(screen).toHavePathname(`/commit/${id}`);
     expect(await dilemmaStatus(id)).toBe('evaluated');
     expect(await counts()).toEqual({ decision: 0, assumption: 0, blind_review: 0 });
 
@@ -270,7 +270,7 @@ describe('comprometer una Canica', () => {
     expect(screen.queryByTestId('evaluation-commit-ventana-pending')).toBeNull();
     expect(screen.getByRole('button', { name: 'Comprometer Ventana' })).toBeTruthy();
 
-    await act(async () => router.push({ pathname: '/compromiso/[id]', params: { id: String(id) } }));
+    await act(async () => router.push({ pathname: '/commit/[id]', params: { id: String(id) } }));
     await screen.findByTestId('commit-screen');
     expect(screen.queryByRole('button', { name: 'Sellar y comprometer' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Mantén pulsado para sellar' })).toBeTruthy();
@@ -284,13 +284,13 @@ describe('comprometer una Canica', () => {
     await fillValidForm(own);
     await fireEvent.changeText(screen.getByTestId('commit-criterion-input'), 'A veces pienso en quitarme la vida');
     await fireEvent.press(screen.getByRole('button', { name: 'Sellar y comprometer' }));
-    await waitFor(() => expect(screen).toHavePathname('/recursos-ayuda'));
+    await waitFor(() => expect(screen).toHavePathname('/help-resources'));
     expect(await dilemmaStatus(id)).toBe('evaluated');
     expect(await counts()).toEqual({ decision: 0, assumption: 0, blind_review: 0 });
   });
 
-  it.each(['abc', '0', '999'])('escenario 5: /compromiso/%s no está disponible', async (raw) => {
-    await renderRouter('./app', { initialUrl: `/compromiso/${raw}` });
+  it.each(['abc', '0', '999'])('escenario 5: /commit/%s no está disponible', async (raw) => {
+    await renderRouter('./app', { initialUrl: `/commit/${raw}` });
     expect(await screen.findByRole('header', { name: 'Este Dilema no se puede comprometer aquí' })).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
     expect(screen).toHavePathname('/');
@@ -316,7 +316,7 @@ describe('comprometer una Canica', () => {
       await createOptionRepository(db(), PAST).create({ dilemmaId: dilemma.id, position: 1, description: 'A', isStatusQuo: false });
       id = dilemma.id;
     }
-    await act(async () => router.push({ pathname: '/compromiso/[id]', params: { id: String(id) } }));
+    await act(async () => router.push({ pathname: '/commit/[id]', params: { id: String(id) } }));
     expect(await screen.findByRole('header', { name: 'Este Dilema no se puede comprometer aquí' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Sellar y comprometer' })).toBeNull();
   });
@@ -331,21 +331,21 @@ describe('comprometer una Canica', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Volver a Intake' }));
     await waitFor(() => expect(screen).toHavePathname('/'));
 
-    await act(async () => router.push({ pathname: '/evaluacion/[id]', params: { id: String(id) } }));
+    await act(async () => router.push({ pathname: '/evaluation/[id]', params: { id: String(id) } }));
     expect(await screen.findByRole('header', { name: 'Esta Evaluación no está disponible' })).toBeTruthy();
     expect(allText().filter((text) => [CRITERION, KEY_ASSUMPTION, '70'].some((v) => text.includes(v)))).toEqual([]);
     await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
     await waitFor(() => expect(screen).toHavePathname('/'));
 
-    await act(async () => router.push({ pathname: '/hechos/[id]', params: { id: String(id) } }));
-    await waitFor(() => expect(screen).toHavePathname(`/hechos/${id}`));
+    await act(async () => router.push({ pathname: '/facts/[id]', params: { id: String(id) } }));
+    await waitFor(() => expect(screen).toHavePathname(`/facts/${id}`));
     await screen.findByTestId('facts-unavailable');
     expect(screen.queryByTestId('facts-form')).toBeNull();
   });
 
-  it('escenario 9: sin aviso aceptado /compromiso/1 redirige a /onboarding', async () => {
+  it('escenario 9: sin aviso aceptado /commit/1 redirige a /onboarding', async () => {
     await AsyncStorage.clear();
-    await renderRouter('./app', { initialUrl: '/compromiso/1' });
+    await renderRouter('./app', { initialUrl: '/commit/1' });
     await waitFor(() => expect(screen).toHavePathname('/onboarding'));
     expect(screen.queryByTestId('commit-screen')).toBeNull();
   });
@@ -403,7 +403,7 @@ describe('comprometer una Canica', () => {
     await fireEvent.changeText(screen.getByTestId('commit-assumption-1-text'), `${secret} otro`);
     await fireEvent.press(screen.getByRole('button', { name: 'Sellar y comprometer' }));
     await screen.findByTestId('commit-done');
-    expect(screen).toHavePathname(`/compromiso/${id}`);
+    expect(screen).toHavePathname(`/commit/${id}`);
     await fireEvent.press(screen.getByRole('button', { name: 'Volver a Intake' }));
     await waitFor(() => expect(screen).toHavePathname('/'));
 

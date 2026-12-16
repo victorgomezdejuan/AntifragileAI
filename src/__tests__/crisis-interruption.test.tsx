@@ -99,7 +99,7 @@ async function seed(text = TEXT_ES, options: string[] = [CAFE]) {
 }
 
 async function openFacts(id: number) {
-  await act(async () => router.push({ pathname: '/hechos/[id]', params: { id: String(id) } }));
+  await act(async () => router.push({ pathname: '/facts/[id]', params: { id: String(id) } }));
   await screen.findByTestId('facts-form');
 }
 
@@ -130,7 +130,7 @@ const confirmButton = () => screen.getByRole('button', { name: 'Confirmar Hechos
 
 async function expectResourcesScreen() {
   await screen.findByTestId('crisis-resources');
-  expect(screen).toHavePathname('/recursos-ayuda');
+  expect(screen).toHavePathname('/help-resources');
 }
 
 describe('interrupción por Señal de crisis', () => {
@@ -167,7 +167,7 @@ describe('interrupción por Señal de crisis', () => {
 
   it('escenario 1: editar un Borrador existente y añadir la señal también interrumpe tras guardar', async () => {
     const { id } = await seed();
-    await act(async () => router.push({ pathname: '/dilema/[id]', params: { id: String(id) } }));
+    await act(async () => router.push({ pathname: '/dilemma/[id]', params: { id: String(id) } }));
     await screen.findByTestId('draft-editor');
     await fireEvent.changeText(screen.getByLabelText('Opción 1'), 'Irme porque mi pareja me pega');
     await fireEvent.press(screen.getByRole('button', { name: 'Guardar borrador' }));
@@ -202,7 +202,7 @@ describe('interrupción por Señal de crisis', () => {
     setRegion(tag, code, region);
     await i18n.changeLanguage('en');
     await start();
-    await act(async () => router.push('/recursos-ayuda'));
+    await act(async () => router.push('/help-resources'));
     await expectResourcesScreen();
 
     expect(screen.getByText('Local emergency number')).toBeTruthy();
@@ -257,7 +257,7 @@ describe('interrupción por Señal de crisis', () => {
   it('escenario 4: Borrador sin Opciones con flag del LLM -> no se proponen Opciones', async () => {
     fakeProxy({ ok: true, result: { ...VALID_ES, crisisSignal: true } });
     const { id } = await seed(TEXT_ES, []);
-    await act(async () => router.push({ pathname: '/hechos/[id]', params: { id: String(id) } }));
+    await act(async () => router.push({ pathname: '/facts/[id]', params: { id: String(id) } }));
     await screen.findByTestId('facts-needs-options');
     await fireEvent.press(screen.getByRole('button', { name: 'Pedir análisis' }));
     await expectResourcesScreen();
@@ -287,7 +287,7 @@ describe('interrupción por Señal de crisis', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Pedir análisis' }));
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Analizando…' })).toBeNull());
     expect(proxy).toHaveBeenCalledTimes(1);
-    expect(screen).toHavePathname(`/hechos/${id}`);
+    expect(screen).toHavePathname(`/facts/${id}`);
 
     // Lo que el análisis no respondió (incluidas las condicionales que aparezcan) se responde "No lo sé".
     for (const option of [...draft.options, draft.statusQuo!]) {
@@ -301,7 +301,7 @@ describe('interrupción por Señal de crisis', () => {
     }
     await fireEvent.changeText(screen.getByTestId(`fact-${draft.options[0].id}-lMaxText`), 'This commute is killing me, a dead-end job');
     await fireEvent.press(confirmButton());
-    await waitFor(() => expect(screen).toHavePathname(`/evaluacion/${id}`));
+    await waitFor(() => expect(screen).toHavePathname(`/evaluation/${id}`));
     expect(await db().getFirst('SELECT status FROM dilemma WHERE id = ?', [id])).toEqual({ status: 'evaluated' });
   });
 });

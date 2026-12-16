@@ -106,10 +106,10 @@ async function start() {
 }
 
 async function openCommit(id: number, action = 'Comprometer Ventana') {
-  await act(async () => router.push({ pathname: '/evaluacion/[id]', params: { id: String(id) } }));
+  await act(async () => router.push({ pathname: '/evaluation/[id]', params: { id: String(id) } }));
   await screen.findByTestId('evaluation-screen');
   await fireEvent.press(screen.getByRole('button', { name: action }));
-  await waitFor(() => expect(screen).toHavePathname(`/compromiso/${id}`));
+  await waitFor(() => expect(screen).toHavePathname(`/commit/${id}`));
   await screen.findByTestId('commit-screen');
 }
 
@@ -263,7 +263,7 @@ describe('comprometer una Ventana', () => {
 
     await fireEvent.press(screen.getByTestId(`commit-option-${own}`));
     await fireEvent.press(screen.getByRole('button', { name: 'Corregir Hechos' }));
-    await waitFor(() => expect(screen).toHavePathname(`/hechos/${id}`));
+    await waitFor(() => expect(screen).toHavePathname(`/facts/${id}`));
     expect(await counts()).toEqual(NOTHING);
   });
 
@@ -329,7 +329,7 @@ describe('comprometer una Ventana', () => {
     await fillValidForm(own);
     await fireEvent.changeText(screen.getByTestId(testID), CRISIS);
     await longPress();
-    await waitFor(() => expect(screen).toHavePathname('/recursos-ayuda'));
+    await waitFor(() => expect(screen).toHavePathname('/help-resources'));
     await screen.findByTestId('crisis-resources');
     expect(alert).not.toHaveBeenCalled();
     expect(await dilemmaStatus(id)).toBe('evaluated');
@@ -344,14 +344,14 @@ describe('comprometer una Ventana', () => {
     await fillValidForm(own);
     await fireEvent.changeText(screen.getByTestId('commit-ventana-pre-mortem-input'), CRISIS);
     await fireEvent.press(dialogButton());
-    await waitFor(() => expect(screen).toHavePathname('/recursos-ayuda'));
+    await waitFor(() => expect(screen).toHavePathname('/help-resources'));
     expect(alert).not.toHaveBeenCalled();
     expect(await counts()).toEqual(NOTHING);
   });
 
-  it('escenario 9: sin aviso aceptado /compromiso/1 redirige a /onboarding', async () => {
+  it('escenario 9: sin aviso aceptado /commit/1 redirige a /onboarding', async () => {
     await AsyncStorage.clear();
-    await renderRouter('./app', { initialUrl: '/compromiso/1' });
+    await renderRouter('./app', { initialUrl: '/commit/1' });
     await waitFor(() => expect(screen).toHavePathname('/onboarding'));
     expect(screen.queryByTestId('commit-screen')).toBeNull();
   });
@@ -421,7 +421,7 @@ describe('comprometer una Ventana', () => {
     await fireEvent.changeText(screen.getByTestId('commit-ventana-lmax-input'), `${secret} lmax`);
     await longPress();
     await screen.findByTestId('commit-done');
-    expect(screen).toHavePathname(`/compromiso/${id}`);
+    expect(screen).toHavePathname(`/commit/${id}`);
     await fireEvent.press(screen.getByRole('button', { name: 'Volver a Intake' }));
     await waitFor(() => expect(screen).toHavePathname('/'));
 

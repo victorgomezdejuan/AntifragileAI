@@ -94,7 +94,7 @@ export interface OptionFacts {
   readonly subtractiveAlternativeExists: boolean | null;
 }
 
-export interface HechosExtraidos {
+export interface DilemmaFacts {
   readonly options: readonly OptionFacts[];
   /** Supuestos candidatos (texto del usuario; el Motor no lo lee). */
   readonly candidateAssumptions: readonly string[];

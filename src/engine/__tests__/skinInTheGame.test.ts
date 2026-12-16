@@ -12,7 +12,7 @@ import {
   ENGINE_VERSION,
   EngineInputError,
   type EngineInputErrorCode,
-  type HechosExtraidos,
+  type DilemmaFacts,
   type OptionFacts,
   type SkinInTheGameReason,
 } from '@/engine';
@@ -37,7 +37,7 @@ function option(overrides: Partial<OptionFacts> = {}): OptionFacts {
   };
 }
 
-function hechos(options: OptionFacts[], overrides: Partial<HechosExtraidos> = {}): HechosExtraidos {
+function hechos(options: OptionFacts[], overrides: Partial<DilemmaFacts> = {}): DilemmaFacts {
   return { options, candidateAssumptions: [], confirmedByUser: true, ...overrides };
 }
 
@@ -414,9 +414,9 @@ describe('regla 6: entrada rechazada', () => {
 
   it('hechos no objeto', () => {
     expectError(
-      () => classifySkinInTheGame(null as unknown as HechosExtraidos),
+      () => classifySkinInTheGame(null as unknown as DilemmaFacts),
       'invalid_fact_value',
-      'hechos',
+      'facts',
     );
   });
 
@@ -512,7 +512,7 @@ describe('regla 6: entrada rechazada', () => {
 });
 
 describe('regla 6: determinismo, independencia y no regresión de R1-R5', () => {
-  const input = (): HechosExtraidos =>
+  const input = (): DilemmaFacts =>
     hechos([
       facts(true, false, { optionId: 1 }),
       facts(null, null, { optionId: 2, isStatusQuo: true }),

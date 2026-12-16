@@ -10,7 +10,7 @@ import { EngineInputError } from './errors';
 import {
   BOUNDEDNESS_VALUES,
   UPSIDE_SHAPE_VALUES,
-  type HechosExtraidos,
+  type DilemmaFacts,
   type OptionFacts,
 } from './facts';
 import { createDuplicateGuard, isOneOf, validateEnvelope, validateOptionBase } from './validation';
@@ -128,7 +128,7 @@ export function classifyOptionAsymmetry(facts: OptionFacts): OptionAsymmetry {
  * Perfil de Asimetría de cada Opción recibida (incluido el statu quo) y un Aviso por cada Opción
  * cóncava. Solo evalúa Hechos confirmados por el usuario. No hay perfil agregado del Dilema.
  */
-export function classifyAsymmetry(hechos: HechosExtraidos): AsymmetryEvaluation {
+export function classifyAsymmetry(hechos: DilemmaFacts): AsymmetryEvaluation {
   validateEnvelope(hechos);
 
   const checkDuplicate = createDuplicateGuard();

@@ -27,7 +27,7 @@ import {
   UPSIDE_SHAPE_VALUES,
   evaluate,
   type Boundedness,
-  type HechosExtraidos,
+  type DilemmaFacts,
   type Level,
   type OptionFacts,
   type Reversibility,
@@ -389,7 +389,7 @@ export async function confirmFacts(
  * sé" y lo que no aplica llegan como `null`, `confirmedByUser: true`, sin Supuestos candidatos. `null` si no existe, si los Hechos no están confirmados o si alguna
  * Opción no tiene fila (estado incoherente: se pide confirmar de nuevo).
  */
-export async function loadConfirmedFacts(db: SqlDatabase, dilemmaId: number): Promise<HechosExtraidos | null> {
+export async function loadConfirmedFacts(db: SqlDatabase, dilemmaId: number): Promise<DilemmaFacts | null> {
   const dilemma = await createDilemmaRepository(db, READ_ONLY_CLOCK).getById(dilemmaId);
   if (!dilemma || dilemma.factsConfirmedAt === null) return null;
   const options = formOrder(await createOptionRepository(db, READ_ONLY_CLOCK).listByDilemma(dilemmaId));

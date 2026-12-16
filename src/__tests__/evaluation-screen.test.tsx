@@ -136,7 +136,7 @@ async function start() {
 }
 
 async function openEvaluation(id: number) {
-  await act(async () => router.push({ pathname: '/evaluacion/[id]', params: { id: String(id) } }));
+  await act(async () => router.push({ pathname: '/evaluation/[id]', params: { id: String(id) } }));
   await screen.findByTestId('evaluation-screen');
 }
 
@@ -144,7 +144,7 @@ describe('pantalla de Evaluación', () => {
   it('escenario 1 (verificación): Hechos de una Ventana producen la pantalla con clase Ventana y Aviso cóncavo', async () => {
     await start();
     const { id, own, sq } = await seed();
-    await act(async () => router.push({ pathname: '/dilema/[id]', params: { id: String(id) } }));
+    await act(async () => router.push({ pathname: '/dilemma/[id]', params: { id: String(id) } }));
     await screen.findByTestId('draft-editor');
     await fireEvent.press(screen.getByRole('button', { name: 'Completar Hechos' }));
     await screen.findByTestId('facts-form');
@@ -152,7 +152,7 @@ describe('pantalla de Evaluación', () => {
     await answerAll(sq, CANICA_UI);
     await fireEvent.press(screen.getByRole('button', { name: 'Confirmar Hechos' }));
 
-    await waitFor(() => expect(screen).toHavePathname(`/evaluacion/${id}`));
+    await waitFor(() => expect(screen).toHavePathname(`/evaluation/${id}`));
     await screen.findByTestId('evaluation-screen');
     expect(stackTitles()).toContain('Evaluación');
     expect(screen.getByTestId('evaluation-dilemma').props.children).toBe('¿Dejo mi empleo?');
@@ -201,7 +201,7 @@ describe('pantalla de Evaluación', () => {
 
     // Pulsar la fila abre la Evaluación.
     await fireEvent.press(screen.getByRole('button', { name: 'Abrir Evaluación: ¿Dejo mi empleo?' }));
-    expect(screen).toHavePathname(`/evaluacion/${id}`);
+    expect(screen).toHavePathname(`/evaluation/${id}`);
     await screen.findByTestId('evaluation-screen');
   });
 
@@ -292,13 +292,13 @@ describe('pantalla de Evaluación', () => {
 
     // Salir sin confirmar: nada cambia.
     await fireEvent.press(screen.getByRole('button', { name: 'Corregir Hechos' }));
-    expect(screen).toHavePathname(`/hechos/${id}`);
+    expect(screen).toHavePathname(`/facts/${id}`);
     await screen.findByTestId('facts-form');
     await answer(own[0], 'reversibility', 'yes');
     await act(async () => router.back());
     const [, , buttons] = alert.mock.calls[0] as [string, string, AlertButton[]];
     await act(async () => buttons[1].onPress?.());
-    await waitFor(() => expect(screen).toHavePathname(`/evaluacion/${id}`));
+    await waitFor(() => expect(screen).toHavePathname(`/evaluation/${id}`));
     expect(await dilemmaRow(id)).toEqual({ status: 'evaluated', facts_confirmed_at: firstConfirmedAt });
     expect(await db().getFirst('SELECT reversibility FROM option_facts WHERE option_id = ?', [own[0]])).toEqual({
       reversibility: 'no',
@@ -310,7 +310,7 @@ describe('pantalla de Evaluación', () => {
     await screen.findByTestId('facts-form');
     await answerAll(own[0], CANICA_UI);
     await fireEvent.press(screen.getByRole('button', { name: 'Confirmar Hechos' }));
-    await waitFor(() => expect(screen).toHavePathname(`/evaluacion/${id}`));
+    await waitFor(() => expect(screen).toHavePathname(`/evaluation/${id}`));
     await waitFor(() => expect(within('evaluation-class')).toContain('CANICA'));
     expect(screen.queryByTestId('evaluation-warnings')).toBeNull();
     const row = await dilemmaRow(id);
@@ -323,8 +323,8 @@ describe('pantalla de Evaluación', () => {
     expect(within(`evaluated-class-${id}`)).toBe('CANICA');
   });
 
-  it.each(['abc', '0', '999'])('escenario 5: /evaluacion/%s muestra el estado no disponible', async (raw) => {
-    await renderRouter('./app', { initialUrl: `/evaluacion/${raw}` });
+  it.each(['abc', '0', '999'])('escenario 5: /evaluation/%s muestra el estado no disponible', async (raw) => {
+    await renderRouter('./app', { initialUrl: `/evaluation/${raw}` });
     expect(await screen.findByRole('header', { name: 'Esta Evaluación no está disponible' })).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
     expect(screen).toHavePathname('/');
@@ -336,7 +336,7 @@ describe('pantalla de Evaluación', () => {
       await start();
       const dilemma = await createDilemmaRepository(db(), PAST).create({ text: 'x', language: 'es', status });
       await createOptionRepository(db(), PAST).create({ dilemmaId: dilemma.id, position: 1, description: 'A', isStatusQuo: false });
-      await act(async () => router.push({ pathname: '/evaluacion/[id]', params: { id: String(dilemma.id) } }));
+      await act(async () => router.push({ pathname: '/evaluation/[id]', params: { id: String(dilemma.id) } }));
       expect(await screen.findByRole('header', { name: 'Esta Evaluación no está disponible' })).toBeTruthy();
       expect(screen.queryByRole('button', { name: 'Corregir Hechos' })).toBeNull();
       await fireEvent.press(screen.getByRole('button', { name: 'Volver' }));
@@ -344,9 +344,9 @@ describe('pantalla de Evaluación', () => {
     },
   );
 
-  it('escenario 7: sin aviso aceptado /evaluacion/1 redirige a /onboarding', async () => {
+  it('escenario 7: sin aviso aceptado /evaluation/1 redirige a /onboarding', async () => {
     await AsyncStorage.clear();
-    await renderRouter('./app', { initialUrl: '/evaluacion/1' });
+    await renderRouter('./app', { initialUrl: '/evaluation/1' });
     await waitFor(() => expect(screen).toHavePathname('/onboarding'));
     expect(screen.queryByTestId('evaluation-screen')).toBeNull();
   });
@@ -392,12 +392,12 @@ describe('pantalla de Evaluación', () => {
     const secret = 'CONTENIDO-PRIVADO-789';
     await start();
     const { id, own, sq } = await seed(`${secret} dilema`, [`${secret} opción`]);
-    await act(async () => router.push({ pathname: '/hechos/[id]', params: { id: String(id) } }));
+    await act(async () => router.push({ pathname: '/facts/[id]', params: { id: String(id) } }));
     await screen.findByTestId('facts-form');
     await answerAll(own[0], VENTANA_UI);
     await answerAll(sq, CANICA_UI);
     await fireEvent.press(screen.getByRole('button', { name: 'Confirmar Hechos' }));
-    await waitFor(() => expect(screen).toHavePathname(`/evaluacion/${id}`));
+    await waitFor(() => expect(screen).toHavePathname(`/evaluation/${id}`));
     await screen.findByTestId('evaluation-screen');
     expect(screen.getByText(new RegExp(`«${secret} opción» tiene un perfil cóncavo`))).toBeTruthy();
     await act(async () => router.back());

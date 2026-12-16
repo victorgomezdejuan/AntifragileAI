@@ -9,7 +9,7 @@ import {
   LEVEL_VALUES,
   REVERSIBILITY_VALUES,
   RUIN_DOMAIN_VALUES,
-  type HechosExtraidos,
+  type DilemmaFacts,
   type OptionFacts,
 } from './facts';
 import { createDuplicateGuard, isOneOf, validateEnvelope, validateOptionBase } from './validation';
@@ -119,7 +119,7 @@ export function classifyOptionReversibility(facts: OptionFacts): OptionReversibi
  * Clasifica el Dilema: Ventana si alguna Opción recibida (incluido el statu quo) es Ventana.
  * Solo evalúa Hechos confirmados por el usuario. El llamador decide qué Opciones pasa.
  */
-export function classifyReversibility(hechos: HechosExtraidos): ReversibilityEvaluation {
+export function classifyReversibility(hechos: DilemmaFacts): ReversibilityEvaluation {
   validateEnvelope(hechos);
 
   const checkDuplicate = createDuplicateGuard();

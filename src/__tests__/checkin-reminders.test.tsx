@@ -68,8 +68,8 @@ async function start() {
 
 async function openActivas(title = 'Activas') {
   await fireEvent.press(tabButton(title));
-  await waitFor(() => expect(screen).toHavePathname('/activas'));
-  await screen.findByTestId('activas-screen');
+  await waitFor(() => expect(screen).toHavePathname('/active'));
+  await screen.findByTestId('active-decisions-screen');
 }
 
 const canica = (): OptionFactsAnswers => ({
@@ -97,7 +97,7 @@ describe('recordatorios de Check-in (checkin-reminders)', () => {
     const own = draft.options[0].id;
     await confirmFacts(db(), past, id, { [own]: canica(), [draft.statusQuo!.id]: canica() });
 
-    await act(async () => router.push({ pathname: '/compromiso/[id]', params: { id: String(id) } }));
+    await act(async () => router.push({ pathname: '/commit/[id]', params: { id: String(id) } }));
     await screen.findByTestId('commit-screen');
     await fireEvent.press(screen.getByTestId(`commit-option-${own}`));
     await fireEvent.changeText(screen.getByTestId('commit-criterion-input'), 'Seguir allí en un año');
@@ -194,7 +194,7 @@ describe('recordatorios de Check-in (checkin-reminders)', () => {
       expect(screen.queryByTestId(`active-decision-checkin-due-${fresh.id}`)).toBeNull();
       // Ámbar (aviso no crítico), nunca coral.
       expect(JSON.stringify(screen.getByTestId(`active-decision-checkin-due-${due.id}`).props.style)).not.toContain(semantic.ruin);
-      const off = await screen.findByTestId('activas-reminders-off');
+      const off = await screen.findByTestId('active-decisions-reminders-off');
       expect(within(off).getByText(title)).toBeTruthy();
       expect(within(off).getByText(new RegExp(count.replace('.', '\\.')))).toBeTruthy();
       expect(fake.scheduled()).toEqual(['other-9']);
@@ -208,7 +208,7 @@ describe('recordatorios de Check-in (checkin-reminders)', () => {
     await openActivas();
     await screen.findByTestId(`active-decision-checkin-due-${due.id}`);
     await waitFor(() => expect(reminderFor(due.id)).toBeDefined());
-    expect(screen.queryByTestId('activas-reminders-off')).toBeNull();
+    expect(screen.queryByTestId('active-decisions-reminders-off')).toBeNull();
   });
 
   it('escenario 5 / flujo (d): tocar la notificación abre su Check-in; datos inválidos no navegan', async () => {

@@ -164,7 +164,7 @@ async function seed() {
 }
 
 async function openEvaluation(id: number) {
-  await act(async () => router.push({ pathname: '/evaluacion/[id]', params: { id: String(id) } }));
+  await act(async () => router.push({ pathname: '/evaluation/[id]', params: { id: String(id) } }));
   await screen.findByTestId('evaluation-screen');
 }
 

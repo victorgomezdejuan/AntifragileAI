@@ -52,7 +52,7 @@ export function EvaluatedList() {
           key={item.id}
           accessibilityRole="button"
           accessibilityLabel={t('evaluation.list.open', { preview: preview(item.text) })}
-          onPress={() => router.push({ pathname: '/evaluacion/[id]', params: { id: String(item.id) } })}
+          onPress={() => router.push({ pathname: '/evaluation/[id]', params: { id: String(item.id) } })}
           style={({ pressed }) => [styles.row, pressed && styles.pressed]}
           testID={`evaluated-row-${item.id}`}
         >

@@ -195,7 +195,7 @@ export function DilemmaDraftEditor({ dilemmaId }: Props) {
       disablePrevention();
       if (crisis) {
         router.dismissTo('/');
-        router.push('/recursos-ayuda');
+        router.push('/help-resources');
       } else {
         goBack();
       }
@@ -334,7 +334,7 @@ export function DilemmaDraftEditor({ dilemmaId }: Props) {
             ) : null}
             <GhostButton
               label={factsConfirmed ? t('intake.facts.review') : t('intake.facts.open')}
-              onPress={() => router.push({ pathname: '/hechos/[id]', params: { id: String(dilemmaId) } })}
+              onPress={() => router.push({ pathname: '/facts/[id]', params: { id: String(dilemmaId) } })}
               disabled={dirty || saving}
               accessibilityHint={dirty ? t('intake.facts.saveFirst') : undefined}
               testID="open-facts"

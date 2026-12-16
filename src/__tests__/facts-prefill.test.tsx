@@ -127,7 +127,7 @@ async function seed(options: string[] = [CAFE], language: 'es' | 'en' = 'es') {
 }
 
 async function openFacts(id: number, testID = 'facts-form') {
-  await act(async () => router.push({ pathname: '/hechos/[id]', params: { id: String(id) } }));
+  await act(async () => router.push({ pathname: '/facts/[id]', params: { id: String(id) } }));
   await screen.findByTestId(testID);
 }
 
@@ -178,7 +178,7 @@ describe('prefill del formulario de Hechos', () => {
     expect(screen.queryByTestId('prefill-error')).toBeNull();
     expect(progress()).not.toBe('0/16 respuestas');
 
-    expect(screen).toHavePathname(`/hechos/${id}`);
+    expect(screen).toHavePathname(`/facts/${id}`);
     await expectUntouched(id);
   });
 
@@ -238,7 +238,7 @@ describe('prefill del formulario de Hechos', () => {
 
     // Esperar y re-renderizar no cambia nada.
     for (let i = 0; i < 5; i += 1) await act(async () => undefined);
-    expect(screen).toHavePathname(`/hechos/${id}`);
+    expect(screen).toHavePathname(`/facts/${id}`);
     await expectUntouched(id);
 
     // Las respuestas prerrellenadas cuentan como cambios sin confirmar.
@@ -251,7 +251,7 @@ describe('prefill del formulario de Hechos', () => {
     await expectUntouched(id);
 
     // Otra vez: completar lo pendiente y confirmar evalúa y abre la Evaluación.
-    await act(async () => router.push({ pathname: '/hechos/[id]', params: { id: String(id) } }));
+    await act(async () => router.push({ pathname: '/facts/[id]', params: { id: String(id) } }));
     await screen.findByTestId('facts-form');
     await requestAnalysis();
     expect(isChecked(own[0], 'reversibility', 'partial')).toBe(true);
@@ -263,11 +263,11 @@ describe('prefill del formulario de Hechos', () => {
         .queryAllByTestId(/^fact-\d+-\w+-missing$/)
         .map((node) => /^fact-(\d+)-(\w+)-missing$/.exec(node.props.testID as string)!);
       if (missing.length === 0) break;
-      expect(screen).toHavePathname(`/hechos/${id}`);
+      expect(screen).toHavePathname(`/facts/${id}`);
       await expectUntouched(id);
       for (const [, optionId, field] of missing) await answer(Number(optionId), field, 'unknown');
     }
-    await waitFor(() => expect(screen).toHavePathname(`/evaluacion/${id}`));
+    await waitFor(() => expect(screen).toHavePathname(`/evaluation/${id}`));
     expect((await dilemmaRow(id))?.status).toBe('evaluated');
     expect(await count('option_facts')).toBe(2);
   });
@@ -347,7 +347,7 @@ describe('prefill del formulario de Hechos', () => {
     expect(isChecked(draft.options[0].id, 'reversibility', 'partial')).toBe(true);
     expect(isChecked(sq, 'reversibility', 'yes')).toBe(true);
     expect(screen.getByTestId('prefill-applied')).toBeTruthy();
-    expect(screen).toHavePathname(`/hechos/${id}`);
+    expect(screen).toHavePathname(`/facts/${id}`);
     await expectUntouched(id);
   });
 
@@ -387,7 +387,7 @@ describe('prefill del formulario de Hechos', () => {
     const proxy = fakeProxy({ ok: false, code: 'rate_limited' }, ok(VALID_EN));
     const { id, own, sq } = await seed([LISBON], 'en');
     await act(async () => applyLanguagePreference('en'));
-    await act(async () => router.push({ pathname: '/hechos/[id]', params: { id: String(id) } }));
+    await act(async () => router.push({ pathname: '/facts/[id]', params: { id: String(id) } }));
     await screen.findByTestId('facts-form');
 
     expect(screen.getByRole('header', { name: 'Analysis of your text' })).toBeTruthy();
@@ -431,6 +431,6 @@ describe('prefill del formulario de Hechos', () => {
     const keys = await AsyncStorage.getAllKeys();
     const values = await AsyncStorage.multiGet(keys);
     expect(values.filter(([, value]) => value?.includes(secret) || value?.includes('tostador'))).toEqual([]);
-    expect(screen).toHavePathname(`/hechos/${id}`);
+    expect(screen).toHavePathname(`/facts/${id}`);
   });
 });

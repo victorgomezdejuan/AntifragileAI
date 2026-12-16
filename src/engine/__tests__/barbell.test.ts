@@ -13,7 +13,7 @@ import {
   type BarbellReason,
   type Boundedness,
   type EngineInputErrorCode,
-  type HechosExtraidos,
+  type DilemmaFacts,
   type Level,
   type OptionFacts,
   type UpsideShape,
@@ -39,7 +39,7 @@ function option(overrides: Partial<OptionFacts> = {}): OptionFacts {
   };
 }
 
-function hechos(options: OptionFacts[], overrides: Partial<HechosExtraidos> = {}): HechosExtraidos {
+function hechos(options: OptionFacts[], overrides: Partial<DilemmaFacts> = {}): DilemmaFacts {
   return { options, candidateAssumptions: [], confirmedByUser: true, ...overrides };
 }
 
@@ -415,9 +415,9 @@ describe('regla 3: entrada rechazada', () => {
 
   it('hechos no objeto', () => {
     expectError(
-      () => classifyBarbell(null as unknown as HechosExtraidos),
+      () => classifyBarbell(null as unknown as DilemmaFacts),
       'invalid_fact_value',
-      'hechos',
+      'facts',
     );
   });
 
@@ -490,7 +490,7 @@ describe('regla 3: entrada rechazada', () => {
 });
 
 describe('regla 3: determinismo, independencia y no regresión de R1 y R2', () => {
-  const input = (): HechosExtraidos =>
+  const input = (): DilemmaFacts =>
     hechos([
       facts('bounded', 'high', 'bounded', { optionId: 1 }),
       facts(null, null, null, { optionId: 2, isStatusQuo: true }),

@@ -43,7 +43,7 @@ export function CalibrationScreen() {
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} testID="calibration-screen">
       <Text style={styles.title} accessibilityRole="header">
-        {t(TAB_TITLE_KEYS.calibracion)}
+        {t(TAB_TITLE_KEYS.calibration)}
       </Text>
       <Text style={styles.body}>{t('calibration.explainer')}</Text>
       {state.kind === 'error' ? (

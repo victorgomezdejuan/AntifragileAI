@@ -26,14 +26,14 @@ type Props = { item: ActiveDecisionSummary };
  * Pulsar su contenido solo navega al Check-in de Supuestos (`assumption-checkin`, D8): la Validez no
  * se edita. Con la Alerta de Reevaluación (`stale-reevaluation`, D9) muestra el bloque de la alerta
  * (coral si está pendiente, neutro atenuado si ya se respondió) y un botón **hermano** del contenido
- * pulsable (no anidado, por accesibilidad) que abre `/reevaluacion/[id]`.
+ * pulsable (no anidado, por accesibilidad) que abre `/reevaluation/[id]`.
  */
 export function ActiveDecisionCard({ item }: Props) {
   const { t } = useTranslation();
   const router = useRouter();
   const { id } = item;
   const pendingAlert = item.reevaluation === 'pending';
-  const openReevaluation = () => router.push({ pathname: '/reevaluacion/[id]', params: { id: String(id) } });
+  const openReevaluation = () => router.push({ pathname: '/reevaluation/[id]', params: { id: String(id) } });
   return (
     // La banda lateral de 3px es el borde izquierdo de la propia tarjeta (DESIGN.md).
     <View
@@ -42,7 +42,7 @@ export function ActiveDecisionCard({ item }: Props) {
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={t('activas.card.a11yCheckin', { option: item.chosenOption.description })}
+        accessibilityLabel={t('activeDecisions.card.a11yCheckin', { option: item.chosenOption.description })}
         onPress={() => router.push({ pathname: '/checkin/[id]', params: { id: String(id) } })}
         style={({ pressed }) => [styles.content, pressed && styles.pressed]}
         testID={`active-decision-${id}`}
@@ -54,17 +54,17 @@ export function ActiveDecisionCard({ item }: Props) {
             testID={`active-decision-class-${id}`}
           />
           <Chip
-            label={t(`activas.validity.${item.validity}`)}
+            label={t(`activeDecisions.validity.${item.validity}`)}
             tone={VALIDITY_TONES[item.validity]}
             testID={`active-decision-validity-${id}`}
           />
           {item.chosenOption.isStatusQuo ? <Chip label={t('intake.statusQuoChip')} tone="neutral" /> : null}
           {/* Check-in pendiente (`checkin-reminders`, D9): ámbar de aviso no crítico, nunca coral. */}
           {item.checkinDue ? (
-            <Chip label={t('activas.card.checkinDue')} tone="heuristic" testID={`active-decision-checkin-due-${id}`} />
+            <Chip label={t('activeDecisions.card.checkinDue')} tone="heuristic" testID={`active-decision-checkin-due-${id}`} />
           ) : null}
         </View>
-        <Text style={styles.label}>{t('activas.card.chosenOption')}</Text>
+        <Text style={styles.label}>{t('activeDecisions.card.chosenOption')}</Text>
         <Text style={styles.option} testID={`active-decision-option-${id}`}>
           {item.chosenOption.description}
         </Text>
@@ -79,7 +79,7 @@ export function ActiveDecisionCard({ item }: Props) {
               betLabel={t('commit.barbell.bar.betLegend')}
               testID={`active-decision-barbell-${id}`}
             />
-            <Text style={styles.note}>{t('activas.card.barbell')}</Text>
+            <Text style={styles.note}>{t('activeDecisions.card.barbell')}</Text>
           </View>
         ) : null}
       </Pressable>
@@ -89,24 +89,24 @@ export function ActiveDecisionCard({ item }: Props) {
             {pendingAlert ? (
               <>
                 {/* Coral permitido: Alerta de una Decisión Stale (CONSTRAINTS.md). */}
-                <Text style={styles.alertTitle}>{t('activas.card.reevaluation.pendingTitle')}</Text>
-                <Text style={styles.alertBody}>{t('activas.card.reevaluation.pending')}</Text>
+                <Text style={styles.alertTitle}>{t('activeDecisions.card.reevaluation.pendingTitle')}</Text>
+                <Text style={styles.alertBody}>{t('activeDecisions.card.reevaluation.pending')}</Text>
               </>
             ) : (
-              <Text style={styles.note}>{t(`activas.card.reevaluation.${item.reevaluation}`)}</Text>
+              <Text style={styles.note}>{t(`activeDecisions.card.reevaluation.${item.reevaluation}`)}</Text>
             )}
           </View>
           {pendingAlert ? (
             <PrimaryButton
-              label={t('activas.card.reevaluation.action')}
-              accessibilityLabel={t('activas.card.reevaluation.a11yAction', { option: item.chosenOption.description })}
+              label={t('activeDecisions.card.reevaluation.action')}
+              accessibilityLabel={t('activeDecisions.card.reevaluation.a11yAction', { option: item.chosenOption.description })}
               onPress={openReevaluation}
               testID={`active-decision-reevaluate-${id}`}
             />
           ) : (
             <GhostButton
-              label={t('activas.card.reevaluation.action')}
-              accessibilityLabel={t('activas.card.reevaluation.a11yAction', { option: item.chosenOption.description })}
+              label={t('activeDecisions.card.reevaluation.action')}
+              accessibilityLabel={t('activeDecisions.card.reevaluation.a11yAction', { option: item.chosenOption.description })}
               onPress={openReevaluation}
               testID={`active-decision-reevaluate-${id}`}
             />

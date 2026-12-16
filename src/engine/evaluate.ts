@@ -7,7 +7,7 @@
  */
 import { classifyAsymmetry, type AsymmetryEvaluation } from './asymmetry';
 import { classifyBarbell, type BarbellEvaluation } from './barbell';
-import type { HechosExtraidos } from './facts';
+import type { DilemmaFacts } from './facts';
 import { classifyLindy, type LindyEvaluation } from './lindy';
 import { classifyReversibility, type ReversibilityEvaluation } from './reversibility';
 import { classifySkinInTheGame, type SkinInTheGameEvaluation } from './skinInTheGame';
@@ -31,7 +31,7 @@ export interface Evaluation {
 }
 
 /** Ejecuta R1–R6 sobre los Hechos confirmados y devuelve una única Evaluación. */
-export function evaluate(hechos: HechosExtraidos): Evaluation {
+export function evaluate(hechos: DilemmaFacts): Evaluation {
   return {
     engineVersion: ENGINE_VERSION,
     reversibility: classifyReversibility(hechos),

@@ -10,7 +10,7 @@ export function SettingsHeaderButton() {
   return (
     <Pressable
       accessibilityRole="button"
-      onPress={() => router.push('/ajustes')}
+      onPress={() => router.push('/settings')}
       style={({ pressed }) => [styles.button, pressed && styles.pressed]}
       testID="settings-header-button"
     >

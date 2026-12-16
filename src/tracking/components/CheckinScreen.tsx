@@ -179,7 +179,7 @@ export function CheckinScreen({ decisionId }: Props) {
         <View style={styles.validityRow}>
           <Text style={styles.label}>{t('checkin.validityLabel')}</Text>
           {/* Solo lectura: la Validez no es un control. */}
-          <Chip label={t(`activas.validity.${validity}`)} tone={VALIDITY_TONES[validity]} testID="checkin-validity" />
+          <Chip label={t(`activeDecisions.validity.${validity}`)} tone={VALIDITY_TONES[validity]} testID="checkin-validity" />
         </View>
         <Text style={styles.note}>{t('checkin.intro')}</Text>
 
@@ -260,7 +260,7 @@ export function CheckinScreen({ decisionId }: Props) {
           <PrimaryButton
             label={t('checkin.reevaluate')}
             onPress={() =>
-              router.push({ pathname: '/reevaluacion/[id]', params: { id: String(view.decisionId) } })
+              router.push({ pathname: '/reevaluation/[id]', params: { id: String(view.decisionId) } })
             }
             testID="checkin-reevaluate"
           />

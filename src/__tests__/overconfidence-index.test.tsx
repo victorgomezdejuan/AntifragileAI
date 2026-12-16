@@ -106,7 +106,7 @@ async function start() {
 
 async function openCalibration(title = 'Calibración') {
   await fireEvent.press(tabButton(title));
-  await waitFor(() => expect(screen).toHavePathname('/calibracion'));
+  await waitFor(() => expect(screen).toHavePathname('/calibration'));
   await screen.findByTestId('calibration-screen');
 }
 
@@ -181,13 +181,13 @@ describe('Calibración: Índice de Sobreconfianza (overconfidence-index)', () =>
     expectNoForbiddenContent();
   });
 
-  it('escenario 6: revelar en /revisar/[id] y volver a Calibración recalcula sin reiniciar; borrar la Decisión la saca', async () => {
+  it('escenario 6: revelar en /blind-review/[id] y volver a Calibración recalcula sin reiniciar; borrar la Decisión la saca', async () => {
     await start();
     const decisionId = await seed({ confidence: 70, recorded: 'partial' });
     await openCalibration();
     await screen.findByTestId('calibration-empty');
 
-    await act(async () => router.push({ pathname: '/revisar/[id]', params: { id: String(decisionId) } }));
+    await act(async () => router.push({ pathname: '/blind-review/[id]', params: { id: String(decisionId) } }));
     await fireEvent.press(await screen.findByTestId('blind-review-reveal-button'));
     await screen.findByTestId('blind-review-reveal');
     await act(async () => router.back());
@@ -202,7 +202,7 @@ describe('Calibración: Índice de Sobreconfianza (overconfidence-index)', () =>
     // Borrado (sin UI todavía): al volver a enfocar, el índice ya no la incluye.
     await repositories(db(), createFixedClock(new Date(0))).decisions.delete(decisionId);
     await fireEvent.press(tabButton('Revisión'));
-    await waitFor(() => expect(screen).toHavePathname('/revision'));
+    await waitFor(() => expect(screen).toHavePathname('/review'));
     await openCalibration();
     await screen.findByTestId('calibration-empty');
   });

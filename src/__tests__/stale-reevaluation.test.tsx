@@ -1,5 +1,5 @@
 // stale-reevaluation: una Decisión Stale muestra la Alerta de Reevaluación en Activas y en el Check-in;
-// la pantalla `/reevaluacion/[id]` permite mantener (justificación con gate de crisis), revertir (sale
+// la pantalla `/reevaluation/[id]` permite mantener (justificación con gate de crisis), revertir (sale
 // de Activas y se cancela su recordatorio) o reabrir (Dilema `draft` vinculado "reemplaza a"). Nunca
 // muestra Razonamiento Sellado, la justificación guardada ni `%`. Planificador falso; sin red.
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -118,19 +118,19 @@ async function start() {
 
 async function openActivas(title = 'Activas') {
   await fireEvent.press(tabButton(title));
-  await waitFor(() => expect(screen).toHavePathname('/activas'));
-  await screen.findByTestId('activas-screen');
+  await waitFor(() => expect(screen).toHavePathname('/active'));
+  await screen.findByTestId('active-decisions-screen');
 }
 
 /** Desde una pantalla apilada: vuelve a la pestaña Activas (se recarga al enfocarse). */
 async function backToActivas() {
-  await act(async () => router.dismissTo('/activas'));
-  await waitFor(() => expect(screen).toHavePathname('/activas'));
-  await screen.findByTestId('activas-screen');
+  await act(async () => router.dismissTo('/active'));
+  await waitFor(() => expect(screen).toHavePathname('/active'));
+  await screen.findByTestId('active-decisions-screen');
 }
 
 async function openReevaluation(decisionId: number) {
-  await act(async () => router.push({ pathname: '/reevaluacion/[id]', params: { id: String(decisionId) } }));
+  await act(async () => router.push({ pathname: '/reevaluation/[id]', params: { id: String(decisionId) } }));
 }
 
 describe('Reevaluación de una Decisión Stale (stale-reevaluation)', () => {
@@ -160,7 +160,7 @@ describe('Reevaluación de una Decisión Stale (stale-reevaluation)', () => {
     expect(StyleSheet.flatten(button.props.style).minHeight).toBeGreaterThanOrEqual(44);
 
     await fireEvent.press(button);
-    await waitFor(() => expect(screen).toHavePathname(`/reevaluacion/${stale.decisionId}`));
+    await waitFor(() => expect(screen).toHavePathname(`/reevaluation/${stale.decisionId}`));
     await screen.findByTestId('reevaluation-screen');
     expect(screen.getByTestId('reevaluation-option').props.children).toBe(OPTION);
     expect(screen.getByTestId(`reevaluation-broken-${stale.ids[0]}`).props.children).toBe('Mi pareja encuentra trabajo 1');
@@ -186,7 +186,7 @@ describe('Reevaluación de una Decisión Stale (stale-reevaluation)', () => {
     await screen.findByTestId('checkin-saved');
     expect(screen.getByTestId('checkin-stale-note')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('checkin-reevaluate'));
-    await waitFor(() => expect(screen).toHavePathname(`/reevaluacion/${decisionId}`));
+    await waitFor(() => expect(screen).toHavePathname(`/reevaluation/${decisionId}`));
     await screen.findByTestId('reevaluation-screen');
   });
 
@@ -234,7 +234,7 @@ describe('Reevaluación de una Decisión Stale (stale-reevaluation)', () => {
     await screen.findByTestId('reevaluation-screen');
     await fireEvent.changeText(screen.getByTestId('reevaluation-justification'), CRISIS_TEXT);
     await fireEvent.press(screen.getByTestId('reevaluation-maintain'));
-    await waitFor(() => expect(screen).toHavePathname('/recursos-ayuda'));
+    await waitFor(() => expect(screen).toHavePathname('/help-resources'));
     expect(await reevaluationRows(decisionId)).toEqual([]);
   });
 
@@ -279,7 +279,7 @@ describe('Reevaluación de una Decisión Stale (stale-reevaluation)', () => {
     expect(fake.scheduled()).toContain(`checkin-${other.decisionId}`);
 
     await fireEvent.press(screen.getByTestId('reevaluation-reverted-back'));
-    await waitFor(() => expect(screen).toHavePathname('/activas'));
+    await waitFor(() => expect(screen).toHavePathname('/active'));
     await screen.findByTestId(`active-decision-${other.decisionId}`);
     await waitFor(() => expect(screen.queryByTestId(`active-decision-${decisionId}`)).toBeNull());
 
@@ -301,7 +301,7 @@ describe('Reevaluación de una Decisión Stale (stale-reevaluation)', () => {
     });
     expect(row).toMatchObject({ action: 'reopen', justification: null });
     const newId = row.dilemmaId!;
-    await waitFor(() => expect(screen).toHavePathname(`/dilema/${newId}`));
+    await waitFor(() => expect(screen).toHavePathname(`/dilemma/${newId}`));
     await screen.findByTestId('draft-editor');
     expect(screen.getByTestId('draft-replaces-note')).toBeTruthy();
     expect(screen.getByTestId('dilemma-text-input').props.value).toBe(DILEMMA);
@@ -341,17 +341,17 @@ describe('Reevaluación de una Decisión Stale (stale-reevaluation)', () => {
     await screen.findByTestId('reevaluation-screen');
     expect(screen.queryByTestId('reevaluation-reopen')).toBeNull();
     await fireEvent.press(screen.getByTestId('reevaluation-open-linked'));
-    await waitFor(() => expect(screen).toHavePathname(`/dilema/${linked.id}`));
+    await waitFor(() => expect(screen).toHavePathname(`/dilemma/${linked.id}`));
 
     await db().run("UPDATE dilemma SET status = 'evaluated' WHERE id = ?", [linked.id]);
     await openReevaluation(decisionId);
-    await waitFor(() => expect(screen).toHavePathname(`/reevaluacion/${decisionId}`));
+    await waitFor(() => expect(screen).toHavePathname(`/reevaluation/${decisionId}`));
     await fireEvent.press(await screen.findByTestId('reevaluation-open-linked'));
-    await waitFor(() => expect(screen).toHavePathname(`/evaluacion/${linked.id}`));
+    await waitFor(() => expect(screen).toHavePathname(`/evaluation/${linked.id}`));
 
     await db().run("UPDATE dilemma SET status = 'discarded' WHERE id = ?", [linked.id]);
     await openReevaluation(decisionId);
-    await waitFor(() => expect(screen).toHavePathname(`/reevaluacion/${decisionId}`));
+    await waitFor(() => expect(screen).toHavePathname(`/reevaluation/${decisionId}`));
     expect(await screen.findByTestId('reevaluation-reopen')).toBeTruthy();
     expect(screen.queryByTestId('reevaluation-open-linked')).toBeNull();
   });
@@ -383,10 +383,10 @@ describe('Reevaluación de una Decisión Stale (stale-reevaluation)', () => {
 
   it('escenario 7: un id inexistente o no numérico no está disponible', async () => {
     await start();
-    await act(async () => router.push('/reevaluacion/999'));
+    await act(async () => router.push('/reevaluation/999'));
     expect(await screen.findByTestId('reevaluation-unavailable')).toBeTruthy();
-    await act(async () => router.push('/reevaluacion/abc'));
-    await waitFor(() => expect(screen).toHavePathname('/reevaluacion/abc'));
+    await act(async () => router.push('/reevaluation/abc'));
+    await waitFor(() => expect(screen).toHavePathname('/reevaluation/abc'));
     expect(await screen.findByTestId('reevaluation-unavailable')).toBeTruthy();
   });
 

@@ -21,7 +21,7 @@ export default function IntakeScreen() {
         <Text style={styles.body}>{t('intake.intro')}</Text>
         <PrimaryButton
           label={t('intake.newDilemma')}
-          onPress={() => router.push('/dilema/nuevo')}
+          onPress={() => router.push('/dilemma/new')}
           testID="new-dilemma"
         />
       </Card>

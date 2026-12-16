@@ -1,5 +1,5 @@
 // blind-review-record: la pestaña Revisión lista las Revisiones a Ciegas Disponibles, Programadas y
-// Registradas; `/revisar/[id]` registra el Resultado Real (Cumplimiento y shocks) tras un diálogo de
+// Registradas; `/blind-review/[id]` registra el Resultado Real (Cumplimiento y shocks) tras un diálogo de
 // confirmación, sin mostrar el Razonamiento Sellado (salvo el Criterio, D1), con gate de crisis.
 // Las pantallas usan `systemClock`: las Decisiones se siembran con `committed_at` relativo a la hora
 // real (−31 d, −29 d, −230 d…). Planificador de notificaciones falso; sin red.
@@ -101,12 +101,12 @@ async function start() {
 
 async function openReviewTab(title = 'Revisión') {
   await fireEvent.press(tabButton(title));
-  await waitFor(() => expect(screen).toHavePathname('/revision'));
+  await waitFor(() => expect(screen).toHavePathname('/review'));
   await screen.findByTestId('review-screen');
 }
 
 async function openForm(decisionId: number) {
-  await act(async () => router.push({ pathname: '/revisar/[id]', params: { id: String(decisionId) } }));
+  await act(async () => router.push({ pathname: '/blind-review/[id]', params: { id: String(decisionId) } }));
 }
 
 const expectNoSealedContent = () => {
@@ -167,7 +167,7 @@ describe('Revisión a Ciegas: registro (blind-review-record)', () => {
     fake.schedule('other-99');
     await openReviewTab();
     await fireEvent.press(await screen.findByTestId(`review-item-${decisionId}`));
-    await waitFor(() => expect(screen).toHavePathname(`/revisar/${decisionId}`));
+    await waitFor(() => expect(screen).toHavePathname(`/blind-review/${decisionId}`));
     await screen.findByTestId('blind-review-screen');
 
     expect(screen.getByTestId('blind-review-option').props.children).toBe('Aceptar la oferta de Lisboa');
@@ -225,13 +225,13 @@ describe('Revisión a Ciegas: registro (blind-review-record)', () => {
     expect(fake.scheduled()).toContain('other-99');
 
     await fireEvent.press(screen.getByTestId('blind-review-back-to-list'));
-    await waitFor(() => expect(screen).toHavePathname('/revision'));
+    await waitFor(() => expect(screen).toHavePathname('/review'));
     const recordedSection = await screen.findByTestId('review-section-recorded');
     expect(within(recordedSection).getByTestId(`review-item-${decisionId}`)).toBeTruthy();
     expect(screen.queryByTestId('review-section-available')).toBeNull();
 
     await fireEvent.press(tabButton('Activas'));
-    await screen.findByTestId('activas-empty');
+    await screen.findByTestId('active-decisions-empty');
 
     // Abrir una Registrada muestra que ya está registrada (sin contenido).
     await openForm(decisionId);
@@ -261,7 +261,7 @@ describe('Revisión a Ciegas: registro (blind-review-record)', () => {
   it.each([
     ['el Resultado Real', 'outcome'],
     ['un shock', 'shock'],
-  ])('escenario 5: con una Señal de crisis en %s navega a /recursos-ayuda sin diálogo ni escritura', async (_n, where) => {
+  ])('escenario 5: con una Señal de crisis en %s navega a /help-resources sin diálogo ni escritura', async (_n, where) => {
     await start();
     const { decisionId, reviewId } = await seedDecision({ daysAgo: 31 });
     await openForm(decisionId);
@@ -275,7 +275,7 @@ describe('Revisión a Ciegas: registro (blind-review-record)', () => {
       await fireEvent.changeText(screen.getByTestId('blind-review-shock-0'), CRISIS_TEXT);
     }
     await fireEvent.press(screen.getByTestId('blind-review-submit'));
-    await waitFor(() => expect(screen).toHavePathname('/recursos-ayuda'));
+    await waitFor(() => expect(screen).toHavePathname('/help-resources'));
     expect(alert).not.toHaveBeenCalled();
     expect((await readRepos().reviews.getById(reviewId))?.recordedAt).toBeNull();
     expect((await readRepos().decisions.getById(decisionId))?.status).toBe('active');
@@ -319,9 +319,9 @@ describe('Revisión a Ciegas: registro (blind-review-record)', () => {
     expectNoSealedContent();
     expect(allText().join('\n')).not.toContain(CRITERION);
 
-    await act(async () => router.push('/revisar/abc'));
+    await act(async () => router.push('/blind-review/abc'));
     expect(await screen.findByTestId('blind-review-unavailable')).toBeTruthy();
-    await act(async () => router.push({ pathname: '/revisar/[id]', params: { id: '999' } }));
+    await act(async () => router.push({ pathname: '/blind-review/[id]', params: { id: '999' } }));
     expect(await screen.findByTestId('blind-review-unavailable')).toBeTruthy();
   });
 

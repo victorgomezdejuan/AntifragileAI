@@ -32,7 +32,7 @@ describe('Ajustes: idioma', () => {
     expect(tabButton('Activas')).toBeTruthy();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Ajustes' }));
-    expect(screen).toHavePathname('/ajustes');
+    expect(screen).toHavePathname('/settings');
     expect(stackTitles()).toContain('Ajustes');
     expect(screen.getByText('Idioma')).toBeTruthy();
     expect(option('Idioma del sistema')).toBeChecked();
@@ -71,7 +71,7 @@ describe('Ajustes: idioma', () => {
 
   it('"Idioma del sistema" borra la clave y vuelve al idioma del sistema (escenario 4)', async () => {
     await AsyncStorage.setItem(LANGUAGE_PREFERENCE_KEY, 'en');
-    await renderRouter('./app', { initialUrl: '/ajustes' });
+    await renderRouter('./app', { initialUrl: '/settings' });
     expect(option('English')).toBeChecked();
 
     await fireEvent.press(option('System language'));
@@ -95,7 +95,7 @@ describe('Ajustes: idioma', () => {
     ],
   ])('%s -> preferencia system, arranca sin error (escenario 5)', async (_name, arrange) => {
     await arrange();
-    await renderRouter('./app', { initialUrl: '/ajustes' });
+    await renderRouter('./app', { initialUrl: '/settings' });
 
     expect(option('Idioma del sistema')).toBeChecked();
     expect(screen.queryByText(/error/i)).toBeNull();
@@ -103,7 +103,7 @@ describe('Ajustes: idioma', () => {
 
   it('si falla la escritura el idioma cambia igualmente en la sesión (escenario 5)', async () => {
     jest.spyOn(AsyncStorage, 'setItem').mockRejectedValue(new Error('disk'));
-    await renderRouter('./app', { initialUrl: '/ajustes' });
+    await renderRouter('./app', { initialUrl: '/settings' });
 
     await fireEvent.press(option('English'));
 

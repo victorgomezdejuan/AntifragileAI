@@ -21,7 +21,7 @@ const T0 = Date.parse('2030-01-15T09:00:00.000Z');
 /** Literales escritos a mano (no `i18n.t`): una traducción rota debe hacer fallar el ciclo. */
 type Lang = {
   lang: 'es' | 'en';
-  tabs: { intake: string; activas: string; revision: string; calibracion: string };
+  tabs: { intake: string; active: string; review: string; calibration: string };
   newDilemma: string;
   dilemmaLabel: string;
   optionLabel: string;
@@ -68,7 +68,7 @@ type Lang = {
 const LANGS: Lang[] = [
   {
     lang: 'es',
-    tabs: { intake: 'Intake', activas: 'Activas', revision: 'Revisión', calibracion: 'Calibración' },
+    tabs: { intake: 'Intake', active: 'Activas', review: 'Revisión', calibration: 'Calibración' },
     newDilemma: 'Plantear un Dilema',
     dilemmaLabel: 'Tu Dilema',
     optionLabel: 'Opción 1',
@@ -113,7 +113,7 @@ const LANGS: Lang[] = [
   },
   {
     lang: 'en',
-    tabs: { intake: 'Intake', activas: 'Active', revision: 'Review', calibracion: 'Calibration' },
+    tabs: { intake: 'Intake', active: 'Active', review: 'Review', calibration: 'Calibration' },
     newDilemma: 'Raise a Dilemma',
     dilemmaLabel: 'Your Dilemma',
     optionLabel: 'Option 1',
@@ -228,7 +228,7 @@ function expectNothingSealed(L: Lang, { allowCriterion = false } = {}) {
 /** Escenario 1: Borrador por "Plantear un Dilema", Hechos por el formulario → Evaluación Ventana. */
 async function createDilemmaAndEvaluate(L: Lang) {
   await fireEvent.press(screen.getByRole('button', { name: L.newDilemma }));
-  await waitFor(() => expect(screen).toHavePathname('/dilema/nuevo'));
+  await waitFor(() => expect(screen).toHavePathname('/dilemma/new'));
   await fireEvent.changeText(screen.getByLabelText(L.dilemmaLabel), L.user.dilemma);
   await fireEvent.changeText(screen.getByLabelText(L.optionLabel), L.user.option);
   await fireEvent.press(screen.getByRole('button', { name: L.removeOption2 }));
@@ -240,7 +240,7 @@ async function createDilemmaAndEvaluate(L: Lang) {
   const dilemma = (await db().getFirst<{ id: number; language: string; status: string }>('SELECT id, language, status FROM dilemma'))!;
   expect(dilemma).toMatchObject({ language: L.lang, status: 'draft' });
   await fireEvent.press(screen.getByRole('button', { name: L.completeFacts }));
-  await waitFor(() => expect(screen).toHavePathname(`/hechos/${dilemma.id}`));
+  await waitFor(() => expect(screen).toHavePathname(`/facts/${dilemma.id}`));
   await screen.findByTestId('facts-form');
 
   const options = await db().getAll<{ id: number; is_status_quo: number }>(
@@ -282,7 +282,7 @@ async function createDilemmaAndEvaluate(L: Lang) {
     await answer(sq, field, key);
   }
   await fireEvent.press(screen.getByRole('button', { name: L.confirmFacts }));
-  await waitFor(() => expect(screen).toHavePathname(`/evaluacion/${dilemma.id}`));
+  await waitFor(() => expect(screen).toHavePathname(`/evaluation/${dilemma.id}`));
   await screen.findByTestId('evaluation-screen');
   expect(chipText('evaluation-class-chip')).toBe(L.ventanaChip);
   expect(screen.getByRole('button', { name: L.commitVentana })).toBeTruthy();
@@ -293,7 +293,7 @@ async function createDilemmaAndEvaluate(L: Lang) {
 /** Escenario 2: compromiso de la Ventana con el Botón Ventana (pulsación larga). */
 async function commitVentana(L: Lang, dilemmaId: number, own: number) {
   await fireEvent.press(screen.getByRole('button', { name: L.commitVentana }));
-  await waitFor(() => expect(screen).toHavePathname(`/compromiso/${dilemmaId}`));
+  await waitFor(() => expect(screen).toHavePathname(`/commit/${dilemmaId}`));
   await screen.findByTestId('commit-screen');
   await fireEvent.press(screen.getByTestId(`commit-option-${own}`));
   expect(screen.getByTestId('commit-ventana-lmax-input').props.value).toBe(L.user.lMax);
@@ -329,7 +329,7 @@ async function commitVentana(L: Lang, dilemmaId: number, own: number) {
 /** Escenario 3: el Check-in vence en el día 14 exacto y un Clave Roto deja la Decisión Stale. */
 async function checkinToStale(L: Lang, decisionId: number) {
   clock.set(new Date(T0 + 14 * DAY_MS - 1));
-  await openTab(L.tabs.activas, '/activas', 'activas-screen');
+  await openTab(L.tabs.active, '/active', 'active-decisions-screen');
   await screen.findByTestId(`active-decision-${decisionId}`);
   expect(chipText(`active-decision-validity-${decisionId}`)).toBe('FRESH');
   expect(screen.queryByTestId(`active-decision-checkin-due-${decisionId}`)).toBeNull();
@@ -338,7 +338,7 @@ async function checkinToStale(L: Lang, decisionId: number) {
 
   clock.advanceBy(1);
   await openTab(L.tabs.intake, '/', 'draft-list');
-  await openTab(L.tabs.activas, '/activas', 'activas-screen');
+  await openTab(L.tabs.active, '/active', 'active-decisions-screen');
   await waitFor(() => expect(chipText(`active-decision-checkin-due-${decisionId}`)).toBe(L.checkinDue));
 
   await fireEvent.press(screen.getByRole('button', { name: `${L.openCheckin}${L.user.option}` }));
@@ -351,12 +351,12 @@ async function checkinToStale(L: Lang, decisionId: number) {
   expect(screen.getByTestId('checkin-stale-note')).toBeTruthy();
 
   await fireEvent.press(screen.getByRole('button', { name: L.backToActivas }));
-  await waitFor(() => expect(screen).toHavePathname('/activas'));
+  await waitFor(() => expect(screen).toHavePathname('/active'));
   await waitFor(() => expect(chipText(`active-decision-validity-${decisionId}`)).toBe('STALE'));
   expect(within(screen.getByTestId(`active-decision-reevaluation-${decisionId}`)).getByText(L.reevaluationAlert)).toBeTruthy();
   expect((await decisionRow()).status).toBe('active');
 
-  await openTab(L.tabs.revision, '/revision', 'review-screen');
+  await openTab(L.tabs.review, '/review', 'review-screen');
   const scheduled = await screen.findByTestId('review-section-scheduled');
   expect(within(scheduled).getByTestId(`review-item-${decisionId}`)).toBeTruthy();
   expect(flatten(screen.getByTestId(`review-item-days-${decisionId}`).props.children)).toBe(L.availableIn16);
@@ -365,22 +365,22 @@ async function checkinToStale(L: Lang, decisionId: number) {
 /** Escenario 4: la Revisión se abre en el día 30 exacto y se registra con Cumplimiento parcial. */
 async function recordReview(L: Lang, decisionId: number) {
   clock.set(new Date(T0 + 30 * DAY_MS - 1));
-  await openTab(L.tabs.activas, '/activas', 'activas-screen');
-  await openTab(L.tabs.revision, '/revision', 'review-screen');
+  await openTab(L.tabs.active, '/active', 'active-decisions-screen');
+  await openTab(L.tabs.review, '/review', 'review-screen');
   await waitFor(() => expect(flatten(screen.getByTestId(`review-item-days-${decisionId}`).props.children)).toBe(L.availableIn1));
   expect(screen.queryByTestId('review-section-available')).toBeNull();
   expect((await decisionRow()).status).toBe('active');
 
   clock.set(new Date(T0 + 30 * DAY_MS));
-  await openTab(L.tabs.activas, '/activas', 'activas-screen');
-  await openTab(L.tabs.revision, '/revision', 'review-screen');
+  await openTab(L.tabs.active, '/active', 'active-decisions-screen');
+  await openTab(L.tabs.review, '/review', 'review-screen');
   const available = await screen.findByTestId('review-section-available');
   const item = within(available).getByTestId(`review-item-${decisionId}`);
   expect(screen.queryByTestId('review-section-scheduled')).toBeNull();
   expect((await decisionRow()).status).toBe('pending_review');
 
   await fireEvent.press(item);
-  await waitFor(() => expect(screen).toHavePathname(`/revisar/${decisionId}`));
+  await waitFor(() => expect(screen).toHavePathname(`/blind-review/${decisionId}`));
   await screen.findByTestId('blind-review-screen');
   expect(chipText('blind-review-day')).toBe(L.day30);
   expect(within(screen.getByTestId('blind-review-criterion')).getByText(L.user.criterion)).toBeTruthy();
@@ -421,8 +421,8 @@ async function revealAndCalibrate(L: Lang) {
   expect((await reviewRow()).revealed_at).toBe(T0 + 30 * DAY_MS);
 
   await fireEvent.press(screen.getByTestId('blind-review-back-to-list'));
-  await waitFor(() => expect(screen).toHavePathname('/revision'));
-  await openTab(L.tabs.calibracion, '/calibracion', 'calibration-screen');
+  await waitFor(() => expect(screen).toHavePathname('/review'));
+  await openTab(L.tabs.calibration, '/calibration', 'calibration-screen');
   await screen.findByTestId('calibration-indicator');
   expect(textOf('calibration-index')).toBe(L.calibrationIndex);
   expect(textOf('calibration-confidence')).toBe(L.calibrationConfidence);

@@ -96,10 +96,10 @@ async function start() {
 }
 
 async function openCommit(id: number, action = 'Comprometer Decisión') {
-  await act(async () => router.push({ pathname: '/evaluacion/[id]', params: { id: String(id) } }));
+  await act(async () => router.push({ pathname: '/evaluation/[id]', params: { id: String(id) } }));
   await screen.findByTestId('evaluation-screen');
   await fireEvent.press(screen.getByRole('button', { name: action }));
-  await waitFor(() => expect(screen).toHavePathname(`/compromiso/${id}`));
+  await waitFor(() => expect(screen).toHavePathname(`/commit/${id}`));
   await screen.findByTestId('commit-screen');
 }
 
@@ -318,7 +318,7 @@ describe('estructura Barbell al comprometer', () => {
     await fillBarbell();
     await fireEvent.changeText(screen.getByTestId(testID), CRISIS);
     await submit();
-    await waitFor(() => expect(screen).toHavePathname('/recursos-ayuda'));
+    await waitFor(() => expect(screen).toHavePathname('/help-resources'));
     await screen.findByTestId('crisis-resources');
     expect(await counts()).toEqual(NOTHING);
     expect(await dilemmaStatus(id)).toBe('evaluated');
@@ -333,7 +333,7 @@ describe('estructura Barbell al comprometer', () => {
     await fillBarbell(SAFE, CRISIS);
     if (how === 'longPress') await fireEvent(screen.getByTestId('commit-ventana-submit'), 'longPress');
     else await fireEvent.press(screen.getByRole('button', { name: 'Confirmar con un diálogo' }));
-    await waitFor(() => expect(screen).toHavePathname('/recursos-ayuda'));
+    await waitFor(() => expect(screen).toHavePathname('/help-resources'));
     expect(alert).not.toHaveBeenCalled();
     expect(await counts()).toEqual(NOTHING);
   });
@@ -355,7 +355,7 @@ describe('estructura Barbell al comprometer', () => {
 
     await submit();
     expect(await screen.findByTestId('commit-done')).toBeTruthy();
-    expect(screen).toHavePathname(`/compromiso/${id}`);
+    expect(screen).toHavePathname(`/commit/${id}`);
     expect(
       await db().getFirst('SELECT chosen_option_id, barbell_safe, barbell_bet FROM decision WHERE dilemma_id = ?', [id]),
     ).toEqual({ chosen_option_id: sq, barbell_safe: null, barbell_bet: null });
@@ -412,7 +412,7 @@ describe('estructura Barbell al comprometer', () => {
     await fillBarbell(`${secret} segura`, `${secret} apuesta`);
     await submit();
     await screen.findByTestId('commit-done');
-    expect(screen).toHavePathname(`/compromiso/${id}`);
+    expect(screen).toHavePathname(`/commit/${id}`);
     await fireEvent.press(screen.getByRole('button', { name: 'Volver a Intake' }));
     await waitFor(() => expect(screen).toHavePathname('/'));
 

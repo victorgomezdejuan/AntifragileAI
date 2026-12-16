@@ -9,7 +9,7 @@
  * Pura y determinista: no muta la entrada, sin reloj, azar ni IO. Independiente de R1, R2 y R3.
  */
 import { EngineInputError } from './errors';
-import type { HechosExtraidos, OptionFacts } from './facts';
+import type { DilemmaFacts, OptionFacts } from './facts';
 import { createDuplicateGuard, validateEnvelope, validateOptionBase } from './validation';
 import { ENGINE_VERSION } from './version';
 
@@ -87,7 +87,7 @@ export function classifyOptionViaNegativa(facts: OptionFacts): OptionViaNegativa
  * de Señales en el orden de entrada. Solo evalúa Hechos confirmados por el usuario. Sin agregación
  * al Dilema ni referencias entre Opciones.
  */
-export function classifyViaNegativa(hechos: HechosExtraidos): ViaNegativaEvaluation {
+export function classifyViaNegativa(hechos: DilemmaFacts): ViaNegativaEvaluation {
   validateEnvelope(hechos);
 
   const checkDuplicate = createDuplicateGuard();

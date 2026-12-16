@@ -52,7 +52,7 @@ export function DraftList() {
           key={draft.id}
           accessibilityRole="button"
           accessibilityLabel={t('intake.openDraft', { preview: preview(draft.text) })}
-          onPress={() => router.push({ pathname: '/dilema/[id]', params: { id: String(draft.id) } })}
+          onPress={() => router.push({ pathname: '/dilemma/[id]', params: { id: String(draft.id) } })}
           style={({ pressed }) => [styles.row, pressed && styles.pressed]}
           testID={`draft-row-${draft.id}`}
         >

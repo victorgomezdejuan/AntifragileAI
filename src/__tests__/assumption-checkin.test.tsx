@@ -117,8 +117,8 @@ async function start() {
 
 async function openActivas(title = 'Activas') {
   await fireEvent.press(tabButton(title));
-  await waitFor(() => expect(screen).toHavePathname('/activas'));
-  await screen.findByTestId('activas-screen');
+  await waitFor(() => expect(screen).toHavePathname('/active'));
+  await screen.findByTestId('active-decisions-screen');
 }
 
 async function openCheckin(decisionId: number) {
@@ -180,7 +180,7 @@ describe('Check-in de Supuestos (assumption-checkin)', () => {
     expect(rows).toEqual([{ assumption_id: ids[0], from_state: 'intact', to_state: 'broken', source: 'checkin' }]);
 
     await fireEvent.press(screen.getByRole('button', { name: 'Volver a Activas' }));
-    await waitFor(() => expect(screen).toHavePathname('/activas'));
+    await waitFor(() => expect(screen).toHavePathname('/active'));
     await waitFor(() => expect(chipText(`active-decision-validity-${decisionId}`)).toBe('STALE'));
   });
 

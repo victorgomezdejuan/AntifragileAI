@@ -136,7 +136,7 @@ export function CommitCanicaScreen({ dilemmaId }: Props) {
   };
 
   // Señal de crisis (D7): pila Compromiso -> Recursos de ayuda; lo escrito queda solo en memoria.
-  const showCrisisResources = () => router.push('/recursos-ayuda');
+  const showCrisisResources = () => router.push('/help-resources');
 
   /** Crisis y validación antes de sellar o de abrir el diálogo; devuelve la entrada válida o `null`. */
   const prepare = (): CommitInput | VentanaCommitInput | null => {
@@ -320,7 +320,7 @@ export function CommitCanicaScreen({ dilemmaId }: Props) {
             onChangePreMortem={setPreMortem}
             containmentPlan={containmentPlan}
             onChangeContainmentPlan={setContainmentPlan}
-            onCorrectFacts={() => router.push({ pathname: '/hechos/[id]', params: { id: String(form.dilemma.id) } })}
+            onCorrectFacts={() => router.push({ pathname: '/facts/[id]', params: { id: String(form.dilemma.id) } })}
           />
         ) : null}
 

@@ -9,7 +9,7 @@ import {
   type SqlDatabase,
   type SqlValue,
 } from '@/db';
-import { ENGINE_VERSION, evaluate, type Evaluation, type HechosExtraidos } from '@/engine';
+import { ENGINE_VERSION, evaluate, type Evaluation, type DilemmaFacts } from '@/engine';
 import {
   confirmFacts,
   createDraft,
@@ -180,7 +180,7 @@ describe('commitVentanaDecision: compromiso feliz (escenario 1)', () => {
     const { decisionId } = await commitVentanaDecision(db, clock, id, validInput(own, { lMax: 'Como mucho 10 meses de ahorro' }));
     const decision = await createDecisionRepository(db, clock).getById(decisionId);
     expect(decision!.lMax).toBe('Como mucho 10 meses de ahorro');
-    expect((decision!.sealedFacts as HechosExtraidos).options.find((option) => option.optionId === own)!.lMax.text).toBe('12 meses de ahorro');
+    expect((decision!.sealedFacts as DilemmaFacts).options.find((option) => option.optionId === own)!.lMax.text).toBe('12 meses de ahorro');
   });
 
   it('el statu quo (Canica, L_max acotada) dentro de un Dilema Ventana también pasa por el gate (D1)', async () => {

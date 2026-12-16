@@ -101,18 +101,18 @@ export default function RootLayout() {
             nueva va dentro de este grupo. */}
         <Stack.Protected guard={accepted} redirectTo="/onboarding">
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="ajustes" options={{ title: t('settings.title') }} />
-          <Stack.Screen name="aviso" options={{ title: t('disclaimer.screenTitle') }} />
-          <Stack.Screen name="dilema/nuevo" options={{ title: t('intake.newTitle') }} />
-          <Stack.Screen name="dilema/[id]" options={{ title: t('intake.editTitle') }} />
-          <Stack.Screen name="hechos/[id]" options={{ title: t('facts.title') }} />
-          <Stack.Screen name="evaluacion/[id]" options={{ title: t('evaluation.title') }} />
-          <Stack.Screen name="compromiso/[id]" options={{ title: t('commit.title') }} />
+          <Stack.Screen name="settings" options={{ title: t('settings.title') }} />
+          <Stack.Screen name="disclaimer" options={{ title: t('disclaimer.screenTitle') }} />
+          <Stack.Screen name="dilemma/new" options={{ title: t('intake.newTitle') }} />
+          <Stack.Screen name="dilemma/[id]" options={{ title: t('intake.editTitle') }} />
+          <Stack.Screen name="facts/[id]" options={{ title: t('facts.title') }} />
+          <Stack.Screen name="evaluation/[id]" options={{ title: t('evaluation.title') }} />
+          <Stack.Screen name="commit/[id]" options={{ title: t('commit.title') }} />
           <Stack.Screen name="checkin/[id]" options={{ title: t('checkin.title') }} />
-          <Stack.Screen name="reevaluacion/[id]" options={{ title: t('reevaluation.title') }} />
-          <Stack.Screen name="revisar/[id]" options={{ title: t('review.form.title') }} />
-          <Stack.Screen name="borrar-datos" options={{ title: t('deleteData.title') }} />
-          <Stack.Screen name="recursos-ayuda" options={{ title: t('crisis.title') }} />
+          <Stack.Screen name="reevaluation/[id]" options={{ title: t('reevaluation.title') }} />
+          <Stack.Screen name="blind-review/[id]" options={{ title: t('review.form.title') }} />
+          <Stack.Screen name="delete-data" options={{ title: t('deleteData.title') }} />
+          <Stack.Screen name="help-resources" options={{ title: t('crisis.title') }} />
         </Stack.Protected>
         <Stack.Protected guard={!accepted} redirectTo="/">
           <Stack.Screen name="onboarding" options={{ headerShown: false }} />

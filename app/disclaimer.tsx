@@ -12,7 +12,7 @@ export default function AvisoScreen() {
     <ScrollView
       style={styles.container}
       contentContainerStyle={[styles.content, { paddingBottom: spacing.screenMargin + bottom }]}
-      testID="aviso-screen"
+      testID="disclaimer-screen"
     >
       <DisclaimerContent />
     </ScrollView>

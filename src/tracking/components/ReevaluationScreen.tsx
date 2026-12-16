@@ -73,7 +73,7 @@ export function ReevaluationScreen({ decisionId }: Props) {
   }, [load]);
 
   const view = state.kind === 'ready' ? state.view : null;
-  const showCrisisResources = () => router.push('/recursos-ayuda');
+  const showCrisisResources = () => router.push('/help-resources');
   const fail = (caught: unknown) => {
     if (caught instanceof CrisisSignalError) showCrisisResources();
     // Solo el código: nunca contenido del usuario ni registro en consola.
@@ -112,7 +112,7 @@ export function ReevaluationScreen({ decisionId }: Props) {
     setBusy(true);
     try {
       const { dilemmaId } = await reopenDecision(getDatabase(), systemClock, view.decisionId);
-      router.replace({ pathname: '/dilema/[id]', params: { id: String(dilemmaId) } });
+      router.replace({ pathname: '/dilemma/[id]', params: { id: String(dilemmaId) } });
     } catch (caught) {
       fail(caught);
       setState(await load());
@@ -148,7 +148,7 @@ export function ReevaluationScreen({ decisionId }: Props) {
   const openLinked = () => {
     const linked = view?.linkedDilemma;
     if (!linked) return;
-    const pathname = linked.status === 'evaluated' ? '/evaluacion/[id]' : '/dilema/[id]';
+    const pathname = linked.status === 'evaluated' ? '/evaluation/[id]' : '/dilemma/[id]';
     router.push({ pathname, params: { id: String(linked.id) } });
   };
 
@@ -166,7 +166,7 @@ export function ReevaluationScreen({ decisionId }: Props) {
           <Text style={styles.body}>{t('reevaluation.reverted.body')}</Text>
           <GhostButton
             label={t('reevaluation.reverted.back')}
-            onPress={() => router.dismissTo('/activas')}
+            onPress={() => router.dismissTo('/active')}
             testID="reevaluation-reverted-back"
           />
         </Card>
@@ -209,7 +209,7 @@ export function ReevaluationScreen({ decisionId }: Props) {
       </Text>
       <View style={styles.validityRow}>
         <Text style={styles.label}>{t('reevaluation.validityLabel')}</Text>
-        <Chip label={t('activas.validity.stale')} tone={VALIDITY_TONES.stale} testID="reevaluation-validity" />
+        <Chip label={t('activeDecisions.validity.stale')} tone={VALIDITY_TONES.stale} testID="reevaluation-validity" />
       </View>
 
       {/* Coral permitido: Alerta de una Decisión Stale (CONSTRAINTS.md). */}

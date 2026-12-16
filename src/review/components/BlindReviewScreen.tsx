@@ -113,7 +113,7 @@ export function BlindReviewScreen({ decisionId }: Props) {
   }, [decisionId]);
 
   const view = state.kind === 'ready' ? state.view : null;
-  const backToList = () => router.dismissTo('/revision');
+  const backToList = () => router.dismissTo('/review');
 
   const record = async () => {
     if (!view || busy) return;
@@ -125,7 +125,7 @@ export function BlindReviewScreen({ decisionId }: Props) {
       await syncReviewReminders(getDatabase(), systemClock);
       setState({ kind: 'recorded' });
     } catch (caught) {
-      if (caught instanceof CrisisSignalError) router.push('/recursos-ayuda');
+      if (caught instanceof CrisisSignalError) router.push('/help-resources');
       // Solo el código: nunca contenido del usuario ni registro en consola.
       else setError(caught instanceof BlindReviewError ? caught.code : 'state_conflict');
     } finally {
@@ -138,7 +138,7 @@ export function BlindReviewScreen({ decisionId }: Props) {
     setError(null);
     // Gate de crisis antes de validar y del diálogo (D6): navega sin guardar nada.
     if (blindReviewHasCrisisSignal({ actualOutcome: outcome, shocks })) {
-      router.push('/recursos-ayuda');
+      router.push('/help-resources');
       return;
     }
     const validation = validateBlindReviewInput({ actualOutcome: outcome, fulfillment, shocks });

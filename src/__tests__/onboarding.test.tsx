@@ -28,7 +28,7 @@ function expectOnboardingEs() {
   // Negativo: nada de la app detrás del aviso.
   expect(anyTab()).toBeNull();
   expect(screen.queryByRole('button', { name: 'Ajustes' })).toBeNull();
-  expect(screen.queryByTestId('aviso-screen')).toBeNull();
+  expect(screen.queryByTestId('disclaimer-screen')).toBeNull();
 }
 
 // El mock oficial de AsyncStorage ya define `getItem`/`setItem` como `jest.fn`: `jest.spyOn` reutiliza
@@ -54,7 +54,7 @@ describe('onboarding con aviso', () => {
     );
   });
 
-  it.each(['/activas', '/ajustes', '/aviso', '/calibracion'])(
+  it.each(['/active', '/settings', '/disclaimer', '/calibration'])(
     'deep link %s sin aceptar -> onboarding (escenario 2)',
     async (initialUrl) => {
       await renderRouter('./app', { initialUrl });
@@ -132,8 +132,8 @@ describe('onboarding con aviso', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Ajustes' }));
     await fireEvent.press(screen.getByRole('link', { name: 'Aviso y privacidad' }));
 
-    expect(screen).toHavePathname('/aviso');
-    expect(screen.getByTestId('aviso-screen')).toBeTruthy();
+    expect(screen).toHavePathname('/disclaimer');
+    expect(screen.getByTestId('disclaimer-screen')).toBeTruthy();
     ES_SECTIONS.forEach((title) => expect(screen.getByRole('header', { name: title })).toBeTruthy());
     expect(acceptButton()).toBeNull();
     expect(screen.queryByText('Antes de empezar')).toBeNull();

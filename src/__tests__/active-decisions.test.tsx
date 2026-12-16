@@ -117,8 +117,8 @@ async function start() {
 
 async function openActivas(title = 'Activas') {
   await fireEvent.press(tabButton(title));
-  await waitFor(() => expect(screen).toHavePathname('/activas'));
-  await screen.findByTestId('activas-screen');
+  await waitFor(() => expect(screen).toHavePathname('/active'));
+  await screen.findByTestId('active-decisions-screen');
 }
 
 /** Escenario 1: A Fresh (Canica), B Aging (Canica), C Stale (Ventana), en ese orden de compromiso. */
@@ -191,7 +191,7 @@ describe('pestaña Activas (active-decisions-list)', () => {
     expect(screen.getByRole('button', { name: 'Fresh (1)' })).not.toBeSelected();
     expect(screen.getByRole('button', { name: 'Aging (1)' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Stale (1)' })).toBeTruthy();
-    expect(screen.getByTestId('activas-filter-all')).toBeTruthy();
+    expect(screen.getByTestId('active-decisions-filter-all')).toBeTruthy();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Stale (1)' }));
     expect(cardIds()).toEqual([c]);
@@ -206,7 +206,7 @@ describe('pestaña Activas (active-decisions-list)', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Todas (3)' }));
     expect(cardIds()).toEqual([c, b, a]);
     for (const filter of ['all', 'fresh', 'aging', 'stale']) {
-      expect(StyleSheet.flatten(screen.getByTestId(`activas-filter-${filter}`).props.style).minHeight).toBeGreaterThanOrEqual(44);
+      expect(StyleSheet.flatten(screen.getByTestId(`active-decisions-filter-${filter}`).props.style).minHeight).toBeGreaterThanOrEqual(44);
     }
   });
 
@@ -219,10 +219,10 @@ describe('pestaña Activas (active-decisions-list)', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: 'Stale (0)' }));
     expect(cardIds()).toEqual([]);
-    expect(screen.getByTestId('activas-filter-empty').props.children).toBe('Ninguna Decisión activa en Stale.');
+    expect(screen.getByTestId('active-decisions-filter-empty').props.children).toBe('Ninguna Decisión activa en Stale.');
   });
 
-  it('escenario 5: sin Decisiones en curso hay estado vacío sin filtros; "Plantear un Dilema" abre /dilema/nuevo', async () => {
+  it('escenario 5: sin Decisiones en curso hay estado vacío sin filtros; "Plantear un Dilema" abre /dilemma/new', async () => {
     await start();
     // Solo Decisiones fuera de curso y un Dilema sin comprometer.
     await seedDecision({ status: 'reviewed' });
@@ -231,14 +231,14 @@ describe('pestaña Activas (active-decisions-list)', () => {
     await repositories(db(), clock).dilemmas.create({ text: 'Sin comprometer', language: 'es' });
     await openActivas();
 
-    expect(await screen.findByTestId('activas-empty')).toBeTruthy();
+    expect(await screen.findByTestId('active-decisions-empty')).toBeTruthy();
     expect(screen.getByText('Aún no tienes Decisiones activas')).toBeTruthy();
-    expect(screen.queryByTestId('activas-filters')).toBeNull();
+    expect(screen.queryByTestId('active-decisions-filters')).toBeNull();
     expect(cardIds()).toEqual([]);
     expect(screen.queryByRole('alert')).toBeNull();
 
-    await fireEvent.press(within(screen.getByTestId('activas-empty')).getByRole('button', { name: 'Plantear un Dilema' }));
-    await waitFor(() => expect(screen).toHavePathname('/dilema/nuevo'));
+    await fireEvent.press(within(screen.getByTestId('active-decisions-empty')).getByRole('button', { name: 'Plantear un Dilema' }));
+    await waitFor(() => expect(screen).toHavePathname('/dilemma/new'));
   });
 
   it('incluye las Decisiones pendientes de revisión', async () => {
@@ -270,7 +270,7 @@ describe('pestaña Activas (active-decisions-list)', () => {
   it('escenario 7: un compromiso real aparece como FRESH al volver a enfocar la pestaña', async () => {
     await start();
     await openActivas();
-    expect(await screen.findByTestId('activas-empty')).toBeTruthy();
+    expect(await screen.findByTestId('active-decisions-empty')).toBeTruthy();
 
     const answers: OptionFactsAnswers = {
       ...emptyAnswers(),
@@ -297,7 +297,7 @@ describe('pestaña Activas (active-decisions-list)', () => {
     const own = draft.options[0].id;
     await confirmFacts(db(), PAST, id, { [own]: answers, [draft.statusQuo!.id]: answers });
 
-    await act(async () => router.push({ pathname: '/evaluacion/[id]', params: { id: String(id) } }));
+    await act(async () => router.push({ pathname: '/evaluation/[id]', params: { id: String(id) } }));
     await screen.findByTestId('evaluation-screen');
     await fireEvent.press(screen.getByRole('button', { name: 'Comprometer Decisión' }));
     await screen.findByTestId('commit-screen');
@@ -347,7 +347,7 @@ describe('pestaña Activas (active-decisions-list)', () => {
     ).toBeTruthy();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Aging (0)' }));
-    expect(screen.getByTestId('activas-filter-empty').props.children).toBe('No active Decisions in Aging.');
+    expect(screen.getByTestId('active-decisions-filter-empty').props.children).toBe('No active Decisions in Aging.');
   });
 
   it('un error de carga muestra un aviso, sin estado vacío ni registro en consola', async () => {
@@ -358,7 +358,7 @@ describe('pestaña Activas (active-decisions-list)', () => {
       await openActivas();
       expect(await screen.findByRole('alert')).toBeTruthy();
       expect(screen.getByText('No se pudieron cargar tus Decisiones. Vuelve a abrir la pestaña.')).toBeTruthy();
-      expect(screen.queryByTestId('activas-empty')).toBeNull();
+      expect(screen.queryByTestId('active-decisions-empty')).toBeNull();
       consoleSpies.forEach((spy) => expect(spy).not.toHaveBeenCalled());
     } finally {
       getAll.mockRestore();

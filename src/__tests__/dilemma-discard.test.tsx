@@ -84,12 +84,12 @@ async function start(seed: () => Promise<void> = async () => undefined) {
   await screen.findByTestId('draft-list');
   await act(async () => seed());
   // Volver a enfocar Intake refresca las listas con lo sembrado.
-  await act(async () => router.navigate('/activas'));
+  await act(async () => router.navigate('/active'));
   await act(async () => router.navigate('/'));
 }
 
 async function openDraft(id: number) {
-  await act(async () => router.push({ pathname: '/dilema/[id]', params: { id: String(id) } }));
+  await act(async () => router.push({ pathname: '/dilemma/[id]', params: { id: String(id) } }));
   await screen.findByTestId('draft-editor');
 }
 
@@ -161,7 +161,7 @@ describe('descartar y borrar un Dilema', () => {
     const [, , buttons] = alert.mock.calls[0] as [string, string, AlertButton[]];
     // "Cancelar" (estilo cancel) no tiene acción.
     expect(buttons[0].onPress).toBeUndefined();
-    expect(screen).toHavePathname(`/dilema/${id}`);
+    expect(screen).toHavePathname(`/dilemma/${id}`);
     expect(screen.getByTestId('draft-editor')).toBeTruthy();
     expect(await snapshot()).toEqual(before);
   });
@@ -258,19 +258,19 @@ describe('descartar y borrar un Dilema', () => {
     expect(screen.getByTestId(`discarded-row-${b}`)).toBeTruthy();
   });
 
-  it('escenario 8: tras descartar, /dilema/<id> y /hechos/<id> muestran el estado no disponible', async () => {
+  it('escenario 8: tras descartar, /dilemma/<id> y /facts/<id> muestran el estado no disponible', async () => {
     let id = 0;
     await start(async () => {
       id = await seedDraft();
       await discardDilemma(db(), PAST, id);
     });
-    await act(async () => router.push({ pathname: '/dilema/[id]', params: { id: String(id) } }));
+    await act(async () => router.push({ pathname: '/dilemma/[id]', params: { id: String(id) } }));
     expect(await screen.findByRole('header', { name: 'Este Dilema ya no está disponible' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Descartar Dilema' })).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Volver a Intake' }));
     expect(screen).toHavePathname('/');
 
-    await act(async () => router.push({ pathname: '/hechos/[id]', params: { id: String(id) } }));
+    await act(async () => router.push({ pathname: '/facts/[id]', params: { id: String(id) } }));
     expect(await screen.findByRole('header', { name: 'Los Hechos de este Dilema no se pueden editar' })).toBeTruthy();
   });
 
@@ -352,11 +352,11 @@ describe('descartar y borrar un Dilema', () => {
 });
 
 // Integración con `evaluation-screen`: confirmar Hechos deja el Dilema en `evaluated`, así que el
-// descarte de un Evaluado se ofrece desde su Evaluación (`/evaluacion/<id>`).
+// descarte de un Evaluado se ofrece desde su Evaluación (`/evaluation/<id>`).
 describe('descartar un Dilema Evaluado desde su Evaluación', () => {
   async function openEvaluation(id: number, name: string) {
     await fireEvent.press(await screen.findByRole('button', { name }));
-    await waitFor(() => expect(screen).toHavePathname(`/evaluacion/${id}`));
+    await waitFor(() => expect(screen).toHavePathname(`/evaluation/${id}`));
     await screen.findByTestId('evaluation-screen');
   }
 
@@ -389,7 +389,7 @@ describe('descartar un Dilema Evaluado desde su Evaluación', () => {
       ['Descartar', 'destructive'],
     ]);
     await act(async () => buttons[0].onPress?.());
-    expect(screen).toHavePathname(`/evaluacion/${id}`);
+    expect(screen).toHavePathname(`/evaluation/${id}`);
     expect(await snapshot()).toEqual(before);
 
     // "Descartar": vuelve a Intake; el Dilema pasa de Evaluados a Descartados.
