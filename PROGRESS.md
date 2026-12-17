@@ -6,7 +6,8 @@ Verified state, open items and a short log of the latest sessions. Older session
 
 - Repository root: `C:\Training\DevExpert\AntifragileAI`
 - Standard startup path: `./init.sh`
-- Standard verification path: `./init.sh` (= `npm ci` if `node_modules/` is missing or stale + `node scripts/check-feature-list.mjs` + `npm run typecheck && npm run lint && npm test`). Manual app startup: `npx expo start`.
+- Standard verification path: `./init.sh` (= `npm ci` if `node_modules/` is missing or stale + `node scripts/check-feature-list.mjs` + typed routes regeneration with `npx expo customize tsconfig.json` + `npm run typecheck && npm run lint && npm test`). Manual app startup: `npx expo start`.
+- CI (`ci-gate`, accepted on `feature/ci-gate`, PR #45 pending merge): `.github/workflows/ci.yml` runs the same gate on every PR to `main` and push to `main` (job `gate`, `ubuntu-latest`, Node from `engines.node`); parity with `init.sh` guarded by `scripts/__tests__/ci-workflow.test.ts`.
 - MVP backlog complete: the 33 MVP features in `feature_list.json` are `accepted` and merged into `main` (last feature PR: `full-cycle-integration-test`); no feature in progress, no open PRs. After the backlog, PR #43 translated the technical docs, code comments and tests to English and renamed the Spanish routes, i18n keys and the Engine facts type to English (no behavior change).
 - Next work: the post-MVP roadmap is in `feature_list.json` as 38 `not_started` features; the phase is the first sentence of each `notes`: phase 1 shippable build (`dependency-maintenance`, `ci-gate`, `release-build-config`, `device-verification-pass`, `llm-proxy-deployment`, `proxy-abuse-hardening`), phase 2 safety/privacy/legal, phase 3 product gaps, technical debt, phase 4 `facts-flow-user-validation` and `closed-beta` (depends on every phase 1–3 gate), phase 5 post-beta (all depend on `closed-beta`). Query with `node scripts/features.mjs ready`; next: `dependency-maintenance`. Several features need human steps (accounts, deployments, legal/expert reviews, user sessions): see their `notes`.
 - Full cycle (`full-cycle-integration-test`): `src/__tests__/full-cycle.test.tsx` walks through the UI, in ES and EN, Dilemma → Facts → Ventana Evaluation → commitment → day-14 Check-in (Key Broken, Stale) → day-30 Blind Review (record, reveal) → I_s +20 in Calibration, with `systemClock.now` delegated to a `FixedClock` (T0 = 2030-01-15) and without seeding anything; it runs inside `./init.sh`. E2E tool deferred (D4): the on-device walkthrough is manual (emulator + Expo Go + time via `adb`).
@@ -57,16 +58,17 @@ Consolidated on 2026-12-02 from the "Unresolved risks" of sessions 001–015 (on
 
 ### Quality, guards and platform
 
+- Human step (`ci-gate`): make `CI / gate` a required status check on `main` (branch protection or ruleset). The API returns HTTP 403 on this private repo with the current plan (needs GitHub Pro or a public repo); owner's decision.
+- Node in CI (`ci-gate`, Q1): `setup-node` resolves the newest Node satisfying `engines.node` (`>=22.13`): v26.13.1 on 2026-12-17 while local is 22.x (gate green on both); if a run fails only for that reason, narrow the range in `dependency-maintenance` (do not change it in `ci-gate`).
 - E2E tool deferred (`full-cycle-integration-test`, D4, **pending human review**): no Maestro/Detox; the cycle is covered by `full-cycle.test.tsx` and the on-device walkthrough is manual. Optional human review: turn the simulated clock pattern (D1) into a `CONSTRAINTS.md` rule for new flow tests (today several tests seed relative to the real time).
 - Emulator: the shared emulator's Expo Go had a v3 database (from the `llm-explanations` branch) and the `commit-canica-decision` branch (v2) showed `DatabaseVersionError`; for the `commit-canica-decision` walkthrough Expo Go's data was cleared (`adb shell pm clear host.exp.exponent`). Whoever alternates branches with different schemas on the same emulator will have to do the same.
 - Jest: in 1 of 3 full runs "A worker process has failed to exit gracefully" appeared (no failures; it does not reproduce in the new suites on their own). Not diagnosed (`--detectOpenHandles`).
 - "Confirmar Hechos" ("Confirm Facts") disabled during the analysis (`llm-facts-prefill`, I5) without an automated test: RNTL v14's `fireEvent.press` waits for the async handler inside `act`.
 - Heuristic guards: the UI-literals one works per line (it does not see multi-line JSX or props with other names) and the Engine purity one works on text (it would not detect a dynamic import).
-- Typed routes: they live in `.expo/types` (ignored) and are only regenerated with `npx expo start`; without that file `tsc` accepts any route, and a stale one (e.g. after the route renames of PR #43) makes `./init.sh` fail in typecheck: regenerate it with `npx expo start` (or `CI=1 npx expo start --offline`, stopped once the file is rewritten).
 - Accessibility (`overconfidence-index`): on the emulator, `font_scale` 1.3 did not change the text size in Expo Go even after reopening it, so Calibration with large text remains unverified (the bars use `flexWrap` in the header).
 - Accessibility: with `font_scale` 1.3 the "Calibración"/"Calibration" tab is truncated ("Calibra…"); the accessible tab labels ("…, tab, 1 of 4") are generated by React Navigation in English.
 - Dependencies: `npx expo-doctor` 19/20 because of pre-existing patch drift (fix with `npx expo install --check` in a maintenance task); `npm audit` with moderate transitive vulnerabilities in the Expo toolchain (do not use `npm audit fix --force`).
-- Jest: in one run with a cold transform cache, the first test in `evaluation-screen.test.tsx` exceeded the 20 s `testTimeout` and dragged down the rest of the suite (overlapping acts); three later full runs and `./init.sh` green. Watch whether it repeats (raise that test's timeout or warm the cache).
+- Jest (seen again in `ci-gate`, 2026-12-17: 5 of 7 local full runs with default workers, also without `CI=1`; `evaluation-screen`, `facts-form`, `assumption-checkin`, `blind-review-reveal`, `stale-reevaluation`; green alone and with `--maxWorkers=3`): in one run with a cold transform cache, the first test in `evaluation-screen.test.tsx` exceeded the 20 s `testTimeout` and dragged down the rest of the suite (overlapping acts); three later full runs and `./init.sh` green. Watch whether it repeats (raise that test's timeout or warm the cache).
 - Unverified: iOS (no macOS; nor `deleteDatabaseAsync` and its WAL files on iOS); the `delete-all-data` deletion on device (tests only: the emulator's Expo Go had data from another session); absence of a white flash on startup in a native build; `StartupErrorScreen` only through tests. `node:sqlite` is experimental (tests only).
 - Naming: the `-warning` suffix of `engine-skin-in-the-game-warning` no longer describes the output (it is a Signal); it only affects the id.
 
@@ -78,7 +80,7 @@ Consolidated on 2026-12-02 from the "Unresolved risks" of sessions 001–015 (on
 
 ## Session log
 
-Archived sessions (verbatim text in `docs/progress/sessions-001-013.md`, `docs/progress/sessions-014-015.md`, `docs/progress/sessions-016.md`, `docs/progress/sessions-017-019.md`, `docs/progress/sessions-020.md`, `docs/progress/sessions-021.md`, `docs/progress/sessions-022.md`, `docs/progress/sessions-023.md`, `docs/progress/sessions-024-030.md`, `docs/progress/sessions-031.md`, `docs/progress/sessions-032.md`, `docs/progress/sessions-033.md`, `docs/progress/sessions-034.md`, `docs/progress/sessions-035.md`, `docs/progress/sessions-036.md` and `docs/progress/sessions-037.md`):
+Archived sessions (verbatim text in `docs/progress/sessions-001-013.md`, `docs/progress/sessions-014-015.md`, `docs/progress/sessions-016.md`, `docs/progress/sessions-017-019.md`, `docs/progress/sessions-020.md`, `docs/progress/sessions-021.md`, `docs/progress/sessions-022.md`, `docs/progress/sessions-023.md`, `docs/progress/sessions-024-030.md`, `docs/progress/sessions-031.md`, `docs/progress/sessions-032.md`, `docs/progress/sessions-033.md`, `docs/progress/sessions-034.md`, `docs/progress/sessions-035.md`, `docs/progress/sessions-036.md`, `docs/progress/sessions-037.md` and `docs/progress/sessions-038.md`):
 
 | Session | Date | Feature / goal | Result |
 | --- | --- | --- | --- |
@@ -119,17 +121,7 @@ Archived sessions (verbatim text in `docs/progress/sessions-001-013.md`, `docs/p
 | 035 | 2026-12-12 | `blind-review-record` | accepted |
 | 036 | 2026-12-14 | `blind-review-reveal` | accepted |
 | 037 | 2026-12-14 | `review-reminder` | accepted |
-
-### Session 038
-
-- Date: 2026-12-15
-- Goal: `overconfidence-index` (implementer; spec `docs/specs/overconfidence-index.md`, D1–D10; branch `feature/overconfidence-index`, `feature-flow`).
-- Done: `CONSTRAINTS.md` before the code (shield with `CalibrationView`, single read `listRevealedCalibrationSamples` without persisting or caching, figures in points without `%`, with n and provisional) and `docs/domain-model.md`; read-only reader in `blindReviewRepository`; module `src/calibration` (pure `computeOverconfidenceIndex`, `toCalibrationView`, `loadCalibration`, `CalibrationScreen`, `OverconfidenceIndicator`); real `calibration` route (then `calibracion`); `PlaceholderScreen` and `placeholder.*` removed; `navigation.test.tsx` adapted with the same cases; `ARCHITECTURE.md`, `modules.md`, `DESIGN.md` (indicator with bars; ring deferred) and `risks-and-open-questions.md`.
-- Verification run: `./init.sh` exit 0 (100 suites / 1878 tests, +26); negatives N1–N7 run and reverted (identical md5); Android emulator walkthrough EN/ES with a new Decision through the UI, clock +31 d, record (still empty) and reveal (1 and 2 revealed). Details in `feature_list.json`.
-- Deviation: rounding to points uses `toFixed(9)` before `Math.round` (without it, e.g. 29/2 = 14.5 came out as 14 because of floating point; test added). `font_scale` 1.3 could not be verified in Expo Go.
-- Unresolved risks: D2, D4, D5 and D6 pending human review in the PR; iOS unverified; the shared emulator is left with 2 revealed test Reviews and the language set to Spanish.
-- Validation: 2026-12-15 validator (independent) accept — `./init.sh` exit 0 (100 suites / 1878 tests), negatives N1, N2, N4, N5, N7 re-run; minor note: `ARCHITECTURE.md` says `src/calibration` only reads from `@/db` but it imports the `Clock` type. Evidence in `docs/evidence/overconfidence-index/evidence.md`.
-- Next step: review and merge the PR; next feature `beta-anonymous-events` (planner).
+| 038 | 2026-12-15 | `overconfidence-index` | accepted |
 
 ### Session 039
 
@@ -168,3 +160,14 @@ Archived sessions (verbatim text in `docs/progress/sessions-001-013.md`, `docs/p
 - Done: "Current verified state" rewritten (all 33 features `accepted` and merged, no open PRs, next work in Open items); stale "this branch" references removed; typed routes note in Open items extended. Session 037 archived in `docs/progress/sessions-037.md`. Post-MVP roadmap (5 phases + technical debt) drafted and added to `feature_list.json` as 38 `not_started` features; the temporary `docs/roadmap.md` was removed. Only the id rename of `engine-skin-in-the-game-warning` stays as an open item (not a feature).
 - Verification run: first `./init.sh` failed in typecheck (stale local `.expo/types/router.d.ts` with the old Spanish routes); regenerated with `npx expo start --offline` and `./init.sh` exit 0 (106 suites / 1945 tests).
 - Next step: `dependency-maintenance` with `feature-flow` (or the ready phase 1 features in parallel with `github-flow`).
+
+### Session 043
+
+- Date: 2026-12-17
+- Goal: `ci-gate` (implementer; spec `docs/specs/ci-gate.md`, D1–D5; branch `feature/ci-gate`, `feature-flow`).
+- Done: `.github/workflows/ci.yml` (workflow `CI`, job `gate`, PR + push on `main`, `contents: read`, Node from `engines.node`, typed routes regenerated with `npx expo customize tsconfig.json` and checked before typecheck); `init.sh` runs the same typegen step; guard `scripts/__tests__/ci-workflow.test.ts`; docs `ARCHITECTURE.md`, `CONSTRAINTS.md` (parity rule), `AGENTS.md`. "Typed routes" open item closed. Session 038 archived in `docs/progress/sessions-038.md`.
+- Verification run: `./init.sh` exit 0 twice (107 suites / 1955 tests, the first from deleted `.expo/types`); clean-clone run of the workflow steps with `CI=1` green (npm test with `--maxWorkers=3`); actionlint 0 errors; negatives N1–N7 run and reverted. Details in `feature_list.json`.
+- Unresolved risks: Jest first-test timeouts under full local parallelism (5 of 7 runs, see Open items) may make CI flaky; required check is a human step.
+- Remote CI (orchestrator, 2026-12-17, draft PR #45): run 50015296032 green (Node v26.13.1 from `engines.node`, 107 suites / 1955 tests); R1 wrong route (`app/settings.tsx:18`) -> run 50016076044 failed at Typecheck (TS2345), `git revert` -> run 50016392916 green.
+- Validation: 2026-12-17 validator (independent): accept — remote runs re-checked with `gh run view` (green, Typecheck failure on the wrong route, green after revert, green on HEAD), `./init.sh` from a missing `.expo/types` exit 0, guard mutations N2–N4 + secrets fail as expected; evidence archived in `docs/evidence/ci-gate/evidence.md`. Follow-ups suggested: upper bound for `engines.node` (or `.nvmrc`); Jest first-test timeout fix.
+- Next step: merge PR #45 (and #44, renumbering one of the two session-043 entries on merge); then the next ready phase 1 feature.
