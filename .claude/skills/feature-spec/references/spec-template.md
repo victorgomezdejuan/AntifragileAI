@@ -126,7 +126,7 @@ Also list the `../../../../CONSTRAINTS.md` rules the feature touches (e.g. `Cloc
 - <Expected result.>
 - Standard gate: `./init.sh` (feature_list.json check + `npm run typecheck` + `npm run lint` + `npm test`).
 - Flow coverage: if this feature changes user-visible behavior, navigation or a data flow, add or update a `renderRouter` integration test (Jest + `@testing-library/react-native`, under `src/`) and name it here. If unit coverage is enough, state why.
-- Device smoke: Android emulator + Expo Go (`npx expo start --android`) steps, in ES and EN when there is UI, with screenshots saved to `docs/evidence/<feature-id>/`. State that iOS is not verified.
+- Device smoke: Android emulator + Expo Go (`npx expo start --go --android`) steps, in ES and EN when there is UI, with screenshots saved to `docs/evidence/<feature-id>/`. State that iOS is not verified.
 
 ### Negative Checks
 
