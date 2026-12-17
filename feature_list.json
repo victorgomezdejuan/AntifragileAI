@@ -925,8 +925,11 @@
       "./init.sh passes"
     ],
     "notes": "Phase 3 (product gaps; before the closed beta). Open item D9 of evaluation-screen: today only the Facts can be corrected.",
-    "status": "not_started",
-    "evidence": []
+    "status": "accepted",
+    "evidence": [
+      "2026-12-17 validator (independiente): accept — ./init.sh exit 0 (114 suites / 2068 tests); negatives N1 (no evaluated guard in returnEvaluatedToDraft, 3 fail), N4 (delete-all + re-insert Options, 5 fail), N5 (no crisis scan in evaluated-mode save, 2 fail) re-applied and reverted with byte-identical diff; N2/N3/N6/N7 recorded by the implementer. Screenshots reviewed (real device captures matching the spec); repository guard, single transaction, shared writeUserOptions, saveDraft/loadDraft contracts unchanged; no Engine change, sealed data untouched, no network, only numeric ids in routes, ES/EN keys; CONSTRAINTS.md amendments and docs consistent. Emulator and iOS not rerun. Q1 (crisis: block vs save-then-help) and Q2/D8 (lifetime LLM budget) flagged for human review in the PR."
+    ],
+    "evidence_file": "docs/evidence/evaluated-dilemma-edit/evidence.md"
   },
   {
     "id": "local-data-export",

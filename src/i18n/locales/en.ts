@@ -51,6 +51,10 @@ export const en: Catalog = {
     removeOption: 'Remove Option {{n}}',
     statusQuoOption: 'Do nothing / keep things as they are',
     statusQuoChip: 'STATUS QUO',
+    editEvaluated: {
+      title: 'Edit Dilemma',
+      note: "If you save changes, this Dilemma goes back to Draft and you'll confirm its Facts again. Options you remove lose their Facts.",
+    },
     replacesNote:
       'This Draft reopens a Stale Decision. Review the text and the Options and declare the Facts again: the context has changed.',
     save: 'Save draft',
@@ -319,6 +323,8 @@ export const en: Catalog = {
     },
     correctFacts: 'Correct Facts',
     correctFactsHint: 'Opens the Facts of this Dilemma; confirming them evaluates it again',
+    editDilemma: 'Edit Dilemma',
+    editDilemmaHint: 'Opens the text and Options of this Dilemma; saving changes returns it to Draft',
     discardBody:
       "It will leave your Evaluated list and you won't be able to correct its Facts again. You can delete it later from Intake.",
     commit: {

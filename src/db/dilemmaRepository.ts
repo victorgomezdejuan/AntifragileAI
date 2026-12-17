@@ -89,6 +89,20 @@ export function createDilemmaRepository(db: SqlDatabase, clock: Clock) {
       return changes > 0;
     },
     /**
+     * Returns an Evaluated Dilemma to Draft with new text and archetype (`evaluated-dilemma-edit`, D2):
+     * `status = 'draft'`, `facts_confirmed_at = NULL` (the Facts must be confirmed again) and
+     * `updated_at` from the Clock, in a single `UPDATE`. Only from `evaluated` (`WHERE` clause):
+     * returns `false` if it does not exist or is `draft`/`committed`/`discarded`. First statement of the
+     * `editEvaluatedDilemma` transaction, before the Option writes.
+     */
+    async returnEvaluatedToDraft(id: number, input: { text: string; archetype: string | null }): Promise<boolean> {
+      const { changes } = await db.run(
+        "UPDATE dilemma SET text = ?, archetype = ?, status = 'draft', facts_confirmed_at = NULL, updated_at = ? WHERE id = ? AND status = 'evaluated'",
+        [input.text, input.archetype, clock.now().getTime(), id],
+      );
+      return changes > 0;
+    },
+    /**
      * Confirms the Facts and moves the Dilemma to `evaluated` (`facts_confirmed_at` and `updated_at` from
      * the Clock) in a single `UPDATE`. Only from `draft` or `evaluated` (`WHERE` clause): returns
      * `false` if it does not exist or is `committed`/`discarded`. Used inside the `confirmFacts`

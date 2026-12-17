@@ -227,7 +227,8 @@ describe('repositories (scenario 3)', () => {
   // `assumption-checkin` adds `changeState` (only the Assumption's state, guarded, with history);
   // `stale-reevaluation` adds `markReverted` (only `status`/`updated_at`, guarded in the `WHERE`) and the
   // `getActiveReplacement` read; `decision-delete` adds `deleteCommittedByDecision` (only a `committed`
-  // Dilemma together with its Decision, status in the `WHERE`).
+  // Dilemma together with its Decision, status in the `WHERE`); `evaluated-dilemma-edit` adds
+  // `returnEvaluatedToDraft` (only an `evaluated` Dilemma back to `draft`, status in the `WHERE`).
   it('repositories expose no edit functions except for Draft content and Facts', () => {
     expect(Object.keys(repos.dilemmas).sort()).toEqual([
       'create',
@@ -241,6 +242,7 @@ describe('repositories (scenario 3)', () => {
       'listByStatus',
       'markCommitted',
       'markEvaluated',
+      'returnEvaluatedToDraft',
       'updateDraftContent',
     ]);
     expect(Object.keys(repos.options).sort()).toEqual([
@@ -406,6 +408,41 @@ describe('Drafts (dilemma-draft-capture)', () => {
 
   it('updateDraftContent returns false if the id does not exist', async () => {
     await expect(repos.dilemmas.updateDraftContent(999, { text: 'x', archetype: null })).resolves.toBe(false);
+  });
+
+  it('returnEvaluatedToDraft moves an evaluated Dilemma to draft, clears facts_confirmed_at and sets updated_at (Clock)', async () => {
+    const { dilemma } = await draftWithOptions();
+    await expect(repos.dilemmas.markEvaluated(dilemma.id)).resolves.toBe(true);
+    const evaluated = await repos.dilemmas.getById(dilemma.id);
+    expect(evaluated?.factsConfirmedAt).toBe(NOW);
+    clock.advanceBy(5000);
+    await expect(
+      repos.dilemmas.returnEvaluatedToDraft(dilemma.id, { text: 'Editado', archetype: 'money' }),
+    ).resolves.toBe(true);
+    expect(await repos.dilemmas.getById(dilemma.id)).toEqual({
+      ...dilemma,
+      text: 'Editado',
+      archetype: 'money',
+      status: 'draft',
+      factsConfirmedAt: null,
+      updatedAt: NOW + 5000,
+    });
+  });
+
+  it.each(['draft', 'committed', 'discarded'] as const)(
+    'returnEvaluatedToDraft returns false and changes nothing on a %s Dilemma',
+    async (status) => {
+      const dilemma = await repos.dilemmas.create({ text: 'Original', language: 'es', status });
+      clock.advanceBy(5000);
+      await expect(
+        repos.dilemmas.returnEvaluatedToDraft(dilemma.id, { text: 'Otro', archetype: 'money' }),
+      ).resolves.toBe(false);
+      expect(await repos.dilemmas.getById(dilemma.id)).toEqual(dilemma);
+    },
+  );
+
+  it('returnEvaluatedToDraft returns false if the id does not exist', async () => {
+    await expect(repos.dilemmas.returnEvaluatedToDraft(999, { text: 'x', archetype: null })).resolves.toBe(false);
   });
 
   it('listByStatus filters by status and orders by updated_at desc, then id desc', async () => {
