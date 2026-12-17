@@ -670,8 +670,11 @@
       "The workflow passes on the feature PR; the Node version matches engines.node"
     ],
     "notes": "Phase 1 (shippable build). Motivation: a stale local .expo/types/router.d.ts hid route errors after PR #43 (session 042). Making the check required on main is a repository setting for the human owner.",
-    "status": "not_started",
-    "evidence": []
+    "status": "accepted",
+    "evidence": [
+      "2026-12-17 validator (independent): accept — gh run view 50015296032 success (Node v26.13.1, 107 suites / 1955 tests), 50016076044 failure at Typecheck (TS2345 app/settings.tsx(18,36), Lint/Test skipped), 50016392916 success (git diff 11785e9 ca4a34d empty), 50016910436 on 66dc642 success; ./init.sh from a missing .expo/types exit 0 (2m48s, router.d.ts byte-identical, 107/1955); guard test 10/10 with mutations N2 (2 fail), N3 (1), N4 (1), secrets (1) reverted; wrong route + fresh types -> tsc exit 2; no changes to package.json/lockfile/app/src/tsconfig/.gitignore; permissions contents: read, no secrets, no pull_request_target; Node 26 vs local 22 accepted per Q1 (follow-up: upper bound or .nvmrc); local Jest flakiness accepted as a pre-existing open item; clean clone, actionlint, N5, N7 and Linux container not re-run."
+    ],
+    "evidence_file": "docs/evidence/ci-gate/evidence.md"
   },
   {
     "id": "release-build-config",

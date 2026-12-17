@@ -1,6 +1,6 @@
 # Archived session 038
 
-Verbatim text moved from `PROGRESS.md` on 2026-12-16 (session 043).
+Verbatim text moved from `PROGRESS.md` on 2026-12-17 (session 043).
 
 ### Session 038
 

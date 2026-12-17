@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Standard startup and verification for AntifragileAI.
-# Runs the gate (harness integrity, typecheck, lint, test) in a non-blocking
+# Runs the gate (harness integrity, typed routes, typecheck, lint, test) in a non-blocking
 # way: it never starts servers or long-running processes.
 set -euo pipefail
 
@@ -32,6 +32,13 @@ echo "==> feature_list.json"
 node scripts/check-feature-list.mjs
 
 echo ""
+echo "==> typed routes: npx expo customize tsconfig.json"
+# .expo/types is git-ignored: regenerate it so tsc rejects routes that do not exist
+# (one-shot command, it does not start Metro).
+EXPO_NO_TELEMETRY=1 CI=1 npx expo customize tsconfig.json < /dev/null
+test -s .expo/types/router.d.ts || { echo "ERROR: typed routes were not generated (.expo/types/router.d.ts)" >&2; exit 1; }
+
+echo ""
 echo "==> npm run typecheck"
 npm run typecheck
 
@@ -44,5 +51,5 @@ echo "==> npm test"
 npm test
 
 echo ""
-echo "OK: feature_list.json, typecheck, lint and test pass."
+echo "OK: feature_list.json, typed routes, typecheck, lint and test pass."
 echo "Next manual step (not run by this script): npx expo start"

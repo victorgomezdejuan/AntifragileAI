@@ -1,0 +1,61 @@
+# Verification gate on GitHub (`ci-gate`). Runs the same gate as ./init.sh from a clean
+# checkout. Keep both in sync (CONSTRAINTS.md; guarded by scripts/__tests__/ci-workflow.test.ts).
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      EXPO_NO_TELEMETRY: 1
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node (engines.node from package.json)
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: package.json
+          cache: npm
+
+      - name: Print Node and npm versions
+        run: |
+          node --version
+          npm --version
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check feature_list.json
+        run: node scripts/check-feature-list.mjs
+
+      # .expo/types is git-ignored: without regenerating it, tsc accepts any route.
+      - name: Generate typed routes
+        run: npx expo customize tsconfig.json
+
+      - name: Check typed routes artifact and tracked files
+        run: |
+          test -s .expo/types/router.d.ts
+          git diff --exit-code
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm test
