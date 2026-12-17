@@ -716,10 +716,55 @@ export const es = {
       body: 'Revela tu primera Revisión a Ciegas para ver tu calibración.',
     },
     loadError: 'No se pudo calcular tu calibración. Vuelve a abrir la pestaña.',
+    historyLink: 'Historial de decisiones',
     a11y: {
       index: 'Índice de Sobreconfianza: {{value}}, {{direction}}',
       confidenceBar: 'Confianza media: {{value}} de 100',
       fulfillmentBar: 'Cumplimiento medio: {{value}} de 100',
+    },
+  },
+  history: {
+    title: 'Historial de decisiones',
+    intro: 'Todas tus Decisiones comprometidas. Tu razonamiento original sigue oculto hasta que reveles su Revisión a Ciegas.',
+    empty: {
+      title: 'Aún no hay Decisiones',
+      body: 'Cuando comprometas tu primera Decisión aparecerá aquí.',
+    },
+    loadError: 'No se pudo cargar el historial. Vuelve a abrirlo.',
+    section: {
+      current: 'Decisiones',
+      archived: 'Archivadas',
+    },
+    lifecycle: {
+      in_progress: 'En curso',
+      reverted: 'Revertida',
+      reviewed: 'Revisada',
+      revealed: 'Revelada',
+    },
+    revertedChip: 'REVERTIDA',
+    archivedChip: 'ARCHIVADA',
+    item: {
+      a11yOpen: 'Abrir la Decisión {{option}}',
+    },
+    detail: {
+      title: 'Decisión',
+      unavailable: 'Esta Decisión no está disponible.',
+      loadError: 'No se pudo cargar la Decisión. Vuelve a abrirla desde el historial.',
+      sealedNote: 'Tu razonamiento original está sellado y oculto hasta que reveles su Revisión a Ciegas.',
+      goToReview: 'Ir a su Revisión a Ciegas',
+      archive: 'Archivar Decisión',
+      archiveNote: 'Archivar la saca de la pestaña Revisión; sigue en el historial y cuenta en tu calibración.',
+    },
+    archiveDialog: {
+      title: 'Archivar esta Decisión',
+      body: 'Pasará a Archivadas. No se puede desarchivar.',
+      cancel: 'Cancelar',
+      confirm: 'Archivar',
+    },
+    errors: {
+      not_found: 'Esta Decisión ya no existe.',
+      not_archivable: 'Solo se puede archivar una Decisión con su Revisión a Ciegas revelada: no se ha cambiado nada.',
+      generic: 'No se pudo archivar la Decisión. Inténtalo de nuevo.',
     },
   },
   reminders: {

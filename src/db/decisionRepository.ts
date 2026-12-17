@@ -47,7 +47,8 @@ const toRecord = (row: DecisionRow): DecisionRecord => ({
  * Committed Decisions. No edit functions: the Sealed Reasoning is immutable
  * (also guaranteed by the `decision_sealed` trigger). The only `status` changes are
  * `markReverted` (`stale-reevaluation`), `markPendingReviewDue` and `markReviewed`
- * (`blind-review-record`); they only touch `status`/`updated_at` (outside the seal).
+ * (`blind-review-record`) and `markArchived` (`decision-history`); they only touch
+ * `status`/`updated_at` (outside the seal).
  */
 export function createDecisionRepository(db: SqlDatabase, clock: Clock) {
   const getById = async (id: number): Promise<DecisionRecord | null> => {
@@ -146,6 +147,25 @@ export function createDecisionRepository(db: SqlDatabase, clock: Clock) {
         `UPDATE decision SET status = 'reviewed', updated_at = ?
          WHERE id = ? AND status IN ('active', 'pending_review')
            AND EXISTS (SELECT 1 FROM blind_review r WHERE r.decision_id = decision.id AND r.recorded_at IS NOT NULL)`,
+        [clock.now().getTime(), id],
+      );
+      return changes > 0;
+    },
+    /**
+     * D3 of `decision-history`: archives a finished Decision (`status = 'archived'`, `updated_at` from
+     * the Clock). Only from `reviewed`/`reverted` and only with its Review recorded **and revealed**
+     * (guards in the `WHERE`): `markRevealed` excludes `archived`, so an unrevealed archived Decision
+     * could never be revealed. `archived` is terminal. Returns `false` if no row changed. Only
+     * `archiveDecision` (`src/history/archive.ts`) calls it, inside its transaction.
+     */
+    async markArchived(id: number): Promise<boolean> {
+      const { changes } = await db.run(
+        `UPDATE decision SET status = 'archived', updated_at = ?
+         WHERE id = ? AND status IN ('reviewed', 'reverted')
+           AND EXISTS (
+             SELECT 1 FROM blind_review r
+             WHERE r.decision_id = decision.id AND r.recorded_at IS NOT NULL AND r.revealed_at IS NOT NULL
+           )`,
         [clock.now().getTime(), id],
       );
       return changes > 0;

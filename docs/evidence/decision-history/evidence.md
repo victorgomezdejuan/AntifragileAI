@@ -1,0 +1,22 @@
+# Evidence: decision-history
+
+The user can see all their Decisions, past and present. Status: `accepted`. Spec: `docs/specs/decision-history.md`.
+
+Verbatim copy of the `evidence` array from `feature_list.json`, moved here on 2026-12-17 when the feature was accepted to reduce the size of the list. The independent validation line stays in `feature_list.json` and `evidence_file` points to this file. Screenshots of the Android emulator walkthrough are in this folder.
+
+## Requested verification
+
+- Closed DTO for the history and detail (anti-hindsight shield); tests that no sealed field reaches an unrevealed Decision
+- archived gets its first writer with a guarded status transition; archived Decisions keep counting in Calibration (or the decision is recorded)
+- Flow test in ES and EN; emulator walkthrough with screenshots
+- ./init.sh passes
+
+## Recorded evidence
+
+- 2026-12-17 implementer (session 047): WIP commit 286b9c6 reviewed against docs/specs/decision-history.md (D1–D10, scenarios 1–7, expected files, CONSTRAINTS.md rules a–c, docs) and found complete; no code change on top of it in this run.
+- Targeted: `npx jest src/history src/review src/db src/calibration src/__tests__/decision-history.test.tsx src/__tests__/overconfidence-index.test.tsx src/__tests__/blind-review-reveal.test.tsx src/i18n` → 23 suites / 357 tests passed.
+- Negatives (each applied, failing tests seen, reverted with `git checkout -- <file>`, `git status` clean after each): N1 drop `AND r.revealed_at IS NOT NULL` from markArchived → 3 failed (2 suites); N2 add 'active' to markArchived's status list → 2 failed (repositories.test.ts, decision-history.test.tsx); N3 add successCriterion to DecisionHistorySummary → 8 failed (history.test.ts exact keys + sealed JSON scan); N4 headerOf back to `status === 'reverted'` → 3 failed (archive.test.ts, reveal.test.ts, decision-history.test.tsx); N5 `AND d.status != 'archived'` in listRevealedCalibrationSamples → 2 failed (archive.test.ts scenario 6, decision-history.test.tsx); N6 loadRevealedReview back to RECORDED_STATUSES → 7 failed (4 suites); N7 delete ES `history.detail.archiveNote` → 1 failed (catalogs.test.ts).
+- `./init.sh` exit 0: feature list OK, typed routes, typecheck, lint (0 warnings), jest 111 suites / 2020 tests.
+- Flow coverage: src/__tests__/decision-history.test.tsx (renderRouter, ES + EN): link in empty Calibration, empty history, scenario 1 (sections, order, lifecycle/Reverted/Archived chips, neutral tones), scenario 2 (in progress/reverted/reviewed sealed detail, no sentinel/Confidence/%), go-to-review → reveal → back reloads, invalid id, scenarios 3/4/6 (read-only comparison, Cancel writes nothing, Archive changes only status/updated_at, Archived section, out of Review tab, /blind-review/[id] still shows it, Reverted chip kept, Calibration n and index unchanged), archive error alert, scenario 7 EN.
+- Android emulator (Medium_Phone_API_36.1, Expo Go, `npx expo start --go`): 14 screenshots in docs/evidence/decision-history/. 01–12 (first run): EN Calibration link, history list, revealed detail + archive button, dialog, archived detail, Archived section, Review tab without it, Calibration n unchanged; ES link, Archived section, archived detail. 13–14 (this run): ES Canica Decision committed through the UI, history with In progress + Archived sections, unrevealed detail with only header + shield note (no Criterion, no Confidence, no archive button). Emulator and Metro stopped afterwards. Not on device: unrevealed reviewed/reverted detail (needs 30 days of clock; flow-tested). iOS not verified.
+- 2026-12-17 validator (independiente): accept — ./init.sh exit 0 (111 suites / 2020 tests; a first run failed 18 tests on 20 s jest timeouts under load, re-run green: known Jest flake in Open items); negatives N1 (markArchived without revealed guard, 3 fail), N3 (successCriterion in the summary DTO, 8 fail), N5 (Calibration excludes archived, 2 fail) re-applied and reverted; `npx jest src/i18n src/__tests__/decision-history.test.tsx` 5 suites / 48 tests; closed DTOs, guarded markArchived (WHERE-guarded, single caller archiveDecision), hasRevert never reads the justification, archived keeps counting in Calibration, ES/EN catalogs, CONSTRAINTS.md/docs updates and scope checked; screenshots 06 and 14 inspected. Emulator walkthrough and iOS not re-run. Non-blocking: history detail back button still reads "Back to Review". D2/D3/D4/D10 flagged for human review in the PR.

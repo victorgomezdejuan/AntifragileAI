@@ -85,6 +85,10 @@ Facts of a Draft (`facts-manual-form`): they are saved per Option (`option_facts
 ### Decision (lifecycle)
 `Active` → `Pending review` (day 30, notification) → `Reviewed` → `Archived` (manual).
 From `Active` or `Pending review` also: `Reverted` (the user undid it; the Blind Review remains available and records it).
+Archiving (`decision-history`): manual, from `Reviewed` or `Reverted` and **only after the Blind Review is revealed** (an unrevealed archived Decision could never be revealed); `Archived` is terminal (no unarchive). The Reverted mark survives archiving: it is derived from the `revert` row of the Reevaluation log. Archiving is not deleting: an archived Decision leaves the Review tab but stays in the history, its comparison stays viewable and it keeps counting in Calibration.
+
+### Decision history
+Lists every committed Decision (current ones newest first, archived ones apart) with a lifecycle code derived from the Blind Review first: `Revealed` (revealed), `Reviewed` (recorded, not revealed), `Reverted` (reverted, unrecorded) or `In progress`. The read-only detail shows only the header (Dilemma, chosen Option, class, lifecycle, Reverted/Archived marks) until the Review is revealed; after that, the revealed comparison of the Blind Review (anti-hindsight shield: stricter than "recorded").
 On commit, the Sealed Reasoning becomes immutable. Only the Assumption states and the lifecycle change.
 
 ### Commit gate

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -14,6 +15,8 @@ const PROFILE_TONES: Record<SealedEvaluationSummary['profile'], ChipTone> = { co
 type Props = {
   view: BlindReviewRevealView;
   onBackToList: () => void;
+  /** Optional block rendered before the back button (`decision-history`: archive action or chip). */
+  footer?: ReactNode;
 };
 
 function Field({ label, testID, children }: { label: string; testID: string; children: string }) {
@@ -83,7 +86,7 @@ function SealedEvaluation({ evaluation }: { evaluation: SealedEvaluationSummary 
  * `BlindReviewRevealView` provides: never Assumptions, L_max, Barbell, Facts, or justification. The
  * Initial Confidence is the user's number ("N of 100", no `%`); the Fulfillment, only its label.
  */
-export function BlindReviewReveal({ view, onBackToList }: Props) {
+export function BlindReviewReveal({ view, onBackToList, footer }: Props) {
   const { t } = useTranslation();
   const { original, outcome } = view;
   return (
@@ -151,6 +154,7 @@ export function BlindReviewReveal({ view, onBackToList }: Props) {
       <View style={styles.locked} testID="blind-review-reveal-locked">
         <Text style={styles.note}>{t('review.reveal.locked')}</Text>
       </View>
+      {footer}
       <GhostButton label={t('review.form.backToList')} onPress={onBackToList} testID="blind-review-back-to-list" />
     </ScrollView>
   );
