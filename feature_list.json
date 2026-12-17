@@ -650,8 +650,11 @@
       "./init.sh passes and the app opens with npx expo start on the Android emulator, with the full cycle walked through in ES and EN"
     ],
     "notes": "Phase 1 (shippable build). Today expo-doctor is 19/20 because of patch drift and npm audit shows moderate transitive vulnerabilities in the Expo toolchain. Dependency changes go through npx expo install (npm install is in ask).",
-    "status": "not_started",
-    "evidence": []
+    "status": "accepted",
+    "evidence": [
+      "2026-12-16 validator (independent): accept — ./init.sh exit 0 (106 suites / 1945 tests); `npx expo install --check` up to date; `npx expo-doctor` 20/20; `npm audit --audit-level=high` exit 0 (22 moderate, all rooted in glob GHSA-3g3m-2fjr-6pw4/GHSA-qxr8-q827-836c/GHSA-c6wh-w8c3-cv3g and minimatch GHSA-g3hv-75wg-m249/GHSA-c859-jr93-m5j4, triage confirmed); `npm ls` cross-spawn 7.1.2, ws 7.5.15/8.23.3, node-forge 1.4.5, terser 5.51.4 (same-major fixes, no overrides); `npx expo export --platform android` exit 0; diff outside docs/feature_list/PROGRESS limited to package.json (the 10 spec ranges) and package-lock.json (registry.npmjs.org only, no network/telemetry clients); app.json, app/, src/, tests and init.sh untouched; N1 as written re-run (no-op: the tools read installed node_modules) and the implementer's baseline-lockfile variant accepted as a stronger check; sessions-038.md archive identical to the removed block; 4 of 30 emulator screenshots reviewed and consistent; emulator, iOS and the npm ci variant not re-run."
+    ],
+    "evidence_file": "docs/evidence/dependency-maintenance/evidence.md"
   },
   {
     "id": "ci-gate",
