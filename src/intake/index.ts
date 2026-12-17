@@ -2,8 +2,10 @@ export { ARCHETYPES, isArchetype, type Archetype } from './archetypes';
 export {
   createDraft,
   DRAFT_LIMITS,
+  editEvaluatedDilemma,
   listDrafts,
   loadDraft,
+  loadEditableDilemma,
   normalizeDraftInput,
   saveDraft,
   validateDraftInput,

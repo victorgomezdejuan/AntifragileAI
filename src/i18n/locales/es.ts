@@ -50,6 +50,10 @@ export const es = {
     removeOption: 'Quitar Opción {{n}}',
     statusQuoOption: 'No actuar / mantener la situación actual',
     statusQuoChip: 'STATU QUO',
+    editEvaluated: {
+      title: 'Editar Dilema',
+      note: 'Si guardas cambios, este Dilema vuelve a Borrador y tendrás que confirmar de nuevo sus Hechos. Las Opciones que quites pierden sus Hechos.',
+    },
     replacesNote:
       'Este Borrador reabre una Decisión Stale. Revisa el texto y las Opciones y vuelve a declarar los Hechos: el contexto ha cambiado.',
     save: 'Guardar borrador',
@@ -320,6 +324,8 @@ export const es = {
     },
     correctFacts: 'Corregir Hechos',
     correctFactsHint: 'Abre los Hechos de este Dilema; al confirmarlos se vuelve a evaluar',
+    editDilemma: 'Editar Dilema',
+    editDilemmaHint: 'Abre el texto y las Opciones de este Dilema; al guardar cambios vuelve a Borrador',
     // Acción, título, botones y error se reutilizan de `intake.discard`; solo el cuerpo cambia.
     discardBody:
       'Dejará de estar entre tus Evaluados y no podrás volver a corregir sus Hechos. Después podrás borrarlo desde Intake.',

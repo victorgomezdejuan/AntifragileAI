@@ -257,6 +257,16 @@ export function EvaluationScreen({ dilemmaId }: Props) {
 
         {view.options.map(renderOption)}
 
+        {/* Edit text/Options (`evaluated-dilemma-edit`, D7): neutral ghost; saving returns it to Draft. */}
+        <Card style={styles.card} testID="evaluation-edit">
+          <GhostButton
+            label={t('evaluation.editDilemma')}
+            accessibilityHint={t('evaluation.editDilemmaHint')}
+            onPress={() => router.push({ pathname: '/dilemma/[id]', params: { id: String(dilemma.id) } })}
+            disabled={discarding}
+            testID="evaluation-edit-dilemma"
+          />
+        </Card>
         {/* Discarding is not Ruin: GhostButton, not coral (decision from `dilemma-discard`). */}
         <Card style={styles.card} testID="evaluation-discard">
           <GhostButton

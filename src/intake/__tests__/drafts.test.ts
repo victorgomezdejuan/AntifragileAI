@@ -4,16 +4,26 @@ import { i18n } from '@/i18n';
 import { createFixedClock, type FixedClock } from '@/lib/clock';
 
 import {
+  confirmFacts,
   createDraft,
+  discardDilemma,
   DRAFT_LIMITS,
   DraftNotEditableError,
   DraftValidationError,
+  editEvaluatedDilemma,
+  emptyAnswers,
+  FACT_FIELDS,
   listDrafts,
+  listEvaluated,
   loadDraft,
+  loadEditableDilemma,
+  loadFactsForm,
   normalizeDraftInput,
   saveDraft,
   validateDraftInput,
+  type AnswersByOptionId,
   type NewDraftInput,
+  type OptionFactsAnswers,
 } from '..';
 
 const NOW = new Date('2026-11-26T09:00:00.000Z').getTime();
@@ -235,6 +245,174 @@ describe('saveDraft', () => {
     expect((error as DraftNotEditableError).code).toBe('draft_not_editable');
     expect((error as Error).message).toBe('draft_not_editable: 4242');
     expect(await count('dilemma')).toBe(0);
+  });
+});
+
+describe('editEvaluatedDilemma (evaluated-dilemma-edit)', () => {
+  const allUnknown = (): OptionFactsAnswers =>
+    ({ ...emptyAnswers(), ...Object.fromEntries(FACT_FIELDS.map((field) => [field, 'unknown'])) }) as OptionFactsAnswers;
+
+  /** Draft with Options A and B + status quo, all Facts confirmed ("I don't know"): `evaluated`. */
+  async function seedEvaluated() {
+    const id = await createDraft(db, clock, newDraft({ options: ['A', 'B'] }));
+    const form = await loadFactsForm(db, id);
+    const answers: Record<number, OptionFactsAnswers> = {};
+    for (const { option } of form!.options) answers[option.id] = allUnknown();
+    await confirmFacts(db, clock, id, answers as AnswersByOptionId);
+    const loaded = await loadEditableDilemma(db, id);
+    expect(loaded?.dilemma.status).toBe('evaluated');
+    const [a, b] = loaded!.options;
+    return { id, a, b, statusQuo: loaded!.statusQuo!, factsConfirmedAt: loaded!.dilemma.factsConfirmedAt! };
+  }
+
+  const factsOf = async (optionId: number) =>
+    db.getFirst<Record<string, unknown>>('SELECT * FROM option_facts WHERE option_id = ?', [optionId]);
+  const fullSnapshot = async () => ({
+    ...(await snapshot()),
+    facts: await db.getAll('SELECT * FROM option_facts ORDER BY option_id'),
+  });
+
+  it('returns it to draft with the new text, clears facts_confirmed_at, keeps A (id + Facts) and the status quo, deletes B and its Facts', async () => {
+    const { id, a, b, statusQuo } = await seedEvaluated();
+    const factsA = await factsOf(a.id);
+    const factsSq = await factsOf(statusQuo.id);
+    expect(factsA).not.toBeNull();
+    expect(await factsOf(b.id)).not.toBeNull();
+    clock.advanceBy(60_000);
+
+    await editEvaluatedDilemma(db, clock, id, { text: 'Texto nuevo', archetype: 'money', options: [{ id: a.id, description: 'A' }] });
+
+    const after = await loadDraft(db, id);
+    expect(after?.dilemma).toMatchObject({
+      status: 'draft',
+      text: 'Texto nuevo',
+      archetype: 'money',
+      factsConfirmedAt: null,
+      updatedAt: NOW + 60_000,
+    });
+    expect(after?.statusQuo).toEqual(statusQuo);
+    expect(after?.options.map((o) => o.id)).toEqual([a.id]);
+    expect(await factsOf(a.id)).toEqual(factsA);
+    expect(await factsOf(statusQuo.id)).toEqual(factsSq);
+    expect(await factsOf(b.id)).toBeNull();
+    expect(await count('option')).toBe(2);
+    expect(await listEvaluated(db)).toEqual([]);
+    expect((await listDrafts(db)).map((d) => [d.id, d.factsConfirmed])).toEqual([[id, false]]);
+  });
+
+  it('reorders kept Options and adds a new one in place (ids kept, new id for the new Option)', async () => {
+    const { id, a, b } = await seedEvaluated();
+    await editEvaluatedDilemma(db, clock, id, {
+      text: '¿Acepto la oferta de Lisboa?',
+      archetype: 'career',
+      options: [{ id: b.id, description: 'B' }, 'C', { id: a.id, description: 'A editada' }],
+    });
+    const after = await loadDraft(db, id);
+    expect(after?.options.map((o) => [o.position, o.description])).toEqual([
+      [1, 'B'],
+      [2, 'C'],
+      [3, 'A editada'],
+    ]);
+    expect(after?.options[0].id).toBe(b.id);
+    expect(after?.options[2].id).toBe(a.id);
+    expect([a.id, b.id]).not.toContain(after?.options[1].id);
+    expect(await factsOf(after!.options[1].id)).toBeNull();
+  });
+
+  it('a stale commit with the old facts_confirmed_at fails after the edit (markCommitted guard)', async () => {
+    const { id, a, factsConfirmedAt } = await seedEvaluated();
+    await editEvaluatedDilemma(db, clock, id, { text: 'Otro', archetype: null, options: [{ id: a.id, description: 'A' }] });
+    await expect(createDilemmaRepository(db, clock).markCommitted(id, factsConfirmedAt)).resolves.toBe(false);
+  });
+
+  it('validation errors (incl. unknown_option) write nothing', async () => {
+    const { id, a } = await seedEvaluated();
+    const before = await fullSnapshot();
+    clock.advanceBy(1000);
+    await expect(editEvaluatedDilemma(db, clock, id, { text: ' ', archetype: null, options: [] })).rejects.toMatchObject({
+      code: 'text_required',
+    });
+    await expect(
+      editEvaluatedDilemma(db, clock, id, { text: 'x', archetype: null, options: [SQ_ES.toUpperCase()] }),
+    ).rejects.toMatchObject({ code: 'duplicate_option' });
+    await expect(
+      editEvaluatedDilemma(db, clock, id, {
+        text: 'x',
+        archetype: null,
+        options: [{ id: a.id, description: 'A' }, { id: a.id, description: 'A2' }],
+      }),
+    ).rejects.toMatchObject({ code: 'unknown_option' });
+    await expect(
+      editEvaluatedDilemma(db, clock, id, { text: 'x', archetype: null, options: [{ id: 9999, description: 'Ajena' }] }),
+    ).rejects.toMatchObject({ code: 'unknown_option' });
+    expect(await fullSnapshot()).toEqual(before);
+  });
+
+  it('throws DraftNotEditableError on a draft Dilemma (saveDraft is the Draft path) without changes', async () => {
+    const id = await createDraft(db, clock, newDraft());
+    const before = await fullSnapshot();
+    await expect(editEvaluatedDilemma(db, clock, id, { text: 'Otro', archetype: null, options: [] })).rejects.toBeInstanceOf(
+      DraftNotEditableError,
+    );
+    expect(await fullSnapshot()).toEqual(before);
+  });
+
+  it.each(['committed', 'discarded'] as const)('throws DraftNotEditableError on a %s Dilemma without changes', async (status) => {
+    const dilemma = await createDilemmaRepository(db, clock).create({ text: 'Original', language: 'es', status });
+    await createOptionRepository(db, clock).create({ dilemmaId: dilemma.id, position: 0, description: SQ_ES, isStatusQuo: true });
+    const before = await fullSnapshot();
+    await expect(
+      editEvaluatedDilemma(db, clock, dilemma.id, { text: 'Otro', archetype: null, options: ['Nueva'] }),
+    ).rejects.toBeInstanceOf(DraftNotEditableError);
+    expect(await fullSnapshot()).toEqual(before);
+    expect(await loadEditableDilemma(db, dilemma.id)).toBeNull();
+  });
+
+  it('throws DraftNotEditableError if the Dilemma is discarded in the meantime; nothing written', async () => {
+    const { id, a } = await seedEvaluated();
+    await discardDilemma(db, clock, id);
+    const before = await fullSnapshot();
+    await expect(
+      editEvaluatedDilemma(db, clock, id, { text: 'Otro', archetype: null, options: [{ id: a.id, description: 'A' }] }),
+    ).rejects.toBeInstanceOf(DraftNotEditableError);
+    expect(await fullSnapshot()).toEqual(before);
+  });
+
+  it('rolls back the status change when an Option write fails', async () => {
+    const { id, a } = await seedEvaluated();
+    const before = await fullSnapshot();
+    const failing: SqlDatabase = {
+      exec: (sql) => db.exec(sql),
+      run: (sql, params) =>
+        sql.includes('INSERT INTO option ') ? Promise.reject(new Error('write_failed')) : db.run(sql, params),
+      getFirst: (sql, params) => db.getFirst(sql, params),
+      getAll: (sql, params) => db.getAll(sql, params),
+      close: () => db.close(),
+    };
+    await expect(
+      editEvaluatedDilemma(failing, clock, id, { text: 'Otro', archetype: null, options: [{ id: a.id, description: 'A' }, 'C'] }),
+    ).rejects.toThrow('write_failed');
+    expect(await fullSnapshot()).toEqual(before);
+    expect((await loadEditableDilemma(db, id))?.dilemma.status).toBe('evaluated');
+  });
+});
+
+describe('loadEditableDilemma', () => {
+  it('loads draft and evaluated Dilemmas; null for committed, discarded and unknown ids', async () => {
+    const draftId = await createDraft(db, clock, newDraft());
+    expect((await loadEditableDilemma(db, draftId))?.options.map((o) => o.description)).toEqual([
+      'Mudarme a Lisboa',
+      'Negociar teletrabajo',
+    ]);
+    const repo = createDilemmaRepository(db, clock);
+    const evaluated = await repo.create({ text: 'e', language: 'es', status: 'evaluated' });
+    expect((await loadEditableDilemma(db, evaluated.id))?.dilemma.status).toBe('evaluated');
+    expect(await loadDraft(db, evaluated.id)).toBeNull();
+    for (const status of ['committed', 'discarded'] as const) {
+      const other = await repo.create({ text: status, language: 'es', status });
+      expect(await loadEditableDilemma(db, other.id)).toBeNull();
+    }
+    expect(await loadEditableDilemma(db, 4242)).toBeNull();
   });
 });
 

@@ -1,4 +1,4 @@
-import { useFocusEffect, usePreventRemove, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, usePreventRemove, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -13,7 +13,14 @@ import { colors, spacing, typography } from '@/theme';
 
 import { isArchetype, type Archetype } from '../archetypes';
 import { discardDilemma } from '../discard';
-import { createDraft, DRAFT_LIMITS, loadDraft, saveDraft, validateDraftInput } from '../drafts';
+import {
+  createDraft,
+  DRAFT_LIMITS,
+  editEvaluatedDilemma,
+  loadEditableDilemma,
+  saveDraft,
+  validateDraftInput,
+} from '../drafts';
 import {
   DilemmaNotDiscardableError,
   DraftNotEditableError,
@@ -24,7 +31,10 @@ import { ArchetypeChips } from './ArchetypeChips';
 import { OptionRow, StatusQuoRow } from './OptionRow';
 
 type Props = {
-  /** `undefined` = new Dilemma; `null` = invalid id (unavailable); number = edit that Draft. */
+  /**
+   * `undefined` = new Dilemma; `null` = invalid id (unavailable); number = edit that Draft or
+   * Evaluated Dilemma (`evaluated-dilemma-edit`).
+   */
   dilemmaId?: number | null;
 };
 
@@ -52,7 +62,11 @@ const sameContent = (a: FormState, b: FormState) =>
 
 const currentLanguage = (): Language => (i18n.resolvedLanguage === 'es' ? 'es' : 'en');
 
-/** Draft editor: Dilemma text, archetype, user Options and a fixed status quo. */
+/**
+ * Dilemma editor: text, archetype, user Options and a fixed status quo. Edits a Draft or, opened
+ * from the Evaluation, an Evaluated Dilemma (`evaluated` mode: saving a change returns it to Draft
+ * and the Facts must be confirmed again; no Facts or Discard cards).
+ */
 export function DilemmaDraftEditor({ dilemmaId }: Props) {
   const { t } = useTranslation();
   const router = useRouter();
@@ -77,11 +91,13 @@ export function DilemmaDraftEditor({ dilemmaId }: Props) {
   const [factsConfirmed, setFactsConfirmed] = useState(false);
   // Draft that reopens a Stale Decision (`stale-reevaluation`, D4): only a note is shown.
   const [replacesDecision, setReplacesDecision] = useState(false);
+  // Status of the loaded Dilemma (`evaluated-dilemma-edit`, D5).
+  const [mode, setMode] = useState<'draft' | 'evaluated'>('draft');
 
   useEffect(() => {
     if (dilemmaId === undefined || dilemmaId === null) return;
     let active = true;
-    loadDraft(getDatabase(), dilemmaId).then(
+    loadEditableDilemma(getDatabase(), dilemmaId).then(
       (draft) => {
         if (!active) return;
         if (!draft) {
@@ -98,6 +114,7 @@ export function DilemmaDraftEditor({ dilemmaId }: Props) {
         setSavedStatusQuo(draft.statusQuo?.description ?? null);
         setFactsConfirmed(draft.dilemma.factsConfirmedAt !== null);
         setReplacesDecision(draft.dilemma.replacesDecisionId !== null);
+        setMode(draft.dilemma.status === 'evaluated' ? 'evaluated' : 'draft');
         setStatus('ready');
       },
       () => {
@@ -113,7 +130,7 @@ export function DilemmaDraftEditor({ dilemmaId }: Props) {
     useCallback(() => {
       if (dilemmaId === undefined || dilemmaId === null) return;
       let active = true;
-      loadDraft(getDatabase(), dilemmaId).then(
+      loadEditableDilemma(getDatabase(), dilemmaId).then(
         (draft) => {
           if (active && draft) setFactsConfirmed(draft.dilemma.factsConfirmedAt !== null);
         },
@@ -165,8 +182,15 @@ export function DilemmaDraftEditor({ dilemmaId }: Props) {
 
   const statusQuoLabel = savedStatusQuo ?? t('intake.statusQuoOption');
 
+  const isEvaluated = mode === 'evaluated';
+
   const save = async () => {
     if (saving) return;
+    // Evaluated without changes (D6a): nothing is written; back to the Evaluation.
+    if (isEvaluated && !dirty) {
+      goBack();
+      return;
+    }
     const input = {
       text: form.text,
       archetype: form.archetype,
@@ -181,13 +205,16 @@ export function DilemmaDraftEditor({ dilemmaId }: Props) {
       return;
     }
     // Crisis signal (`crisis-signal-interruption`, D2): the Draft is saved anyway (on the device
-    // only) and then the help resources are shown instead of going back.
+    // only) and then the help resources are shown instead of going back. Same for an edited
+    // Evaluated Dilemma (`evaluated-dilemma-edit`, D6c): it is now a Draft and `confirmFacts` scans again.
     const crisis = hasCrisisSignal([form.text, ...form.options.map((option) => option.value)]);
     setSaving(true);
     try {
       const db = getDatabase();
       if (isNew) {
         await createDraft(db, systemClock, { ...input, language, statusQuoLabel: label });
+      } else if (isEvaluated) {
+        await editEvaluatedDilemma(db, systemClock, dilemmaId as number, input);
       } else {
         await saveDraft(db, systemClock, dilemmaId as number, input);
       }
@@ -196,6 +223,10 @@ export function DilemmaDraftEditor({ dilemmaId }: Props) {
       if (crisis) {
         router.dismissTo('/');
         router.push('/help-resources');
+      } else if (isEvaluated) {
+        // Back to Draft (D6d): the user confirms the Facts again; the Facts form's back goes to Intake.
+        router.dismissTo('/');
+        router.push({ pathname: '/facts/[id]', params: { id: String(dilemmaId) } });
       } else {
         goBack();
       }
@@ -270,7 +301,13 @@ export function DilemmaDraftEditor({ dilemmaId }: Props) {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       testID="draft-editor"
     >
+      {isEvaluated ? <Stack.Screen options={{ title: t('intake.editEvaluated.title') }} /> : null}
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        {isEvaluated ? (
+          <Text style={styles.replacesNote} testID="edit-evaluated-note">
+            {t('intake.editEvaluated.note')}
+          </Text>
+        ) : null}
         {replacesDecision ? (
           <Text style={styles.replacesNote} testID="draft-replaces-note">
             {t('intake.replacesNote')}
@@ -319,7 +356,8 @@ export function DilemmaDraftEditor({ dilemmaId }: Props) {
           />
         </Card>
 
-        {isNew ? null : (
+        {/* Evaluated mode (D5): the Evaluation already offers "Correct Facts" and "Discard". */}
+        {isNew || isEvaluated ? null : (
           <Card style={styles.card} testID="draft-facts">
             <Text style={styles.section} accessibilityRole="header">
               {t('intake.facts.section')}
@@ -342,7 +380,7 @@ export function DilemmaDraftEditor({ dilemmaId }: Props) {
           </Card>
         )}
 
-        {isNew ? null : (
+        {isNew || isEvaluated ? null : (
           <Card style={styles.card} testID="draft-discard">
             <GhostButton
               label={t('intake.discard.action')}
