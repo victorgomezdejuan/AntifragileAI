@@ -50,6 +50,8 @@ const V4_TRIGGERS = [...V2_TRIGGERS, 'checkin_append_only'].sort();
 const V5_TABLES = [...V4_TABLES, 'reevaluation'].sort();
 const V5_INDEXES = [...V4_INDEXES, 'dilemma_one_active_replacement', 'reevaluation_decision_created_at'].sort();
 const V5_TRIGGERS = [...V4_TRIGGERS, 'reevaluation_append_only'].sort();
+// v6 (`persist-llm-crisis-flag`): LLM crisis flag per Dilemma content (no index or trigger).
+const V6_TABLES = [...V5_TABLES, 'llm_crisis_flag'].sort();
 const LATEST = MIGRATIONS.length;
 
 let db: SqlDatabase;
@@ -131,7 +133,7 @@ describe('runMigrations', () => {
     await expect(runMigrations(db)).resolves.toEqual({ from: LATEST, to: LATEST });
 
     expect(await db.getAll('SELECT text FROM dilemma')).toEqual([{ text: 'd' }]);
-    expect(await schemaObjects(db, 'table')).toEqual(V5_TABLES);
+    expect(await schemaObjects(db, 'table')).toEqual(V6_TABLES);
   });
 
   it('throws DatabaseVersionError on a database from a future version without touching it', async () => {
@@ -152,7 +154,7 @@ describe('runMigrations', () => {
     await expect(runMigrations(db, broken)).rejects.toThrow();
 
     expect(await userVersion(db)).toBe(LATEST);
-    expect(await schemaObjects(db, 'table')).toEqual(V5_TABLES);
+    expect(await schemaObjects(db, 'table')).toEqual(V6_TABLES);
   });
 
   it('applies a valid next version on top of the latest one in its own transaction', async () => {
@@ -283,9 +285,8 @@ describe('runMigrations', () => {
     expect(await db.getFirst('SELECT COUNT(*) AS n FROM checkin')).toEqual({ n: 0 });
   });
 
-  it('migrates an empty database to the latest version (v5) with reevaluation, its indexes and its append-only trigger', async () => {
-    expect(LATEST).toBe(5);
-    await expect(runMigrations(db)).resolves.toEqual({ from: 0, to: 5 });
+  it('migrates an empty database to v5 with reevaluation, its indexes and its append-only trigger', async () => {
+    await expect(runMigrations(db, MIGRATIONS.slice(0, 5))).resolves.toEqual({ from: 0, to: 5 });
 
     expect(await userVersion(db)).toBe(5);
     expect(await schemaObjects(db, 'table')).toEqual(V5_TABLES);
@@ -301,12 +302,86 @@ describe('runMigrations', () => {
     const { decision, dilemma } = await committedDecision(repos);
     await db.run('INSERT INTO checkin (decision_id, completed_at, changed_count) VALUES (?, 10, 0)', [decision.id]);
 
-    await expect(runMigrations(db)).resolves.toEqual({ from: 4, to: 5 });
+    await expect(runMigrations(db, MIGRATIONS.slice(0, 5))).resolves.toEqual({ from: 4, to: 5 });
 
     expect(await repos.decisions.getById(decision.id)).toEqual(decision);
     expect(await repos.dilemmas.getById(dilemma.id)).toEqual(dilemma);
     expect(await db.getFirst('SELECT COUNT(*) AS n FROM checkin')).toEqual({ n: 1 });
     expect(await db.getFirst('SELECT COUNT(*) AS n FROM reevaluation')).toEqual({ n: 0 });
+  });
+
+  it('migrates an empty database to the latest version (v6) with llm_crisis_flag and no new index or trigger', async () => {
+    expect(LATEST).toBe(6);
+    await expect(runMigrations(db)).resolves.toEqual({ from: 0, to: 6 });
+
+    expect(await userVersion(db)).toBe(6);
+    expect(await schemaObjects(db, 'table')).toEqual(V6_TABLES);
+    expect(await schemaObjects(db, 'index')).toEqual(V5_INDEXES);
+    expect(await schemaObjects(db, 'trigger')).toEqual(V5_TRIGGERS);
+    const columns = await db.getAll<{ name: string; pk: number; notnull: number }>(
+      'SELECT name, pk, "notnull" FROM pragma_table_info(?)',
+      ['llm_crisis_flag'],
+    );
+    expect(columns).toEqual([
+      { name: 'dilemma_id', pk: 1, notnull: 1 },
+      { name: 'fingerprint', pk: 2, notnull: 1 },
+    ]);
+  });
+
+  it('migrates v5 -> v6 on a v5 database with data without touching it', async () => {
+    await runMigrations(db, MIGRATIONS.slice(0, 5));
+    const repos = repositories(db, createFixedClock(FIXED_NOW));
+    const { decision, dilemma } = await committedDecision(repos);
+    const draft = await repos.dilemmas.create({ text: 'v5 draft', language: 'es' });
+    await db.run("INSERT INTO reevaluation (decision_id, action, justification, created_at) VALUES (?, 'maintain', 'x', 10)", [
+      decision.id,
+    ]);
+    const before = await db.getAll('SELECT * FROM dilemma ORDER BY id');
+
+    await expect(runMigrations(db)).resolves.toEqual({ from: 5, to: 6 });
+
+    expect(await repos.decisions.getById(decision.id)).toEqual(decision);
+    expect(await repos.dilemmas.getById(dilemma.id)).toEqual(dilemma);
+    expect(await repos.dilemmas.getById(draft.id)).toEqual(draft);
+    expect(await db.getAll('SELECT * FROM dilemma ORDER BY id')).toEqual(before);
+    expect(await db.getFirst('SELECT COUNT(*) AS n FROM reevaluation')).toEqual({ n: 1 });
+    expect(await db.getFirst('SELECT COUNT(*) AS n FROM llm_crisis_flag')).toEqual({ n: 0 });
+  });
+
+  describe('v6: llm_crisis_flag', () => {
+    const insert = (dilemmaId: number, fingerprint: string) =>
+      db.run('INSERT INTO llm_crisis_flag (dilemma_id, fingerprint) VALUES (?, ?)', [dilemmaId, fingerprint]);
+    const count = async () => (await db.getFirst<{ n: number }>('SELECT COUNT(*) AS n FROM llm_crisis_flag'))?.n;
+
+    beforeEach(async () => {
+      await runMigrations(db);
+    });
+
+    it('CHECK on the fingerprint length, FK to dilemma and PK (dilemma_id, fingerprint)', async () => {
+      const repos = repositories(db, createFixedClock(FIXED_NOW));
+      const dilemma = await repos.dilemmas.create({ text: 'd', language: 'es' });
+      await expect(insert(dilemma.id, '')).rejects.toThrow(/CHECK/);
+      await expect(insert(dilemma.id, 'x'.repeat(33))).rejects.toThrow(/CHECK/);
+      await expect(insert(999, 'abc')).rejects.toThrow(/FOREIGN KEY/);
+      await insert(dilemma.id, 'x'.repeat(32));
+      await insert(dilemma.id, 'abc');
+      await expect(insert(dilemma.id, 'abc')).rejects.toThrow(/UNIQUE|PRIMARY KEY/);
+      expect(await count()).toBe(2);
+    });
+
+    it('cascade-deletes with its Dilemma and keeps the flags of other Dilemmas', async () => {
+      const repos = repositories(db, createFixedClock(FIXED_NOW));
+      const flagged = await repos.dilemmas.create({ text: 'a', language: 'es' });
+      const other = await repos.dilemmas.create({ text: 'b', language: 'es' });
+      await insert(flagged.id, 'fp1');
+      await insert(flagged.id, 'fp2');
+      await insert(other.id, 'fp1');
+      expect(await repos.dilemmas.discard(flagged.id)).toBe(true);
+      await expect(repos.dilemmas.deleteDiscarded(flagged.id)).resolves.toBe(true);
+      expect(await db.getAll('SELECT dilemma_id, fingerprint FROM llm_crisis_flag')).toEqual([
+        { dilemma_id: other.id, fingerprint: 'fp1' },
+      ]);
+    });
   });
 
   describe('v5: reevaluation', () => {

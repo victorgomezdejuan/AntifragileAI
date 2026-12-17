@@ -5,7 +5,6 @@ import { wipeDatabase } from '@/db';
 import { restoreLanguagePreference } from '@/i18n';
 import { getNotificationScheduler } from '@/notifications';
 import { restoreDisclaimerAcceptance } from '@/onboarding';
-import { clearLlmCrisisFlags } from '@/safety';
 
 import { DeleteAllDataError, type DeleteAllDataStep } from './errors';
 
@@ -39,16 +38,15 @@ async function removeAppStorageKeys(): Promise<void> {
  * Deletes everything the app stores on the device and returns it to the first-launch state.
  * Order (D6): 1) `antifragile.db` (sensitive content first; if it fails, nothing else changes),
  * 2) scheduled notifications, 3) `antifragile.*` AsyncStorage keys, 4) in-memory state
- * (the session's LLM crisis flags, system language and disclaimer not accepted: the layout guard
- * leads to `/onboarding`). Stops at the first failure with `DeleteAllDataError`; retrying is idempotent.
+ * (system language and disclaimer not accepted: the layout guard leads to `/onboarding`). The LLM
+ * crisis flags live in `antifragile.db` (`llm_crisis_flag`, v6, `persist-llm-crisis-flag`), so step 1
+ * deletes them with the file. Stops at the first failure with `DeleteAllDataError`; retrying is idempotent.
  */
 export async function deleteAllData(): Promise<void> {
   await step('database', wipeDatabase);
   await step('notifications', () => getNotificationScheduler().cancelAll());
   await step('storage', removeAppStorageKeys);
-  // These never throw. LLM crisis flags live only in memory (`crisis-signal-interruption`, D4); language
-  // and disclaimer re-read the already empty storage. The acceptance is cleared last.
-  clearLlmCrisisFlags();
+  // These never throw: language and disclaimer re-read the already empty storage. The acceptance is cleared last.
   await restoreLanguagePreference();
   await restoreDisclaimerAcceptance();
 }

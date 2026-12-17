@@ -4,11 +4,12 @@
  * The prefill only **proposes** answers in memory: it does not write `option_facts` and does not
  * touch `facts_confirmed_at` or `status` (D2). The only path to `evaluated` is still "Confirm
  * Facts" (`confirmFacts`). Only blank Options are prefilled (D3), matched by normalized description
- * (D4), with `toOptionFactsAnswers` (LLM `null` = unanswered). The only write is
- * `addProposedOptions` (D5), an explicit user action that goes through `saveDraft`.
+ * (D4), with `toOptionFactsAnswers` (LLM `null` = unanswered). The only Dilemma write is
+ * `addProposedOptions` (D5), an explicit user action that goes through `saveDraft`; `requestPrefill`
+ * only writes the LLM crisis flag (a content fingerprint, `persist-llm-crisis-flag`).
  * None of this logs content: errors are codes.
  */
-import type { SqlDatabase } from '@/db';
+import { createLlmCrisisFlagRepository, type SqlDatabase } from '@/db';
 import type { Clock } from '@/lib/clock';
 import {
   getExtractDilemma,
@@ -19,11 +20,19 @@ import {
   type ExtractionRequest,
   type ExtractionResult,
 } from '@/llm';
-import { crisisFingerprint, flagLlmCrisis, hasCrisisSignal } from '@/safety';
+import { crisisFingerprint, hasCrisisSignal } from '@/safety';
 
 import { DRAFT_LIMITS, loadDraft, saveDraft } from './drafts';
 import { DraftNotEditableError } from './errors';
-import { dilemmaContentTexts, FACT_FIELDS, loadFactsForm, type AnswersByOptionId, type FactsForm, type OptionFactsAnswers } from './facts';
+import {
+  dilemmaContentTexts,
+  FACT_FIELDS,
+  isLlmCrisisFlagged,
+  loadFactsForm,
+  type AnswersByOptionId,
+  type FactsForm,
+  type OptionFactsAnswers,
+} from './facts';
 
 /** Comparable description (D4): no extra whitespace and lowercase. */
 export const normalizeDescription = (value: string): string => value.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
@@ -117,13 +126,14 @@ export type PrefillResult =
   | { ok: false; code: PrefillErrorCode };
 
 /**
- * Requests the extraction of a Draft (`draft` only) through the injectable gateway. Does not write
- * to the database and never throws: a Dilemma that is not a Draft -> `unavailable`; an unexpected
- * extraction failure -> `server_error`.
+ * Requests the extraction of a Draft (`draft` only) through the injectable gateway. Never throws: a
+ * Dilemma that is not a Draft -> `unavailable`; an unexpected extraction failure -> `server_error`.
  *
- * Crisis signal (`crisis-signal-interruption`): local detection runs **before** calling the gateway
- * (D1b; with a signal nothing is sent to the proxy) and, if the LLM returns `crisisSignal: true`,
- * the result is discarded, the Dilemma is flagged in memory (D4) and `crisis_signal` is returned (D3).
+ * Crisis signal (`crisis-signal-interruption`, `persist-llm-crisis-flag`): local detection and the
+ * persisted LLM flag of the current content are checked **before** calling the gateway (with either,
+ * nothing is sent to the proxy) and, if the LLM returns `crisisSignal: true`, the result is
+ * discarded, the content fingerprint is persisted in `llm_crisis_flag` (its only write point; a write
+ * failure still returns `crisis_signal`) and `crisis_signal` is returned.
  */
 export async function requestPrefill(
   db: SqlDatabase,
@@ -139,6 +149,11 @@ export async function requestPrefill(
   if (!form || form.dilemma.status !== 'draft') return { ok: false, code: 'unavailable' };
   const content = dilemmaContentTexts(form);
   if (hasCrisisSignal(content)) return { ok: false, code: 'crisis_signal' };
+  try {
+    if (await isLlmCrisisFlagged(db, form)) return { ok: false, code: 'crisis_signal' };
+  } catch {
+    return { ok: false, code: 'unavailable' };
+  }
   let outcome: Awaited<ReturnType<ExtractDilemma>>;
   try {
     outcome = await extract(buildExtractionRequest(form));
@@ -147,7 +162,11 @@ export async function requestPrefill(
   }
   if (!outcome.ok) return { ok: false, code: outcome.code };
   if (outcome.result.crisisSignal) {
-    flagLlmCrisis(dilemmaId, crisisFingerprint(content));
+    try {
+      await createLlmCrisisFlagRepository(db).flag(dilemmaId, crisisFingerprint(content));
+    } catch {
+      // Degrades to the pre-v6 behaviour for this content (no logs: they could reveal the Dilemma).
+    }
     return { ok: false, code: 'crisis_signal' };
   }
   return { ok: true, form, result: outcome.result };

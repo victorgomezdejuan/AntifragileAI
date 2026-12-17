@@ -22,7 +22,6 @@ import {
   type ExtractionResult,
 } from '@/llm';
 import { saveDisclaimerAcceptance } from '@/onboarding';
-import { clearLlmCrisisFlags } from '@/safety';
 
 const FIXTURES = path.resolve(__dirname, '../../proxy/__tests__/fixtures');
 const fixture = (name: string): ExtractionResult => {
@@ -65,7 +64,6 @@ afterEach(() => {
   spies.splice(0).forEach((instance) => instance.mockRestore());
   jest.mocked(getLocales).mockImplementation(() => DEFAULT_LOCALES);
   setExtractDilemma();
-  clearLlmCrisisFlags();
   expect(fetchMock).not.toHaveBeenCalled();
   global.fetch = realFetch;
 });

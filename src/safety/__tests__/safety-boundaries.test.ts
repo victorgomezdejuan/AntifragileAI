@@ -1,7 +1,8 @@
 /// <reference types="node" />
 // crisis-signal-interruption: `src/safety` boundaries (text-based, like `llm-boundaries.test.ts`).
 // No network or logs (D8) and no dependency on `@/llm`, `@/db` or `@/intake` (it is `src/intake`
-// that depends on `src/safety`). `CrisisSignalError` carries no content.
+// that depends on `src/safety`). `CrisisSignalError` carries no content. No module-level session
+// store (`persist-llm-crisis-flag`, D6): the LLM crisis flag lives in `antifragile.db`.
 import fs from 'fs';
 import path from 'path';
 
@@ -25,18 +26,20 @@ const FORBIDDEN: { name: string; pattern: RegExp }[] = [
   { name: 'import @/db', pattern: /from\s+['"]@\/db/ },
   { name: 'import @/intake', pattern: /from\s+['"]@\/intake/ },
   { name: 'import outside src', pattern: /from\s+['"]\.\.\/\.\.\// },
+  { name: 'new Map(', pattern: /\bnew\s+Map\s*[<(]/ },
+  { name: 'new Set(', pattern: /\bnew\s+Set\s*[<(]/ },
 ];
 
 describe('src/safety boundaries', () => {
   const files = sourceFiles(SAFETY_DIR);
 
-  it('there are files to watch (detection and screen)', () => {
+  it('there are files to watch (detection, fingerprint and screen)', () => {
     expect(files.map((file) => path.basename(file))).toEqual(
-      expect.arrayContaining(['detection.ts', 'crisisPatterns.ts', 'CrisisResourcesScreen.tsx']),
+      expect.arrayContaining(['detection.ts', 'crisisPatterns.ts', 'fingerprint.ts', 'CrisisResourcesScreen.tsx']),
     );
   });
 
-  it('no fetch(, console., AsyncStorage or imports of @/llm, @/db or @/intake', () => {
+  it('no fetch(, console., AsyncStorage, imports of @/llm, @/db or @/intake, nor new Map(/new Set( session stores', () => {
     const violations = files.flatMap((file) =>
       fs
         .readFileSync(file, 'utf8')

@@ -806,8 +806,11 @@
       "./init.sh passes"
     ],
     "notes": "Phase 2 (safety, privacy and legal; gate for the closed beta). Open item D4 of crisis-signal-interruption: needs a human decision on persisting it before planning. If another branch also adds a migration, renumber.",
-    "status": "not_started",
-    "evidence": []
+    "status": "accepted",
+    "evidence": [
+      "2026-12-17 validator (independiente): accept — ./init.sh exit 0 (115 suites / 2091 tests); negatives NC1 (confirmFacts check, 5 fail), NC2 (flag write, 7 fail), NC3 (pre-gateway check, 2 fail), NC4a (Ventana gate, 2 fail), NC4b (Canica gate, 3 fail) re-applied and reverted with identical diff hash; NC5/NC6 recorded by the implementer. Migration v6 additive (V1-V5 untouched), parameterised repository, single writer in requestPrefill, all readers through isLlmCrisisFlagged, src/safety pure, deleteAllData covered (user_version 6); no Engine, sealed-table, UI or i18n change; only a 53-bit content hash stored on device. Device smoke skipped (no deployed proxy, crisisSignal cannot be produced) accepted; iOS not verified. Notes for human: requestPrefill returns unavailable if the flag read fails (undocumented, safe); Q1/Q2 spec defaults."
+    ],
+    "evidence_file": "docs/evidence/persist-llm-crisis-flag/evidence.md"
   },
   {
     "id": "privacy-policy-disclaimer",

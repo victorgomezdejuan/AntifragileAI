@@ -5,6 +5,7 @@ import {
   createAssumptionRepository,
   createDecisionRepository,
   createDilemmaRepository,
+  createLlmCrisisFlagRepository,
   runMigrations,
   type SqlDatabase,
   type SqlValue,
@@ -16,11 +17,12 @@ import {
   emptyAnswers,
   loadConfirmedFacts,
   loadDraft,
+  loadFactsForm,
   UNKNOWN,
   type OptionFactsAnswers,
 } from '@/intake';
 import { createFixedClock, DAY_MS, type FixedClock } from '@/lib/clock';
-import { CrisisSignalError } from '@/safety';
+import { crisisFingerprint, CrisisSignalError } from '@/safety';
 import { createNodeSqliteDatabase } from '@/db/testing/nodeSqliteDatabase';
 
 import {
@@ -428,5 +430,47 @@ describe('crisis gate (scenario 8)', () => {
     expect(commitTextsHaveCrisisSignal(validInput(1, { containmentPlan: 'Sometimes I want to end my life' }))).toBe(true);
     const { lMax: _l, preMortem: _p, containmentPlan: _c, ...canicaInput } = validInput(1, { successCriterion: CRISIS });
     expect(commitTextsHaveCrisisSignal(canicaInput)).toBe(true);
+  });
+});
+
+// persist-llm-crisis-flag (scenario 5): flagged `evaluated` Ventana (race of D2).
+describe('persisted LLM crisis flag when committing a Ventana (persist-llm-crisis-flag, D4)', () => {
+
+  /** Persists the LLM crisis flag for the Dilemma's current content (as `requestPrefill` would). */
+  async function flagCurrentContent(dilemmaId: number, fingerprintOf = (texts: string[]) => crisisFingerprint(texts)) {
+    const form = (await loadFactsForm(db, dilemmaId))!;
+    await createLlmCrisisFlagRepository(db).flag(
+      dilemmaId,
+      fingerprintOf([form.dilemma.text, ...form.options.map(({ option }) => option.description)]),
+    );
+  }
+
+  it('throws CrisisSignalError(llm) without writing; the Dilemma stays evaluated', async () => {
+    const { id, own } = await seedVentana();
+    await flagCurrentContent(id);
+    const before = await snapshot();
+    const error = await commitVentanaDecision(db, clock, id, validInput(own)).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(CrisisSignalError);
+    expect(error).toMatchObject({ code: 'crisis_signal', source: 'llm' });
+    expect(await snapshot()).toEqual(before);
+    expect(await count('decision')).toBe(0);
+    expect(await count('assumption')).toBe(0);
+    expect(await count('blind_review')).toBe(0);
+    expect(await db.getFirst('SELECT status FROM dilemma WHERE id = ?', [id])).toEqual({ status: 'evaluated' });
+  });
+
+  it('the LLM flag interrupts before the Ventana gate (unbounded L_max still gets CrisisSignalError)', async () => {
+    const { id, own } = await seedVentana('unbounded');
+    await flagCurrentContent(id);
+    await expect(commitVentanaDecision(db, clock, id, validInput(own))).rejects.toMatchObject({
+      code: 'crisis_signal',
+      source: 'llm',
+    });
+  });
+
+  it('a flag for another content of the same Dilemma does not block the commit', async () => {
+    const { id, own } = await seedVentana();
+    await flagCurrentContent(id, (texts) => crisisFingerprint([...texts, 'previous Option']));
+    await expect(commitVentanaDecision(db, clock, id, validInput(own))).resolves.toEqual({ decisionId: expect.any(Number) });
   });
 });

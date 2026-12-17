@@ -1,6 +1,17 @@
 // facts-manual-form: Extracted Facts service (node:sqlite + real migrations + fixed clock).
 // evaluation-screen: confirming runs the Engine and moves the Dilemma to `evaluated` (D1).
-import { createDilemmaRepository, createOptionRepository, runMigrations, type SqlDatabase } from '@/db';
+/// <reference types="node" />
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+
+import {
+  createDilemmaRepository,
+  createLlmCrisisFlagRepository,
+  createOptionRepository,
+  runMigrations,
+  type SqlDatabase,
+} from '@/db';
 import { createNodeSqliteDatabase } from '@/db/testing/nodeSqliteDatabase';
 import {
   classifyAsymmetry,
@@ -13,7 +24,8 @@ import {
   evaluate,
 } from '@/engine';
 import { createFixedClock, type FixedClock } from '@/lib/clock';
-import { clearLlmCrisisFlags, crisisFingerprint, CrisisSignalError, flagLlmCrisis } from '@/safety';
+import type { ExtractionResult } from '@/llm';
+import { crisisFingerprint, CrisisSignalError } from '@/safety';
 
 import {
   applicableFields,
@@ -27,6 +39,7 @@ import {
   loadDraft,
   loadFactsForm,
   missingAnswers,
+  requestPrefill,
   saveDraft,
   validateFactsInput,
   type AnswersByOptionId,
@@ -43,6 +56,8 @@ const evaluateMock = evaluate as jest.MockedFunction<typeof evaluate>;
 
 const NOW = new Date('2026-12-02T09:00:00.000Z').getTime();
 const SQ_ES = 'No actuar / mantener la situación actual';
+/** A valid extraction whose only relevant field is the LLM crisis signal. */
+const CRISIS_RESULT: ExtractionResult = { options: [], candidateAssumptions: [], crisisSignal: true };
 
 let db: SqlDatabase;
 let clock: FixedClock;
@@ -54,7 +69,6 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  clearLlmCrisisFlags();
   await db.close();
 });
 
@@ -421,10 +435,13 @@ describe('confirmFacts: crisis signal', () => {
     expect(await count('option_facts')).toBe(0);
   });
 
-  it('session LLM flag (D4): rejects with source llm; editing the text releases the block', async () => {
+  it('persisted LLM flag (D4): rejects with source llm; editing the text releases the block', async () => {
     const { id, own, statusQuo } = await seedDraft();
     const form = (await loadFactsForm(db, id))!;
-    flagLlmCrisis(id, crisisFingerprint([form.dilemma.text, ...form.options.map(({ option }) => option.description)]));
+    await createLlmCrisisFlagRepository(db).flag(
+      id,
+      crisisFingerprint([form.dilemma.text, ...form.options.map(({ option }) => option.description)]),
+    );
     const answers = { [own[0].id]: full(), [statusQuo.id]: full() };
     evaluateMock.mockClear();
     await expect(confirmFacts(db, clock, id, answers)).rejects.toMatchObject({ code: 'crisis_signal', source: 'llm' });
@@ -442,8 +459,35 @@ describe('confirmFacts: crisis signal', () => {
 
   it('another Dilemma\'s flag does not block', async () => {
     const { id, own, statusQuo } = await seedDraft();
-    flagLlmCrisis(id + 1, crisisFingerprint(['PRIVATE-CONTENT ¿Acepto la oferta?']));
+    const other = await seedDraft();
+    const form = (await loadFactsForm(db, id))!;
+    // Same content, another Dilemma: the flag is per Dilemma.
+    await createLlmCrisisFlagRepository(db).flag(
+      other.id,
+      crisisFingerprint([form.dilemma.text, ...form.options.map(({ option }) => option.description)]),
+    );
     await confirmFacts(db, clock, id, { [own[0].id]: full(), [statusQuo.id]: full() });
+    expect(await count('option_facts')).toBe(2);
+  });
+
+  it('flagged A -> edited to B (flagged too) -> edited back to A blocks again (every fingerprint is kept, D1)', async () => {
+    const { id, own, statusQuo } = await seedDraft();
+    const answers = { [own[0].id]: full(), [statusQuo.id]: full() };
+    const flagged = async () => ({ ok: true as const, result: CRISIS_RESULT });
+    const edit = (text: string) =>
+      saveDraft(db, clock, id, { text, archetype: null, options: [{ id: own[0].id, description: own[0].description }] });
+
+    await expect(requestPrefill(db, id, flagged)).resolves.toEqual({ ok: false, code: 'crisis_signal' });
+    await edit('PRIVATE-CONTENT ¿Acepto la oferta de Oporto?');
+    await expect(requestPrefill(db, id, flagged)).resolves.toEqual({ ok: false, code: 'crisis_signal' });
+    expect(await count('llm_crisis_flag')).toBe(2);
+    await edit('PRIVATE-CONTENT ¿Acepto la oferta?');
+
+    await expect(confirmFacts(db, clock, id, answers)).rejects.toMatchObject({ code: 'crisis_signal', source: 'llm' });
+    expect(await count('option_facts')).toBe(0);
+
+    await edit('PRIVATE-CONTENT ¿Acepto la oferta de Braga?');
+    await confirmFacts(db, clock, id, answers);
     expect(await count('option_facts')).toBe(2);
   });
 
@@ -454,6 +498,78 @@ describe('confirmFacts: crisis signal', () => {
       [statusQuo.id]: full(),
     });
     expect(await count('option_facts')).toBe(2);
+  });
+});
+
+// persist-llm-crisis-flag (D4): the restart is a new handle on the same file **and** a fresh module
+// registry (no module-level state can carry the flag).
+describe('persisted LLM flag across an app restart', () => {
+  let dir: string;
+  let file: string;
+
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'antifragile-llm-flag-'));
+    file = path.join(dir, 'antifragile.db');
+  });
+
+  afterEach(() => {
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('a flag written by requestPrefill blocks confirmFacts after closing and reopening the file; edited content is accepted', async () => {
+    const first = await createNodeSqliteDatabase(file);
+    await runMigrations(first);
+    const id = await createDraft(first, clock, {
+      text: 'PRIVATE-CONTENT ¿Dejo la consultora?',
+      archetype: null,
+      options: ['Abrir la cafetería'],
+      language: 'es',
+      statusQuoLabel: SQ_ES,
+    });
+    await expect(requestPrefill(first, id, async () => ({ ok: true, result: CRISIS_RESULT }))).resolves.toEqual({
+      ok: false,
+      code: 'crisis_signal',
+    });
+    await first.close();
+
+    await jest.isolateModulesAsync(async () => {
+      // `require` inside `isolateModulesAsync` loads fresh copies (dynamic `import()` needs VM modules in Jest).
+      /* eslint-disable @typescript-eslint/no-require-imports */
+      const freshDb = require('@/db') as typeof import('@/db');
+      const freshTesting = require('@/db/testing/nodeSqliteDatabase') as typeof import('@/db/testing/nodeSqliteDatabase');
+      const freshIntake = require('@/intake') as typeof import('@/intake');
+      /* eslint-enable @typescript-eslint/no-require-imports */
+      expect(freshIntake.confirmFacts).not.toBe(confirmFacts);
+      const reopened = await freshTesting.createNodeSqliteDatabase(file);
+      try {
+        await expect(freshDb.runMigrations(reopened)).resolves.toEqual({ from: 6, to: 6 });
+        const draft = (await freshIntake.loadDraft(reopened, id))!;
+        const answers = { [draft.options[0].id]: full(), [draft.statusQuo!.id]: full() };
+        const before = await reopened.getAll('SELECT * FROM dilemma ORDER BY id');
+
+        await expect(freshIntake.confirmFacts(reopened, clock, id, answers)).rejects.toMatchObject({
+          name: 'CrisisSignalError',
+          code: 'crisis_signal',
+          source: 'llm',
+        });
+        expect(await reopened.getAll('SELECT * FROM dilemma ORDER BY id')).toEqual(before);
+        expect(await reopened.getFirst('SELECT COUNT(*) AS n FROM option_facts')).toEqual({ n: 0 });
+        expect(await reopened.getFirst('SELECT status, facts_confirmed_at FROM dilemma WHERE id = ?', [id])).toEqual({
+          status: 'draft',
+          facts_confirmed_at: null,
+        });
+
+        await freshIntake.saveDraft(reopened, clock, id, {
+          text: 'PRIVATE-CONTENT ¿Dejo la consultora el año que viene?',
+          archetype: null,
+          options: [{ id: draft.options[0].id, description: draft.options[0].description }],
+        });
+        await freshIntake.confirmFacts(reopened, clock, id, answers);
+        expect(await reopened.getFirst('SELECT status FROM dilemma WHERE id = ?', [id])).toEqual({ status: 'evaluated' });
+      } finally {
+        await reopened.close();
+      }
+    });
   });
 });
 

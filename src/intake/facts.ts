@@ -9,6 +9,7 @@
  */
 import {
   createDilemmaRepository,
+  createLlmCrisisFlagRepository,
   createOptionFactsRepository,
   createOptionRepository,
   withTransaction,
@@ -34,7 +35,7 @@ import {
   type UpsideShape,
 } from '@/engine';
 import type { Clock } from '@/lib/clock';
-import { crisisFingerprint, CrisisSignalError, hasCrisisSignal, isLlmCrisisFlagged } from '@/safety';
+import { crisisFingerprint, CrisisSignalError, hasCrisisSignal } from '@/safety';
 
 import { DraftNotEditableError, FactsValidationError, type FactsValidationCode } from './errors';
 
@@ -310,6 +311,16 @@ export const dilemmaContentTexts = (form: FactsForm): string[] => [
   ...form.options.map(({ option }) => option.description),
 ];
 
+/**
+ * `true` if the LLM flagged this Dilemma's **current** content (`persist-llm-crisis-flag`, D4): reads
+ * the persisted `llm_crisis_flag` (v6) with the fingerprint of `dilemmaContentTexts(form)`, so the
+ * content order is the same at the write point (`requestPrefill`) and every read point
+ * (`confirmFacts`, `requestPrefill` before the gateway, both commit paths). Survives app restarts.
+ */
+export async function isLlmCrisisFlagged(db: SqlDatabase, form: FactsForm): Promise<boolean> {
+  return createLlmCrisisFlagRepository(db).isFlagged(form.dilemma.id, crisisFingerprint(dilemmaContentTexts(form)));
+}
+
 /** `option_facts` row (stored or about to be stored) -> one Option's Facts for the Engine. */
 const toOptionFacts = (option: OptionRecord, record: NewOptionFacts): OptionFacts => ({
   optionId: option.id,
@@ -336,7 +347,7 @@ const toOptionFacts = (option: OptionRecord, record: NewOptionFacts): OptionFact
  * Throws `DraftNotEditableError` if it does not exist or is `committed`/`discarded`,
  * `FactsValidationError` if the answers are invalid or do not match the current Options,
  * `CrisisSignalError` if the text, the Options or the free texts contain a crisis signal (or the LLM
- * flagged this same content in the session) and `EngineInputError` if the Engine rejects the Facts;
+ * flagged this same content, persisted across restarts) and `EngineInputError` if the Engine rejects the Facts;
  * in every case it writes nothing.
  */
 export async function confirmFacts(
@@ -350,14 +361,15 @@ export async function confirmFacts(
   const refs = form.options.map(({ option }) => option);
   const invalid = validateFactsInput(refs, answersByOptionId);
   if (invalid) throw new FactsValidationError(invalid.code, invalid.optionId);
-  // Crisis gate (`crisis-signal-interruption`, D1c/D4): before the Engine and before opening the transaction.
+  // Crisis gate (`crisis-signal-interruption` D1c, `persist-llm-crisis-flag` D4): before the Engine
+  // and before opening the transaction.
   const content = dilemmaContentTexts(form);
   const freeTexts = form.options.flatMap(({ option }) => [
     answersByOptionId[option.id].lMaxText,
     answersByOptionId[option.id].upsideText,
   ]);
   if (hasCrisisSignal([...content, ...freeTexts])) throw new CrisisSignalError('local');
-  if (isLlmCrisisFlagged(dilemmaId, crisisFingerprint(content))) throw new CrisisSignalError('llm');
+  if (await isLlmCrisisFlagged(db, form)) throw new CrisisSignalError('llm');
   // The Engine runs on exactly what is about to be stored; if it throws, nothing is written.
   evaluate({
     options: form.options.map(({ option }) =>

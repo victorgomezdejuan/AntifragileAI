@@ -25,6 +25,7 @@ export {
   FACT_FIELD_VALUES,
   FACT_FIELDS,
   FACTS_LIMITS,
+  isLlmCrisisFlagged,
   loadConfirmedFacts,
   loadFactsForm,
   missingAnswers,

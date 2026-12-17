@@ -32,7 +32,7 @@ const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
 const NOW = new Date(FIXED_NOW.getTime() + 15 * DAY_MS);
 // Marker prefix of the seeded user content, to look for it in the database file and in error messages.
 const SECRET_MARKER = SEEDED_SECRET.split(' ')[0];
-const SEEDED_TABLES = ['assumption', 'assumption_change', 'blind_review', 'checkin', 'decision', 'dilemma', 'evaluation_explanation', 'option', 'option_facts'];
+const SEEDED_TABLES = ['assumption', 'assumption_change', 'blind_review', 'checkin', 'decision', 'dilemma', 'evaluation_explanation', 'llm_crisis_flag', 'option', 'option_facts'];
 
 let tmpDir: string;
 let file: string;

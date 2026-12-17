@@ -18,6 +18,7 @@ export { createAssumptionRepository, type AssumptionStateChange } from './assump
 export { createBlindReviewRepository } from './blindReviewRepository';
 export { createCheckinRepository, type CheckinRepository } from './checkinRepository';
 export { createReevaluationRepository, type ReevaluationRepository } from './reevaluationRepository';
+export { createLlmCrisisFlagRepository, type LlmCrisisFlagRepository } from './llmCrisisFlagRepository';
 export {
   createExplanationRepository,
   type EvaluationExplanationRecord,
