@@ -11,6 +11,7 @@ import { BlindReviewReveal } from '@/review/components/BlindReviewReveal';
 import { colors, radii, spacing, typography } from '@/theme';
 
 import { archiveDecision } from '../archive';
+import { deleteDecision } from '../delete';
 import { HistoryError } from '../errors';
 import { loadDecisionHistory, type DecisionHistoryView } from '../history';
 import { HistoryChips } from './HistoryCard';
@@ -26,21 +27,27 @@ type LoadState =
   | { kind: 'unavailable' }
   | { kind: 'ready'; view: DecisionHistoryView; reveal: BlindReviewRevealView | null };
 
-type ErrorKey = 'not_found' | 'not_archivable' | 'generic';
+/** Error tagged by the action that failed: archive keys (`history.errors.*`) or delete keys (`history.deleteErrors.*`). */
+type ActionError =
+  | { action: 'archive'; code: 'not_found' | 'not_archivable' | 'generic' }
+  | { action: 'delete'; code: 'not_found' | 'state_conflict' | 'generic' };
 
 /**
  * Read-only detail of a Decision (`decision-history`, D10). Revealed: the existing
  * `BlindReviewReveal` comparison (from `loadRevealedReview`, D8) plus the archive action or the
  * Archived chip. Not revealed: only the closed header and the shield note (never Sealed Reasoning);
  * a recorded one links to `/blind-review/[id]` to reveal it there. Archiving asks for confirmation
- * and is neutral (no coral).
+ * and is neutral (no coral). Both branches offer "Delete Decision" (`decision-delete`, D7/D8): a
+ * neutral action with a Cancel/Delete dialog that shows no user or sealed content; on success it
+ * returns to `/history`, on failure it stays with a `history.deleteErrors.*` message.
  */
 export function HistoryDetailScreen({ decisionId }: Props) {
   const { t } = useTranslation();
   const router = useRouter();
   const [state, setState] = useState<LoadState>(decisionId === null ? { kind: 'unavailable' } : { kind: 'loading' });
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<ErrorKey | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState<ActionError | null>(null);
 
   const load = useCallback(async (): Promise<LoadState> => {
     if (decisionId === null) return { kind: 'unavailable' };
@@ -75,10 +82,34 @@ export function HistoryDetailScreen({ decisionId }: Props) {
       setState(await load());
     } catch (caught) {
       // Code only: never user content or console logging.
-      setError(caught instanceof HistoryError ? caught.code : 'generic');
+      const code = caught instanceof HistoryError ? caught.code : 'generic';
+      setError({ action: 'archive', code: code === 'state_conflict' ? 'generic' : code });
     } finally {
       setBusy(false);
     }
+  };
+
+  const remove = async () => {
+    if (decisionId === null || deleting) return;
+    setDeleting(true);
+    setError(null);
+    try {
+      await deleteDecision(getDatabase(), systemClock, decisionId);
+      router.dismissTo('/history');
+    } catch (caught) {
+      // Code only: never user content or console logging.
+      const code = caught instanceof HistoryError ? caught.code : 'generic';
+      setError({ action: 'delete', code: code === 'not_archivable' ? 'generic' : code });
+      setDeleting(false);
+    }
+  };
+
+  const confirmDelete = () => {
+    if (deleting) return;
+    Alert.alert(t('history.deleteDialog.title'), t('history.deleteDialog.body'), [
+      { text: t('history.deleteDialog.cancel'), style: 'cancel' },
+      { text: t('history.deleteDialog.confirm'), style: 'destructive', onPress: () => void remove() },
+    ]);
   };
 
   const confirmArchive = () => {
@@ -91,9 +122,23 @@ export function HistoryDetailScreen({ decisionId }: Props) {
 
   const errorMessage = error ? (
     <Text style={styles.error} accessibilityRole="alert" testID="history-detail-error-message">
-      {t(`history.errors.${error}`)}
+      {error.action === 'delete' ? t(`history.deleteErrors.${error.code}`) : t(`history.errors.${error.code}`)}
     </Text>
   ) : null;
+
+  const deleteSection = (
+    <View style={styles.section}>
+      <Text style={styles.note} testID="history-detail-delete-note">
+        {t('history.detail.deleteNote')}
+      </Text>
+      <GhostButton
+        label={t('history.detail.delete')}
+        onPress={confirmDelete}
+        disabled={deleting || busy}
+        testID="history-delete-button"
+      />
+    </View>
+  );
 
   if (state.kind === 'loading') {
     return <View style={styles.screen} testID="history-detail-loading" />;
@@ -116,22 +161,28 @@ export function HistoryDetailScreen({ decisionId }: Props) {
   const { view, reveal } = state;
 
   if (reveal) {
-    const footer = view.isArchived ? (
+    const archiveSection = view.isArchived ? (
       <View style={styles.chips}>
         <Chip label={t('history.archivedChip')} tone="neutral" testID="history-detail-archived" />
       </View>
     ) : view.canArchive ? (
-      <View style={styles.archive}>
+      <View style={styles.section}>
         <Text style={styles.note}>{t('history.detail.archiveNote')}</Text>
-        {errorMessage}
         <GhostButton
           label={t('history.detail.archive')}
           onPress={confirmArchive}
-          disabled={busy}
+          disabled={busy || deleting}
           testID="history-archive-button"
         />
       </View>
     ) : null;
+    const footer = (
+      <View style={styles.section}>
+        {archiveSection}
+        {errorMessage}
+        {deleteSection}
+      </View>
+    );
     return <BlindReviewReveal view={reveal} onBackToList={() => router.back()} footer={footer} />;
   }
 
@@ -157,6 +208,7 @@ export function HistoryDetailScreen({ decisionId }: Props) {
           testID="history-detail-go-to-review"
         />
       ) : null}
+      {deleteSection}
     </ScrollView>
   );
 }
@@ -181,7 +233,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: spacing.sm,
   },
-  archive: {
+  section: {
     gap: spacing.sm,
   },
   option: {

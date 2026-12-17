@@ -1,4 +1,5 @@
 export { archiveDecision } from './archive';
+export { deleteDecision } from './delete';
 export { HistoryError, type HistoryErrorCode } from './errors';
 export {
   CURRENT_HISTORY_STATUSES,

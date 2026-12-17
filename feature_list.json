@@ -903,8 +903,11 @@
       "./init.sh passes"
     ],
     "notes": "Phase 3 (product gaps; before the closed beta). Open item: deleting a Decision leaves its Dilemma committed without a Decision.",
-    "status": "not_started",
-    "evidence": []
+    "status": "accepted",
+    "evidence": [
+      "2026-12-17 validator (independiente): accept — ./init.sh exit 0 (113 suites / 2046 tests); negatives N1 (no committed guard in deleteCommittedByDecision, 4 fail), N2 (service deletes only the Decision, 13 fail + flow), N3 (no reminder cancel, 3 fail), N5 (dialog body leaks success_criterion, 3 of 4 flow tests fail) re-applied and reverted; N4/N6/N7 covered by unchanged guards. D1 (user decision: Dilemma deleted with its Decision, trigger unchanged, no migration) verified; sealed content absent from the unrevealed detail and dialog; no network; ES/EN keys; CONSTRAINTS.md exception narrow and reevaluation trigger not widened. Deviations accepted (N5 equivalent leak, N2 repository tests unaffected by design, reminder/error/reopen cases tests-only, iOS unverified). D3 and D7 flagged for human review in the PR."
+    ],
+    "evidence_file": "docs/evidence/decision-delete/evidence.md"
   },
   {
     "id": "evaluated-dilemma-edit",
