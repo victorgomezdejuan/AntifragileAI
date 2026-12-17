@@ -15,7 +15,7 @@ export default function AjustesScreen() {
       <BetaEventsConsentCard />
       <SettingsLinkRow
         label={t('settings.disclaimerLink')}
-        onPress={() => router.push('/no-such-route')}
+        onPress={() => router.push('/disclaimer')}
         testID="settings-disclaimer-link"
       />
       <SettingsLinkRow
