@@ -256,6 +256,8 @@ describe('repositories (scenario 3)', () => {
       'getByDilemma',
       'getById',
       'listByStatus',
+      // `decision-history` (D3): only `status`/`updated_at` → `archived`, guarded in the `WHERE`.
+      'markArchived',
       // `blind-review-record` (D4/D6): only `status`/`updated_at`, guarded in the `WHERE`.
       'markPendingReviewDue',
       'markReverted',
@@ -283,8 +285,13 @@ describe('repositories (scenario 3)', () => {
     ]);
     // `checkin-reminders`: append-only log, no editing or deleting.
     expect(Object.keys(createCheckinRepository(db, clock)).sort()).toEqual(['insert', 'lastCompletedAt', 'listByDecision']);
-    // `stale-reevaluation`: append-only log, no editing or deleting.
-    expect(Object.keys(createReevaluationRepository(db, clock)).sort()).toEqual(['insert', 'lastAction', 'listByDecision']);
+    // `stale-reevaluation`: append-only log, no editing or deleting (`hasRevert`, `decision-history` D4, is read-only).
+    expect(Object.keys(createReevaluationRepository(db, clock)).sort()).toEqual([
+      'hasRevert',
+      'insert',
+      'lastAction',
+      'listByDecision',
+    ]);
   });
 });
 
@@ -1083,5 +1090,77 @@ describe('Blind Review: recording and statuses (blind-review-record, D4/D6)', ()
     ]);
     await repos.decisions.delete(reverted.id);
     await expect(repos.reviews.listRevealedCalibrationSamples()).resolves.toEqual([]);
+  });
+});
+
+describe('decision-history: markArchived (D3) and hasRevert (D4)', () => {
+  type Status = 'active' | 'pending_review' | 'reviewed' | 'archived' | 'reverted';
+  const DUE = NOW + 30 * DAY_MS;
+  async function seed(status: Status, review: 'none' | 'unrecorded' | 'recorded' | 'revealed') {
+    const dilemma = await repos.dilemmas.create({ text: 'Dilemma', language: 'es', status: 'committed' });
+    const option = await repos.options.create({ dilemmaId: dilemma.id, position: 0, description: 'X', isStatusQuo: false });
+    const decision = await repos.decisions.create({ ...canicaDecision(dilemma.id, option.id), status });
+    if (review !== 'none') {
+      const created = await repos.reviews.create({ decisionId: decision.id, scheduledFor: DUE });
+      if (review !== 'unrecorded') {
+        await db.run("UPDATE blind_review SET recorded_at = ?, actual_outcome = 'x', fulfillment = 'met' WHERE id = ?", [
+          DUE,
+          created.id,
+        ]);
+      }
+      if (review === 'revealed') await db.run('UPDATE blind_review SET revealed_at = ? WHERE id = ?', [DUE + 1, created.id]);
+    }
+    return decision;
+  }
+
+  it.each(['reviewed', 'reverted'] as const)(
+    'archives a revealed %s Decision, touching only status/updated_at (Clock); a second call does not write',
+    async (status) => {
+      const decision = await seed(status, 'revealed');
+      clock.advanceBy(DAY_MS);
+      await expect(repos.decisions.markArchived(decision.id)).resolves.toBe(true);
+      expect(await repos.decisions.getById(decision.id)).toEqual({
+        ...decision,
+        status: 'archived',
+        updatedAt: clock.now().getTime(),
+      });
+      await expect(repos.decisions.markArchived(decision.id)).resolves.toBe(false);
+    },
+  );
+
+  it.each([
+    ['active', 'unrecorded'],
+    ['active', 'revealed'],
+    ['pending_review', 'unrecorded'],
+    ['pending_review', 'revealed'],
+    ['reviewed', 'recorded'],
+    ['reverted', 'recorded'],
+    ['reverted', 'unrecorded'],
+    ['reviewed', 'none'],
+    ['archived', 'revealed'],
+  ] as const)('does not archive a %s Decision with its Review %s', async (status, review) => {
+    const decision = await seed(status, review);
+    await expect(repos.decisions.markArchived(decision.id)).resolves.toBe(false);
+    expect(await repos.decisions.getById(decision.id)).toEqual(decision);
+  });
+
+  it('does not archive a non-existent id', async () => {
+    await expect(repos.decisions.markArchived(999)).resolves.toBe(false);
+  });
+
+  it('hasRevert is true only with a revert row and never reads the justification', async () => {
+    const reevaluations = createReevaluationRepository(db, clock);
+    const decision = await seed('active', 'unrecorded');
+    await repos.assumptions.create({ decisionId: decision.id, position: 0, text: 'k', weight: 'key', state: 'broken' });
+    const other = await seed('active', 'unrecorded');
+    expect(await reevaluations.hasRevert(decision.id)).toBe(false);
+    await reevaluations.insert({ decisionId: decision.id, action: 'maintain', justification: 'SECRET', dilemmaId: null, createdAt: NOW });
+    expect(await reevaluations.hasRevert(decision.id)).toBe(false);
+    const getFirst = jest.spyOn(db, 'getFirst');
+    await reevaluations.insert({ decisionId: decision.id, action: 'revert', justification: null, dilemmaId: null, createdAt: NOW + 1 });
+    expect(await reevaluations.hasRevert(decision.id)).toBe(true);
+    expect(await reevaluations.hasRevert(other.id)).toBe(false);
+    getFirst.mock.calls.forEach(([sql]) => expect(sql).not.toMatch(/justification|\*/));
+    getFirst.mockRestore();
   });
 });

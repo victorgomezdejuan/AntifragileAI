@@ -3,6 +3,7 @@ export {
   BLIND_REVIEW_LIMITS,
   blindReviewHasCrisisSignal,
   FULFILLMENT_VALUES,
+  isRevertedDecision,
   listBlindReviews,
   loadBlindReview,
   promoteDueReviews,
@@ -20,6 +21,7 @@ export {
 export { BlindReviewError, type BlindReviewErrorCode } from './errors';
 export {
   loadRevealedReview,
+  REVEAL_VIEW_STATUSES,
   revealBlindReview,
   type BlindReviewRevealView,
   type RevealedReviewLoadResult,

@@ -11,6 +11,7 @@ import {
   createDecisionRepository,
   createDilemmaRepository,
   createOptionRepository,
+  createReevaluationRepository,
   withTransaction,
   type DecisionRecord,
   type DecisionStatus,
@@ -104,6 +105,18 @@ export const READ_ONLY_CLOCK: Clock = { now: () => new Date(0) };
 
 const isReviewable = (status: DecisionStatus): boolean => (REVIEWABLE_STATUSES as readonly string[]).includes(status);
 
+/**
+ * D4 of `decision-history`: whether the Decision was reverted. Archiving overwrites
+ * `status = 'reverted'`, so an `archived` Decision keeps the mark if its Reevaluation log has a
+ * `revert` row (`revertDecision` always writes it in the same transaction). Never reads the
+ * justification.
+ */
+export async function isRevertedDecision(db: SqlDatabase, decision: DecisionRecord): Promise<boolean> {
+  if (decision.status === 'reverted') return true;
+  if (decision.status !== 'archived') return false;
+  return createReevaluationRepository(db, READ_ONLY_CLOCK).hasRevert(decision.id);
+}
+
 /** Closed header shared by the Review DTOs (also used by `reveal.ts`; not exported from `index`). */
 export async function headerOf(db: SqlDatabase, decision: DecisionRecord) {
   const option = await createOptionRepository(db, READ_ONLY_CLOCK).getById(decision.chosenOptionId);
@@ -113,7 +126,7 @@ export async function headerOf(db: SqlDatabase, decision: DecisionRecord) {
     dilemmaText: dilemma?.text ?? '',
     chosenOption: { description: option?.description ?? '', isStatusQuo: option?.isStatusQuo ?? false },
     reversibilityClass: decision.reversibilityClass,
-    isReverted: decision.status === 'reverted',
+    isReverted: await isRevertedDecision(db, decision),
   };
 }
 

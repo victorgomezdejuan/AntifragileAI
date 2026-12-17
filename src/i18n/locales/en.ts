@@ -713,10 +713,55 @@ export const en: Catalog = {
       body: 'Reveal your first Blind Review to see your calibration.',
     },
     loadError: 'Your calibration could not be calculated. Open the tab again.',
+    historyLink: 'Decision history',
     a11y: {
       index: 'Overconfidence Index: {{value}}, {{direction}}',
       confidenceBar: 'Average confidence: {{value}} out of 100',
       fulfillmentBar: 'Average fulfillment: {{value}} out of 100',
+    },
+  },
+  history: {
+    title: 'Decision history',
+    intro: 'All your committed Decisions. Your original reasoning stays hidden until you reveal its Blind Review.',
+    empty: {
+      title: 'No Decisions yet',
+      body: 'Your first committed Decision will appear here.',
+    },
+    loadError: 'The history could not be loaded. Open it again.',
+    section: {
+      current: 'Decisions',
+      archived: 'Archived',
+    },
+    lifecycle: {
+      in_progress: 'In progress',
+      reverted: 'Reverted',
+      reviewed: 'Reviewed',
+      revealed: 'Revealed',
+    },
+    revertedChip: 'REVERTED',
+    archivedChip: 'ARCHIVED',
+    item: {
+      a11yOpen: 'Open the Decision {{option}}',
+    },
+    detail: {
+      title: 'Decision',
+      unavailable: 'This Decision is not available.',
+      loadError: 'The Decision could not be loaded. Open it again from the history.',
+      sealedNote: 'Your original reasoning is sealed and hidden until you reveal its Blind Review.',
+      goToReview: 'Go to its Blind Review',
+      archive: 'Archive Decision',
+      archiveNote: 'Archiving removes it from the Review tab; it stays in the history and counts in your calibration.',
+    },
+    archiveDialog: {
+      title: 'Archive this Decision',
+      body: 'It will move to Archived. It cannot be unarchived.',
+      cancel: 'Cancel',
+      confirm: 'Archive',
+    },
+    errors: {
+      not_found: 'This Decision no longer exists.',
+      not_archivable: 'Only a Decision with its Blind Review revealed can be archived: nothing was changed.',
+      generic: 'The Decision could not be archived. Try again.',
     },
   },
   reminders: {

@@ -69,6 +69,18 @@ export function createReevaluationRepository(db: SqlDatabase, _clock: Clock) {
       );
       return row?.action ?? null;
     },
+    /**
+     * D4 of `decision-history`: whether the Decision was reverted (a `revert` row exists). Archiving
+     * overwrites `status = 'reverted'`, so the mark is derived from the log. Read-only; never selects
+     * the justification.
+     */
+    async hasRevert(decisionId: number): Promise<boolean> {
+      const row = await db.getFirst<{ found: number }>(
+        "SELECT 1 AS found FROM reevaluation WHERE decision_id = ? AND action = 'revert' LIMIT 1",
+        [decisionId],
+      );
+      return row !== null;
+    },
     /** The Decision's Reevaluations in chronological order. */
     async listByDecision(decisionId: number): Promise<ReevaluationRecord[]> {
       const rows = await db.getAll<ReevaluationRow>(

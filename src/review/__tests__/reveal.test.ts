@@ -5,10 +5,17 @@ import type { DecisionStatus, SqlDatabase } from '@/db';
 import { canicaDecision, migratedDatabase, repositories } from '@/db/testing/fixtures';
 import { evaluate, type OptionFacts } from '@/engine';
 import { DAY_MS, type FixedClock } from '@/lib/clock';
+import { revertDecision } from '@/tracking';
 
-import { listBlindReviews, loadBlindReview, recordBlindReview, type BlindReviewInput } from '../blindReview';
+import {
+  isRevertedDecision,
+  listBlindReviews,
+  loadBlindReview,
+  recordBlindReview,
+  type BlindReviewInput,
+} from '../blindReview';
 import { BlindReviewError } from '../errors';
-import { loadRevealedReview, revealBlindReview } from '../reveal';
+import { loadRevealedReview, REVEAL_VIEW_STATUSES, revealBlindReview } from '../reveal';
 
 let db: SqlDatabase;
 let clock: FixedClock;
@@ -303,5 +310,58 @@ describe('scenario 4: closed DTO (D4) only after revealing', () => {
     await loadRevealedReview(db, decision.id);
     await loadBlindReview(db, clock, decision.id);
     expect(run).not.toHaveBeenCalled();
+  });
+});
+
+describe('decision-history D4/D5: archived Decisions', () => {
+  /** Revealed reverted Decision whose revert went through `revertDecision` (log row `revert`). */
+  async function seedRevealedReverted() {
+    const seeded = await seed();
+    await db.run("UPDATE assumption SET state = 'broken' WHERE decision_id = ?", [seeded.decision.id]);
+    await revertDecision(db, clock, seeded.decision.id);
+    clock.set(new Date(T + 31 * DAY_MS));
+    await recordBlindReview(db, clock, seeded.decision.id, input());
+    await revealBlindReview(db, clock, seeded.decision.id);
+    return seeded;
+  }
+
+  it('REVEAL_VIEW_STATUSES adds archived to the recorded statuses', () => {
+    expect([...REVEAL_VIEW_STATUSES]).toEqual(['reviewed', 'reverted', 'archived']);
+  });
+
+  it('the revealed comparison stays readable after archiving; the Review tab excludes it; markRevealed still refuses archived', async () => {
+    const { decision } = await seedRecorded();
+    await revealBlindReview(db, clock, decision.id);
+    const before = await loadRevealedReview(db, decision.id);
+    await expect(repos.decisions.markArchived(decision.id)).resolves.toBe(true);
+    expect(await loadRevealedReview(db, decision.id)).toEqual(before);
+    expect(await listBlindReviews(db, clock)).toEqual([]);
+
+    // A recorded but unrevealed archived Decision (only possible by direct SQL) is never revealed.
+    const other = await seedRecorded();
+    await db.run("UPDATE decision SET status = 'archived' WHERE id = ?", [other.decision.id]);
+    expect(await codeOf(revealBlindReview(db, clock, other.decision.id))).toBe('state_conflict');
+    expect(await loadRevealedReview(db, other.decision.id)).toEqual({ status: 'not_revealed' });
+  });
+
+  it('an archived reverted Decision keeps isReverted (derived from the revert log row)', async () => {
+    const { decision } = await seedRevealedReverted();
+    expect(await status(decision.id)).toBe('reverted');
+    await expect(repos.decisions.markArchived(decision.id)).resolves.toBe(true);
+    const archived = (await repos.decisions.getById(decision.id))!;
+    expect(archived.status).toBe('archived');
+    expect(await isRevertedDecision(db, archived)).toBe(true);
+    const loaded = await loadRevealedReview(db, decision.id);
+    expect(loaded.status === 'ready' && loaded.view.isReverted).toBe(true);
+  });
+
+  it('an archived reviewed Decision (no revert row) is not reverted', async () => {
+    const { decision } = await seedRecorded();
+    await revealBlindReview(db, clock, decision.id);
+    await repos.decisions.markArchived(decision.id);
+    const archived = (await repos.decisions.getById(decision.id))!;
+    expect(await isRevertedDecision(db, archived)).toBe(false);
+    const loaded = await loadRevealedReview(db, decision.id);
+    expect(loaded.status === 'ready' && loaded.view.isReverted).toBe(false);
   });
 });

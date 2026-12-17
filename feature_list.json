@@ -882,8 +882,11 @@
       "./init.sh passes"
     ],
     "notes": "Phase 3 (product gaps; before the closed beta). Today a Decision leaves the Active tab once reviewed or reverted and only the Review tab shows it.",
-    "status": "not_started",
-    "evidence": []
+    "status": "accepted",
+    "evidence": [
+      "2026-12-17 validator (independiente): accept — ./init.sh exit 0 (111 suites / 2020 tests; a first run failed 18 tests on 20 s jest timeouts under load, re-run green: known Jest flake in Open items); negatives N1 (markArchived without revealed guard, 3 fail), N3 (successCriterion in the summary DTO, 8 fail), N5 (Calibration excludes archived, 2 fail) re-applied and reverted; `npx jest src/i18n src/__tests__/decision-history.test.tsx` 5 suites / 48 tests; closed DTOs, guarded markArchived (WHERE-guarded, single caller archiveDecision), hasRevert never reads the justification, archived keeps counting in Calibration, ES/EN catalogs, CONSTRAINTS.md/docs updates and scope checked; screenshots 06 and 14 inspected. Emulator walkthrough and iOS not re-run. Non-blocking: history detail back button still reads \"Back to Review\". D2/D3/D4/D10 flagged for human review in the PR."
+    ],
+    "evidence_file": "docs/evidence/decision-history/evidence.md"
   },
   {
     "id": "decision-delete",

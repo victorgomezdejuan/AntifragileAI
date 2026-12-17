@@ -10,6 +10,7 @@ import {
   createBlindReviewRepository,
   createDecisionRepository,
   withTransaction,
+  type DecisionStatus,
   type Fulfillment,
   type ReversibilityClass,
   type SqlDatabase,
@@ -55,7 +56,14 @@ export type RevealedReviewLoadResult =
   | { status: 'not_revealed' }
   | { status: 'ready'; view: BlindReviewRevealView };
 
-const isRecordedStatus = (status: string): boolean => (RECORDED_STATUSES as readonly string[]).includes(status);
+/**
+ * Statuses whose revealed comparison can be read (D5 of `decision-history`): the recorded ones plus
+ * `archived` (archiving happens only after revealing). `markRevealed` and the Review tab still
+ * exclude `archived`.
+ */
+export const REVEAL_VIEW_STATUSES = [...RECORDED_STATUSES, 'archived'] as const satisfies readonly DecisionStatus[];
+
+const isRevealViewStatus = (status: string): boolean => (REVEAL_VIEW_STATUSES as readonly string[]).includes(status);
 
 /**
  * Reveals the Review (D1): valid id (`not_found`) and, in **one** transaction, existing Decision
@@ -88,7 +96,7 @@ export async function revealBlindReview(
 
 /**
  * Loads the comparison (D3): `not_found`, `not_eligible` (no Review, or Decision outside
- * `reviewed`/`reverted`), `not_recorded`, `not_revealed`, or `ready` with the view. **Only** `ready`
+ * `REVEAL_VIEW_STATUSES`: `reviewed`/`reverted`/`archived`), `not_recorded`, `not_revealed`, or `ready` with the view. **Only** `ready`
  * carries content, and only if `revealed_at` (and therefore `recorded_at`) is not null.
  */
 export async function loadRevealedReview(db: SqlDatabase, decisionId: number): Promise<RevealedReviewLoadResult> {
@@ -99,7 +107,7 @@ export async function loadRevealedReview(db: SqlDatabase, decisionId: number): P
   if (!review) return { status: 'not_eligible' };
   if (review.recordedAt === null) return { status: 'not_recorded' };
   if (review.revealedAt === null) return { status: 'not_revealed' };
-  if (!isRecordedStatus(decision.status)) return { status: 'not_eligible' };
+  if (!isRevealViewStatus(decision.status)) return { status: 'not_eligible' };
   const fulfillment = review.fulfillment;
   if (fulfillment === null || !(FULFILLMENT_VALUES as readonly string[]).includes(fulfillment)) {
     return { status: 'not_eligible' };

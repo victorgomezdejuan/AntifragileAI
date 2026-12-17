@@ -1,8 +1,9 @@
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, Text } from 'react-native';
 
+import { SettingsLinkRow } from '@/components/SettingsLinkRow';
 import { Card } from '@/components/ui';
 import { getDatabase } from '@/db';
 import { TAB_TITLE_KEYS } from '@/navigation/tabs';
@@ -16,10 +17,12 @@ type LoadState = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; view
 /**
  * Calibration tab (`overconfidence-index`, D9): on focus it recomputes the Overconfidence Index
  * from the revealed Reviews (`loadCalibration`, never persisted). Read-only: it does not promote
- * Reviews or touch reminders. It only shows what `CalibrationView` contains.
+ * Reviews or touch reminders. It only shows what `CalibrationView` contains, plus the link to the
+ * Decision history (`decision-history`).
  */
 export function CalibrationScreen() {
   const { t } = useTranslation();
+  const router = useRouter();
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
 
   useFocusEffect(
@@ -58,6 +61,12 @@ export function CalibrationScreen() {
         </Card>
       ) : null}
       {state.kind === 'ready' && state.view.status === 'ready' ? <OverconfidenceIndicator view={state.view} /> : null}
+      {/* `decision-history` (D10): always visible, also in the empty and error states. */}
+      <SettingsLinkRow
+        label={t('calibration.historyLink')}
+        onPress={() => router.push('/history')}
+        testID="calibration-history-link"
+      />
     </ScrollView>
   );
 }
