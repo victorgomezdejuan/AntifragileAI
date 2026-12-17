@@ -58,7 +58,7 @@ Investigate how to implement the selected feature in this specific repo:
 - relevant auth/permission patterns,
 - verification commands available today,
 - flow-level coverage available today: Jest + `@testing-library/react-native` integration tests with `renderRouter` over `./app` (see `src/__tests__/`) are this repo's persistent user-flow tests; there is no Detox/Maestro E2E harness,
-- manual device checks: Android emulator + Expo Go (`npx expo start --android`), screenshots under `docs/evidence/<feature-id>/`; iOS cannot be verified (no macOS),
+- manual device checks: Android emulator + Expo Go (`npx expo start --go --android`; plain `npx expo start` targets the development build since `release-build-config`), screenshots under `docs/evidence/<feature-id>/`; iOS cannot be verified (no macOS),
 - existing guard tests the feature must keep green (`no-hardcoded-colors`, `no-hardcoded-ui-strings`, i18n `catalogs`, engine `purity`, `no-db-time-defaults`),
 - gaps caused by missing infrastructure (LLM proxy, notifications, etc.).
 

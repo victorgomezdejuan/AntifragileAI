@@ -43,7 +43,7 @@ No login. The proxy limits abuse with an anonymous per-installation token + rate
 
 ## Deployment and operations
 
-- Builds with EAS; beta via TestFlight and Google Play Internal Testing.
+- Builds with EAS (profiles, identity, versioning and store-build settings in `docs/release-builds.md`); beta via TestFlight and Google Play Internal Testing.
 - Proxy on any serverless platform; secrets outside the repo.
 - Day-1 operator: the team/author themselves.
 
