@@ -26,7 +26,7 @@ Before writing code:
 1. Confirm the directory with `pwd`.
 2. Read `PROGRESS.md` (verified state and next step).
 3. Query `node scripts/features.mjs` (summary, `ready`, `next`, `show <id>`) instead of reading all of `feature_list.json`, and pick the first unfinished feature whose `depends_on` are all `accepted` (independently validated), in list order.
-4. Run `./init.sh` (installs with `npm ci` if `node_modules/` is missing or stale, checks the integrity of `feature_list.json` and runs the gate `npm run typecheck`, `npm run lint`, `npm test`). To open the app: `npx expo start` (manual, `init.sh` does not do it).
+4. Run `./init.sh` (installs with `npm ci` if `node_modules/` is missing or stale, checks the integrity of `feature_list.json`, regenerates the typed routes and runs the gate `npm run typecheck`, `npm run lint`, `npm test`). To open the app: `npx expo start` (manual, `init.sh` does not do it). Every PR to `main` runs the same gate in the `CI` check (`.github/workflows/ci.yml`).
 5. If the baseline verification fails, fix it before starting new work.
 
 ## Work rules
