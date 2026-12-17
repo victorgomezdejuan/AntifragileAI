@@ -837,8 +837,11 @@
       "Every requirement that needs a change in the app is turned into a feature in feature_list.json or marked as not applicable with a reason"
     ],
     "notes": "Phase 2 (safety, privacy and legal; gate for the closed beta). Research task from docs/risks-and-open-questions.md. Documentation only.",
-    "status": "not_started",
-    "evidence": []
+    "status": "accepted",
+    "evidence": [
+      "2026-12-17 validator (independent): accept — table check \"32 rows, 0 bad\" exit 0; all SR sources on developer.apple.com / support.google.com / developer.android.com; every change: id not_started and met: ids accepted (script); check-feature-list OK (74 features); N1/N2 re-run on scratch copies (BAD SR-03 / BAD SR-02, exit 1); ./init.sh exit 0 (107 suites / 1955 tests); scope docs + feature_list.json only; curl spot-check matched Apple 5.1.2(i), 1.2, 5.1.1(ii), 5.1.1(ix), age ratings, upcoming requirements, TestFlight and Google 13985936, 14151465, 11926878, 14738291, 10787469; privacy rows checked against proxy/logger.ts and the https:// guards in the LLM/telemetry clients. Exception 1 (closed-beta.depends_on) [human review]."
+    ],
+    "evidence_file": "docs/evidence/store-requirements-research/evidence.md"
   },
   {
     "id": "beta-events-receiver",
@@ -1096,6 +1099,57 @@
     "evidence": []
   },
   {
+    "id": "ai-sharing-consent",
+    "area": "privacy",
+    "title": "The user explicitly allows sending Dilemma text to the AI provider and can withdraw it",
+    "user_visible_behavior": "Before the first \"Request analysis\" sends a Dilemma to the AI provider, the app explains in its own screen what is sent (text and Options, through our proxy, to Anthropic) and asks for an explicit yes; Settings lets the user withdraw it, and without it the manual Facts form and the template explanations keep working.",
+    "depends_on": [],
+    "verification": [
+      "No Dilemma text reaches getExtractDilemma() or getExplainEvaluation() until the user has given the AI-sharing consent with an affirmative action (unit and renderRouter flow tests in ES and EN, including a denied and a withdrawn consent)",
+      "The consent screen names what is sent, the proxy and the AI provider (Anthropic) and links the privacy policy; Settings shows the current choice and withdrawing it is tested",
+      "The new consent key is removed by deleteAllData (test) and the crisis gate still runs before any LLM call",
+      "Emulator check of the consent screen and the Settings toggle in ES and EN; ./init.sh passes"
+    ],
+    "notes": "Phase 2 (safety, privacy and legal; gate for the closed beta). Store requirements SR-14 and SR-15 in docs/risks-and-open-questions.md (Apple guideline 5.1.2(i) explicit permission before sharing personal data with third-party AI and 5.1.1(ii) withdrawal of consent; Google Play User Data policy consent and prominent disclosure). The wording is coordinated with privacy-policy-disclaimer (DISCLAIMER_VERSION) and needs human review.",
+    "status": "not_started",
+    "evidence": []
+  },
+  {
+    "id": "ai-content-reporting",
+    "area": "llm",
+    "title": "The user can report offensive AI-generated text without leaving the app",
+    "user_visible_behavior": "Next to AI-written content (the Facts prefill and the Warning and Signal explanations) the user can report it as offensive or wrong from inside the app; the app shows a published contact address and only sends what the user explicitly chooses to include.",
+    "depends_on": [],
+    "verification": [
+      "A report action is available on every screen that shows LLM-generated text (Facts prefill, Evaluation explanations); renderRouter flow tests in ES and EN",
+      "Decision recorded (human review) on the report channel (for example a prefilled email or a proxy endpoint that stores no request bodies) and on what is sent; no Dilemma text leaves the device without an explicit user action in the report flow (test)",
+      "The proxy prompts are checked against generating Restricted Content (Google Play AI-Generated Content policy) and the result is recorded in the evidence",
+      "A published contact address is reachable from Settings; emulator check in ES and EN; ./init.sh passes"
+    ],
+    "notes": "Phase 2 (safety, privacy and legal; gate for the closed beta). Store requirements SR-17 and SR-18 in docs/risks-and-open-questions.md (Google Play AI-Generated Content policy: in-app reporting or flagging; Apple guideline 1.2 report mechanism and published contact information for AI content creation apps, conditional). The LLM still never classifies: reports only feed the human review of prompts.",
+    "status": "not_started",
+    "evidence": []
+  },
+  {
+    "id": "store-submission-declarations",
+    "area": "platform",
+    "title": "The App Store Connect and Play Console declarations are prepared and reviewed",
+    "user_visible_behavior": "No visible change: the answers for the store forms (age rating, App Privacy, Data safety, health declarations, export compliance, trader status, reviewer notes) are written down, match what the app really does and are ready to be entered at the first submission.",
+    "depends_on": [
+      "privacy-policy-disclaimer",
+      "release-build-config"
+    ],
+    "verification": [
+      "docs/store/submission-declarations.md answers, for each store-requirement row whose Outcome is change: store-submission-declarations in docs/risks-and-open-questions.md, the questions of the App Store Connect age rating, App Privacy details, Regulated Medical Device and export compliance sections and of the Play Console content rating (IARC), Data safety, Health apps declaration and App access sections, with the SR id of each answer",
+      "Every data flow in the App Privacy and Data safety answers matches the code and CONSTRAINTS.md (Dilemma text via the proxy to Anthropic with the retention verified in privacy-policy-disclaimer, installation token, beta events only with consent, no accounts, no tracking); no invented accuracy or probability claims in the listing text",
+      "The iOS build privacy manifest (PrivacyInfo.xcprivacy) and the Xcode privacy report are checked against the App Privacy answers and the required reason APIs used by the app and its SDKs",
+      "Human decisions recorded with name and date: individual or organization developer account (Apple 5.1.1(ix), Play identity verification and the 12 testers x 14 days rule), primary category, EU trader status; a human reviews the whole document"
+    ],
+    "notes": "Phase 2 (safety, privacy and legal; gate for the closed beta). Store requirements SR-01, SR-02, SR-04 to SR-06, SR-09 to SR-11, SR-23 to SR-25, SR-27 to SR-29, SR-31 and SR-32 in docs/risks-and-open-questions.md. Documentation plus human steps; entering the answers in App Store Connect and Play Console happens at submission (closed-beta).",
+    "status": "not_started",
+    "evidence": []
+  },
+  {
     "id": "closed-beta",
     "area": "verification",
     "title": "A closed beta measures the success criteria of the brief",
@@ -1116,7 +1170,10 @@
       "local-data-export",
       "status-quo-hide",
       "accessibility-pass",
-      "facts-flow-user-validation"
+      "facts-flow-user-validation",
+      "ai-sharing-consent",
+      "ai-content-reporting",
+      "store-submission-declarations"
     ],
     "verification": [
       "Beta build distributed (TestFlight / Play internal testing) to 5–10 users for >= 6 weeks",
