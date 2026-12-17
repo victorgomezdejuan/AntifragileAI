@@ -751,12 +751,25 @@ export const en: Catalog = {
       goToReview: 'Go to its Blind Review',
       archive: 'Archive Decision',
       archiveNote: 'Archiving removes it from the Review tab; it stays in the history and counts in your calibration.',
+      delete: 'Delete Decision',
+      deleteNote: 'Deleting it removes the Decision and its Dilemma from this device, with its Assumptions, Check-ins and Blind Review. It stops counting in your calibration.',
     },
     archiveDialog: {
       title: 'Archive this Decision',
       body: 'It will move to Archived. It cannot be unarchived.',
       cancel: 'Cancel',
       confirm: 'Archive',
+    },
+    deleteDialog: {
+      title: 'Delete this Decision',
+      body: 'The Decision and its Dilemma will be deleted from this device. This cannot be undone.',
+      cancel: 'Cancel',
+      confirm: 'Delete',
+    },
+    deleteErrors: {
+      not_found: 'This Decision no longer exists.',
+      state_conflict: 'The Decision could not be deleted: nothing was changed.',
+      generic: 'The Decision could not be deleted. Try again.',
     },
     errors: {
       not_found: 'This Decision no longer exists.',

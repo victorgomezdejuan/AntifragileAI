@@ -226,11 +226,13 @@ describe('repositories (scenario 3)', () => {
   // `commit-canica-decision` adds `markCommitted` (only `evaluated` with the same confirmation);
   // `assumption-checkin` adds `changeState` (only the Assumption's state, guarded, with history);
   // `stale-reevaluation` adds `markReverted` (only `status`/`updated_at`, guarded in the `WHERE`) and the
-  // `getActiveReplacement` read.
+  // `getActiveReplacement` read; `decision-delete` adds `deleteCommittedByDecision` (only a `committed`
+  // Dilemma together with its Decision, status in the `WHERE`).
   it('repositories expose no edit functions except for Draft content and Facts', () => {
     expect(Object.keys(repos.dilemmas).sort()).toEqual([
       'create',
       'delete',
+      'deleteCommittedByDecision',
       'deleteDiscarded',
       'discard',
       'getActiveReplacement',
@@ -1162,5 +1164,149 @@ describe('decision-history: markArchived (D3) and hasRevert (D4)', () => {
     expect(await reevaluations.hasRevert(other.id)).toBe(false);
     getFirst.mock.calls.forEach(([sql]) => expect(sql).not.toMatch(/justification|\*/));
     getFirst.mockRestore();
+  });
+});
+
+describe('deleteCommittedByDecision (decision-delete, D1/D2/D4/D5)', () => {
+  const TABLES = [
+    'dilemma',
+    'option',
+    'option_facts',
+    'evaluation_explanation',
+    'decision',
+    'assumption',
+    'assumption_change',
+    'checkin',
+    'blind_review',
+    'reevaluation',
+  ] as const;
+
+  const counts = async () => {
+    const result: Record<string, number | undefined> = {};
+    for (const table of TABLES) result[table] = await count(table);
+    return result;
+  };
+
+  /** Committed Dilemma with Facts, explanation cache, Decision, Assumptions (+ change), Check-in, Review and a reevaluation row. */
+  async function seedCommitted(text = 'Committed') {
+    const dilemma = await repos.dilemmas.create({ text, language: 'es', status: 'committed' });
+    const statusQuo = await repos.options.create({ dilemmaId: dilemma.id, position: 0, description: 'SQ', isStatusQuo: true });
+    const move = await repos.options.create({ dilemmaId: dilemma.id, position: 1, description: 'Move', isStatusQuo: false });
+    for (const option of [statusQuo, move]) {
+      await db.run(
+        `INSERT INTO option_facts (option_id, reversibility, ruin_risk, ruin_domains_json, l_max_text, upside_text, updated_at)
+         VALUES (?, 'yes', 0, '[]', 'L', '', ?)`,
+        [option.id, NOW],
+      );
+    }
+    await db.run(
+      `INSERT INTO evaluation_explanation (dilemma_id, facts_confirmed_at, language, engine_version, state, updated_at)
+       VALUES (?, ?, 'es', '0.0.0-test', 'requested', ?)`,
+      [dilemma.id, NOW, NOW],
+    );
+    const decision = await repos.decisions.create(canicaDecision(dilemma.id, move.id));
+    const key = await repos.assumptions.create({ decisionId: decision.id, position: 0, text: 'K', weight: 'key' });
+    await repos.assumptions.create({ decisionId: decision.id, position: 1, text: 'S', weight: 'secondary' });
+    await repos.assumptions.changeState({
+      assumptionId: key.id,
+      decisionId: decision.id,
+      from: 'intact',
+      to: 'broken',
+      source: 'checkin',
+      changedAt: NOW + DAY_MS,
+    });
+    await createCheckinRepository(db, clock).insert({ decisionId: decision.id, completedAt: NOW + DAY_MS, changedCount: 1 });
+    await createReevaluationRepository(db, clock).insert({
+      decisionId: decision.id,
+      action: 'maintain',
+      justification: 'J',
+      dilemmaId: null,
+      createdAt: NOW + 2 * DAY_MS,
+    });
+    await repos.reviews.create({ decisionId: decision.id, scheduledFor: NOW + 30 * DAY_MS });
+    return { dilemma, decision };
+  }
+
+  it('deletes the committed Dilemma and, by cascade, every dependent row; other Dilemmas are untouched', async () => {
+    const empty = await counts();
+    const keep = await seedCommitted('Keep');
+    const afterKeep = await counts();
+    const target = await seedCommitted('Target');
+    for (const table of TABLES) expect([table, await count(table)]).not.toEqual([table, afterKeep[table]]);
+
+    await expect(repos.dilemmas.deleteCommittedByDecision(target.decision.id)).resolves.toBe(true);
+
+    expect(await counts()).toEqual(afterKeep);
+    expect(await repos.dilemmas.getById(target.dilemma.id)).toBeNull();
+    expect(await repos.decisions.getById(target.decision.id)).toBeNull();
+    expect(await repos.dilemmas.getById(keep.dilemma.id)).toEqual(keep.dilemma);
+    expect(await repos.decisions.getById(keep.decision.id)).toEqual(keep.decision);
+    // No committed Dilemma is left without a Decision.
+    expect(
+      await count("dilemma d WHERE d.status = 'committed' AND NOT EXISTS (SELECT 1 FROM decision x WHERE x.dilemma_id = d.id)"),
+    ).toBe(0);
+
+    await expect(repos.dilemmas.deleteCommittedByDecision(keep.decision.id)).resolves.toBe(true);
+    expect(await counts()).toEqual(empty);
+  });
+
+  it('returns false for an unknown Decision id and deletes nothing', async () => {
+    await seedCommitted();
+    const before = await counts();
+    await expect(repos.dilemmas.deleteCommittedByDecision(999)).resolves.toBe(false);
+    expect(await counts()).toEqual(before);
+  });
+
+  it.each(['draft', 'evaluated', 'discarded'] as const)(
+    'never deletes a %s Dilemma (status guard in the WHERE), even if a Decision points at it',
+    async (status) => {
+      const dilemma = await repos.dilemmas.create({ text: 'Not committed', language: 'es', status });
+      const option = await repos.options.create({ dilemmaId: dilemma.id, position: 0, description: 'SQ', isStatusQuo: true });
+      const decision = await repos.decisions.create(canicaDecision(dilemma.id, option.id));
+      const before = await counts();
+      await expect(repos.dilemmas.deleteCommittedByDecision(decision.id)).resolves.toBe(false);
+      expect(await counts()).toEqual(before);
+      expect(await repos.dilemmas.getById(dilemma.id)).toEqual(dilemma);
+    },
+  );
+
+  it('D4: deleting X keeps its replacement Dilemma R and nulls R.replaces_decision_id', async () => {
+    const x = await seedCommitted('X');
+    const r = await repos.dilemmas.create({ text: 'R', language: 'es', replacesDecisionId: x.decision.id });
+
+    await expect(repos.dilemmas.deleteCommittedByDecision(x.decision.id)).resolves.toBe(true);
+
+    expect(await repos.dilemmas.getById(r.id)).toEqual({ ...r, replacesDecisionId: null });
+    expect(await count('reevaluation')).toBe(0);
+  });
+
+  it('D5: deleting the Decision of a committed replacement R nulls the reopen row of X (trigger not widened)', async () => {
+    const x = await seedCommitted('X');
+    const r = await repos.dilemmas.create({ text: 'R', language: 'es', replacesDecisionId: x.decision.id });
+    await createReevaluationRepository(db, clock).insert({
+      decisionId: x.decision.id,
+      action: 'reopen',
+      justification: null,
+      dilemmaId: r.id,
+      createdAt: NOW + 3 * DAY_MS,
+    });
+    await db.run("UPDATE dilemma SET status = 'committed' WHERE id = ?", [r.id]);
+    const rOption = await repos.options.create({ dilemmaId: r.id, position: 0, description: 'SQ', isStatusQuo: true });
+    const y = await repos.decisions.create(canicaDecision(r.id, rOption.id));
+    expect((await repos.dilemmas.getActiveReplacement(x.decision.id))?.id).toBe(r.id);
+
+    await expect(repos.dilemmas.deleteCommittedByDecision(y.id)).resolves.toBe(true);
+
+    expect(await repos.dilemmas.getById(r.id)).toBeNull();
+    expect(await repos.decisions.getById(x.decision.id)).toEqual(x.decision);
+    expect(await repos.dilemmas.getActiveReplacement(x.decision.id)).toBeNull();
+    const rows = await db.getAll<{ action: string; dilemma_id: number | null }>(
+      'SELECT action, dilemma_id FROM reevaluation WHERE decision_id = ? ORDER BY id',
+      [x.decision.id],
+    );
+    expect(rows).toEqual([
+      { action: 'maintain', dilemma_id: null },
+      { action: 'reopen', dilemma_id: null },
+    ]);
   });
 });

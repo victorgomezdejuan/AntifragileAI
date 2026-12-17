@@ -136,6 +136,22 @@ export function createDilemmaRepository(db: SqlDatabase, clock: Clock) {
       const { changes } = await db.run("DELETE FROM dilemma WHERE id = ? AND status = 'discarded'", [id]);
       return changes > 0;
     },
+    /**
+     * Deletes the `committed` Dilemma of a Decision together with that Decision (`decision-delete`,
+     * D1/D2), in one guarded statement (status in the `WHERE`). FK cascades remove its Options and
+     * Facts, the Decision, Assumptions and their changes, Check-ins, Blind Review, the Decision's
+     * `reevaluation` rows and the `evaluation_explanation` cache; `ON DELETE SET NULL` detaches a
+     * replacement Dilemma (`replaces_decision_id`) and a reopen row pointing at this Dilemma
+     * (`reevaluation.dilemma_id`). Returns `false` if the Decision does not exist or its Dilemma is
+     * not `committed`. The only app caller is `deleteDecision` (`src/history`).
+     */
+    async deleteCommittedByDecision(decisionId: number): Promise<boolean> {
+      const { changes } = await db.run(
+        "DELETE FROM dilemma WHERE status = 'committed' AND id = (SELECT dilemma_id FROM decision WHERE id = ?)",
+        [decisionId],
+      );
+      return changes > 0;
+    },
     /** Deletes the Dilemma and, by cascade, its Options, Decision, Assumptions and Review. */
     async delete(id: number): Promise<boolean> {
       const { changes } = await db.run('DELETE FROM dilemma WHERE id = ?', [id]);

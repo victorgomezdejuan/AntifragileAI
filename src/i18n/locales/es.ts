@@ -754,12 +754,25 @@ export const es = {
       goToReview: 'Ir a su Revisión a Ciegas',
       archive: 'Archivar Decisión',
       archiveNote: 'Archivar la saca de la pestaña Revisión; sigue en el historial y cuenta en tu calibración.',
+      delete: 'Borrar Decisión',
+      deleteNote: 'Borrarla elimina de este dispositivo la Decisión y su Dilema, con sus Supuestos, Check-ins y Revisión a Ciegas. Deja de contar en tu calibración.',
     },
     archiveDialog: {
       title: 'Archivar esta Decisión',
       body: 'Pasará a Archivadas. No se puede desarchivar.',
       cancel: 'Cancelar',
       confirm: 'Archivar',
+    },
+    deleteDialog: {
+      title: 'Borrar esta Decisión',
+      body: 'Se borrarán de este dispositivo la Decisión y su Dilema. No se puede deshacer.',
+      cancel: 'Cancelar',
+      confirm: 'Borrar',
+    },
+    deleteErrors: {
+      not_found: 'Esta Decisión ya no existe.',
+      state_conflict: 'No se pudo borrar la Decisión: no se ha cambiado nada.',
+      generic: 'No se pudo borrar la Decisión. Inténtalo de nuevo.',
     },
     errors: {
       not_found: 'Esta Decisión ya no existe.',
