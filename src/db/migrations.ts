@@ -324,6 +324,19 @@ CREATE UNIQUE INDEX dilemma_one_active_replacement ON dilemma (replaces_decision
 WHERE replaces_decision_id IS NOT NULL AND status <> 'discarded';
 `;
 
+/**
+ * v6 (`persist-llm-crisis-flag`, D1): the LLM crisis flag persisted per Dilemma content. Append-only
+ * set of content fingerprints (53-bit hash, never text) per Dilemma; only `requestPrefill` writes it
+ * on `crisisSignal: true`. Deleted by cascade with its Dilemma and with the file by `wipeDatabase`.
+ */
+const V6 = `
+CREATE TABLE llm_crisis_flag (
+  dilemma_id INTEGER NOT NULL REFERENCES dilemma (id) ON DELETE CASCADE,
+  fingerprint TEXT NOT NULL CHECK (length(fingerprint) BETWEEN 1 AND 32),
+  PRIMARY KEY (dilemma_id, fingerprint)
+) WITHOUT ROWID;
+`;
+
 /** Published migrations: never edited; a schema change is a new version. */
 export const MIGRATIONS: readonly Migration[] = [
   { version: 1, sql: V1 },
@@ -331,6 +344,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 3, sql: V3 },
   { version: 4, sql: V4 },
   { version: 5, sql: V5 },
+  { version: 6, sql: V6 },
 ];
 
 function assertContiguous(migrations: readonly Migration[]): void {

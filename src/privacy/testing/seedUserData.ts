@@ -1,6 +1,6 @@
 // Sample user data (Spanish-language Dilemmas) for the `delete-all-data` tests. Tests only: never
 // imported from app code (it uses `src/db/testing/`).
-import { createCheckinRepository, createExplanationRepository, type SqlDatabase } from '@/db';
+import { createCheckinRepository, createExplanationRepository, createLlmCrisisFlagRepository, type SqlDatabase } from '@/db';
 import { committedDecision, FIXED_NOW, repositories } from '@/db/testing/fixtures';
 import { ENGINE_VERSION } from '@/engine';
 import { confirmFacts, createDraft, emptyAnswers, loadDraft, loadEvaluation, type OptionFactsAnswers } from '@/intake';
@@ -23,7 +23,8 @@ const fullAnswers = (): OptionFactsAnswers => ({
 
 /**
  * A Dilemma with confirmed Facts (left `evaluated` since `evaluation-screen`) with its LLM explanation
- * cached (`evaluation_explanation`, `llm-explanations`) and a `committed` Dilemma with a Decision, an Assumption (with
+ * cached (`evaluation_explanation`, `llm-explanations`) and an LLM crisis flag for a previous version of its
+ * content (`llm_crisis_flag`, `persist-llm-crisis-flag`; it does not block the current content), and a `committed` Dilemma with a Decision, an Assumption (with
  * a Check-in state change in `assumption_change` and its row in `checkin`) and a Blind Review (rows in the sealed tables: the deletion cannot be done row by row).
  */
 export async function seedUserData(db: SqlDatabase): Promise<void> {
@@ -49,6 +50,9 @@ export async function seedUserData(db: SqlDatabase): Promise<void> {
     evaluated!.dilemma.factsConfirmedAt!,
     JSON.stringify({ items: [], explanations: [{ id: 'warning:o1', text: SEEDED_SECRET }] }),
   );
+
+  // A fingerprint that does not match the current content: a row to delete without blocking the Dilemma.
+  await createLlmCrisisFlagRepository(db).flag(draftId, 'seededfingerprint');
 
   const repos = repositories(db, clock);
   const { decision } = await committedDecision(repos);

@@ -24,7 +24,7 @@ import {
   type SqlDatabase,
 } from '@/db';
 import { evaluate, type Boundedness, type Evaluation, type DilemmaFacts, type ReversibilityClass } from '@/engine';
-import { loadConfirmedFacts } from '@/intake';
+import { isLlmCrisisFlagged, loadConfirmedFacts, loadFactsForm } from '@/intake';
 import { DAY_MS, type Clock } from '@/lib/clock';
 import { CrisisSignalError, hasCrisisSignal } from '@/safety';
 
@@ -288,6 +288,15 @@ async function loadCommittable(db: SqlDatabase, dilemmaId: number): Promise<Comm
 }
 
 /**
+ * `true` if the LLM flagged the Dilemma's current content (`persist-llm-crisis-flag`, D4): the flag
+ * survives restarts and may have been written while the Facts were being confirmed by hand (race).
+ */
+async function hasLlmCrisisFlag(db: SqlDatabase, dilemmaId: number): Promise<boolean> {
+  const form = await loadFactsForm(db, dilemmaId);
+  return form !== null && (await isLlmCrisisFlagged(db, form));
+}
+
+/**
  * Loads the commit form (Canica or Ventana): `null` if the Dilemma does not exist, is not
  * `evaluated` or its Facts are not confirmed or complete.
  */
@@ -377,7 +386,7 @@ function sealDecision(db: SqlDatabase, clock: Clock, params: SealParams): Promis
 
 /**
  * Commits a Canica. Order: `evaluated` Dilemma → confirmed Facts → `evaluate()` → Canica class →
- * crisis gate (D7 of `commit-ventana-gate`) → validation → Barbell (with the Signal from the
+ * persisted LLM crisis flag (`persist-llm-crisis-flag`) → crisis gate (D7 of `commit-ventana-gate`) → validation → Barbell (with the Signal from the
  * recalculated Evaluation, never from the UI) → `sealDecision`. Throws
  * `DecisionNotCommittableError`, `CrisisSignalError` or `CommitValidationError`; in all those cases
  * it writes nothing.
@@ -391,6 +400,7 @@ export async function commitCanicaDecision(
   const { factsConfirmedAt, facts, evaluation, dilemmaClass } = await loadCommittable(db, dilemmaId);
   // The service does not trust the UI: a Ventana is only committed through its gate.
   if (dilemmaClass !== 'canica') throw new DecisionNotCommittableError(dilemmaId, 'not_canica');
+  if (await hasLlmCrisisFlag(db, dilemmaId)) throw new CrisisSignalError('llm');
   if (commitTextsHaveCrisisSignal(input)) throw new CrisisSignalError('local');
   const optionIds = facts.options.map((option) => option.optionId);
   const invalid = validateCommitInput(optionIds, input);
@@ -418,7 +428,7 @@ export async function commitCanicaDecision(
 
 /**
  * Commits a Ventana (`commit-ventana-gate`). Order: `evaluated` Dilemma → confirmed Facts →
- * `evaluate()` → Ventana class (D1) → crisis gate (D7) → Ventana gate and common validation (D5) →
+ * `evaluate()` → Ventana class (D1) → persisted LLM crisis flag → crisis gate (D7) → Ventana gate and common validation (D5) →
  * Barbell → `sealDecision`. L_max boundedness comes from the confirmed Facts being sealed (D2),
  * never from the UI. Throws `DecisionNotCommittableError`, `CrisisSignalError` or
  * `CommitValidationError`; in all those cases it writes nothing.
@@ -431,6 +441,7 @@ export async function commitVentanaDecision(
 ): Promise<{ decisionId: number }> {
   const { factsConfirmedAt, facts, evaluation, dilemmaClass } = await loadCommittable(db, dilemmaId);
   if (dilemmaClass !== 'ventana') throw new DecisionNotCommittableError(dilemmaId, 'not_ventana');
+  if (await hasLlmCrisisFlag(db, dilemmaId)) throw new CrisisSignalError('llm');
   if (commitTextsHaveCrisisSignal(input)) throw new CrisisSignalError('local');
   const invalid = validateVentanaCommitInput(
     facts.options.map((option) => ({ id: option.optionId, lMaxBoundedness: option.lMax.boundedness })),

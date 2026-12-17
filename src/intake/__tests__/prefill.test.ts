@@ -3,11 +3,11 @@
 import fs from 'fs';
 import path from 'path';
 
-import { runMigrations, type SqlDatabase } from '@/db';
+import { createLlmCrisisFlagRepository, runMigrations, type SqlDatabase } from '@/db';
 import { createNodeSqliteDatabase } from '@/db/testing/nodeSqliteDatabase';
 import { createFixedClock, type FixedClock } from '@/lib/clock';
 import { parseExtractionResult, type ExtractDilemma, type ExtractionResult } from '@/llm';
-import { clearLlmCrisisFlags } from '@/safety';
+import { crisisFingerprint } from '@/safety';
 
 import {
   addProposedOptions,
@@ -54,7 +54,6 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  clearLlmCrisisFlags();
   await db.close();
 });
 
@@ -249,16 +248,58 @@ describe('requestPrefill', () => {
 
   // crisis-signal-interruption: replaces the D10 test of `llm-facts-prefill` ("exposes the signal without
   // acting"). Requirement change: the LLM signal now interrupts (D3) and the local one avoids the call (D1b).
-  it('LLM flag: returns crisis_signal, discards the result, writes nothing and flags the Dilemma in memory (D3, D4)', async () => {
-    const { id } = await seed([CAFE]);
+  // persist-llm-crisis-flag (D3): the flag is persisted as one `llm_crisis_flag` row (fingerprint only).
+  it('LLM flag: returns crisis_signal, discards the result, writes only the flag row and blocks confirmFacts (D3, D4)', async () => {
+    const { id, form } = await seed([CAFE]);
     const before = await snapshot();
     const outcome = await requestPrefill(db, id, async () => ({ ok: true, result: { ...VALID_ES, crisisSignal: true } }));
     expect(outcome).toEqual({ ok: false, code: 'crisis_signal' });
     expect(await snapshot()).toEqual(before);
-    const form = (await loadFactsForm(db, id))!;
+    const fingerprint = crisisFingerprint([form.dilemma.text, ...form.options.map(({ option }) => option.description)]);
+    expect(await db.getAll('SELECT * FROM llm_crisis_flag')).toEqual([{ dilemma_id: id, fingerprint }]);
     const answers = Object.fromEntries(form.options.map(({ option }) => [option.id, completeAnswers()]));
     await expect(confirmFacts(db, clock, id, answers)).rejects.toMatchObject({ code: 'crisis_signal', source: 'llm' });
     expect(await snapshot()).toEqual(before);
+  });
+
+  it('persisted LLM flag: a second request on the same content returns crisis_signal without calling the gateway (D4)', async () => {
+    const { id } = await seed([CAFE]);
+    await requestPrefill(db, id, async () => ({ ok: true, result: { ...VALID_ES, crisisSignal: true } }));
+    const extract = jest.fn<ReturnType<ExtractDilemma>, Parameters<ExtractDilemma>>(async () => ({ ok: true, result: VALID_ES }));
+    await expect(requestPrefill(db, id, extract)).resolves.toEqual({ ok: false, code: 'crisis_signal' });
+    expect(extract).not.toHaveBeenCalled();
+    expect(await db.getFirst('SELECT COUNT(*) AS n FROM llm_crisis_flag')).toEqual({ n: 1 });
+  });
+
+  it('persisted LLM flag of another content or another Dilemma does not block the request', async () => {
+    const { id } = await seed([CAFE]);
+    await createLlmCrisisFlagRepository(db).flag(id, crisisFingerprint(['other content']));
+    const extract = jest.fn<ReturnType<ExtractDilemma>, Parameters<ExtractDilemma>>(async () => ({ ok: true, result: VALID_ES }));
+    await expect(requestPrefill(db, id, extract)).resolves.toMatchObject({ ok: true });
+    expect(extract).toHaveBeenCalledTimes(1);
+  });
+
+  it('a flag write failure still returns crisis_signal (never throws, logs nothing)', async () => {
+    const { id } = await seed([CAFE]);
+    const logs = [jest.spyOn(console, 'error'), jest.spyOn(console, 'warn'), jest.spyOn(console, 'info'), jest.spyOn(console, 'log')];
+    const failing: SqlDatabase = {
+      exec: (sql) => db.exec(sql),
+      getFirst: (sql, params) => db.getFirst(sql, params),
+      getAll: (sql, params) => db.getAll(sql, params),
+      close: () => db.close(),
+      run: async (sql, params) => {
+        if (sql.includes('llm_crisis_flag')) throw new Error('disk I/O error');
+        return db.run(sql, params);
+      },
+    };
+    await expect(
+      requestPrefill(failing, id, async () => ({ ok: true, result: { ...VALID_ES, crisisSignal: true } })),
+    ).resolves.toEqual({ ok: false, code: 'crisis_signal' });
+    expect(await db.getFirst('SELECT COUNT(*) AS n FROM llm_crisis_flag')).toEqual({ n: 0 });
+    logs.forEach((spy) => {
+      expect(spy).not.toHaveBeenCalled();
+      spy.mockRestore();
+    });
   });
 
   it.each([

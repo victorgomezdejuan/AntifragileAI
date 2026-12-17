@@ -3,6 +3,7 @@
 import {
   createDecisionRepository,
   createDilemmaRepository,
+  createLlmCrisisFlagRepository,
   createOptionRepository,
   runMigrations,
   type SqlDatabase,
@@ -19,11 +20,12 @@ import {
   emptyAnswers,
   loadConfirmedFacts,
   loadDraft,
+  loadFactsForm,
   saveDraft,
   type OptionFactsAnswers,
 } from '@/intake';
 import { createFixedClock, DAY_MS, type FixedClock } from '@/lib/clock';
-import { CrisisSignalError } from '@/safety';
+import { crisisFingerprint, CrisisSignalError } from '@/safety';
 
 import {
   commitCanicaDecision,
@@ -537,5 +539,47 @@ describe('crisis gate when committing a Canica (commit-ventana-gate, D7)', () =>
     await expect(
       commitCanicaDecision(db, clock, id, validInput(own, { successCriterion: CRISIS, initialConfidence: null })),
     ).rejects.toBeInstanceOf(CrisisSignalError);
+  });
+});
+
+// persist-llm-crisis-flag (scenario 5): an `evaluated` Dilemma whose current content was flagged by the
+// LLM (race: the flag was written while the Facts were being confirmed by hand) cannot be committed.
+describe('persisted LLM crisis flag when committing a Canica (persist-llm-crisis-flag, D4)', () => {
+
+  /** Persists the LLM crisis flag for the Dilemma's current content (as `requestPrefill` would). */
+  async function flagCurrentContent(dilemmaId: number, fingerprintOf = (texts: string[]) => crisisFingerprint(texts)) {
+    const form = (await loadFactsForm(db, dilemmaId))!;
+    await createLlmCrisisFlagRepository(db).flag(
+      dilemmaId,
+      fingerprintOf([form.dilemma.text, ...form.options.map(({ option }) => option.description)]),
+    );
+  }
+
+  it('throws CrisisSignalError(llm) without writing; the Dilemma stays evaluated', async () => {
+    const { id, own } = await seedEvaluated();
+    await flagCurrentContent(id);
+    const before = await snapshot();
+    const error = await commitCanicaDecision(db, clock, id, validInput(own)).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(CrisisSignalError);
+    expect(error).toMatchObject({ code: 'crisis_signal', source: 'llm' });
+    expect(await snapshot()).toEqual(before);
+    expect(await count('decision')).toBe(0);
+    expect(await count('assumption')).toBe(0);
+    expect(await count('blind_review')).toBe(0);
+    expect(await db.getFirst('SELECT status FROM dilemma WHERE id = ?', [id])).toEqual({ status: 'evaluated' });
+  });
+
+  it('the LLM flag interrupts before validating (invalid input still gets CrisisSignalError)', async () => {
+    const { id, own } = await seedEvaluated();
+    await flagCurrentContent(id);
+    await expect(
+      commitCanicaDecision(db, clock, id, validInput(own, { initialConfidence: null })),
+    ).rejects.toMatchObject({ code: 'crisis_signal', source: 'llm' });
+  });
+
+  it('a flag for another content of the same Dilemma does not block the commit', async () => {
+    const { id, own } = await seedEvaluated();
+    await flagCurrentContent(id, (texts) => crisisFingerprint([...texts, 'previous Option']));
+    await expect(commitCanicaDecision(db, clock, id, validInput(own))).resolves.toEqual({ decisionId: expect.any(Number) });
   });
 });

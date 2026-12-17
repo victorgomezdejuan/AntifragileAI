@@ -2,7 +2,7 @@
 // AsyncStorage and a fake notification scheduler).
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { getDatabase, initDatabase, MIGRATIONS, resetDatabaseForTests } from '@/db';
+import { createLlmCrisisFlagRepository, getDatabase, initDatabase, MIGRATIONS, resetDatabaseForTests } from '@/db';
 import { committedDecision, FIXED_NOW, repositories } from '@/db/testing/fixtures';
 import { deleteExpoSqliteDatabase } from '@/db/expoSqliteDatabase';
 import { i18n, restoreLanguagePreference } from '@/i18n';
@@ -13,7 +13,7 @@ import { createFakeNotificationScheduler, type FakeNotificationScheduler } from 
 import { DISCLAIMER_ACCEPTANCE_KEY, restoreDisclaimerAcceptance, saveDisclaimerAcceptance } from '@/onboarding';
 import { createFixedClock } from '@/lib/clock';
 import { syncReviewReminders } from '@/review';
-import { clearLlmCrisisFlags, crisisFingerprint, flagLlmCrisis, isLlmCrisisFlagged } from '@/safety';
+import { crisisFingerprint } from '@/safety';
 import {
   BETA_EVENTS_CONSENT_KEY,
   BETA_EVENTS_ID_KEY,
@@ -77,6 +77,7 @@ describe('deleteAllData', () => {
         'decision',
         'dilemma',
         'evaluation_explanation',
+        'llm_crisis_flag',
         'option',
         'option_facts',
       ]),
@@ -147,7 +148,7 @@ describe('deleteAllData', () => {
     expect(await getDatabase().getFirst('SELECT COUNT(*) AS n FROM blind_review')).toEqual({ n: 0 });
   });
 
-  it('stale-reevaluation (scenario 8): empties reevaluation and deletes the linked Dilemma (database recreated at v5)', async () => {
+  it('stale-reevaluation (scenario 8): empties reevaluation and deletes the linked Dilemma (database recreated at the latest version)', async () => {
     const db = getDatabase();
     const clock = createFixedClock(FIXED_NOW);
     const repos = repositories(db, clock);
@@ -163,20 +164,25 @@ describe('deleteAllData', () => {
     const fresh = getDatabase();
     expect(await nonEmptyTables(fresh)).toEqual([]);
     expect(await fresh.getFirst('SELECT COUNT(*) AS n FROM reevaluation')).toEqual({ n: 0 });
-    expect(await fresh.getFirst('PRAGMA user_version')).toEqual({ user_version: 5 });
+    expect(await fresh.getFirst('PRAGMA user_version')).toEqual({ user_version: LATEST_VERSION });
   });
 
-  it("crisis-signal-interruption (D4): clears the session's LLM crisis flags (in-memory state)", async () => {
+  it('persist-llm-crisis-flag (scenario 6): deletes the persisted LLM crisis flags with the database (recreated at v6)', async () => {
+    const db = getDatabase();
+    const flags = createLlmCrisisFlagRepository(db);
+    const { id } = (await db.getFirst<{ id: number }>("SELECT id FROM dilemma WHERE status = 'evaluated'"))!;
     const fingerprint = crisisFingerprint(['fictitious text', 'fictitious Option']);
-    flagLlmCrisis(1, fingerprint);
-    flagLlmCrisis(2, fingerprint);
-    try {
-      await deleteAllData();
-      expect(isLlmCrisisFlagged(1, fingerprint)).toBe(false);
-      expect(isLlmCrisisFlagged(2, fingerprint)).toBe(false);
-    } finally {
-      clearLlmCrisisFlags();
-    }
+    await flags.flag(id, fingerprint);
+    expect(await db.getFirst('SELECT COUNT(*) AS n FROM llm_crisis_flag')).toEqual({ n: 2 });
+
+    await deleteAllData();
+
+    const fresh = getDatabase();
+    expect(await nonEmptyTables(fresh)).toEqual([]);
+    expect(await fresh.getFirst('SELECT COUNT(*) AS n FROM llm_crisis_flag')).toEqual({ n: 0 });
+    await expect(createLlmCrisisFlagRepository(fresh).isFlagged(id, fingerprint)).resolves.toBe(false);
+    expect(LATEST_VERSION).toBe(6);
+    expect(await fresh.getFirst('PRAGMA user_version')).toEqual({ user_version: 6 });
   });
 
   it('retrying on already deleted data is idempotent', async () => {

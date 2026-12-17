@@ -1,6 +1,7 @@
 import { DAY_MS, type FixedClock } from '@/lib/clock';
 
 import { createCheckinRepository } from '../checkinRepository';
+import { createLlmCrisisFlagRepository } from '../llmCrisisFlagRepository';
 import { createOptionFactsRepository } from '../optionFactsRepository';
 import { createReevaluationRepository } from '../reevaluationRepository';
 import type { NewOptionFacts } from '../records';
@@ -1345,5 +1346,45 @@ describe('deleteCommittedByDecision (decision-delete, D1/D2/D4/D5)', () => {
       { action: 'maintain', dilemma_id: null },
       { action: 'reopen', dilemma_id: null },
     ]);
+  });
+});
+
+describe('llmCrisisFlagRepository (persist-llm-crisis-flag, D1/D2)', () => {
+  it('flag is idempotent and isFlagged is per Dilemma and per fingerprint', async () => {
+    const flags = createLlmCrisisFlagRepository(db);
+    const a = await repos.dilemmas.create({ text: 'A', language: 'es' });
+    const b = await repos.dilemmas.create({ text: 'B', language: 'es' });
+
+    await expect(flags.flag(a.id, 'fp1')).resolves.toBe(true);
+    await expect(flags.flag(a.id, 'fp1')).resolves.toBe(false);
+    expect(await count('llm_crisis_flag')).toBe(1);
+
+    await expect(flags.isFlagged(a.id, 'fp1')).resolves.toBe(true);
+    await expect(flags.isFlagged(a.id, 'fp2')).resolves.toBe(false);
+    await expect(flags.isFlagged(b.id, 'fp1')).resolves.toBe(false);
+  });
+
+  it('keeps every flagged fingerprint of a Dilemma (a new flag does not replace the previous one)', async () => {
+    const flags = createLlmCrisisFlagRepository(db);
+    const a = await repos.dilemmas.create({ text: 'A', language: 'es' });
+    await flags.flag(a.id, 'fpA');
+    await flags.flag(a.id, 'fpB');
+    await expect(flags.isFlagged(a.id, 'fpA')).resolves.toBe(true);
+    await expect(flags.isFlagged(a.id, 'fpB')).resolves.toBe(true);
+    expect(await count('llm_crisis_flag')).toBe(2);
+  });
+
+  it('flagging a missing Dilemma writes nothing and does not throw', async () => {
+    const flags = createLlmCrisisFlagRepository(db);
+    await expect(flags.flag(999, 'fp1')).resolves.toBe(false);
+    expect(await count('llm_crisis_flag')).toBe(0);
+  });
+
+  it('flags a Dilemma in any status (evaluated race of D2)', async () => {
+    const flags = createLlmCrisisFlagRepository(db);
+    const a = await repos.dilemmas.create({ text: 'A', language: 'es' });
+    await db.run("UPDATE dilemma SET status = 'evaluated', facts_confirmed_at = 1 WHERE id = ?", [a.id]);
+    await expect(flags.flag(a.id, 'fp1')).resolves.toBe(true);
+    await expect(flags.isFlagged(a.id, 'fp1')).resolves.toBe(true);
   });
 });
