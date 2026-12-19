@@ -23,6 +23,7 @@ import {
   REVIEW_HORIZON_DAYS,
   validateBarbellInput,
   validateCommitInput,
+  validateRuinGate,
   validateVentanaCommitInput,
   type CommitForm,
   type CommitInput,
@@ -30,6 +31,7 @@ import {
 } from '../commit';
 import { CommitValidationError, DecisionNotCommittableError, type CommitValidationCode } from '../errors';
 import { BarbellFields } from './BarbellFields';
+import { RuinBlock } from './RuinBlock';
 import { VentanaCommitActions, VentanaGateFields } from './VentanaGateFields';
 
 type Props = {
@@ -51,7 +53,9 @@ const WEIGHTS: readonly AssumptionWeight[] = ['key', 'secondary'];
  * help resources are shown without writing anything. If the chosen Option has a Barbell Signal,
  * the optional "Barbell structure" section (`BarbellFields`, `decision-barbell-structure`). The
  * "Decision committed" state shows nothing of what was sealed (only the template Barbell Bar if
- * Barbell was sealed) and returns to Intake.
+ * Barbell was sealed) and returns to Intake. If the chosen Option carries a risk of Ruin in the
+ * confirmed Facts (`commit-ruin-block`), `RuinBlock` explains it, offers "Correct Facts" and sealing
+ * is disabled.
  */
 export function CommitCanicaScreen({ dilemmaId }: Props) {
   const { t } = useTranslation();
@@ -154,6 +158,15 @@ export function CommitCanicaScreen({ dilemmaId }: Props) {
       : base;
     if (commitTextsHaveCrisisSignal(input)) {
       showCrisisResources();
+      return null;
+    }
+    // Ruin gate (D3 of `commit-ruin-block`): after the crisis check and before the path validation.
+    const ruin = validateRuinGate(
+      form.options.map((option) => ({ id: option.id, ruinRisk: form.ruinRiskByOption[option.id] ?? null })),
+      chosenOptionId,
+    );
+    if (ruin) {
+      setError(ruin.code);
       return null;
     }
     const invalid = isVentana
@@ -263,6 +276,11 @@ export function CommitCanicaScreen({ dilemmaId }: Props) {
   const canRemove = assumptions.length > COMMIT_LIMITS.minAssumptions;
   const chosenLMax = chosenOptionId === null ? undefined : (form.lMaxByOption[chosenOptionId]?.boundedness ?? null);
   const lMaxBlocked = chosenLMax === 'unbounded' || chosenLMax === null;
+  // Ruin gate (D8 of `commit-ruin-block`): a missing answer counts as "I don't know".
+  const chosenRuin = chosenOptionId === null ? undefined : (form.ruinRiskByOption[chosenOptionId] ?? null);
+  const ruinBlocked = chosenRuin !== undefined && chosenRuin !== false;
+  const allRuin = form.options.every((option) => (form.ruinRiskByOption[option.id] ?? null) !== false);
+  const correctFacts = () => router.push({ pathname: '/facts/[id]', params: { id: String(form.dilemma.id) } });
 
   return (
     <View style={styles.screen} testID="commit-screen">
@@ -311,6 +329,10 @@ export function CommitCanicaScreen({ dilemmaId }: Props) {
           </View>
         </Card>
 
+        {ruinBlocked ? (
+          <RuinBlock ruinRisk={chosenRuin === true ? true : null} allOptions={allRuin} onCorrectFacts={correctFacts} />
+        ) : null}
+
         {isVentana ? (
           <VentanaGateFields
             lMaxBoundedness={chosenLMax}
@@ -320,7 +342,7 @@ export function CommitCanicaScreen({ dilemmaId }: Props) {
             onChangePreMortem={setPreMortem}
             containmentPlan={containmentPlan}
             onChangeContainmentPlan={setContainmentPlan}
-            onCorrectFacts={() => router.push({ pathname: '/facts/[id]', params: { id: String(form.dilemma.id) } })}
+            onCorrectFacts={correctFacts}
           />
         ) : null}
 
@@ -436,7 +458,7 @@ export function CommitCanicaScreen({ dilemmaId }: Props) {
         ) : null}
         {isVentana ? (
           <VentanaCommitActions
-            disabled={submitting || lMaxBlocked}
+            disabled={submitting || lMaxBlocked || ruinBlocked}
             showHoldHint={showHoldHint}
             onConfirm={() => void submit()}
             onShortPress={() => setShowHoldHint(true)}
@@ -447,7 +469,7 @@ export function CommitCanicaScreen({ dilemmaId }: Props) {
             label={t('commit.submit')}
             accessibilityHint={t('commit.submitHint')}
             onPress={() => void submit()}
-            disabled={submitting}
+            disabled={submitting || ruinBlocked}
             testID="commit-submit"
           />
         )}

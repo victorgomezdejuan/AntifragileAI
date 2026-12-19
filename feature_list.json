@@ -712,8 +712,11 @@
       "./init.sh passes"
     ],
     "notes": "Phase 0 (Taleb alignment, review of 2026-12-19; before phase 1). Taleb: Ruin is absorbing and non-ergodic (\"the irreversibility of ruin\"; precautionary principle): no Upside compensates it, and repeated exposure to a small chance of Ruin makes it certain over time. Today the gate (src/decision/commit.ts) only checks L_max boundedness, so an Option declared with ruinRisk = true and a \"bounded\" L_max can be committed, contradicting CONTEXT.md (\"avoiding Ruin takes priority over any upside\"). Open questions for the planner: what to do when every Option, the status quo included, carries Ruin (block all vs. explicit acknowledgement of the least-ruinous path); whether the Facts form should flag ruinRisk = true together with a bounded L_max as inconsistent. The Ruin question/hint is extended to \"you or the people who depend on you\" (no new fact).",
-    "status": "not_started",
-    "evidence": []
+    "status": "accepted",
+    "evidence": [
+      "2026-12-19 validator (independiente): accept (after one revise for the missing device walkthrough) — ./init.sh exit 0 (118 suites / 2120 tests); negatives NC1 (Ventana gate, 6 fail), NC2 (only true blocks, 5 fail), NC3 (Canica gate, 2 fail), NC5 (ruinBlocked not disabling actions, 6 fail) and own check (RuinBlock never rendered, 10 fail) re-applied and reverted with identical files; NC4/NC6 recorded by the implementer. validateRuinGate pure, in both paths after crisis checks and before path validation; blocked commit writes nothing; no Engine, ENGINE_VERSION, migration or proxy change; ES/EN complete, no % beyond the Confidence suffix. 12 emulator screenshots (a-e, EN and ES) reviewed against the spec. iOS not verified. For human review: D1 (undeclared Ruin blocks), D5 (all-ruinous Dilemma cannot be committed), D6 (no Facts-form hint for Ruin + bounded L_max) and the proposed AGENTS.md product-rule bullet."
+    ],
+    "evidence_file": "docs/evidence/commit-ruin-block/evidence.md"
   },
   {
     "id": "engine-upside-magnitude",

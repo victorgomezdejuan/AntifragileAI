@@ -147,8 +147,8 @@ export const es = {
         high: 'Mucho',
       },
       ruinRisk: {
-        label: '¿Puede llevarte a una pérdida de la que no te recuperes?',
-        hint: 'Ruina: salud, solvencia, reputación, relaciones clave o problemas legales graves.',
+        label: '¿Puede llevarte a ti, o a quienes dependen de ti, a una pérdida de la que no os recuperéis?',
+        hint: 'Ruina: salud, solvencia, reputación, relaciones clave o problemas legales graves, tuyos o de quienes dependen de ti.',
       },
       ruinDomains: {
         label: '¿En qué ámbitos? (opcional)',
@@ -448,6 +448,16 @@ export const es = {
         betLegend: 'Apuesta convexa ~10',
       },
     },
+    ruinBlocked: {
+      title: 'No se puede comprometer esta Opción',
+      declared:
+        'En tus Hechos, esta Opción puede llevarte a la Ruina, a ti o a quienes dependen de ti. Ninguna ganancia compensa la Ruina, aunque la pérdida máxima parezca acotada. Elimina primero el camino a la Ruina y corrige los Hechos, o elige otra Opción.',
+      unknown:
+        'En tus Hechos no has indicado si esta Opción puede llevar a la Ruina. Ante la duda, no se compromete. Corrige los Hechos para indicarlo, o elige otra Opción.',
+      allOptions:
+        'Todas las Opciones, incluso dejar las cosas como están, tienen riesgo de Ruina en tus Hechos. Busca una forma de eliminar ese camino y corrige los Hechos, o edita el Dilema para añadir una Opción que lo evite.',
+      correctFacts: 'Corregir Hechos',
+    },
     errors: {
       option_missing: 'Elige la Opción que vas a llevar a cabo.',
       option_not_in_dilemma: 'Esa Opción ya no forma parte del Dilema. Elige otra.',
@@ -471,6 +481,8 @@ export const es = {
       barbell_safe_too_long: 'La parte segura del Barbell es demasiado larga.',
       barbell_bet_too_long: 'La apuesta convexa del Barbell es demasiado larga.',
       barbell_not_signaled: 'La Opción elegida no tiene Señal Barbell: deja vacía la estructura Barbell.',
+      ruin_risk: 'Esta Opción tiene riesgo de Ruina en tus Hechos. Corrígelos o elige otra Opción.',
+      ruin_risk_unknown: 'No has indicado en tus Hechos si esta Opción tiene riesgo de Ruina. Corrígelos o elige otra Opción.',
       generic: 'No se ha podido comprometer la Decisión. Inténtalo de nuevo.',
     },
     done: {

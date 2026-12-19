@@ -148,8 +148,8 @@ export const en: Catalog = {
         high: 'A lot',
       },
       ruinRisk: {
-        label: 'Could it lead to a loss you would not recover from?',
-        hint: 'Ruin: health, solvency, reputation, key relationships or serious legal trouble.',
+        label: 'Could it lead you, or the people who depend on you, to a loss you would not recover from?',
+        hint: 'Ruin: health, solvency, reputation, key relationships or serious legal trouble, for you or for those who depend on you.',
       },
       ruinDomains: {
         label: 'In which areas? (optional)',
@@ -445,6 +445,16 @@ export const en: Catalog = {
         betLegend: 'Convex bet ~10',
       },
     },
+    ruinBlocked: {
+      title: 'This Option cannot be committed',
+      declared:
+        'In your Facts, this Option could lead you, or the people who depend on you, to Ruin. No upside makes up for Ruin, even if the maximum loss looks bounded. Remove the path to Ruin first and correct the Facts, or choose another Option.',
+      unknown:
+        'In your Facts you have not stated whether this Option could lead to Ruin. When in doubt, it is not committed. Correct the Facts to state it, or choose another Option.',
+      allOptions:
+        'Every Option, even leaving things as they are, carries a risk of Ruin in your Facts. Look for a way to remove that path and correct the Facts, or edit the Dilemma to add an Option that avoids it.',
+      correctFacts: 'Correct Facts',
+    },
     errors: {
       option_missing: 'Choose the Option you will carry out.',
       option_not_in_dilemma: 'That Option is no longer part of the Dilemma. Choose another one.',
@@ -468,6 +478,8 @@ export const en: Catalog = {
       barbell_safe_too_long: 'The safe part of the Barbell is too long.',
       barbell_bet_too_long: 'The convex bet of the Barbell is too long.',
       barbell_not_signaled: 'The chosen Option has no Barbell Signal: leave the Barbell structure empty.',
+      ruin_risk: 'This Option carries a risk of Ruin in your Facts. Correct them or choose another Option.',
+      ruin_risk_unknown: 'You have not stated in your Facts whether this Option carries a risk of Ruin. Correct them or choose another Option.',
       generic: 'The Decision could not be committed. Try again.',
     },
     done: {

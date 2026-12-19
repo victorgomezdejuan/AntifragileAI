@@ -23,7 +23,7 @@ Set of deterministic rules that classifies a Dilemma from Extracted Facts confir
 Structured data the LLM obtains from the Dilemma text (reversibility, maximum loss, upside, who bears the consequences, candidate assumptions). The user confirms or corrects them before the Engine uses them.
 
 ### Ventana
-Irreversible Decision or one with risk of ruin ("one-way door"). Concave harm function. It requires a Pre-mortem, a Containment Plan and a declared L_max before being committed.
+Irreversible Decision or one with risk of ruin ("one-way door"). Concave harm function. It requires a Pre-mortem, a Containment Plan and a declared L_max before being committed; even then, a chosen Option with a declared or undeclared risk of Ruin is not committed (see Ruin).
 
 ### Canica
 Reversible Decision with low cost of failure and high information value ("two-way door"). The system favours speed and the Experiment approach.
@@ -32,7 +32,7 @@ Reversible Decision with low cost of failure and high information value ("two-wa
 Framing of a Canica as a test bounded in cost and time whose main value is learning.
 
 ### Ruin
-Loss from which there is no recovery (health, reputation, solvency, key relationships). Non-ergodic situation: the average does not protect whoever goes bust along the way. Avoiding Ruin takes priority over any upside.
+Loss from which there is no recovery (health, reputation, solvency, key relationships), for the user or for the people who depend on them. Non-ergodic situation: the average does not protect whoever goes bust along the way. Avoiding Ruin takes priority over any upside. No Option with a declared or undeclared risk of Ruin is committed, in any class (Canica or Ventana), even if its L_max looks bounded: the path to Ruin is removed first and the Facts corrected, or another Option is chosen.
 
 ### L_max (Maximum Loss)
 Worst plausible loss of a Decision, declared by the user and strictly bounded. A Decision with an unbounded L_max is not convex.
