@@ -64,6 +64,8 @@ const facts = (optionId: number): OptionFacts => ({
   longStandingAlternativeExists: true,
   addsComplexity: false,
   subtractiveAlternativeExists: false,
+  locksIn: false,
+  opensOptions: null,
 });
 
 /** Ventana Decision committed at T with a real sealed Evaluation and sentinel Sealed Reasoning. */

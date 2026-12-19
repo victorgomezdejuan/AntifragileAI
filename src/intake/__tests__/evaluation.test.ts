@@ -42,6 +42,8 @@ function option(overrides: Partial<OptionFacts>): OptionFacts {
     longStandingAlternativeExists: null,
     addsComplexity: false,
     subtractiveAlternativeExists: null,
+    locksIn: false,
+    opensOptions: null,
     ...overrides,
   };
 }
@@ -235,6 +237,7 @@ describe('loadEvaluation and listEvaluated', () => {
     reliesOnUntestedNovelty: false,
     affectsOthers: false,
     reliesOnAdviceWithoutSkin: false,
+    locksIn: false,
     ...overrides,
   });
 

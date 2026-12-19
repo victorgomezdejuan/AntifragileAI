@@ -37,6 +37,7 @@ const CAFE: OptionFactsAnswers = {
   reliesOnUntestedNovelty: false,
   affectsOthers: false,
   reliesOnAdviceWithoutSkin: false,
+  locksIn: false,
 };
 /** Convex Canica with Lindy by doubt. */
 const STATUS_QUO: OptionFactsAnswers = {
@@ -54,6 +55,7 @@ const STATUS_QUO: OptionFactsAnswers = {
   longStandingAlternativeExists: true,
   affectsOthers: false,
   reliesOnAdviceWithoutSkin: false,
+  locksIn: false,
 };
 
 const W = 'Abrir la cafetería puede costarte más de lo que te devuelve: la pérdida no tiene techo claro.';

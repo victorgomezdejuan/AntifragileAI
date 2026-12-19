@@ -93,6 +93,7 @@ const VENTANA_UI: [string, string][] = [
   ['reliesOnUntestedNovelty', 'no'],
   ['affectsOthers', 'no'],
   ['reliesOnAdviceWithoutSkin', 'no'],
+  ['locksIn', 'no'],
 ];
 /** Convex Canica Option without Signals. */
 const CANICA_UI: [string, string][] = [
@@ -108,6 +109,7 @@ const CANICA_UI: [string, string][] = [
   ['reliesOnUntestedNovelty', 'no'],
   ['affectsOthers', 'no'],
   ['reliesOnAdviceWithoutSkin', 'no'],
+  ['locksIn', 'no'],
 ];
 
 const canica = (overrides: Partial<OptionFactsAnswers> = {}): OptionFactsAnswers => ({
@@ -124,6 +126,7 @@ const canica = (overrides: Partial<OptionFactsAnswers> = {}): OptionFactsAnswers
   reliesOnUntestedNovelty: false,
   affectsOthers: false,
   reliesOnAdviceWithoutSkin: false,
+  locksIn: false,
   ...overrides,
 });
 const ventana = (): OptionFactsAnswers => canica({ reversibility: 'no', lMaxBoundedness: 'unbounded' });

@@ -18,6 +18,7 @@ import {
   classifyBarbell,
   classifyLindy,
   classifyReversibility,
+  classifyOptionality,
   classifySkinInTheGame,
   classifyViaNegativa,
   EngineInputError,
@@ -88,6 +89,7 @@ const ALWAYS: FactField[] = [
   'reliesOnUntestedNovelty',
   'affectsOthers',
   'reliesOnAdviceWithoutSkin',
+  'locksIn',
 ];
 
 /** Complete answers without visible conditional questions (all declared, nothing by doubt). */
@@ -101,6 +103,7 @@ const full = (overrides: Partial<OptionFactsAnswers> = {}): OptionFactsAnswers =
   reliesOnUntestedNovelty: false,
   affectsOthers: false,
   reliesOnAdviceWithoutSkin: false,
+  locksIn: false,
   ...overrides,
 });
 
@@ -123,7 +126,7 @@ async function seedDraft(options: string[] = ['Mudarme a Lisboa']) {
 }
 
 describe('applicability (D5)', () => {
-  it('the 8 base questions always apply; with no answers no conditional question appears', () => {
+  it('the 9 base questions always apply; with no answers no conditional question appears', () => {
     expect(applicableFields(emptyAnswers())).toEqual(ALWAYS);
   });
 
@@ -141,6 +144,11 @@ describe('applicability (D5)', () => {
     ['novelty true', { reliesOnUntestedNovelty: true }, 'longStandingAlternativeExists', true],
     ['novelty unknown', { reliesOnUntestedNovelty: 'unknown' }, 'longStandingAlternativeExists', true],
     ['novelty false', { reliesOnUntestedNovelty: false }, 'longStandingAlternativeExists', false],
+    // engine-optionality-signal (D4): new choices only when it locks in or "I don't know".
+    ['locksIn true', { locksIn: true }, 'opensOptions', true],
+    ['locksIn unknown', { locksIn: 'unknown' }, 'opensOptions', true],
+    ['locksIn false', { locksIn: false }, 'opensOptions', false],
+    ['locksIn unanswered', {}, 'opensOptions', false],
   ])('%s -> %s applies: %s', (_name, answers, field, applies) => {
     expect(applicableFields({ ...emptyAnswers(), ...answers }).includes(field)).toBe(applies);
   });
@@ -245,10 +253,12 @@ describe('applicability (D5)', () => {
       'longStandingAlternativeExists',
       'affectsOthers',
       'reliesOnAdviceWithoutSkin',
+      'locksIn',
+      'opensOptions',
     ]);
   });
 
-  it('the question order is R1 -> R6', () => {
+  it('the question order is R1 -> R7', () => {
     expect(applicableFields(allUnknown())).toEqual([
       'reversibility',
       'ruinRisk',
@@ -261,12 +271,14 @@ describe('applicability (D5)', () => {
       'longStandingAlternativeExists',
       'affectsOthers',
       'reliesOnAdviceWithoutSkin',
+      'locksIn',
+      'opensOptions',
     ]);
   });
 });
 
 describe('missingAnswers', () => {
-  it('with no answers the 8 base ones are missing; with everything answered nothing is missing', () => {
+  it('with no answers the 9 base ones are missing; with everything answered nothing is missing', () => {
     expect(missingAnswers(emptyAnswers())).toEqual(ALWAYS);
     expect(missingAnswers(full())).toEqual([]);
     expect(missingAnswers(allUnknown())).toEqual([]);
@@ -285,6 +297,8 @@ describe('missingAnswers', () => {
     [{ lMaxBoundedness: 'bounded', lMaxMagnitude: 'low', harmAccelerates: false, upsideShape: 'open' }, 'gainsFromVariability'],
     [{ addsComplexity: true }, 'subtractiveAlternativeExists'],
     [{ reliesOnUntestedNovelty: 'unknown' }, 'longStandingAlternativeExists'],
+    [{ locksIn: true }, 'opensOptions'],
+    [{ locksIn: 'unknown' }, 'opensOptions'],
   ])('an unanswered visible conditional question is also pending (%o -> %s)', (overrides, field) => {
     expect(missingAnswers(full(overrides))).toEqual([field]);
   });
@@ -368,6 +382,8 @@ describe('confirmFacts', () => {
         upside_magnitude: null,
         harm_accelerates: null,
         gains_from_variability: null,
+        locks_in: null,
+        opens_options: null,
         updated_at: NOW + 5000,
       },
       {
@@ -390,6 +406,8 @@ describe('confirmFacts', () => {
         upside_magnitude: null,
         harm_accelerates: null,
         gains_from_variability: null,
+        locks_in: 0,
+        opens_options: null,
         updated_at: NOW + 5000,
       },
     ]);
@@ -478,7 +496,7 @@ describe('confirmFacts', () => {
     expect(byId(own[2].id)).toMatchObject({ harmAccelerates: true, gainsFromVariability: null });
     expect(byId(statusQuo.id)).toMatchObject({ harmAccelerates: null, gainsFromVariability: null });
     const evaluation = evaluate(facts);
-    expect(evaluation.engineVersion).toBe('0.8.0');
+    expect(evaluation.engineVersion).toBe('0.9.0');
     expect(evaluation.asymmetry.options.map((o) => [o.optionId, o.profile, o.byDoubt])).toEqual([
       [own[0].id, 'convex', false],
       [own[1].id, 'linear', true],
@@ -782,7 +800,7 @@ describe('persisted LLM flag across an app restart', () => {
       expect(freshIntake.confirmFacts).not.toBe(confirmFacts);
       const reopened = await freshTesting.createNodeSqliteDatabase(file);
       try {
-        await expect(freshDb.runMigrations(reopened)).resolves.toEqual({ from: 8, to: 8 });
+        await expect(freshDb.runMigrations(reopened)).resolves.toEqual({ from: 9, to: 9 });
         const draft = (await freshIntake.loadDraft(reopened, id))!;
         const answers = { [draft.options[0].id]: full(), [draft.statusQuo!.id]: full() };
         const before = await reopened.getAll('SELECT * FROM dilemma ORDER BY id');
@@ -855,6 +873,8 @@ describe('loadFactsForm (scenario 4: reopen)', () => {
       longStandingAlternativeExists: 'unknown',
       affectsOthers: 'unknown',
       reliesOnAdviceWithoutSkin: 'unknown',
+      locksIn: 'unknown',
+      opensOptions: 'unknown',
     });
   });
 
@@ -974,7 +994,7 @@ describe('loadConfirmedFacts (contract for evaluation-screen)', () => {
     expect(await loadConfirmedFacts(db, 999)).toBeNull();
   });
 
-  it('returns confirmed DilemmaFacts with "I don\'t know" as null, accepted by the 6 Engine rules', async () => {
+  it('returns confirmed DilemmaFacts with "I don\'t know" as null, accepted by the 7 Engine rules', async () => {
     const { id, own, statusQuo } = await seedDraft();
     await confirmFacts(db, clock, id, {
       [own[0].id]: full({
@@ -993,6 +1013,8 @@ describe('loadConfirmedFacts (contract for evaluation-screen)', () => {
         longStandingAlternativeExists: false,
         affectsOthers: true,
         reliesOnAdviceWithoutSkin: false,
+        locksIn: true,
+        opensOptions: false,
       }),
       [statusQuo.id]: allUnknown(),
     });
@@ -1015,6 +1037,8 @@ describe('loadConfirmedFacts (contract for evaluation-screen)', () => {
           gainsFromVariability: null,
           affectsOthers: true,
           reliesOnAdviceWithoutSkin: false,
+          locksIn: true,
+          opensOptions: false,
           reliesOnUntestedNovelty: true,
           longStandingAlternativeExists: false,
           addsComplexity: true,
@@ -1033,6 +1057,8 @@ describe('loadConfirmedFacts (contract for evaluation-screen)', () => {
           gainsFromVariability: null,
           affectsOthers: null,
           reliesOnAdviceWithoutSkin: null,
+          locksIn: null,
+          opensOptions: null,
           reliesOnUntestedNovelty: null,
           longStandingAlternativeExists: null,
           addsComplexity: null,
@@ -1048,6 +1074,7 @@ describe('loadConfirmedFacts (contract for evaluation-screen)', () => {
       classifyViaNegativa,
       classifyLindy,
       classifySkinInTheGame,
+      classifyOptionality,
     ]) {
       expect(() => classify(facts!)).not.toThrow();
     }

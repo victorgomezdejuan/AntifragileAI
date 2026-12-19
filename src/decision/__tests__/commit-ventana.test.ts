@@ -69,6 +69,7 @@ const canica = (overrides: Partial<OptionFactsAnswers> = {}): OptionFactsAnswers
   reliesOnUntestedNovelty: false,
   affectsOthers: false,
   reliesOnAdviceWithoutSkin: false,
+  locksIn: false,
   ...overrides,
 });
 

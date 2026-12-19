@@ -81,6 +81,7 @@ const canica = (): OptionFactsAnswers => ({
   reliesOnUntestedNovelty: false,
   affectsOthers: false,
   reliesOnAdviceWithoutSkin: false,
+  locksIn: false,
 });
 
 /** Commits a Canica from the UI (`/commit/[id]`) and returns the created Decision. */

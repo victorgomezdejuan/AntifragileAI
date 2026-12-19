@@ -68,6 +68,7 @@ const completeAnswers = () => ({
   reliesOnUntestedNovelty: false,
   affectsOthers: false,
   reliesOnAdviceWithoutSkin: false,
+  locksIn: false,
 });
 
 const snapshot = async () => ({
@@ -150,6 +151,7 @@ describe('applyExtraction', () => {
       'reliesOnUntestedNovelty',
       'affectsOthers',
       'reliesOnAdviceWithoutSkin',
+      'locksIn',
     ]);
     for (const optionAnswers of Object.values(applied.answers)) {
       for (const field of FACT_FIELDS) expect(optionAnswers[field]).not.toBe(UNKNOWN);
@@ -349,6 +351,7 @@ describe('requestPrefill', () => {
           reliesOnUntestedNovelty: false,
           affectsOthers: false,
           reliesOnAdviceWithoutSkin: false,
+          locksIn: false,
         },
       ]),
     );

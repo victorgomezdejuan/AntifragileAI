@@ -53,7 +53,7 @@ The second-order question that detects concavity: does the harm grow faster than
 Property of improving with volatility, stress and error. Different from Resilience, which only withstands and returns to the initial state.
 
 ### Heuristic Signal
-Engine observation tied to one of the five heuristics: Reversibility, Barbell, Via Negativa, Lindy, Skin in the Game.
+Engine observation tied to one of the heuristics: Reversibility, Barbell, Via Negativa, Lindy, Skin in the Game and, since engine `0.9.0`, Optionality.
 
 ### Barbell
 Structure of a Decision into an ultra-safe part (~90%) and a convex bet (~10%), avoiding the deceptive-risk "moderate middle". It applies within each Decision, not to the user's portfolio.
@@ -66,6 +66,9 @@ Preference for practices, ideas or tools with long historical survival over nove
 
 ### Skin in the Game
 Symmetry between who decides and who suffers the consequences. It is flagged when the user decides for others without bearing risk, or follows advice from someone who does not bear it.
+
+### Optionality
+The right, but not the obligation, to take a path later ("the option is a substitute for knowledge"). Prefer decisions that open options over those that lock you in. Different from reversibility: reversibility says whether you can go back; optionality says whether the Option creates new choices or imposes lock-in (commitments, lock-in periods, exclusive ties, sunk costs). In the Engine, the Optionality Signal is emitted on an Option that locks the user in without opening new choices while another Option keeps the options open; it never names that other Option.
 
 ### Pre-mortem
 Exercise of imagining that the Decision has already failed and explaining why. Mandatory for Ventanas.

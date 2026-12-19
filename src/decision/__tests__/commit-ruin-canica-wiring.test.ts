@@ -55,6 +55,7 @@ const answers = (ruinRisk: OptionFactsAnswers['ruinRisk']): OptionFactsAnswers =
   reliesOnUntestedNovelty: false,
   affectsOthers: false,
   reliesOnAdviceWithoutSkin: false,
+  locksIn: false,
 });
 
 async function seed(ruinRisk: OptionFactsAnswers['ruinRisk']) {

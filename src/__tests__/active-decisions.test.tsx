@@ -286,6 +286,7 @@ describe('Active tab (active-decisions-list)', () => {
       reliesOnUntestedNovelty: false,
       affectsOthers: false,
       reliesOnAdviceWithoutSkin: false,
+      locksIn: false,
     };
     const PAST = createFixedClock(new Date('2026-01-01T00:00:00.000Z'));
     const id = await createDraft(db(), PAST, {

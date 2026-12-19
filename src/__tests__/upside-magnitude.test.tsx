@@ -142,6 +142,7 @@ const uGreaterThanL = (overrides: Partial<OptionFactsAnswers> = {}): OptionFacts
   reliesOnUntestedNovelty: false,
   affectsOthers: false,
   reliesOnAdviceWithoutSkin: false,
+  locksIn: false,
   ...overrides,
 });
 
@@ -212,6 +213,7 @@ describe.each(['es', 'en'] as const)('Upside magnitude (U >> L) in %s', (languag
       ['reliesOnUntestedNovelty', 'no'],
       ['affectsOthers', 'no'],
       ['reliesOnAdviceWithoutSkin', 'no'],
+      ['locksIn', 'no'],
     ]);
 
     // Status quo: medium loss with a ceiling -> the question is not shown (scenario 4).
@@ -227,6 +229,7 @@ describe.each(['es', 'en'] as const)('Upside magnitude (U >> L) in %s', (languag
       ['reliesOnUntestedNovelty', 'no'],
       ['affectsOthers', 'no'],
       ['reliesOnAdviceWithoutSkin', 'no'],
+      ['locksIn', 'no'],
     ]);
     expect(question(sq)).toBeNull();
 
@@ -339,6 +342,8 @@ describe('Upside magnitude: unchanged cases, prefill, migration, older sealed Ev
       gainsFromVariability: null,
       addsComplexity: false,
       subtractiveAlternativeExists: null,
+      locksIn: false,
+      opensOptions: null,
       reliesOnUntestedNovelty: false,
       longStandingAlternativeExists: null,
       affectsOthers: false,
@@ -462,16 +467,18 @@ describe('Upside magnitude: unchanged cases, prefill, migration, older sealed Ev
         longStandingAlternativeExists: false,
         addsComplexity: false,
         subtractiveAlternativeExists: false,
+        locksIn: false,
+        opensOptions: null,
       };
       const sealedFacts = { options: [option], candidateAssumptions: [], confirmedByUser: true };
-      return { engineVersion: '0.8.0', sealedFacts, sealedEvaluation: evaluate(sealedFacts) };
+      return { engineVersion: '0.9.0', sealedFacts, sealedEvaluation: evaluate(sealedFacts) };
     });
     await openReveal(current);
     expect(textsWithin('blind-review-reveal-eval-profile')).toContain('CONVEXO');
     expect(screen.queryByTestId('blind-review-reveal-eval-profile-doubt')).toBeNull();
   });
 
-  it('scenario 10: committing a U >> L Canica seals upside.magnitude and the current (0.8.0) Evaluation', async () => {
+  it('scenario 10: committing a U >> L Canica seals upside.magnitude and the current (0.9.0) Evaluation', async () => {
     await start();
     const { id, own, sq } = await seed();
     await confirmFacts(db(), PAST, id, { [own]: uGreaterThanL(), [sq]: uGreaterThanL({ upsideMagnitude: 'not_much_larger' }) });
@@ -494,8 +501,8 @@ describe('Upside magnitude: unchanged cases, prefill, migration, older sealed Ev
     );
     const sealedFacts = JSON.parse(row!.sealed_facts_json) as { options: OptionFacts[] };
     const sealedEvaluation = JSON.parse(row!.sealed_evaluation_json) as ReturnType<typeof evaluate>;
-    expect(row!.engine_version).toBe('0.8.0');
-    expect(sealedEvaluation.engineVersion).toBe('0.8.0');
+    expect(row!.engine_version).toBe('0.9.0');
+    expect(sealedEvaluation.engineVersion).toBe('0.9.0');
     expect(sealedFacts.options.find((o) => o.optionId === own)?.upside.magnitude).toBe('much_larger');
     expect(sealedFacts.options.find((o) => o.optionId === sq)?.upside.magnitude).toBe('not_much_larger');
     expect(sealedEvaluation.asymmetry.options.find((o) => o.optionId === own)).toMatchObject({ profile: 'convex', byDoubt: false });

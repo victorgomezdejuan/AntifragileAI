@@ -76,6 +76,7 @@ const plain = (overrides: Partial<OptionFactsAnswers> = {}): OptionFactsAnswers 
   reliesOnUntestedNovelty: false,
   affectsOthers: false,
   reliesOnAdviceWithoutSkin: false,
+  locksIn: false,
   ...overrides,
 });
 /** Middle ground (rule 3): medium bounded L_max, bounded Upside -> firm Barbell Signal. */

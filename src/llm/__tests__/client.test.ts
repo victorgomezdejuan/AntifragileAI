@@ -20,6 +20,8 @@ const facts = {
   longStandingAlternativeExists: null,
   affectsOthers: null,
   reliesOnAdviceWithoutSkin: null,
+  locksIn: false,
+  opensOptions: null,
   ruinDomains: [],
   lMaxText: '',
   upsideText: '',

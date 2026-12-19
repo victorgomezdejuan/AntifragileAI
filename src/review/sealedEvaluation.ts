@@ -10,6 +10,7 @@ import type {
   AsymmetryProfile,
   BarbellSignal,
   LindySignal,
+  OptionalitySignal,
   ReversibilityClass,
   SkinInTheGameSignal,
   ViaNegativaSignal,
@@ -19,7 +20,7 @@ const CLASSES = ['canica', 'ventana'] as const satisfies readonly ReversibilityC
 const PROFILES = ['convex', 'linear', 'concave'] as const satisfies readonly AsymmetryProfile[];
 
 /**
- * Heuristic Signal codes in rule order (R3 → R6), with the Evaluation section that contains them
+ * Heuristic Signal codes in rule order (R3 → R7), with the Evaluation section that contains them
  * (same order as `SIGNAL_CODES` in `src/intake/evaluation.ts`).
  */
 export const SEALED_SIGNAL_SOURCES = [
@@ -27,8 +28,10 @@ export const SEALED_SIGNAL_SOURCES = [
   { code: 'via_negativa', section: 'viaNegativa' },
   { code: 'lindy', section: 'lindy' },
   { code: 'skin_in_the_game', section: 'skinInTheGame' },
+  // R7 (0.9.0); a missing section (Engine < 0.9.0) means no Optionality Signals.
+  { code: 'optionality', section: 'optionality' },
 ] as const satisfies readonly {
-  code: (BarbellSignal | ViaNegativaSignal | LindySignal | SkinInTheGameSignal)['code'];
+  code: (BarbellSignal | ViaNegativaSignal | LindySignal | SkinInTheGameSignal | OptionalitySignal)['code'];
   section: string;
 }[];
 
@@ -43,7 +46,7 @@ export interface SealedEvaluationSummary {
   /** Sealed concave Warning for the chosen Option. */
   concaveWarning: boolean;
   warningByDoubt: boolean;
-  /** Firm ones first, then by-doubt ones; within each group, R3 → R6. */
+  /** Firm ones first, then by-doubt ones; within each group, R3 → R7. */
   signals: { code: SealedSignalCode; byDoubt: boolean }[];
 }
 

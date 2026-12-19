@@ -122,6 +122,7 @@ async function answerAll(optionId: number) {
   await pick('reliesOnUntestedNovelty', 'no');
   await pick('affectsOthers', 'no');
   await pick('reliesOnAdviceWithoutSkin', 'no');
+  await pick('locksIn', 'no');
 }
 
 const confirmButton = () => screen.getByRole('button', { name: 'Confirmar Hechos' });

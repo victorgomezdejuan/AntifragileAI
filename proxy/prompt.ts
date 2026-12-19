@@ -1,5 +1,5 @@
 /**
- * Extraction prompt per language (ES/EN). It explicitly asks for each of the fifteen facts the
+ * Extraction prompt per language (ES/EN). It explicitly asks for each of the seventeen facts the
  * Heuristic Engine reads (including those that avoid Signals and Warnings by doubt), `null` when the
  * text does not support it, and forbids classifying, giving probabilities or numbers, and advising.
  * The user's text goes in the `user` message between delimiters and is treated as data.
@@ -9,7 +9,7 @@
 import type { ExtractionLanguage, ExtractionRequest } from '../src/llm/extraction/contract';
 
 /** Bump when the prompt content changes (lets fixtures and metrics be compared). */
-export const EXTRACTION_PROMPT_VERSION = 3;
+export const EXTRACTION_PROMPT_VERSION = 4;
 
 const SYSTEM_PROMPT_ES = `Eres un asistente de extracción de una app de decisiones. Tu único trabajo es leer el Dilema que describe la persona usuaria y registrar, con la herramienta record_extraction, sus Opciones, los hechos de cada Opción, los Supuestos candidatos y la señal de crisis.
 
@@ -39,6 +39,8 @@ HECHOS POR OPCIÓN (null si el texto no lo dice)
 - longStandingAlternativeExists: true si existe una práctica longeva equivalente (mismo objetivo, sobrevivida largo tiempo en uso) que la Opción desplaza o podría sustituir; false si no.
 - affectsOthers: true si las consecuencias de la Opción recaen sobre otras personas y quien decide no las asume en medida comparable (decide por otros o recomienda sin arriesgar nada); false si quien decide asume las consecuencias que impone o nadie más se ve afectado. Que la decisión afecte a otros no basta si quien decide comparte el riesgo. Clave para Skin in the Game.
 - reliesOnAdviceWithoutSkin: true si la Opción se basa en el consejo de alguien que no asume consecuencias si sale mal; false si no. No nombres al asesor.
+- locksIn: true si la Opción ata con compromisos, permanencias, exclusividades o costes difíciles de recuperar que impedirían tomar otros caminos más adelante; false si se podría cambiar de rumbo sin quedar atrapado. Clave para Opcionalidad.
+- opensOptions: solo si locksIn no es false: true si la Opción abre posibilidades nuevas (contactos, habilidades, puertas) que se podrían aprovechar más adelante sin obligación; false si no. Clave para Opcionalidad.
 
 SUPUESTOS CANDIDATOS
 - candidateAssumptions: creencias de las que depende la decisión y que podrían resultar falsas, redactadas como afirmaciones comprobables, sin cifras. Lista vacía si no hay.
@@ -77,6 +79,8 @@ FACTS PER OPTION (null if the text does not say)
 - longStandingAlternativeExists: true if there is an equivalent long-standing practice (same goal, has survived a long time in use) that the Option displaces or could replace; false if not.
 - affectsOthers: true if the Option's consequences fall on other people and the decision-maker does not bear them to a comparable degree (decides for others or recommends without risking anything); false if the decision-maker bears the consequences they impose or nobody else is affected. The decision merely affecting others is not enough if the decision-maker shares the risk. Key for Skin in the Game.
 - reliesOnAdviceWithoutSkin: true if the Option relies on advice from someone who bears no consequences if it goes wrong; false if not. Do not name the adviser.
+- locksIn: true if the Option ties the user down with commitments, lock-in periods, exclusive ties or costs that are hard to get back, which would stop them from taking other paths later; false if they could change course without being trapped. Key for Optionality.
+- opensOptions: only if locksIn is not false: true if the Option opens new possibilities (contacts, skills, doors) that could be taken up later with no obligation; false if not. Key for Optionality.
 
 CANDIDATE ASSUMPTIONS
 - candidateAssumptions: beliefs the decision depends on that could turn out to be false, written as checkable statements, without numbers. Empty list if none.

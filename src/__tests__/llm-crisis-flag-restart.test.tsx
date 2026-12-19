@@ -129,6 +129,7 @@ async function answerAll(optionId: number) {
   await pick('reliesOnUntestedNovelty', 'no');
   await pick('affectsOthers', 'no');
   await pick('reliesOnAdviceWithoutSkin', 'no');
+  await pick('locksIn', 'no');
 }
 
 /** Flags a Draft through the UI: "Request analysis" with a proxy that returns `crisisSignal: true`. */
@@ -199,6 +200,7 @@ describe('the LLM crisis flag survives an app restart', () => {
       reliesOnUntestedNovelty: false,
       affectsOthers: false,
       reliesOnAdviceWithoutSkin: false,
+      locksIn: false,
     });
     await confirmFacts(db(), PAST, id, { [own]: canica(), [sq]: canica() });
     // Race of D2: the analysis flagged the content while the Facts were being confirmed by hand.

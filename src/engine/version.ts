@@ -7,5 +7,6 @@
  * magnitude (a bounded Upside far larger than a small L_max is convex, U >> L). 0.8.0: rule 2
  * reads the fragility test (harm that accelerates with the size of the setback -> concave, even
  * with a bounded L_max) and whether the Option gains from variability (needed for convex).
+ * 0.9.0: + rule 7 (Optionality), the first rule that compares an Option with the other Options.
  */
-export const ENGINE_VERSION = '0.8.0';
+export const ENGINE_VERSION = '0.9.0';

@@ -106,6 +106,7 @@ const canica = (overrides: Partial<OptionFactsAnswers> = {}): OptionFactsAnswers
   reliesOnUntestedNovelty: false,
   affectsOthers: false,
   reliesOnAdviceWithoutSkin: false,
+  locksIn: false,
   ...overrides,
 });
 const ventana = (): OptionFactsAnswers =>
@@ -186,6 +187,7 @@ async function runAllActions() {
       ['reliesOnUntestedNovelty', 'no'],
       ['affectsOthers', 'unknown'],
       ['reliesOnAdviceWithoutSkin', 'no'],
+      ['locksIn', 'no'],
     ]) {
       await fireEvent.press(screen.getByTestId(`fact-${optionId}-${field}-${key}`));
     }

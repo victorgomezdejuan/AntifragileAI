@@ -70,6 +70,7 @@ const canica = (overrides: Partial<OptionFactsAnswers> = {}): OptionFactsAnswers
   reliesOnUntestedNovelty: false,
   affectsOthers: false,
   reliesOnAdviceWithoutSkin: false,
+  locksIn: false,
   ...overrides,
 });
 const ventana = (): OptionFactsAnswers => canica({ reversibility: 'no', lMaxBoundedness: 'unbounded' });
@@ -150,11 +151,13 @@ describe('commitCanicaDecision: happy commit (scenario 1)', () => {
       'SELECT sealed_facts_json, engine_version FROM decision WHERE id = ?',
       [decisionId],
     );
-    expect(sealedRow!.engine_version).toBe('0.8.0');
+    // engine-optionality-signal (scenario 9): the R7 facts and the 0.9.0 version are sealed.
+    expect(sealedRow!.engine_version).toBe('0.9.0');
     const sealedOwn = (JSON.parse(sealedRow!.sealed_facts_json) as { options: { optionId: number }[] }).options.find(
       (o) => o.optionId === own,
     );
-    expect(sealedOwn).toMatchObject({ harmAccelerates: false, gainsFromVariability: true });
+    expect(sealedOwn).toMatchObject({ harmAccelerates: false, gainsFromVariability: true, locksIn: false, opensOptions: null });
+    expect((decision!.sealedEvaluation as { optionality: { engineVersion: string } }).optionality.engineVersion).toBe('0.9.0');
     expect((decision!.sealedEvaluation as { asymmetry: { options: { optionId: number; profile: string }[] } }).asymmetry.options.find((o) => o.optionId === own)?.profile).toBe('convex');
 
     expect(

@@ -146,6 +146,7 @@ const full = (overrides: Partial<OptionFactsAnswers> = {}): OptionFactsAnswers =
   reliesOnUntestedNovelty: false,
   affectsOthers: false,
   reliesOnAdviceWithoutSkin: false,
+  locksIn: false,
   ...overrides,
 });
 
@@ -155,7 +156,7 @@ describe('Facts form prefill', () => {
     const { id, own, sq } = await seed();
     await openFacts(id);
     expect(screen.getByTestId('prefill-card')).toBeTruthy();
-    expect(progress()).toBe('0/16 respuestas');
+    expect(progress()).toBe('0/18 respuestas');
     // Nothing is requested when the form opens (D1).
     expect(proxy).not.toHaveBeenCalled();
 
@@ -176,7 +177,7 @@ describe('Facts form prefill', () => {
     expect(screen.getByTestId('prefill-applied').props.children).toBe(APPLIED_ES);
     expect(screen.queryByTestId('prefill-partial')).toBeNull();
     expect(screen.queryByTestId('prefill-error')).toBeNull();
-    expect(progress()).not.toBe('0/16 respuestas');
+    expect(progress()).not.toBe('0/18 respuestas');
 
     expect(screen).toHavePathname(`/facts/${id}`);
     await expectUntouched(id);
@@ -196,7 +197,7 @@ describe('Facts form prefill', () => {
     await requestAnalysis();
     expect(screen.getByTestId('prefill-error').props.children).toBe(text);
     expect(screen.getByTestId('prefill-error').props.accessibilityLiveRegion).toBe('polite');
-    expect(progress()).toBe('0/16 respuestas');
+    expect(progress()).toBe('0/18 respuestas');
     expect(anyChecked(own[0], 'reversibility')).toBe(false);
     expect(screen.queryByTestId('prefill-applied')).toBeNull();
     await expectUntouched(id);

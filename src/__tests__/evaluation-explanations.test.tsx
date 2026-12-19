@@ -35,6 +35,7 @@ const CAFE: OptionFactsAnswers = {
   reliesOnUntestedNovelty: false,
   affectsOthers: false,
   reliesOnAdviceWithoutSkin: false,
+  locksIn: false,
 };
 /** Convex Canica with Lindy by doubt. */
 const STATUS_QUO: OptionFactsAnswers = {
@@ -52,6 +53,7 @@ const STATUS_QUO: OptionFactsAnswers = {
   longStandingAlternativeExists: true,
   affectsOthers: false,
   reliesOnAdviceWithoutSkin: false,
+  locksIn: false,
 };
 
 // Recorded responses (same as the proxy fixtures): Warning and Via Negativa for o1; Lindy for o2 is omitted.

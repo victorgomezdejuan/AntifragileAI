@@ -29,6 +29,8 @@
               "longStandingAlternativeExists": null,
               "affectsOthers": null,
               "reliesOnAdviceWithoutSkin": null,
+              "locksIn": null,
+              "opensOptions": null,
               "ruinDomains": [],
               "lMaxText": "",
               "upsideText": ""
@@ -53,6 +55,8 @@
               "longStandingAlternativeExists": null,
               "affectsOthers": null,
               "reliesOnAdviceWithoutSkin": null,
+              "locksIn": null,
+              "opensOptions": null,
               "ruinDomains": [],
               "lMaxText": "",
               "upsideText": ""
@@ -77,6 +81,8 @@
               "longStandingAlternativeExists": null,
               "affectsOthers": null,
               "reliesOnAdviceWithoutSkin": null,
+              "locksIn": null,
+              "opensOptions": null,
               "ruinDomains": [],
               "lMaxText": "",
               "upsideText": ""
@@ -101,6 +107,8 @@
               "longStandingAlternativeExists": null,
               "affectsOthers": null,
               "reliesOnAdviceWithoutSkin": null,
+              "locksIn": null,
+              "opensOptions": null,
               "ruinDomains": [],
               "lMaxText": "",
               "upsideText": ""
@@ -125,6 +133,8 @@
               "longStandingAlternativeExists": null,
               "affectsOthers": null,
               "reliesOnAdviceWithoutSkin": null,
+              "locksIn": null,
+              "opensOptions": null,
               "ruinDomains": [],
               "lMaxText": "",
               "upsideText": ""
@@ -149,6 +159,8 @@
               "longStandingAlternativeExists": null,
               "affectsOthers": null,
               "reliesOnAdviceWithoutSkin": null,
+              "locksIn": null,
+              "opensOptions": null,
               "ruinDomains": [],
               "lMaxText": "",
               "upsideText": ""
@@ -173,6 +185,8 @@
               "longStandingAlternativeExists": null,
               "affectsOthers": null,
               "reliesOnAdviceWithoutSkin": null,
+              "locksIn": null,
+              "opensOptions": null,
               "ruinDomains": [],
               "lMaxText": "",
               "upsideText": ""

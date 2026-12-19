@@ -29,6 +29,8 @@
               "longStandingAlternativeExists": null,
               "affectsOthers": false,
               "reliesOnAdviceWithoutSkin": true,
+              "locksIn": true,
+              "opensOptions": false,
               "ruinDomains": [],
               "lMaxText": "Perder los ahorros del local tostador",
               "upsideText": "Un negocio propio que puede crecer a varias tiendas"
@@ -53,6 +55,8 @@
               "longStandingAlternativeExists": null,
               "affectsOthers": false,
               "reliesOnAdviceWithoutSkin": false,
+              "locksIn": null,
+              "opensOptions": null,
               "ruinDomains": [],
               "lMaxText": "Algunos fines de semana sin descanso",
               "upsideText": ""
@@ -77,6 +81,8 @@
               "longStandingAlternativeExists": null,
               "affectsOthers": null,
               "reliesOnAdviceWithoutSkin": null,
+              "locksIn": null,
+              "opensOptions": null,
               "ruinDomains": [],
               "lMaxText": "",
               "upsideText": ""

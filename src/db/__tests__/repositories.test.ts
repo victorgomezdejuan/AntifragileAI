@@ -534,6 +534,8 @@ describe('Facts per Option (facts-manual-form)', () => {
     longStandingAlternativeExists: null,
     addsComplexity: false,
     subtractiveAlternativeExists: null,
+    locksIn: false,
+    opensOptions: null,
     ...overrides,
   });
 

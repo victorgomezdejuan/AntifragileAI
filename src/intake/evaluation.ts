@@ -1,6 +1,6 @@
 /**
  * Evaluation service (no React): reads the confirmed Facts of an `evaluated` Dilemma, runs the
- * Heuristic Engine (`evaluate`, R1–R6) and prepares the view with the presentation priority (D4
+ * Heuristic Engine (`evaluate`, R1–R7) and prepares the view with the presentation priority (D4
  * of `evaluation-screen`). The Evaluation is not persisted: it is recomputed with the current
  * `ENGINE_VERSION` every time (D2); the sealed copy is made when the Decision is committed. Works
  * offline and never logs user content.
@@ -25,8 +25,8 @@ import type { Clock } from '@/lib/clock';
 
 import { loadConfirmedFacts } from './facts';
 
-/** Heuristic Signal codes in rule order (R3 → R6). */
-export const SIGNAL_CODES = ['barbell', 'via_negativa', 'lindy', 'skin_in_the_game'] as const;
+/** Heuristic Signal codes in rule order (R3 → R7). */
+export const SIGNAL_CODES = ['barbell', 'via_negativa', 'lindy', 'skin_in_the_game', 'optionality'] as const;
 export type SignalCode = (typeof SIGNAL_CODES)[number];
 
 /**
@@ -128,6 +128,7 @@ export function buildEvaluationView(
     via_negativa: evaluation.viaNegativa.signals,
     lindy: evaluation.lindy.signals,
     skin_in_the_game: evaluation.skinInTheGame.signals,
+    optionality: evaluation.optionality.signals,
   } as const;
 
   const optionViews = options.map(({ id }): EvaluationOptionView => {

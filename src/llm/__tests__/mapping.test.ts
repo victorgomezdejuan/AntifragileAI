@@ -18,6 +18,8 @@ const extracted = (overrides: Partial<Record<keyof ExtractedFacts, unknown>> = {
     longStandingAlternativeExists: null,
     affectsOthers: null,
     reliesOnAdviceWithoutSkin: false,
+    locksIn: false,
+    opensOptions: null,
     ruinDomains: [],
     lMaxText: 'Perder un mes',
     upsideText: '',
@@ -55,6 +57,7 @@ describe('toOptionFactsAnswers (extraction -> form)', () => {
       'reliesOnUntestedNovelty',
       'affectsOthers',
       'reliesOnAdviceWithoutSkin',
+      'locksIn',
     ]);
   });
 

@@ -39,6 +39,6 @@ describe('Extracted Facts', () => {
 
   it('ENGINE_VERSION is semver and equals 0.8.0', () => {
     expect(ENGINE_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
-    expect(ENGINE_VERSION).toBe('0.8.0');
+    expect(ENGINE_VERSION).toBe('0.9.0');
   });
 });

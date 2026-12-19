@@ -224,6 +224,15 @@ export const en: Catalog = {
         label: 'Are you relying on advice from someone who loses nothing if it goes wrong?',
         hint: 'For example, someone who gets paid either way.',
       },
+      locksIn: {
+        label:
+          'Does this Option tie you down with commitments, lock-in periods or costs that would stop you from taking other paths later?',
+        hint: 'For example, a mortgage, a contract with an early-exit penalty or an investment that is hard to get back. Answer No if you could change course without being trapped.',
+      },
+      opensOptions: {
+        label: 'Does it open new possibilities you could take up later if they suit you, with no obligation to do so?',
+        hint: 'For example, contacts, skills or doors you do not have today. It is the right, not the obligation.',
+      },
     },
     errors: {
       options_required: 'Add at least one Option of your own before confirming.',
@@ -307,6 +316,11 @@ export const en: Catalog = {
         title: 'SKIN IN THE GAME',
         firm: 'The consequences fall on others who do not bear them as you do, or you are relying on advice from someone who loses nothing if it goes wrong. Weigh that imbalance before deciding.',
         doubt: 'You have not stated whether the consequences fall on others or whether you are relying on advice from someone who risks nothing. Review it before deciding.',
+      },
+      optionality: {
+        title: 'OPTIONALITY',
+        firm: 'It ties you down and does not open new possibilities, while another Option keeps your options open. Before closing doors, ask yourself what you gain in exchange for giving up choosing later.',
+        doubt: 'You have not stated whether it ties you down, whether it opens new possibilities or whether another Option keeps your options open. Check it before closing doors.',
       },
     },
     reasons: {

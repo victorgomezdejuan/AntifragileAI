@@ -549,6 +549,8 @@ export function FactsForm({ dilemmaId }: Props) {
               {question('longStandingAlternativeExists')}
               {question('affectsOthers')}
               {question('reliesOnAdviceWithoutSkin')}
+              {question('locksIn')}
+              {question('opensOptions')}
             </Card>
           );
         })}

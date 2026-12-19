@@ -23,6 +23,8 @@ interface OptionFactsRow {
   long_standing_alternative_exists: number | null;
   adds_complexity: number | null;
   subtractive_alternative_exists: number | null;
+  locks_in: number | null;
+  opens_options: number | null;
   updated_at: number;
 }
 
@@ -58,6 +60,8 @@ const toRecord = (row: OptionFactsRow): OptionFactsRecord => ({
   longStandingAlternativeExists: toBool(row.long_standing_alternative_exists),
   addsComplexity: toBool(row.adds_complexity),
   subtractiveAlternativeExists: toBool(row.subtractive_alternative_exists),
+  locksIn: toBool(row.locks_in),
+  opensOptions: toBool(row.opens_options),
   updatedAt: row.updated_at,
 });
 
@@ -76,8 +80,8 @@ export function createOptionFactsRepository(db: SqlDatabase, clock: Clock) {
            l_max_boundedness, l_max_magnitude, upside_text, upside_shape, affects_others,
            relies_on_advice_without_skin, relies_on_untested_novelty, long_standing_alternative_exists,
            adds_complexity, subtractive_alternative_exists, upside_magnitude, harm_accelerates,
-           gains_from_variability, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           gains_from_variability, locks_in, opens_options, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (option_id) DO UPDATE SET
            reversibility = excluded.reversibility,
            reversal_cost = excluded.reversal_cost,
@@ -97,6 +101,8 @@ export function createOptionFactsRepository(db: SqlDatabase, clock: Clock) {
            upside_magnitude = excluded.upside_magnitude,
            harm_accelerates = excluded.harm_accelerates,
            gains_from_variability = excluded.gains_from_variability,
+           locks_in = excluded.locks_in,
+           opens_options = excluded.opens_options,
            updated_at = excluded.updated_at`,
         [
           input.optionId,
@@ -118,6 +124,8 @@ export function createOptionFactsRepository(db: SqlDatabase, clock: Clock) {
           input.upsideMagnitude,
           fromBool(input.harmAccelerates),
           fromBool(input.gainsFromVariability),
+          fromBool(input.locksIn),
+          fromBool(input.opensOptions),
           clock.now().getTime(),
         ],
       );

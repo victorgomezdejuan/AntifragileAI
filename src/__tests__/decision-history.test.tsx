@@ -86,6 +86,8 @@ const facts = (optionId: number): OptionFacts => ({
   longStandingAlternativeExists: true,
   addsComplexity: false,
   subtractiveAlternativeExists: false,
+  locksIn: false,
+  opensOptions: null,
 });
 
 /** Ventana seal with a real Engine Evaluation; the chosen Option id is the next one inserted. */

@@ -10,4 +10,5 @@ export * from './barbell';
 export * from './viaNegativa';
 export * from './lindy';
 export * from './skinInTheGame';
+export * from './optionality';
 export * from './evaluate';

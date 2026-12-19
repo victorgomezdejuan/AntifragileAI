@@ -64,6 +64,7 @@ const BASE: [string, string][] = [
   ['reliesOnUntestedNovelty', 'no'],
   ['affectsOthers', 'unknown'],
   ['reliesOnAdviceWithoutSkin', 'no'],
+  ['locksIn', 'no'],
 ];
 
 async function answerBase(optionId: number, skip: string[] = []) {
@@ -121,6 +122,7 @@ const full = (overrides: Partial<OptionFactsAnswers> = {}): OptionFactsAnswers =
   reliesOnUntestedNovelty: false,
   affectsOthers: false,
   reliesOnAdviceWithoutSkin: false,
+  locksIn: false,
   ...overrides,
 });
 
@@ -139,12 +141,12 @@ describe('Facts form', () => {
     expect(screen.getByRole('header', { name: 'Mudarme a Lisboa' })).toBeTruthy();
     expect(screen.getByRole('header', { name: SQ_ES })).toBeTruthy();
     expect(screen.getByText('STATU QUO')).toBeTruthy();
-    expect(screen.getByTestId('facts-progress').props.children).toBe('0/16 respuestas');
+    expect(screen.getByTestId('facts-progress').props.children).toBe('0/18 respuestas');
 
     await answerBase(own[0]);
     await fireEvent.changeText(screen.getByTestId(`fact-${own[0]}-lMaxText`), 'Perder la plaza actual');
     await answerBase(sq);
-    expect(screen.getByTestId('facts-progress').props.children).toBe('16/16 respuestas');
+    expect(screen.getByTestId('facts-progress').props.children).toBe('18/18 respuestas');
     expect(pick(own[0], 'affectsOthers', 'unknown')).toBeChecked();
 
     const before = Date.now();
@@ -185,7 +187,7 @@ describe('Facts form', () => {
     // Everything empty: accessible summary error, every pending question marked and nothing written.
     await fireEvent.press(confirmButton());
     const error = screen.getByTestId('facts-error');
-    expect(error.props.children).toBe('Faltan 16 respuestas. Responde las preguntas marcadas (puedes elegir "No lo sé").');
+    expect(error.props.children).toBe('Faltan 18 respuestas. Responde las preguntas marcadas (puedes elegir "No lo sé").');
     expect(error.props.accessibilityLiveRegion).toBe('polite');
     expect(error.props.accessibilityRole).toBe('alert');
     for (const optionId of [own[0], sq]) {
@@ -193,7 +195,7 @@ describe('Facts form', () => {
         expect(screen.getByTestId(`fact-${optionId}-${field}-missing`)).toBeTruthy();
       }
     }
-    expect(screen.getAllByText('Responde esta pregunta.')).toHaveLength(16);
+    expect(screen.getAllByText('Responde esta pregunta.')).toHaveLength(18);
     expect(screen).toHavePathname(`/facts/${id}`);
     expect(await count('option_facts')).toBe(0);
     expect(await confirmedAt(id)).toBeNull();
@@ -296,7 +298,7 @@ describe('Facts form', () => {
     expect(pick(own[0], 'affectsOthers', 'unknown')).toBeChecked();
     expect(pick(own[0], 'reversibility', 'no')).toBeChecked();
     expect(pick(sq, 'affectsOthers', 'no')).toBeChecked();
-    expect(screen.getByTestId('facts-progress').props.children).toBe('16/16 respuestas');
+    expect(screen.getByTestId('facts-progress').props.children).toBe('18/18 respuestas');
 
     await answer(own[0], 'affectsOthers', 'yes');
     await fireEvent.press(confirmButton());
@@ -359,7 +361,7 @@ describe('Facts form', () => {
 
     await openFactsFromEditor(id);
     expect(pick(own[1], 'affectsOthers', 'yes')).toBeChecked();
-    expect(screen.getByTestId('facts-progress').props.children).toBe('16/24 respuestas');
+    expect(screen.getByTestId('facts-progress').props.children).toBe('18/27 respuestas');
     await fireEvent.press(confirmButton());
     expect(screen.getByTestId(`fact-${added}-reversibility-missing`)).toBeTruthy();
     expect(screen.queryByTestId(`fact-${own[1]}-reversibility-missing`)).toBeNull();
@@ -459,7 +461,7 @@ describe('Facts form', () => {
     expect(screen.queryByText('Confirmar Hechos')).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Confirm Facts' }));
     expect(screen.getByTestId('facts-error').props.children).toBe(
-      '16 answers are missing. Answer the marked questions (you can choose "I don\'t know").',
+      '18 answers are missing. Answer the marked questions (you can choose "I don\'t know").',
     );
     expect(pick(own[0], 'reversibility', 'partial')).toBeTruthy();
     expect(screen.getAllByText('Partly').length).toBe(2);

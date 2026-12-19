@@ -26,6 +26,8 @@ const facts = (overrides: Json = {}): Json => ({
   longStandingAlternativeExists: null,
   affectsOthers: null,
   reliesOnAdviceWithoutSkin: false,
+  locksIn: false,
+  opensOptions: null,
   ruinDomains: [],
   lMaxText: '  Perder un mes  ',
   upsideText: '',

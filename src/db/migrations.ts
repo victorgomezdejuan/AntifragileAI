@@ -358,6 +358,16 @@ ALTER TABLE option_facts ADD COLUMN harm_accelerates INTEGER CHECK (harm_acceler
 ALTER TABLE option_facts ADD COLUMN gains_from_variability INTEGER CHECK (gains_from_variability IN (0, 1));
 `;
 
+/**
+ * v9 (`engine-optionality-signal`, D7): lock-in and new choices without obligation (R7, engine
+ * 0.9.0). No backfill: existing rows read `NULL` (= "I don't know"). `ADD COLUMN` does not fire the
+ * `option_facts_sealed_update` trigger, which stays unchanged.
+ */
+const V9 = `
+ALTER TABLE option_facts ADD COLUMN locks_in INTEGER CHECK (locks_in IN (0, 1));
+ALTER TABLE option_facts ADD COLUMN opens_options INTEGER CHECK (opens_options IN (0, 1));
+`;
+
 /** Published migrations: never edited; a schema change is a new version. */
 export const MIGRATIONS: readonly Migration[] = [
   { version: 1, sql: V1 },
@@ -368,6 +378,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 6, sql: V6 },
   { version: 7, sql: V7 },
   { version: 8, sql: V8 },
+  { version: 9, sql: V9 },
 ];
 
 function assertContiguous(migrations: readonly Migration[]): void {
