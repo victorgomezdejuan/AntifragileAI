@@ -26,7 +26,10 @@ export type CommitValidationCode =
   | 'barbell_incomplete'
   | 'barbell_safe_too_long'
   | 'barbell_bet_too_long'
-  | 'barbell_not_signaled';
+  | 'barbell_not_signaled'
+  // Ruin gate, both paths (`commit-ruin-block`).
+  | 'ruin_risk'
+  | 'ruin_risk_unknown';
 
 export class CommitValidationError extends Error {
   readonly code: CommitValidationCode;

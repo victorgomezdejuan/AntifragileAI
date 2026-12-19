@@ -8,7 +8,8 @@
  * L_max text, Pre-mortem and Containment Plan). If the chosen Option has a Barbell Signal in the
  * recalculated Evaluation, both paths seal the optional Barbell structure
  * (`decision-barbell-structure`: safe part and convex bet, both or neither). Before validating,
- * all free text goes through the crisis gate of `src/safety`. Works offline and never logs user
+ * all free text goes through the crisis gate of `src/safety`. Neither path seals a chosen Option
+ * whose confirmed Facts do not say `ruinRisk === false` (`commit-ruin-block`, `validateRuinGate`). Works offline and never logs user
  * content.
  */
 import {
@@ -88,6 +89,34 @@ export interface CommitOptionLMax {
   id: number;
   lMaxBoundedness: Boundedness | null;
 }
+
+/** Ruin risk of an Option per the confirmed Facts (what will be sealed; `commit-ruin-block`). */
+export interface CommitOptionRuin {
+  id: number;
+  ruinRisk: boolean | null;
+}
+
+/**
+ * Ruin gate of both commit paths (D1, D2 of `commit-ruin-block`): the chosen Option is committable
+ * only if its confirmed Facts say `ruinRisk === false`; `true` → `ruin_risk`, "I don't know"
+ * (`null`) → `ruin_risk_unknown` (when in doubt, block). Returns `null` with no chosen Option or an
+ * id not in the list, so `option_missing`/`option_not_in_dilemma` are still reported by the path
+ * validators. Pure.
+ */
+export function validateRuinGate(
+  options: readonly CommitOptionRuin[],
+  chosenOptionId: number | null,
+): { code: CommitValidationCode } | null {
+  if (chosenOptionId === null || chosenOptionId === undefined) return null;
+  const chosen = options.find((option) => option.id === chosenOptionId);
+  if (!chosen) return null;
+  if (chosen.ruinRisk === true) return { code: 'ruin_risk' };
+  if (chosen.ruinRisk !== false) return { code: 'ruin_risk_unknown' };
+  return null;
+}
+
+const ruinOptions = (facts: DilemmaFacts): CommitOptionRuin[] =>
+  facts.options.map((option) => ({ id: option.optionId, ruinRisk: option.ruinRisk }));
 
 const trimmed = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
 
@@ -247,6 +276,8 @@ export interface CommitForm {
    * the Barbell section is only offered if the chosen Option is here; `byDoubt` changes the copy.
    */
   barbellSignalByOption: Record<number, { byDoubt: boolean }>;
+  /** Ruin risk from the confirmed Facts by Option id (only for the Ruin gate UI, `commit-ruin-block`). */
+  ruinRiskByOption: Record<number, boolean | null>;
 }
 
 // Reads do not use the clock; the repositories ask for it in their constructor.
@@ -312,7 +343,9 @@ export async function loadCommitForm(db: SqlDatabase, dilemmaId: number): Promis
     for (const signal of evaluation.barbell.signals) {
       barbellSignalByOption[signal.optionId] = { byDoubt: signal.byDoubt };
     }
-    return { dilemma, options, dilemmaClass, lMaxByOption, barbellSignalByOption };
+    const ruinRiskByOption: CommitForm['ruinRiskByOption'] = {};
+    for (const option of facts.options) ruinRiskByOption[option.optionId] = option.ruinRisk;
+    return { dilemma, options, dilemmaClass, lMaxByOption, barbellSignalByOption, ruinRiskByOption };
   } catch (error) {
     if (error instanceof DecisionNotCommittableError) return null;
     throw error;
@@ -386,7 +419,8 @@ function sealDecision(db: SqlDatabase, clock: Clock, params: SealParams): Promis
 
 /**
  * Commits a Canica. Order: `evaluated` Dilemma → confirmed Facts → `evaluate()` → Canica class →
- * persisted LLM crisis flag (`persist-llm-crisis-flag`) → crisis gate (D7 of `commit-ventana-gate`) → validation → Barbell (with the Signal from the
+ * persisted LLM crisis flag (`persist-llm-crisis-flag`) → crisis gate (D7 of `commit-ventana-gate`) → Ruin gate
+ * (`commit-ruin-block`; unreachable today under R1, wired as defense in depth) → validation → Barbell (with the Signal from the
  * recalculated Evaluation, never from the UI) → `sealDecision`. Throws
  * `DecisionNotCommittableError`, `CrisisSignalError` or `CommitValidationError`; in all those cases
  * it writes nothing.
@@ -402,6 +436,8 @@ export async function commitCanicaDecision(
   if (dilemmaClass !== 'canica') throw new DecisionNotCommittableError(dilemmaId, 'not_canica');
   if (await hasLlmCrisisFlag(db, dilemmaId)) throw new CrisisSignalError('llm');
   if (commitTextsHaveCrisisSignal(input)) throw new CrisisSignalError('local');
+  const ruin = validateRuinGate(ruinOptions(facts), input.chosenOptionId);
+  if (ruin) throw new CommitValidationError(ruin.code);
   const optionIds = facts.options.map((option) => option.optionId);
   const invalid = validateCommitInput(optionIds, input);
   if (invalid) throw new CommitValidationError(invalid.code, invalid.index);
@@ -428,7 +464,8 @@ export async function commitCanicaDecision(
 
 /**
  * Commits a Ventana (`commit-ventana-gate`). Order: `evaluated` Dilemma → confirmed Facts →
- * `evaluate()` → Ventana class (D1) → persisted LLM crisis flag → crisis gate (D7) → Ventana gate and common validation (D5) →
+ * `evaluate()` → Ventana class (D1) → persisted LLM crisis flag → crisis gate (D7) → Ruin gate (`commit-ruin-block`) →
+ * Ventana gate and common validation (D5) →
  * Barbell → `sealDecision`. L_max boundedness comes from the confirmed Facts being sealed (D2),
  * never from the UI. Throws `DecisionNotCommittableError`, `CrisisSignalError` or
  * `CommitValidationError`; in all those cases it writes nothing.
@@ -443,6 +480,8 @@ export async function commitVentanaDecision(
   if (dilemmaClass !== 'ventana') throw new DecisionNotCommittableError(dilemmaId, 'not_ventana');
   if (await hasLlmCrisisFlag(db, dilemmaId)) throw new CrisisSignalError('llm');
   if (commitTextsHaveCrisisSignal(input)) throw new CrisisSignalError('local');
+  const ruin = validateRuinGate(ruinOptions(facts), input.chosenOptionId);
+  if (ruin) throw new CommitValidationError(ruin.code);
   const invalid = validateVentanaCommitInput(
     facts.options.map((option) => ({ id: option.optionId, lMaxBoundedness: option.lMax.boundedness })),
     input,

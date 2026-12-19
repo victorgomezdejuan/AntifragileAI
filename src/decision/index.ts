@@ -7,6 +7,7 @@ export {
   parseConfidence,
   REVIEW_HORIZON_DAYS,
   validateBarbellInput,
+  validateRuinGate,
   validateCommitInput,
   validateVentanaCommitInput,
   type CommitAssumptionInput,
@@ -14,6 +15,7 @@ export {
   type CommitForm,
   type CommitInput,
   type CommitOptionLMax,
+  type CommitOptionRuin,
   type VentanaCommitInput,
 } from './commit';
 export {
