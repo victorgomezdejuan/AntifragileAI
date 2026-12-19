@@ -145,6 +145,42 @@ describe('applicability (D5)', () => {
     expect(applicableFields({ ...emptyAnswers(), ...answers }).includes(field)).toBe(applies);
   });
 
+  // engine-upside-magnitude (D5): asked iff no Ruin, bounded L_max, bounded Upside and a small or
+  // unknown L_max magnitude (the only cases in which R2 reads it).
+  const U_BASE: Partial<OptionFactsAnswers> = {
+    ruinRisk: false,
+    lMaxBoundedness: 'bounded',
+    lMaxMagnitude: 'low',
+    upsideShape: 'bounded',
+  };
+  it.each<[string, Partial<OptionFactsAnswers>, boolean]>([
+    ['no Ruin, bounded, low, bounded Upside', {}, true],
+    ['L_max magnitude unknown', { lMaxMagnitude: 'unknown' }, true],
+    ['L_max magnitude medium', { lMaxMagnitude: 'medium' }, false],
+    ['L_max magnitude high', { lMaxMagnitude: 'high' }, false],
+    ['L_max magnitude unanswered', { lMaxMagnitude: undefined }, false],
+    ['Ruin yes', { ruinRisk: true }, false],
+    ['Ruin unknown', { ruinRisk: 'unknown' }, false],
+    ['Ruin unanswered', { ruinRisk: undefined }, false],
+    ['L_max unbounded', { lMaxBoundedness: 'unbounded' }, false],
+    ['L_max boundedness unknown', { lMaxBoundedness: 'unknown' }, false],
+    ['L_max boundedness unanswered', { lMaxBoundedness: undefined }, false],
+    ['Upside open', { upsideShape: 'open' }, false],
+    ['Upside unknown', { upsideShape: 'unknown' }, false],
+    ['Upside unanswered', { upsideShape: undefined }, false],
+  ])('upsideMagnitude truth table: %s -> applies %s', (_name, overrides, applies) => {
+    expect(applicableFields({ ...emptyAnswers(), ...U_BASE, ...overrides }).includes('upsideMagnitude')).toBe(applies);
+  });
+
+  it('upsideMagnitude comes right after upsideShape', () => {
+    const fields = applicableFields({ ...allUnknown(), ...U_BASE });
+    expect(fields.slice(fields.indexOf('upsideShape'), fields.indexOf('upsideShape') + 3)).toEqual([
+      'upsideShape',
+      'upsideMagnitude',
+      'addsComplexity',
+    ]);
+  });
+
   it('the question order is R1 -> R6', () => {
     expect(applicableFields(allUnknown())).toEqual([
       'reversibility',
@@ -260,6 +296,7 @@ describe('confirmFacts', () => {
         long_standing_alternative_exists: null,
         adds_complexity: null,
         subtractive_alternative_exists: null,
+        upside_magnitude: null,
         updated_at: NOW + 5000,
       },
       {
@@ -279,9 +316,51 @@ describe('confirmFacts', () => {
         long_standing_alternative_exists: 1,
         adds_complexity: 1,
         subtractive_alternative_exists: 0,
+        upside_magnitude: null,
         updated_at: NOW + 5000,
       },
     ]);
+  });
+
+  it('upsideMagnitude: stored when it applies, "I don\'t know" and non-applicable as NULL; loadConfirmedFacts reads it', async () => {
+    const { id, own, statusQuo } = await seedDraft(['A', 'B']);
+    const bounded = { ruinRisk: false, lMaxBoundedness: 'bounded', lMaxMagnitude: 'low', upsideShape: 'bounded' } as const;
+    await confirmFacts(db, clock, id, {
+      [own[0].id]: full({ ...bounded, upsideMagnitude: 'much_larger' }),
+      [own[1].id]: full({ ...bounded, upsideMagnitude: 'unknown' }),
+      // Medium loss: the question does not apply and an old value in the state is not stored.
+      [statusQuo.id]: full({ ...bounded, lMaxMagnitude: 'medium', upsideMagnitude: 'much_larger' }),
+    });
+    expect(await db.getAll('SELECT option_id, upside_magnitude FROM option_facts ORDER BY option_id')).toEqual(
+      [
+        { option_id: own[0].id, upside_magnitude: 'much_larger' },
+        { option_id: own[1].id, upside_magnitude: null },
+        { option_id: statusQuo.id, upside_magnitude: null },
+      ].sort((a, b) => a.option_id - b.option_id),
+    );
+    const facts = (await loadConfirmedFacts(db, id))!;
+    const byId = (optionId: number) => facts.options.find((o) => o.optionId === optionId)!;
+    expect(byId(own[0].id).upside).toEqual({ text: '', shape: 'bounded', magnitude: 'much_larger' });
+    expect(byId(own[1].id).upside.magnitude).toBeNull();
+    expect(byId(statusQuo.id).upside.magnitude).toBeNull();
+    const form = (await loadFactsForm(db, id))!;
+    expect(form.options[0].answers.upsideMagnitude).toBe('much_larger');
+    expect(form.options[1].answers.upsideMagnitude).toBe('unknown');
+    expect('upsideMagnitude' in form.options[2].answers).toBe(false);
+  });
+
+  it('a row from before v7 (upside_magnitude NULL) reopens with "I don\'t know" when the question applies', async () => {
+    const { id, own, statusQuo } = await seedDraft();
+    const bounded = { ruinRisk: false, lMaxBoundedness: 'bounded', lMaxMagnitude: 'low', upsideShape: 'bounded' } as const;
+    await confirmFacts(db, clock, id, {
+      [own[0].id]: full({ ...bounded, upsideMagnitude: 'much_larger' }),
+      [statusQuo.id]: full({ ...bounded, upsideMagnitude: 'not_much_larger' }),
+    });
+    // Simulates the v6 -> v7 migration: the new column is NULL for every existing row.
+    await db.run('UPDATE option_facts SET upside_magnitude = NULL');
+    const form = (await loadFactsForm(db, id))!;
+    expect(form.options.map(({ answers }) => answers.upsideMagnitude)).toEqual(['unknown', 'unknown']);
+    expect(missingAnswers(form.options[0].answers)).toEqual([]);
   });
 
   it('non-applicable questions are stored as NULL even if the state has an old value; without Ruin no domains are stored', async () => {
@@ -542,7 +621,7 @@ describe('persisted LLM flag across an app restart', () => {
       expect(freshIntake.confirmFacts).not.toBe(confirmFacts);
       const reopened = await freshTesting.createNodeSqliteDatabase(file);
       try {
-        await expect(freshDb.runMigrations(reopened)).resolves.toEqual({ from: 6, to: 6 });
+        await expect(freshDb.runMigrations(reopened)).resolves.toEqual({ from: 7, to: 7 });
         const draft = (await freshIntake.loadDraft(reopened, id))!;
         const answers = { [draft.options[0].id]: full(), [draft.statusQuo!.id]: full() };
         const before = await reopened.getAll('SELECT * FROM dilemma ORDER BY id');
@@ -770,7 +849,7 @@ describe('loadConfirmedFacts (contract for evaluation-screen)', () => {
           ruinRisk: true,
           ruinDomains: ['health'],
           lMax: { text: 'Texto L', boundedness: 'bounded', magnitude: 'medium' },
-          upside: { text: 'Texto U', shape: 'open' },
+          upside: { text: 'Texto U', shape: 'open', magnitude: null },
           affectsOthers: true,
           reliesOnAdviceWithoutSkin: false,
           reliesOnUntestedNovelty: true,
@@ -786,7 +865,7 @@ describe('loadConfirmedFacts (contract for evaluation-screen)', () => {
           ruinRisk: null,
           ruinDomains: [],
           lMax: { text: '', boundedness: null, magnitude: null },
-          upside: { text: '', shape: null },
+          upside: { text: '', shape: null, magnitude: null },
           affectsOthers: null,
           reliesOnAdviceWithoutSkin: null,
           reliesOnUntestedNovelty: null,

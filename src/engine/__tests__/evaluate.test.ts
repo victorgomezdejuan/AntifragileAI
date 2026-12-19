@@ -23,7 +23,7 @@ function option(overrides: Partial<OptionFacts> = {}): OptionFacts {
     ruinRisk: false,
     ruinDomains: [],
     lMax: { text: 'text 123', boundedness: 'bounded', magnitude: 'medium' },
-    upside: { text: 'upside 456', shape: 'bounded' },
+    upside: { text: 'upside 456', shape: 'bounded', magnitude: null },
     affectsOthers: null,
     reliesOnAdviceWithoutSkin: true,
     reliesOnUntestedNovelty: null,

@@ -274,6 +274,8 @@ async function createDilemmaAndEvaluate(L: Lang) {
     ['lMaxBoundedness', 'bounded'],
     ['lMaxMagnitude', 'low'],
     ['upsideShape', 'bounded'],
+    // engine-upside-magnitude (D5): small loss + bounded Upside asks for the Upside magnitude.
+    ['upsideMagnitude', 'not_much_larger'],
     ['addsComplexity', 'no'],
     ['reliesOnUntestedNovelty', 'no'],
     ['affectsOthers', 'no'],

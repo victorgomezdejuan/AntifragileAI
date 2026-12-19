@@ -14,6 +14,7 @@ interface OptionFactsRow {
   l_max_magnitude: OptionFactsRecord['lMaxMagnitude'];
   upside_text: string;
   upside_shape: OptionFactsRecord['upsideShape'];
+  upside_magnitude: OptionFactsRecord['upsideMagnitude'];
   affects_others: number | null;
   relies_on_advice_without_skin: number | null;
   relies_on_untested_novelty: number | null;
@@ -46,6 +47,7 @@ const toRecord = (row: OptionFactsRow): OptionFactsRecord => ({
   lMaxMagnitude: row.l_max_magnitude,
   upsideText: row.upside_text,
   upsideShape: row.upside_shape,
+  upsideMagnitude: row.upside_magnitude,
   affectsOthers: toBool(row.affects_others),
   reliesOnAdviceWithoutSkin: toBool(row.relies_on_advice_without_skin),
   reliesOnUntestedNovelty: toBool(row.relies_on_untested_novelty),
@@ -69,8 +71,8 @@ export function createOptionFactsRepository(db: SqlDatabase, clock: Clock) {
            option_id, reversibility, reversal_cost, ruin_risk, ruin_domains_json, l_max_text,
            l_max_boundedness, l_max_magnitude, upside_text, upside_shape, affects_others,
            relies_on_advice_without_skin, relies_on_untested_novelty, long_standing_alternative_exists,
-           adds_complexity, subtractive_alternative_exists, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           adds_complexity, subtractive_alternative_exists, upside_magnitude, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (option_id) DO UPDATE SET
            reversibility = excluded.reversibility,
            reversal_cost = excluded.reversal_cost,
@@ -87,6 +89,7 @@ export function createOptionFactsRepository(db: SqlDatabase, clock: Clock) {
            long_standing_alternative_exists = excluded.long_standing_alternative_exists,
            adds_complexity = excluded.adds_complexity,
            subtractive_alternative_exists = excluded.subtractive_alternative_exists,
+           upside_magnitude = excluded.upside_magnitude,
            updated_at = excluded.updated_at`,
         [
           input.optionId,
@@ -105,6 +108,7 @@ export function createOptionFactsRepository(db: SqlDatabase, clock: Clock) {
           fromBool(input.longStandingAlternativeExists),
           fromBool(input.addsComplexity),
           fromBool(input.subtractiveAlternativeExists),
+          input.upsideMagnitude,
           clock.now().getTime(),
         ],
       );

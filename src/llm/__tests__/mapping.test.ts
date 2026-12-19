@@ -9,6 +9,7 @@ const extracted = (overrides: Partial<Record<keyof ExtractedFacts, unknown>> = {
     lMaxBoundedness: 'bounded',
     lMaxMagnitude: 'low',
     upsideShape: 'open',
+    upsideMagnitude: null,
     addsComplexity: false,
     subtractiveAlternativeExists: true,
     reliesOnUntestedNovelty: false,
@@ -53,6 +54,33 @@ describe('toOptionFactsAnswers (extraction -> form)', () => {
       'affectsOthers',
       'reliesOnAdviceWithoutSkin',
     ]);
+  });
+
+  it('upsideMagnitude: prefilled when it applies, null -> unanswered, removed when it does not apply', () => {
+    const bounded = { ruinRisk: false, lMaxBoundedness: 'bounded', lMaxMagnitude: 'low', upsideShape: 'bounded' };
+    const prefilled = toOptionFactsAnswers(extracted({ ...bounded, upsideMagnitude: 'much_larger' }));
+    expect(prefilled.upsideMagnitude).toBe('much_larger');
+    expect(missingAnswers(prefilled)).toEqual(['affectsOthers']);
+
+    const silent = toOptionFactsAnswers(extracted({ ...bounded, upsideMagnitude: null }));
+    expect('upsideMagnitude' in silent).toBe(false);
+    expect(missingAnswers(silent)).toEqual(['upsideMagnitude', 'affectsOthers']);
+
+    // L_max magnitude unanswered (LLM null): the question does not apply yet and the value is dropped.
+    const unknownLoss = toOptionFactsAnswers(extracted({ ...bounded, lMaxMagnitude: null, upsideMagnitude: 'not_much_larger' }));
+    expect(unknownLoss.upsideMagnitude).toBeUndefined();
+    expect(missingAnswers(unknownLoss)).toEqual(['lMaxMagnitude', 'affectsOthers']);
+
+    // Does not apply: medium loss, open Upside or Ruin.
+    for (const overrides of [
+      { lMaxMagnitude: 'medium' },
+      { upsideShape: 'open' },
+      { ruinRisk: true },
+      { lMaxBoundedness: 'unbounded' },
+    ]) {
+      const answers = toOptionFactsAnswers(extracted({ ...bounded, ...overrides, upsideMagnitude: 'much_larger' }));
+      expect('upsideMagnitude' in answers).toBe(false);
+    }
   });
 
   it('keeps the conditionals that apply and the Ruin domains only with ruinRisk true', () => {

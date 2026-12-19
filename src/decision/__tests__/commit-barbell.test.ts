@@ -168,7 +168,7 @@ describe('loadCommitForm.barbellSignalByOption (D6)', () => {
   });
 
   it('by doubt: magnitude "I don\'t know" -> byDoubt true', async () => {
-    const { id, own } = await seed(middle({ lMaxMagnitude: UNKNOWN }));
+    const { id, own } = await seed(middle({ lMaxMagnitude: UNKNOWN, upsideMagnitude: 'not_much_larger' }));
     expect((await loadCommitForm(db, id))!.barbellSignalByOption).toEqual({ [own]: { byDoubt: true } });
   });
 
@@ -241,7 +241,7 @@ describe('commitCanicaDecision with Barbell', () => {
   });
 
   it('a by-doubt Signal also allows sealing the Barbell (D1)', async () => {
-    const { id, own } = await seed(middle({ lMaxMagnitude: UNKNOWN }));
+    const { id, own } = await seed(middle({ lMaxMagnitude: UNKNOWN, upsideMagnitude: 'not_much_larger' }));
     const { decisionId } = await commitCanicaDecision(db, clock, id, canicaInput(own, { barbell: { safe: SAFE, bet: BET } }));
     expect(await barbellColumns(decisionId)).toEqual({ barbell_safe: SAFE, barbell_bet: BET });
   });

@@ -737,8 +737,11 @@
       "./init.sh passes"
     ],
     "notes": "Phase 0 (Taleb alignment, review of 2026-12-19; before phase 1). Moved from phase 5 by the Taleb-alignment review: convexity is the asymmetry of the payoff, so a bounded but disproportionate Upside against a small L_max (U >> L, CONTEXT.md \"Upside\") is convex, yet R2 calls it linear. Update docs/build-brief.md and docs/risks-and-open-questions.md (remove it from \"Later\" / implementation-time questions). Needs a declared Upside magnitude in OptionFacts, a migration and a new ENGINE_VERSION. Depends on commit-ruin-block only to keep the phase 0 order.",
-    "status": "not_started",
-    "evidence": []
+    "status": "accepted",
+    "evidence": [
+      "2026-12-19 validator (independiente): accept — ./init.sh exit 0 (119 suites / 2187 tests); negatives N1 (convex with unknown L_max magnitude, 6 fail), N3 (skip upside.magnitude validation, 4 fail) and N6 (applicability without ruinRisk false, 3 fail) re-applied and reverted with identical files; N2/N4/N5/N7/N8 recorded by the implementer. R2 matches D2/D3 (convex only low + much_larger, never convex by doubt); migration v7 single ADD COLUMN with CHECK, no backfill, sealing trigger covers the column unchanged; ENGINE_VERSION 0.7.0; 0.6.0 sealed Evaluations still render (unit + flow); ES/EN complete, no digits or % in new copy; no guard test relaxed. Screenshots 03 (ES CONVEXO) and 11 (EN LINEAR BY DOUBT) reviewed. iOS not verified. Owner decisions 2026-12-19: L_max small only, relational Upside magnitude, no backfill."
+    ],
+    "evidence_file": "docs/evidence/engine-upside-magnitude/evidence.md"
   },
   {
     "id": "engine-fragility-test",

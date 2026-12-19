@@ -2,6 +2,7 @@ import { createFixedClock } from '@/lib/clock';
 
 import { DatabaseVersionError, MigrationListError } from '../errors';
 import { MIGRATIONS, runMigrations, type Migration } from '../migrations';
+import { createOptionFactsRepository } from '../optionFactsRepository';
 import { committedDecision, FIXED_NOW, repositories } from '../testing/fixtures';
 import { createNodeSqliteDatabase } from '../testing/nodeSqliteDatabase';
 import type { SqlDatabase } from '../types';
@@ -310,9 +311,8 @@ describe('runMigrations', () => {
     expect(await db.getFirst('SELECT COUNT(*) AS n FROM reevaluation')).toEqual({ n: 0 });
   });
 
-  it('migrates an empty database to the latest version (v6) with llm_crisis_flag and no new index or trigger', async () => {
-    expect(LATEST).toBe(6);
-    await expect(runMigrations(db)).resolves.toEqual({ from: 0, to: 6 });
+  it('migrates an empty database to v6 with llm_crisis_flag and no new index or trigger', async () => {
+    await expect(runMigrations(db, MIGRATIONS.slice(0, 6))).resolves.toEqual({ from: 0, to: 6 });
 
     expect(await userVersion(db)).toBe(6);
     expect(await schemaObjects(db, 'table')).toEqual(V6_TABLES);
@@ -338,7 +338,7 @@ describe('runMigrations', () => {
     ]);
     const before = await db.getAll('SELECT * FROM dilemma ORDER BY id');
 
-    await expect(runMigrations(db)).resolves.toEqual({ from: 5, to: 6 });
+    await expect(runMigrations(db, MIGRATIONS.slice(0, 6))).resolves.toEqual({ from: 5, to: 6 });
 
     expect(await repos.decisions.getById(decision.id)).toEqual(decision);
     expect(await repos.dilemmas.getById(dilemma.id)).toEqual(dilemma);
@@ -346,6 +346,92 @@ describe('runMigrations', () => {
     expect(await db.getAll('SELECT * FROM dilemma ORDER BY id')).toEqual(before);
     expect(await db.getFirst('SELECT COUNT(*) AS n FROM reevaluation')).toEqual({ n: 1 });
     expect(await db.getFirst('SELECT COUNT(*) AS n FROM llm_crisis_flag')).toEqual({ n: 0 });
+  });
+
+  it('migrates an empty database to the latest version (v7) with option_facts.upside_magnitude and no new table, index or trigger', async () => {
+    expect(LATEST).toBe(7);
+    await expect(runMigrations(db)).resolves.toEqual({ from: 0, to: 7 });
+
+    expect(await userVersion(db)).toBe(7);
+    expect(await schemaObjects(db, 'table')).toEqual(V6_TABLES);
+    expect(await schemaObjects(db, 'index')).toEqual(V5_INDEXES);
+    expect(await schemaObjects(db, 'trigger')).toEqual(V5_TRIGGERS);
+    const columns = await db.getAll<{ name: string; notnull: number; dflt_value: unknown }>(
+      'SELECT name, "notnull", dflt_value FROM pragma_table_info(?) WHERE name = ?',
+      ['option_facts', 'upside_magnitude'],
+    );
+    expect(columns).toEqual([{ name: 'upside_magnitude', notnull: 0, dflt_value: null }]);
+  });
+
+  it('v7: upside_magnitude accepts much_larger, not_much_larger and NULL, and rejects any other value', async () => {
+    await runMigrations(db);
+    await db.run("INSERT INTO dilemma (text, language, status, created_at, updated_at) VALUES ('d', 'es', 'draft', 1, 1)");
+    for (const position of [1, 2, 3, 4]) {
+      await db.run(
+        `INSERT INTO option (dilemma_id, position, description, is_status_quo, hidden, created_at)
+         VALUES (1, ?, 'o', 0, 0, 1)`,
+        [position],
+      );
+    }
+    const insert = (optionId: number, magnitude: string | null) =>
+      db.run(
+        `INSERT INTO option_facts (option_id, ruin_domains_json, l_max_text, upside_text, upside_magnitude, updated_at)
+         VALUES (?, '[]', '', '', ?, 1)`,
+        [optionId, magnitude],
+      );
+    await expect(insert(1, 'huge')).rejects.toThrow();
+    await expect(insert(1, 'low')).rejects.toThrow();
+    await insert(1, 'much_larger');
+    await insert(2, 'not_much_larger');
+    await insert(3, null);
+    expect(await db.getAll('SELECT option_id, upside_magnitude FROM option_facts ORDER BY option_id')).toEqual([
+      { option_id: 1, upside_magnitude: 'much_larger' },
+      { option_id: 2, upside_magnitude: 'not_much_larger' },
+      { option_id: 3, upside_magnitude: null },
+    ]);
+  });
+
+  it('migrates v6 -> v7 on a v6 database with data: rows kept, upside_magnitude NULL, committed Facts still immutable', async () => {
+    await runMigrations(db, MIGRATIONS.slice(0, 6));
+    const repos = repositories(db, createFixedClock(FIXED_NOW));
+    const { decision, dilemma, change } = await committedDecision(repos);
+    const evaluated = await repos.dilemmas.create({ text: 'v6 evaluated', language: 'es', status: 'evaluated' });
+    const evaluatedOption = await repos.options.create({
+      dilemmaId: evaluated.id,
+      position: 0,
+      description: 'Probar',
+      isStatusQuo: false,
+    });
+    const insertV6Facts = (optionId: number) =>
+      db.run(
+        `INSERT INTO option_facts (option_id, reversibility, reversal_cost, ruin_risk, ruin_domains_json, l_max_text,
+           l_max_boundedness, l_max_magnitude, upside_text, upside_shape, updated_at)
+         VALUES (?, 'yes', 'low', 0, '[]', 'Perder dos tardes', 'bounded', 'low', 'Un cliente', 'bounded', 5)`,
+        [optionId],
+      );
+    await insertV6Facts(change.id);
+    await insertV6Facts(evaluatedOption.id);
+    const before = await db.getAll('SELECT * FROM option_facts ORDER BY option_id');
+    const dilemmasBefore = await db.getAll('SELECT * FROM dilemma ORDER BY id');
+
+    await expect(runMigrations(db)).resolves.toEqual({ from: 6, to: 7 });
+
+    const after = await db.getAll<Record<string, unknown>>('SELECT * FROM option_facts ORDER BY option_id');
+    expect(after).toEqual(before.map((row) => ({ ...(row as object), upside_magnitude: null })));
+    expect(await db.getAll('SELECT * FROM dilemma ORDER BY id')).toEqual(dilemmasBefore);
+    expect(await repos.decisions.getById(decision.id)).toEqual(decision);
+    expect(await repos.dilemmas.getById(dilemma.id)).toEqual(dilemma);
+    expect((await createOptionFactsRepository(db, createFixedClock(FIXED_NOW)).getByOption(evaluatedOption.id))?.upsideMagnitude).toBeNull();
+    // The sealing trigger is unchanged: the committed row cannot be completed with the new column.
+    await expect(
+      db.run("UPDATE option_facts SET upside_magnitude = 'much_larger' WHERE option_id = ?", [change.id]),
+    ).rejects.toThrow('sealed_reasoning_immutable');
+    await expect(db.run('DELETE FROM option_facts WHERE option_id = ?', [change.id])).rejects.toThrow(
+      'sealed_reasoning_immutable',
+    );
+    // The evaluated (not committed) row can be updated.
+    await db.run("UPDATE option_facts SET upside_magnitude = 'much_larger' WHERE option_id = ?", [evaluatedOption.id]);
+    expect((await createOptionFactsRepository(db, createFixedClock(FIXED_NOW)).getByOption(evaluatedOption.id))?.upsideMagnitude).toBe('much_larger');
   });
 
   describe('v6: llm_crisis_flag', () => {

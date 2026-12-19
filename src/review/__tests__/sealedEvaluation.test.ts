@@ -18,7 +18,7 @@ function option(overrides: Partial<OptionFacts> = {}): OptionFacts {
     ruinRisk: false,
     ruinDomains: [],
     lMax: { text: '', boundedness: 'bounded', magnitude: 'low' },
-    upside: { text: '', shape: 'bounded' },
+    upside: { text: '', shape: 'bounded', magnitude: null },
     affectsOthers: false,
     reliesOnAdviceWithoutSkin: false,
     reliesOnUntestedNovelty: false,
@@ -41,7 +41,7 @@ const CHOSEN = option({
   addsComplexity: true,
   subtractiveAlternativeExists: null,
 });
-const OTHER = option({ optionId: 3, isStatusQuo: true });
+const OTHER = option({ optionId: 3, isStatusQuo: true, upside: { text: '', shape: 'bounded', magnitude: 'not_much_larger' } });
 const SEALED = JSON.parse(JSON.stringify(evaluate(dilemmaFacts([CHOSEN, OTHER])))) as Record<string, unknown>;
 
 describe('summarizeSealedEvaluation', () => {
@@ -77,6 +77,49 @@ describe('summarizeSealedEvaluation', () => {
       warningByDoubt: false,
       signals: [],
     });
+  });
+
+  // engine-upside-magnitude (D8): a sealed Evaluation from an older Engine is never recomputed; it
+  // is summarized from its closed codes only, whatever its version or reasons.
+  it('a literal 0.6.0 sealed Evaluation (linear, reasons without magnitudes) still renders as linear', () => {
+    const sealed060 = {
+      engineVersion: '0.6.0',
+      reversibility: {
+        engineVersion: '0.6.0',
+        class: 'canica',
+        byDoubt: false,
+        options: [{ optionId: 4, class: 'canica', byDoubt: false, reasons: ['reversible', 'reversal_cost_low', 'no_ruin_risk'] }],
+      },
+      asymmetry: {
+        engineVersion: '0.6.0',
+        options: [{ optionId: 4, profile: 'linear', byDoubt: false, reasons: ['no_ruin_risk', 'l_max_bounded', 'upside_bounded'] }],
+        warnings: [],
+      },
+      barbell: {
+        engineVersion: '0.6.0',
+        options: [{ optionId: 4, signal: false, byDoubt: false, reasons: ['l_max_bounded', 'l_max_magnitude_low'] }],
+        signals: [],
+      },
+      viaNegativa: { engineVersion: '0.6.0', options: [], signals: [] },
+      lindy: { engineVersion: '0.6.0', options: [], signals: [] },
+      skinInTheGame: { engineVersion: '0.6.0', options: [], signals: [] },
+    };
+    expect(summarizeSealedEvaluation(sealed060, 4)).toEqual({
+      optionClass: 'canica',
+      classByDoubt: false,
+      profile: 'linear',
+      profileByDoubt: false,
+      concaveWarning: false,
+      warningByDoubt: false,
+      signals: [],
+    });
+  });
+
+  it('a 0.7.0 sealed Evaluation of a U >> L Option renders as convex', () => {
+    const uGreaterThanL = option({ optionId: 5, upside: { text: '', shape: 'bounded', magnitude: 'much_larger' } });
+    const sealed = JSON.parse(JSON.stringify(evaluate(dilemmaFacts([uGreaterThanL])))) as Record<string, unknown>;
+    expect(sealed.engineVersion).toBe('0.7.0');
+    expect(summarizeSealedEvaluation(sealed, 5)).toMatchObject({ profile: 'convex', profileByDoubt: false, concaveWarning: false });
   });
 
   it('within each group it keeps R3 → R6', () => {

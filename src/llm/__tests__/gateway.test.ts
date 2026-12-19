@@ -24,6 +24,7 @@ const facts = {
   lMaxBoundedness: null,
   lMaxMagnitude: null,
   upsideShape: null,
+  upsideMagnitude: null,
   addsComplexity: false,
   subtractiveAlternativeExists: null,
   reliesOnUntestedNovelty: null,
