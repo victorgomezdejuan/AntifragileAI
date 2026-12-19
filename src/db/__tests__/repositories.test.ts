@@ -526,6 +526,8 @@ describe('Facts per Option (facts-manual-form)', () => {
     upsideText: "Learn with 'quotes'",
     upsideShape: 'open',
     upsideMagnitude: null,
+    harmAccelerates: null,
+    gainsFromVariability: null,
     affectsOthers: false,
     reliesOnAdviceWithoutSkin: false,
     reliesOnUntestedNovelty: true,
@@ -575,6 +577,28 @@ describe('Facts per Option (facts-manual-form)', () => {
     await repo.upsert(facts(statusQuo.id, { ...bounded, upsideMagnitude: 'much_larger' }));
     expect((await repo.getByOption(a.id))?.upsideMagnitude).toBeNull();
     expect((await repo.getByOption(statusQuo.id))?.upsideMagnitude).toBe('much_larger');
+  });
+
+  it('round-trips harmAccelerates and gainsFromVariability (v8): true, false and NULL, also through ON CONFLICT', async () => {
+    const { a, b, statusQuo } = await draft();
+    const repo = createOptionFactsRepository(db, clock);
+    const bounded: Partial<NewOptionFacts> = { ruinRisk: false, ruinDomains: [], upsideShape: 'open' };
+    await repo.upsert(facts(a.id, { ...bounded, harmAccelerates: true, gainsFromVariability: false }));
+    await repo.upsert(facts(b.id, { ...bounded, harmAccelerates: false, gainsFromVariability: true }));
+    await repo.upsert(facts(statusQuo.id, { ...bounded, harmAccelerates: null, gainsFromVariability: null }));
+    expect(await db.getAll('SELECT option_id, harm_accelerates, gains_from_variability FROM option_facts ORDER BY option_id')).toEqual([
+      { option_id: statusQuo.id, harm_accelerates: null, gains_from_variability: null },
+      { option_id: a.id, harm_accelerates: 1, gains_from_variability: 0 },
+      { option_id: b.id, harm_accelerates: 0, gains_from_variability: 1 },
+    ]);
+    expect(await repo.getByOption(a.id)).toMatchObject({ harmAccelerates: true, gainsFromVariability: false });
+    expect(await repo.getByOption(b.id)).toMatchObject({ harmAccelerates: false, gainsFromVariability: true });
+    expect(await repo.getByOption(statusQuo.id)).toMatchObject({ harmAccelerates: null, gainsFromVariability: null });
+
+    await repo.upsert(facts(a.id, { ...bounded, harmAccelerates: null, gainsFromVariability: null }));
+    await repo.upsert(facts(statusQuo.id, { ...bounded, harmAccelerates: false, gainsFromVariability: false }));
+    expect(await repo.getByOption(a.id)).toMatchObject({ harmAccelerates: null, gainsFromVariability: null });
+    expect(await repo.getByOption(statusQuo.id)).toMatchObject({ harmAccelerates: false, gainsFromVariability: false });
   });
 
   it('markEvaluated moves draft/evaluated to evaluated with facts_confirmed_at and updated_at (Clock); updateDraftContent voids it', async () => {

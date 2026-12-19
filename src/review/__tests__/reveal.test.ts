@@ -56,6 +56,8 @@ const facts = (optionId: number): OptionFacts => ({
   ruinDomains: [],
   lMax: { text: 'SENTINEL-FACT-LMAX', boundedness: null, magnitude: 'low' },
   upside: { text: 'SENTINEL-FACT-UPSIDE', shape: 'bounded', magnitude: null },
+  harmAccelerates: false,
+  gainsFromVariability: true,
   affectsOthers: false,
   reliesOnAdviceWithoutSkin: false,
   reliesOnUntestedNovelty: true,

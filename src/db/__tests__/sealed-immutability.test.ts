@@ -237,6 +237,8 @@ describe('Facts of committed Options (option_facts)', () => {
         upsideText: '',
         upsideShape: null,
         upsideMagnitude: null,
+        harmAccelerates: null,
+        gainsFromVariability: null,
         affectsOthers: null,
         reliesOnAdviceWithoutSkin: null,
         reliesOnUntestedNovelty: null,

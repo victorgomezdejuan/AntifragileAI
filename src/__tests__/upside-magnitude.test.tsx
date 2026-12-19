@@ -33,9 +33,11 @@ const TEXTS = {
     reasons: [
       '• Sin riesgo de Ruina.',
       '• La pérdida máxima está acotada.',
+      '• El daño no crece más deprisa que el tamaño del revés.',
       '• La pérdida máxima es pequeña para ti.',
       '• La ganancia posible está limitada.',
       '• La ganancia posible es mucho mayor que la pérdida máxima.',
+      '• Las sorpresas y la variabilidad pueden beneficiarla.',
     ],
     medium: '• La pérdida máxima duele, aunque te recuperas.',
     notMuchLargerReason: '• La ganancia posible no es mucho mayor que la pérdida máxima.',
@@ -53,9 +55,11 @@ const TEXTS = {
     reasons: [
       '• No risk of Ruin.',
       '• The maximum loss is capped.',
+      '• The harm does not grow faster than the size of the setback.',
       '• The maximum loss is small for you.',
       '• The possible gain is limited.',
       '• The possible gain is far larger than the maximum loss.',
+      '• Surprises and variability can benefit it.',
     ],
     medium: '• The maximum loss would hurt, though you would recover.',
     notMuchLargerReason: '• The possible gain is not far larger than the maximum loss.',
@@ -130,8 +134,10 @@ const uGreaterThanL = (overrides: Partial<OptionFactsAnswers> = {}): OptionFacts
   ruinRisk: false,
   lMaxBoundedness: 'bounded',
   lMaxMagnitude: 'low',
+  harmAccelerates: false,
   upsideShape: 'bounded',
   upsideMagnitude: 'much_larger',
+  gainsFromVariability: true,
   addsComplexity: false,
   reliesOnUntestedNovelty: false,
   affectsOthers: false,
@@ -184,6 +190,7 @@ describe.each(['es', 'en'] as const)('Upside magnitude (U >> L) in %s', (languag
       ['ruinRisk', 'no'],
       ['lMaxBoundedness', 'bounded'],
       ['lMaxMagnitude', 'low'],
+      ['harmAccelerates', 'no'],
     ]);
     expect(question(own)).toBeNull();
     await answer(own, 'upsideShape', 'bounded');
@@ -200,6 +207,7 @@ describe.each(['es', 'en'] as const)('Upside magnitude (U >> L) in %s', (languag
     await answer(own, 'lMaxMagnitude', 'low');
     await answerAll(own, [
       ['upsideMagnitude', 'much_larger'],
+      ['gainsFromVariability', 'yes'],
       ['addsComplexity', 'no'],
       ['reliesOnUntestedNovelty', 'no'],
       ['affectsOthers', 'no'],
@@ -213,6 +221,7 @@ describe.each(['es', 'en'] as const)('Upside magnitude (U >> L) in %s', (languag
       ['ruinRisk', 'no'],
       ['lMaxBoundedness', 'bounded'],
       ['lMaxMagnitude', 'medium'],
+      ['harmAccelerates', 'no'],
       ['upsideShape', 'bounded'],
       ['addsComplexity', 'no'],
       ['reliesOnUntestedNovelty', 'no'],
@@ -225,7 +234,7 @@ describe.each(['es', 'en'] as const)('Upside magnitude (U >> L) in %s', (languag
     await waitFor(() => expect(screen).toHavePathname(`/evaluation/${id}`));
     await screen.findByTestId('evaluation-screen');
 
-    // Scenario 1: CONVEX, firm, with the five reasons in order and no Barbell Signal.
+    // Scenario 1: CONVEX, firm, with the reasons in order (0.8.0: plus harm and gains) and no Barbell Signal.
     const own_ = profileTexts(own);
     expect(own_).toContain(T.convex);
     expect(own_).not.toContain(T.doubt);
@@ -292,6 +301,7 @@ describe('Upside magnitude: unchanged cases, prefill, migration, older sealed Ev
       ['ruinRisk', 'no'],
       ['lMaxBoundedness', 'bounded'],
       ['lMaxMagnitude', 'low'],
+      ['harmAccelerates', 'no'],
       ['upsideShape', 'bounded'],
     ]);
     expect(question(own)).toBeTruthy();
@@ -323,8 +333,10 @@ describe('Upside magnitude: unchanged cases, prefill, migration, older sealed Ev
       ruinRisk: false,
       lMaxBoundedness: 'bounded',
       lMaxMagnitude: 'low',
+      harmAccelerates: false,
       upsideShape: 'bounded',
       upsideMagnitude: null,
+      gainsFromVariability: null,
       addsComplexity: false,
       subtractiveAlternativeExists: null,
       reliesOnUntestedNovelty: false,
@@ -399,7 +411,7 @@ describe('Upside magnitude: unchanged cases, prefill, migration, older sealed Ev
     await screen.findByTestId('blind-review-reveal');
   }
 
-  it('scenario 9: a Decision sealed with a literal 0.6.0 Evaluation reveals LINEAR; a 0.7.0 U >> L one reveals CONVEX', async () => {
+  it('scenario 9: a Decision sealed with a literal 0.6.0 Evaluation reveals LINEAR; a current-Engine U >> L one reveals CONVEX', async () => {
     await start();
     const old = await seedRevealed((own) => ({
       engineVersion: '0.6.0',
@@ -442,6 +454,8 @@ describe('Upside magnitude: unchanged cases, prefill, migration, older sealed Ev
         ruinDomains: [],
         lMax: { text: '', boundedness: 'bounded', magnitude: 'low' },
         upside: { text: '', shape: 'bounded', magnitude: 'much_larger' },
+        harmAccelerates: false,
+        gainsFromVariability: true,
         affectsOthers: false,
         reliesOnAdviceWithoutSkin: false,
         reliesOnUntestedNovelty: false,
@@ -450,14 +464,14 @@ describe('Upside magnitude: unchanged cases, prefill, migration, older sealed Ev
         subtractiveAlternativeExists: false,
       };
       const sealedFacts = { options: [option], candidateAssumptions: [], confirmedByUser: true };
-      return { engineVersion: '0.7.0', sealedFacts, sealedEvaluation: evaluate(sealedFacts) };
+      return { engineVersion: '0.8.0', sealedFacts, sealedEvaluation: evaluate(sealedFacts) };
     });
     await openReveal(current);
     expect(textsWithin('blind-review-reveal-eval-profile')).toContain('CONVEXO');
     expect(screen.queryByTestId('blind-review-reveal-eval-profile-doubt')).toBeNull();
   });
 
-  it('scenario 10: committing a U >> L Canica seals upside.magnitude and the 0.7.0 Evaluation', async () => {
+  it('scenario 10: committing a U >> L Canica seals upside.magnitude and the current (0.8.0) Evaluation', async () => {
     await start();
     const { id, own, sq } = await seed();
     await confirmFacts(db(), PAST, id, { [own]: uGreaterThanL(), [sq]: uGreaterThanL({ upsideMagnitude: 'not_much_larger' }) });
@@ -480,8 +494,8 @@ describe('Upside magnitude: unchanged cases, prefill, migration, older sealed Ev
     );
     const sealedFacts = JSON.parse(row!.sealed_facts_json) as { options: OptionFacts[] };
     const sealedEvaluation = JSON.parse(row!.sealed_evaluation_json) as ReturnType<typeof evaluate>;
-    expect(row!.engine_version).toBe('0.7.0');
-    expect(sealedEvaluation.engineVersion).toBe('0.7.0');
+    expect(row!.engine_version).toBe('0.8.0');
+    expect(sealedEvaluation.engineVersion).toBe('0.8.0');
     expect(sealedFacts.options.find((o) => o.optionId === own)?.upside.magnitude).toBe('much_larger');
     expect(sealedFacts.options.find((o) => o.optionId === sq)?.upside.magnitude).toBe('not_much_larger');
     expect(sealedEvaluation.asymmetry.options.find((o) => o.optionId === own)).toMatchObject({ profile: 'convex', byDoubt: false });

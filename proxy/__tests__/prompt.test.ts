@@ -72,6 +72,19 @@ describe.each(['es', 'en'] as const)('system prompt %s', (language) => {
     for (const pattern of patterns) expect(prompt).toMatch(pattern);
   });
 
+  it('describes the fragility test and gains from variability (engine-fragility-test)', () => {
+    expect(prompt).toMatch(
+      language === 'es'
+        ? /^- harmAccelerates: solo si no hay Ruina y la pérdida máxima está acotada: .*el doble de grave.*Evita el perfil cóncavo por duda\.$/m
+        : /^- harmAccelerates: only if there is no Ruin and the maximum loss is bounded: .*twice as bad.*Avoids the concave profile by doubt\.$/m,
+    );
+    expect(prompt).toMatch(
+      language === 'es'
+        ? /^- gainsFromVariability: true si las sorpresas, los cambios o la variabilidad pueden beneficiar.*Evita el perfil lineal por duda\.$/m
+        : /^- gainsFromVariability: true if surprises, changes or variability can benefit.*Avoids the linear profile by doubt\.$/m,
+    );
+  });
+
   it('contains no digits or percentages', () => {
     expect(prompt).not.toMatch(/\d/);
     expect(prompt).not.toMatch(/%/);
@@ -92,7 +105,8 @@ describe('user message', () => {
     expect(message).toContain('- Opción A');
   });
 
-  it('the prompt version is a positive integer', () => {
+  it('the prompt version is a positive integer (3 since engine-fragility-test)', () => {
     expect(Number.isInteger(EXTRACTION_PROMPT_VERSION) && EXTRACTION_PROMPT_VERSION > 0).toBe(true);
+    expect(EXTRACTION_PROMPT_VERSION).toBe(3);
   });
 });

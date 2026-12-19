@@ -34,6 +34,8 @@ function option(overrides: Partial<OptionFacts>): OptionFacts {
     ruinDomains: [],
     lMax: { text: '', boundedness: 'bounded', magnitude: 'low' },
     upside: { text: '', shape: 'open', magnitude: null },
+    harmAccelerates: false,
+    gainsFromVariability: true,
     affectsOthers: false,
     reliesOnAdviceWithoutSkin: false,
     reliesOnUntestedNovelty: false,
@@ -120,7 +122,7 @@ describe('buildEvaluationView (D4)', () => {
           reversibilityReasons: ['reversible', 'reversal_cost_low', 'no_ruin_risk'],
           profile: 'convex',
           profileByDoubt: false,
-          asymmetryReasons: ['no_ruin_risk', 'l_max_bounded', 'upside_open'],
+          asymmetryReasons: ['no_ruin_risk', 'l_max_bounded', 'harm_not_accelerating', 'upside_open', 'gains_from_variability'],
           signals: [],
         },
       ],
@@ -138,7 +140,7 @@ describe('Evaluation texts (D5, D6)', () => {
 
   it('every R1 and R2 reason code has a key in ES and EN', () => {
     const keys = [...Object.values(REVERSIBILITY_REASON_KEYS), ...Object.values(ASYMMETRY_REASON_KEYS)];
-    expect(keys).toHaveLength(11 + 16);
+    expect(keys).toHaveLength(11 + 22);
     for (const key of keys) {
       expect(typeof lookup(es, key)).toBe('string');
       expect(typeof lookup(en, key)).toBe('string');
@@ -226,7 +228,9 @@ describe('loadEvaluation and listEvaluated', () => {
     ruinRisk: false,
     lMaxBoundedness: 'bounded',
     lMaxMagnitude: 'low',
+    harmAccelerates: false,
     upsideShape: 'open',
+    gainsFromVariability: true,
     addsComplexity: false,
     reliesOnUntestedNovelty: false,
     affectsOthers: false,

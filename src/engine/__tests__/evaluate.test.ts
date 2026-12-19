@@ -24,6 +24,8 @@ function option(overrides: Partial<OptionFacts> = {}): OptionFacts {
     ruinDomains: [],
     lMax: { text: 'text 123', boundedness: 'bounded', magnitude: 'medium' },
     upside: { text: 'upside 456', shape: 'bounded', magnitude: null },
+    harmAccelerates: null,
+    gainsFromVariability: null,
     affectsOthers: null,
     reliesOnAdviceWithoutSkin: true,
     reliesOnUntestedNovelty: null,

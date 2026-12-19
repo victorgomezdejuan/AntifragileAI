@@ -25,6 +25,8 @@ function option(overrides: Partial<OptionFacts> = {}): OptionFacts {
     ruinDomains: [],
     lMax: { text: '', boundedness: 'bounded', magnitude: 'medium' },
     upside: { text: '', shape: 'bounded', magnitude: null },
+    harmAccelerates: null,
+    gainsFromVariability: null,
     affectsOthers: null,
     reliesOnAdviceWithoutSkin: null,
     reliesOnUntestedNovelty: null,
@@ -222,9 +224,9 @@ describe('rule 4: Dilemma', () => {
         facts(true, true, { optionId: 2 }),
       ]),
     );
-    expect(ENGINE_VERSION).toBe('0.7.0');
+    expect(ENGINE_VERSION).toBe('0.8.0');
     expect(result).toEqual({
-      engineVersion: '0.7.0',
+      engineVersion: '0.8.0',
       options: [
         { optionId: 1, signal: false, byDoubt: false, reasons: ['no_added_complexity'] },
         {
@@ -532,9 +534,9 @@ describe('rule 4: determinism, independence and no R1-R3 regression', () => {
     const r1 = classifyReversibility(dilemmaFacts([odd]));
     const r2 = classifyAsymmetry(dilemmaFacts([odd]));
     const r3 = classifyBarbell(dilemmaFacts([odd]));
-    expect(r1.engineVersion).toBe('0.7.0');
-    expect(r2.engineVersion).toBe('0.7.0');
-    expect(r3.engineVersion).toBe('0.7.0');
+    expect(r1.engineVersion).toBe('0.8.0');
+    expect(r2.engineVersion).toBe('0.8.0');
+    expect(r3.engineVersion).toBe('0.8.0');
     expect(r1).toEqual(classifyReversibility(dilemmaFacts([clean])));
     expect(r2).toEqual(classifyAsymmetry(dilemmaFacts([clean])));
     expect(r3).toEqual(classifyBarbell(dilemmaFacts([clean])));

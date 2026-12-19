@@ -72,6 +72,10 @@ export interface OptionFactsRecord {
   upsideShape: 'open' | 'bounded' | null;
   /** v7: bounded Upside far larger than the L_max (U >> L) or not; `NULL` in rows from before v7. */
   upsideMagnitude: 'much_larger' | 'not_much_larger' | null;
+  /** v8: harm accelerates with the size of the setback (R2 fragility test); `NULL` in rows from before v8. */
+  harmAccelerates: boolean | null;
+  /** v8: surprises and variability can benefit the Option (R2); `NULL` in rows from before v8. */
+  gainsFromVariability: boolean | null;
   affectsOthers: boolean | null;
   reliesOnAdviceWithoutSkin: boolean | null;
   reliesOnUntestedNovelty: boolean | null;

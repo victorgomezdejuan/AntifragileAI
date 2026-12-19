@@ -19,6 +19,8 @@ function option(overrides: Partial<OptionFacts> = {}): OptionFacts {
     ruinDomains: [],
     lMax: { text: '', boundedness: 'bounded', magnitude: 'low' },
     upside: { text: '', shape: 'bounded', magnitude: null },
+    harmAccelerates: false,
+    gainsFromVariability: true,
     affectsOthers: false,
     reliesOnAdviceWithoutSkin: false,
     reliesOnUntestedNovelty: false,
@@ -115,11 +117,63 @@ describe('summarizeSealedEvaluation', () => {
     });
   });
 
-  it('a 0.7.0 sealed Evaluation of a U >> L Option renders as convex', () => {
+  it('a literal 0.7.0 sealed convex Evaluation (U >> L, no fragility-test reasons) still renders as convex', () => {
+    // Hand-written as 0.7.0 sealed it: no harm/gains reasons; never recomputed with the current Engine.
+    const sealed070 = {
+      engineVersion: '0.7.0',
+      reversibility: {
+        engineVersion: '0.7.0',
+        class: 'canica',
+        byDoubt: false,
+        options: [{ optionId: 5, class: 'canica', byDoubt: false, reasons: ['reversible', 'reversal_cost_low', 'no_ruin_risk'] }],
+      },
+      asymmetry: {
+        engineVersion: '0.7.0',
+        options: [
+          {
+            optionId: 5,
+            profile: 'convex',
+            byDoubt: false,
+            reasons: ['no_ruin_risk', 'l_max_bounded', 'l_max_magnitude_low', 'upside_bounded', 'upside_much_larger'],
+          },
+        ],
+        warnings: [],
+      },
+      barbell: {
+        engineVersion: '0.7.0',
+        options: [{ optionId: 5, signal: false, byDoubt: false, reasons: ['l_max_bounded', 'l_max_magnitude_low'] }],
+        signals: [],
+      },
+      viaNegativa: { engineVersion: '0.7.0', options: [], signals: [] },
+      lindy: { engineVersion: '0.7.0', options: [], signals: [] },
+      skinInTheGame: { engineVersion: '0.7.0', options: [], signals: [] },
+    };
+    expect(summarizeSealedEvaluation(sealed070, 5)).toEqual({
+      optionClass: 'canica',
+      classByDoubt: false,
+      profile: 'convex',
+      profileByDoubt: false,
+      concaveWarning: false,
+      warningByDoubt: false,
+      signals: [],
+    });
+  });
+
+  it('a 0.8.0 sealed Evaluation: U >> L with gains is convex; accelerating harm is concave with a firm Warning', () => {
     const uGreaterThanL = option({ optionId: 5, upside: { text: '', shape: 'bounded', magnitude: 'much_larger' } });
     const sealed = JSON.parse(JSON.stringify(evaluate(dilemmaFacts([uGreaterThanL])))) as Record<string, unknown>;
-    expect(sealed.engineVersion).toBe('0.7.0');
+    expect(sealed.engineVersion).toBe('0.8.0');
     expect(summarizeSealedEvaluation(sealed, 5)).toMatchObject({ profile: 'convex', profileByDoubt: false, concaveWarning: false });
+
+    const fragile = option({ optionId: 6, harmAccelerates: true });
+    const sealedFragile = JSON.parse(JSON.stringify(evaluate(dilemmaFacts([fragile])))) as Record<string, unknown>;
+    expect(sealedFragile.engineVersion).toBe('0.8.0');
+    expect(summarizeSealedEvaluation(sealedFragile, 6)).toMatchObject({
+      profile: 'concave',
+      profileByDoubt: false,
+      concaveWarning: true,
+      warningByDoubt: false,
+    });
   });
 
   it('within each group it keeps R3 → R6', () => {

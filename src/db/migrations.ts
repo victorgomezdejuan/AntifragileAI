@@ -347,6 +347,17 @@ ALTER TABLE option_facts ADD COLUMN upside_magnitude TEXT
   CHECK (upside_magnitude IN ('much_larger', 'not_much_larger'));
 `;
 
+/**
+ * v8 (`engine-fragility-test`, D7): the fragility test (harm accelerates with the size of the
+ * setback) and gains from variability (R2, engine 0.8.0). No backfill: existing rows read `NULL`
+ * (= "I don't know"). `ADD COLUMN` does not fire the `option_facts_sealed_update` trigger, which
+ * stays unchanged.
+ */
+const V8 = `
+ALTER TABLE option_facts ADD COLUMN harm_accelerates INTEGER CHECK (harm_accelerates IN (0, 1));
+ALTER TABLE option_facts ADD COLUMN gains_from_variability INTEGER CHECK (gains_from_variability IN (0, 1));
+`;
+
 /** Published migrations: never edited; a schema change is a new version. */
 export const MIGRATIONS: readonly Migration[] = [
   { version: 1, sql: V1 },
@@ -356,6 +367,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 5, sql: V5 },
   { version: 6, sql: V6 },
   { version: 7, sql: V7 },
+  { version: 8, sql: V8 },
 ];
 
 function assertContiguous(migrations: readonly Migration[]): void {

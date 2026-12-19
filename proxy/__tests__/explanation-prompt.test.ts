@@ -12,8 +12,17 @@ const parsed = (json: unknown) => {
 };
 
 describe('explanations prompt', () => {
-  it('has a version', () => {
-    expect(EXPLANATION_PROMPT_VERSION).toBe(1);
+  it('has a version (2 since engine-fragility-test)', () => {
+    expect(EXPLANATION_PROMPT_VERSION).toBe(2);
+  });
+
+  it.each([
+    ['es', ['o su daño crece más deprisa que el tamaño del revés', 'si el daño se acelera', 'los imprevistos la perjudican más de lo que la benefician']],
+    ['en', ['or its harm grows faster than the size of the setback', 'whether the harm accelerates', 'surprises hurt it more than they help']],
+  ] as const)('%s: the concave_profile line names accelerating harm as a cause (fragility test)', (language, fragments) => {
+    const prompt = EXPLANATION_SYSTEM_PROMPTS[language];
+    for (const fragment of fragments) expect(prompt).toContain(fragment);
+    expect(prompt).not.toContain(language === 'es' ? 'pesa más que lo que se puede ganar' : 'outweighs what can be gained');
   });
 
   it.each([

@@ -760,8 +760,11 @@
       "./init.sh passes"
     ],
     "notes": "Phase 0 (Taleb alignment, review of 2026-12-19; before phase 1). Taleb's operational definition of fragility is concavity to stressors: harm that accelerates as the shock grows (Taleb & Douady, \"Mathematical Definition, Mapping, and Detection of (Anti)Fragility\"; Taleb, Canetti et al., IMF 2012 \"A New Heuristic Measure of Fragility and Tail Risks\"). Today R2 infers concavity only from Ruin or an unbounded L_max, and convexity only from an open Upside; it never asks the second-order question nor whether the Option gains from volatility (antifragility proper). Proposed facts (qualitative, yes/no/I don't know): harmAccelerates (accelerating harm -> concave, firm, even with a bounded L_max) and gainsFromVariability (needed, together with a bounded L_max and no Ruin, for convex). No figures. Chained after the previous Engine feature only to serialize changes to OptionFacts, ENGINE_VERSION, the Facts form, the extraction prompt and the schema migration.",
-    "status": "not_started",
-    "evidence": []
+    "status": "accepted",
+    "evidence": [
+      "2026-12-19 validator (independiente): accept — ./init.sh exit 0 (120 suites / 2274 tests); negatives N2 (convex regardless of gains, 8 fail), N3 (harm read in step 1, 7 fail) and N6 (gains question without harm No, 9 fail) re-applied and reverted with identical files; N1/N4/N5/N7/N8 recorded by the implementer. R2 matches the truth table and D2-D5 (step 1 unchanged, harm unknown -> concave by doubt, gains read only after a convex candidate, never convex by doubt); migration v8 two ADD COLUMN with CHECK, no backfill, triggers untouched; ENGINE_VERSION 0.8.0; literal 0.7.0 sealed Evaluations still render (unit + flow scenario 9); ES/EN complete, no digits or % in new copy; no guard test relaxed. Screenshots 03 (ES concave Warnings) and 07 (CONVEXO) reviewed. Walkthrough items (f) and (g) pending on device (covered by flow scenarios 8-9). iOS not verified. D2, D3 and D7 flagged for owner review in the PR."
+    ],
+    "evidence_file": "docs/evidence/engine-fragility-test/evidence.md"
   },
   {
     "id": "engine-optionality-signal",
