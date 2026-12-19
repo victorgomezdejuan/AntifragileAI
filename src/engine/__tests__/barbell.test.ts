@@ -29,6 +29,9 @@ function option(overrides: Partial<OptionFacts> = {}): OptionFacts {
     ruinDomains: [],
     lMax: { text: '', boundedness: 'bounded', magnitude: 'medium' },
     upside: { text: '', shape: 'bounded', magnitude: null },
+    // Declared non-accelerating harm and gains from variability, so R2 reaches its Upside step (0.8.0).
+    harmAccelerates: false,
+    gainsFromVariability: true,
     affectsOthers: null,
     reliesOnAdviceWithoutSkin: null,
     reliesOnUntestedNovelty: null,
@@ -286,7 +289,7 @@ describe('rule 3: Dilemma', () => {
         facts('bounded', 'low', 'bounded', { optionId: 2, isStatusQuo: true }),
       ]),
     );
-    expect(ENGINE_VERSION).toBe('0.7.0');
+    expect(ENGINE_VERSION).toBe('0.8.0');
     expect(result).toEqual({
       engineVersion: ENGINE_VERSION,
       options: [
@@ -530,25 +533,25 @@ describe('rule 3: determinism, independence and no R1 and R2 regression', () => 
     expect(classifyBarbell(varied)).toEqual(base);
   });
 
-  it('R1 does not validate lMax.magnitude; R2 validates it since 0.7.0 and is otherwise unchanged', () => {
+  it('R1 does not validate lMax.magnitude; R2 validates it since 0.7.0 and reads the fragility test since 0.8.0', () => {
     const odd = option({
       optionId: 1,
       lMax: { text: '', boundedness: 'bounded', magnitude: 'huge' as Level },
       upside: { text: '', shape: 'open', magnitude: null },
     });
     expect(classifyOptionReversibility(odd).class).toBe('canica');
-    expect(classifyReversibility(dilemmaFacts([odd])).engineVersion).toBe('0.7.0');
+    expect(classifyReversibility(dilemmaFacts([odd])).engineVersion).toBe('0.8.0');
     // Since 0.7.0 R2 reads the L_max magnitude (U >> L) and therefore validates it.
     expect(() => classifyAsymmetry(dilemmaFacts([odd]))).toThrow('invalid_fact_value: lMax.magnitude');
     const valid = option({ ...odd, lMax: { text: '', boundedness: 'bounded', magnitude: 'high' } });
     expect(classifyAsymmetry(dilemmaFacts([valid]))).toEqual({
-      engineVersion: '0.7.0',
+      engineVersion: '0.8.0',
       options: [
         {
           optionId: 1,
           profile: 'convex',
           byDoubt: false,
-          reasons: ['no_ruin_risk', 'l_max_bounded', 'upside_open'],
+          reasons: ['no_ruin_risk', 'l_max_bounded', 'harm_not_accelerating', 'upside_open', 'gains_from_variability'],
         },
       ],
       warnings: [],

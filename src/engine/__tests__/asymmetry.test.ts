@@ -1,6 +1,6 @@
-// Rule 2 (Asymmetry): literal table of the 27 shape combinations (magnitudes unknown), literal table
-// of the 12 magnitude combinations with a bounded Upside (0.7.0, U >> L), properties over every
-// combination, Dilemma, negatives, determinism and independence. The tables' expected values are
+// Rule 2 (Asymmetry, 0.8.0): literal tables (step-1 concave rows, fragility-test rows and the
+// Upside step x gains from variability), properties over every combination of the seven facts R2
+// reads, Dilemma, negatives, determinism and independence. The tables' expected values are
 // hand-written, not derived from the implementation.
 import {
   classifyAsymmetry,
@@ -34,6 +34,8 @@ function option(overrides: Partial<OptionFacts> = {}): OptionFacts {
     ruinDomains: [],
     lMax: { text: '', boundedness: 'bounded', magnitude: null },
     upside: { text: '', shape: 'open', magnitude: null },
+    harmAccelerates: false,
+    gainsFromVariability: true,
     affectsOthers: null,
     reliesOnAdviceWithoutSkin: null,
     reliesOnUntestedNovelty: null,
@@ -56,141 +58,134 @@ function deepFreeze<T>(value: T): T {
   return value;
 }
 
-function facts(
-  ruinRisk: boolean | null,
-  boundedness: Boundedness | null,
-  shape: UpsideShape | null,
-  overrides: Partial<OptionFacts> = {},
-  lMaxMagnitude: Level | null = null,
-  upsideMagnitude: UpsideMagnitude | null = null,
-): OptionFacts {
-  return option({
-    ruinRisk,
-    lMax: { text: '', boundedness, magnitude: lMaxMagnitude },
-    upside: { text: '', shape, magnitude: upsideMagnitude },
-    ...overrides,
-  });
-}
-
-/** No Ruin, bounded L_max and bounded Upside with the given magnitudes. */
-function boundedUpside(
-  lMaxMagnitude: Level | null,
-  upsideMagnitude: UpsideMagnitude | null,
-  overrides: Partial<OptionFacts> = {},
-): OptionFacts {
-  return facts(false, 'bounded', 'bounded', overrides, lMaxMagnitude, upsideMagnitude);
-}
-
-type Row = [
+/** [ruinRisk, lMax.boundedness, upside.shape, lMax.magnitude, upside.magnitude, harmAccelerates, gainsFromVariability]. */
+type Combo = [
   boolean | null,
   Boundedness | null,
   UpsideShape | null,
+  Level | null,
+  UpsideMagnitude | null,
+  boolean | null,
+  boolean | null,
+];
+
+const comboFacts = ([r, b, s, lm, um, h, g]: Combo, overrides: Partial<OptionFacts> = {}): OptionFacts =>
+  option({
+    ruinRisk: r,
+    lMax: { text: '', boundedness: b, magnitude: lm },
+    upside: { text: '', shape: s, magnitude: um },
+    harmAccelerates: h,
+    gainsFromVariability: g,
+    ...overrides,
+  });
+
+/** No Ruin, bounded L_max, harm not accelerating: the Upside step and gains decide. */
+function upsideStep(
+  shape: UpsideShape | null,
+  lMaxMagnitude: Level | null,
+  upsideMagnitude: UpsideMagnitude | null,
+  gains: boolean | null,
+  overrides: Partial<OptionFacts> = {},
+): OptionFacts {
+  return comboFacts([false, 'bounded', shape, lMaxMagnitude, upsideMagnitude, false, gains], overrides);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Step 1: Ruin true/null or L_max unbounded/null. Unchanged from 0.7.0; harm and gains not read.
+// [ruinRisk, lMax.boundedness, reasons, byDoubt] (always concave).
+type Step1Row = [boolean | null, Boundedness | null, AsymmetryReason[], boolean];
+const STEP1_TABLE: Step1Row[] = [
+  [false, 'unbounded', ['l_max_unbounded'], false],
+  [false, null, ['l_max_unknown'], true],
+  [true, 'bounded', ['ruin_risk'], false],
+  [true, 'unbounded', ['ruin_risk', 'l_max_unbounded'], false],
+  [true, null, ['ruin_risk', 'l_max_unknown'], false],
+  [null, 'bounded', ['ruin_risk_unknown'], true],
+  [null, 'unbounded', ['ruin_risk_unknown', 'l_max_unbounded'], false],
+  [null, null, ['ruin_risk_unknown', 'l_max_unknown'], true],
+];
+
+// Fragility test with no Ruin and a bounded L_max: harm true -> concave firm, harm null -> concave
+// by doubt; the Upside facts and gains are not read.
+// [harmAccelerates, upside.shape, lMax.magnitude, upside.magnitude, gains, profile, reasons, byDoubt].
+type HarmRow = [
+  boolean | null,
+  UpsideShape | null,
+  Level | null,
+  UpsideMagnitude | null,
+  boolean | null,
   AsymmetryProfile,
   AsymmetryReason[],
   boolean,
 ];
-
-// [ruinRisk, lMax.boundedness, upside.shape, profile, reasons, byDoubt] with both magnitudes `null`.
-const TABLE: Row[] = [
-  // ruinRisk = false
-  [false, 'bounded', 'open', 'convex', ['no_ruin_risk', 'l_max_bounded', 'upside_open'], false],
+const HARM_TABLE: HarmRow[] = [
+  [true, 'open', null, null, true, 'concave', ['no_ruin_risk', 'l_max_bounded', 'harm_accelerates'], false],
+  [true, 'bounded', 'low', 'much_larger', true, 'concave', ['no_ruin_risk', 'l_max_bounded', 'harm_accelerates'], false],
+  [true, 'bounded', 'medium', null, false, 'concave', ['no_ruin_risk', 'l_max_bounded', 'harm_accelerates'], false],
+  [true, null, null, null, null, 'concave', ['no_ruin_risk', 'l_max_bounded', 'harm_accelerates'], false],
+  [null, 'open', null, null, true, 'concave', ['no_ruin_risk', 'l_max_bounded', 'harm_acceleration_unknown'], true],
   [
-    false,
+    null,
     'bounded',
-    'bounded',
-    'linear',
-    ['no_ruin_risk', 'l_max_bounded', 'l_max_magnitude_unknown', 'upside_bounded', 'upside_magnitude_unknown'],
+    'low',
+    'much_larger',
+    true,
+    'concave',
+    ['no_ruin_risk', 'l_max_bounded', 'harm_acceleration_unknown'],
     true,
   ],
-  [false, 'bounded', null, 'linear', ['no_ruin_risk', 'l_max_bounded', 'upside_unknown'], true],
-  [false, 'unbounded', 'open', 'concave', ['l_max_unbounded'], false],
-  [false, 'unbounded', 'bounded', 'concave', ['l_max_unbounded'], false],
-  [false, 'unbounded', null, 'concave', ['l_max_unbounded'], false],
-  [false, null, 'open', 'concave', ['l_max_unknown'], true],
-  [false, null, 'bounded', 'concave', ['l_max_unknown'], true],
-  [false, null, null, 'concave', ['l_max_unknown'], true],
-  // ruinRisk = true
-  [true, 'bounded', 'open', 'concave', ['ruin_risk'], false],
-  [true, 'bounded', 'bounded', 'concave', ['ruin_risk'], false],
-  [true, 'bounded', null, 'concave', ['ruin_risk'], false],
-  [true, 'unbounded', 'open', 'concave', ['ruin_risk', 'l_max_unbounded'], false],
-  [true, 'unbounded', 'bounded', 'concave', ['ruin_risk', 'l_max_unbounded'], false],
-  [true, 'unbounded', null, 'concave', ['ruin_risk', 'l_max_unbounded'], false],
-  [true, null, 'open', 'concave', ['ruin_risk', 'l_max_unknown'], false],
-  [true, null, 'bounded', 'concave', ['ruin_risk', 'l_max_unknown'], false],
-  [true, null, null, 'concave', ['ruin_risk', 'l_max_unknown'], false],
-  // ruinRisk = null
-  [null, 'bounded', 'open', 'concave', ['ruin_risk_unknown'], true],
-  [null, 'bounded', 'bounded', 'concave', ['ruin_risk_unknown'], true],
-  [null, 'bounded', null, 'concave', ['ruin_risk_unknown'], true],
-  [null, 'unbounded', 'open', 'concave', ['ruin_risk_unknown', 'l_max_unbounded'], false],
-  [null, 'unbounded', 'bounded', 'concave', ['ruin_risk_unknown', 'l_max_unbounded'], false],
-  [null, 'unbounded', null, 'concave', ['ruin_risk_unknown', 'l_max_unbounded'], false],
-  [null, null, 'open', 'concave', ['ruin_risk_unknown', 'l_max_unknown'], true],
-  [null, null, 'bounded', 'concave', ['ruin_risk_unknown', 'l_max_unknown'], true],
-  [null, null, null, 'concave', ['ruin_risk_unknown', 'l_max_unknown'], true],
+  [null, 'bounded', 'high', 'not_much_larger', false, 'concave', ['no_ruin_risk', 'l_max_bounded', 'harm_acceleration_unknown'], true],
+  [null, null, null, null, null, 'concave', ['no_ruin_risk', 'l_max_bounded', 'harm_acceleration_unknown'], true],
 ];
 
-type MagnitudeRow = [Level | null, UpsideMagnitude | null, AsymmetryProfile, AsymmetryReason[], boolean];
-
-// No Ruin, bounded L_max, bounded Upside:
-// [lMax.magnitude, upside.magnitude, profile, reasons, byDoubt]. 1 convex, 8 firm linear,
-// 3 linear by doubt (D2 of the spec).
-const MAGNITUDE_TABLE: MagnitudeRow[] = [
-  [
-    'low',
-    'much_larger',
-    'convex',
-    ['no_ruin_risk', 'l_max_bounded', 'l_max_magnitude_low', 'upside_bounded', 'upside_much_larger'],
-    false,
-  ],
-  [
-    'low',
-    'not_much_larger',
-    'linear',
-    ['no_ruin_risk', 'l_max_bounded', 'l_max_magnitude_low', 'upside_bounded', 'upside_not_much_larger'],
-    false,
-  ],
-  [
-    'low',
-    null,
-    'linear',
-    ['no_ruin_risk', 'l_max_bounded', 'l_max_magnitude_low', 'upside_bounded', 'upside_magnitude_unknown'],
-    true,
-  ],
-  ['medium', 'much_larger', 'linear', ['no_ruin_risk', 'l_max_bounded', 'l_max_magnitude_medium', 'upside_bounded'], false],
-  [
-    'medium',
-    'not_much_larger',
-    'linear',
-    ['no_ruin_risk', 'l_max_bounded', 'l_max_magnitude_medium', 'upside_bounded'],
-    false,
-  ],
-  ['medium', null, 'linear', ['no_ruin_risk', 'l_max_bounded', 'l_max_magnitude_medium', 'upside_bounded'], false],
-  ['high', 'much_larger', 'linear', ['no_ruin_risk', 'l_max_bounded', 'l_max_magnitude_high', 'upside_bounded'], false],
-  ['high', 'not_much_larger', 'linear', ['no_ruin_risk', 'l_max_bounded', 'l_max_magnitude_high', 'upside_bounded'], false],
-  ['high', null, 'linear', ['no_ruin_risk', 'l_max_bounded', 'l_max_magnitude_high', 'upside_bounded'], false],
-  [
-    null,
-    'much_larger',
-    'linear',
-    ['no_ruin_risk', 'l_max_bounded', 'l_max_magnitude_unknown', 'upside_bounded', 'upside_much_larger'],
-    true,
-  ],
-  [
-    null,
-    'not_much_larger',
-    'linear',
-    ['no_ruin_risk', 'l_max_bounded', 'l_max_magnitude_unknown', 'upside_bounded', 'upside_not_much_larger'],
-    false,
-  ],
-  [
-    null,
-    null,
-    'linear',
-    ['no_ruin_risk', 'l_max_bounded', 'l_max_magnitude_unknown', 'upside_bounded', 'upside_magnitude_unknown'],
-    true,
-  ],
+// Harm not accelerating: the 0.7.0 Upside step (candidate / open by doubt / linear firm) x gains.
+// [upside.shape, lMax.magnitude, upside.magnitude, gains, profile, reasons, byDoubt].
+type UpsideRow = [
+  UpsideShape | null,
+  Level | null,
+  UpsideMagnitude | null,
+  boolean | null,
+  AsymmetryProfile,
+  AsymmetryReason[],
+  boolean,
+];
+const B: AsymmetryReason[] = ['no_ruin_risk', 'l_max_bounded', 'harm_not_accelerating'];
+const UPSIDE_TABLE: UpsideRow[] = [
+  // candidate: open Upside
+  ['open', null, null, true, 'convex', [...B, 'upside_open', 'gains_from_variability'], false],
+  ['open', null, null, false, 'linear', [...B, 'upside_open', 'no_gains_from_variability'], false],
+  ['open', null, null, null, 'linear', [...B, 'upside_open', 'gains_from_variability_unknown'], true],
+  // candidate: bounded Upside far larger than a small L_max (U >> L)
+  ['bounded', 'low', 'much_larger', true, 'convex', [...B, 'l_max_magnitude_low', 'upside_bounded', 'upside_much_larger', 'gains_from_variability'], false],
+  ['bounded', 'low', 'much_larger', false, 'linear', [...B, 'l_max_magnitude_low', 'upside_bounded', 'upside_much_larger', 'no_gains_from_variability'], false],
+  ['bounded', 'low', 'much_larger', null, 'linear', [...B, 'l_max_magnitude_low', 'upside_bounded', 'upside_much_larger', 'gains_from_variability_unknown'], true],
+  // open by doubt: unknown Upside
+  [null, null, null, true, 'linear', [...B, 'upside_unknown', 'gains_from_variability'], true],
+  [null, null, null, false, 'linear', [...B, 'upside_unknown', 'no_gains_from_variability'], false],
+  [null, null, null, null, 'linear', [...B, 'upside_unknown', 'gains_from_variability_unknown'], true],
+  // open by doubt: bounded Upside with an unknown magnitude
+  ['bounded', 'low', null, true, 'linear', [...B, 'l_max_magnitude_low', 'upside_bounded', 'upside_magnitude_unknown', 'gains_from_variability'], true],
+  ['bounded', 'low', null, false, 'linear', [...B, 'l_max_magnitude_low', 'upside_bounded', 'upside_magnitude_unknown', 'no_gains_from_variability'], false],
+  ['bounded', 'low', null, null, 'linear', [...B, 'l_max_magnitude_low', 'upside_bounded', 'upside_magnitude_unknown', 'gains_from_variability_unknown'], true],
+  ['bounded', null, 'much_larger', true, 'linear', [...B, 'l_max_magnitude_unknown', 'upside_bounded', 'upside_much_larger', 'gains_from_variability'], true],
+  ['bounded', null, 'much_larger', false, 'linear', [...B, 'l_max_magnitude_unknown', 'upside_bounded', 'upside_much_larger', 'no_gains_from_variability'], false],
+  ['bounded', null, 'much_larger', null, 'linear', [...B, 'l_max_magnitude_unknown', 'upside_bounded', 'upside_much_larger', 'gains_from_variability_unknown'], true],
+  ['bounded', null, null, true, 'linear', [...B, 'l_max_magnitude_unknown', 'upside_bounded', 'upside_magnitude_unknown', 'gains_from_variability'], true],
+  ['bounded', null, null, false, 'linear', [...B, 'l_max_magnitude_unknown', 'upside_bounded', 'upside_magnitude_unknown', 'no_gains_from_variability'], false],
+  ['bounded', null, null, null, 'linear', [...B, 'l_max_magnitude_unknown', 'upside_bounded', 'upside_magnitude_unknown', 'gains_from_variability_unknown'], true],
+  // linear firm: gains not read, no gains reason
+  ['bounded', 'low', 'not_much_larger', true, 'linear', [...B, 'l_max_magnitude_low', 'upside_bounded', 'upside_not_much_larger'], false],
+  ['bounded', 'low', 'not_much_larger', false, 'linear', [...B, 'l_max_magnitude_low', 'upside_bounded', 'upside_not_much_larger'], false],
+  ['bounded', 'low', 'not_much_larger', null, 'linear', [...B, 'l_max_magnitude_low', 'upside_bounded', 'upside_not_much_larger'], false],
+  ['bounded', null, 'not_much_larger', true, 'linear', [...B, 'l_max_magnitude_unknown', 'upside_bounded', 'upside_not_much_larger'], false],
+  ['bounded', null, 'not_much_larger', false, 'linear', [...B, 'l_max_magnitude_unknown', 'upside_bounded', 'upside_not_much_larger'], false],
+  ['bounded', null, 'not_much_larger', null, 'linear', [...B, 'l_max_magnitude_unknown', 'upside_bounded', 'upside_not_much_larger'], false],
+  ['bounded', 'medium', 'much_larger', true, 'linear', [...B, 'l_max_magnitude_medium', 'upside_bounded'], false],
+  ['bounded', 'medium', 'not_much_larger', false, 'linear', [...B, 'l_max_magnitude_medium', 'upside_bounded'], false],
+  ['bounded', 'medium', null, null, 'linear', [...B, 'l_max_magnitude_medium', 'upside_bounded'], false],
+  ['bounded', 'high', 'much_larger', true, 'linear', [...B, 'l_max_magnitude_high', 'upside_bounded'], false],
+  ['bounded', 'high', 'not_much_larger', null, 'linear', [...B, 'l_max_magnitude_high', 'upside_bounded'], false],
+  ['bounded', 'high', null, false, 'linear', [...B, 'l_max_magnitude_high', 'upside_bounded'], false],
 ];
 
 const RUIN: (boolean | null)[] = [false, true, null];
@@ -198,16 +193,17 @@ const BOUNDED: (Boundedness | null)[] = ['bounded', 'unbounded', null];
 const SHAPES: (UpsideShape | null)[] = ['open', 'bounded', null];
 const L_MAX_MAGNITUDES: (Level | null)[] = ['low', 'medium', 'high', null];
 const UPSIDE_MAGNITUDES: (UpsideMagnitude | null)[] = ['much_larger', 'not_much_larger', null];
+const BOOLS: (boolean | null)[] = [false, true, null];
 
-type ShapeCombo = [boolean | null, Boundedness | null, UpsideShape | null];
-const SHAPE_COMBOS: ShapeCombo[] = RUIN.flatMap((r) =>
-  BOUNDED.flatMap((b) => SHAPES.map((s): ShapeCombo => [r, b, s])),
-);
-
-/** [ruinRisk, lMax.boundedness, upside.shape, lMax.magnitude, upside.magnitude]: 324 combinations. */
-type Combo = [boolean | null, Boundedness | null, UpsideShape | null, Level | null, UpsideMagnitude | null];
-const COMBOS: Combo[] = SHAPE_COMBOS.flatMap(([r, b, s]) =>
-  L_MAX_MAGNITUDES.flatMap((lm) => UPSIDE_MAGNITUDES.map((um): Combo => [r, b, s, lm, um])),
+/** Every combination of the seven facts R2 reads: 3 x 3 x 3 x 4 x 3 x 3 x 3 = 2916. */
+const COMBOS: Combo[] = RUIN.flatMap((r) =>
+  BOUNDED.flatMap((b) =>
+    SHAPES.flatMap((s) =>
+      L_MAX_MAGNITUDES.flatMap((lm) =>
+        UPSIDE_MAGNITUDES.flatMap((um) => BOOLS.flatMap((h) => BOOLS.map((g): Combo => [r, b, s, lm, um, h, g]))),
+      ),
+    ),
+  ),
 );
 
 const RANK: Record<AsymmetryProfile, number> = { concave: 0, linear: 1, convex: 2 };
@@ -218,6 +214,9 @@ const CANONICAL: AsymmetryReason[] = [
   'l_max_unbounded',
   'l_max_unknown',
   'l_max_bounded',
+  'harm_accelerates',
+  'harm_acceleration_unknown',
+  'harm_not_accelerating',
   'l_max_magnitude_low',
   'l_max_magnitude_medium',
   'l_max_magnitude_high',
@@ -228,44 +227,77 @@ const CANONICAL: AsymmetryReason[] = [
   'upside_much_larger',
   'upside_not_much_larger',
   'upside_magnitude_unknown',
+  'gains_from_variability',
+  'no_gains_from_variability',
+  'gains_from_variability_unknown',
 ];
-
-const comboFacts = ([r, b, s, lm, um]: Combo, overrides: Partial<OptionFacts> = {}): OptionFacts =>
-  facts(r, b, s, overrides, lm, um);
 
 function profileOf(combo: Combo): AsymmetryProfile {
   return classifyOptionAsymmetry(comboFacts(combo)).profile;
 }
 
 /** All the ways to complete a combination's `null`s with known values. */
-function completions([r, b, s, lm, um]: Combo): Combo[] {
+function completions([r, b, s, lm, um, h, g]: Combo): Combo[] {
   const rs = r === null ? [false, true] : [r];
   const bs: Boundedness[] = b === null ? ['bounded', 'unbounded'] : [b];
   const ss: UpsideShape[] = s === null ? ['open', 'bounded'] : [s];
   const lms: Level[] = lm === null ? ['low', 'medium', 'high'] : [lm];
   const ums: UpsideMagnitude[] = um === null ? ['much_larger', 'not_much_larger'] : [um];
+  const hs = h === null ? [false, true] : [h];
+  const gs = g === null ? [false, true] : [g];
   return rs.flatMap((rv) =>
-    bs.flatMap((bv) => ss.flatMap((sv) => lms.flatMap((lmv) => ums.map((umv): Combo => [rv, bv, sv, lmv, umv])))),
+    bs.flatMap((bv) =>
+      ss.flatMap((sv) =>
+        lms.flatMap((lmv) =>
+          ums.flatMap((umv) => hs.flatMap((hv) => gs.map((gv): Combo => [rv, bv, sv, lmv, umv, hv, gv]))),
+        ),
+      ),
+    ),
   );
 }
 
-/** R2 reads the magnitudes only with no Ruin, bounded L_max and bounded Upside. */
-const readsMagnitudes = ([r, b, s]: Combo): boolean => r === false && b === 'bounded' && s === 'bounded';
+/** Step 1 (concave by Ruin or L_max) applies: R2 reads neither harm, the Upside nor gains. */
+const isStep1 = ([r, b]: Combo): boolean => r !== false || b !== 'bounded';
 
-describe('rule 2: literal decision table (magnitudes unknown)', () => {
-  it('covers the 27 shape combinations without repetition', () => {
-    expect(TABLE).toHaveLength(27);
-    const keys = TABLE.map(([r, b, s]) => JSON.stringify([r, b, s]));
-    expect(new Set(keys).size).toBe(27);
-    for (const combo of SHAPE_COMBOS) {
-      expect(keys).toContain(JSON.stringify(combo));
-    }
+/**
+ * The facts R2 actually reads for this combination, the others set to `null` (D4: a fact that is
+ * not read is a question the form does not ask, so it counts as undeclared for "byDoubt").
+ */
+function readFacts(combo: Combo): Combo {
+  const [r, b, s, lm, um, h, g] = combo;
+  if (isStep1(combo)) return [r, b, null, null, null, null, null];
+  if (h !== false) return [r, b, null, null, null, h, null];
+  const linearFirm = s === 'bounded' && (lm === 'medium' || lm === 'high' || um === 'not_much_larger');
+  return [r, b, s, lm, um, h, linearFirm ? null : g];
+}
+
+describe('rule 2: literal tables (0.8.0)', () => {
+  it('step-1 table covers the 8 Ruin x L_max combinations other than no Ruin + bounded', () => {
+    expect(STEP1_TABLE).toHaveLength(8);
+    const keys = new Set(STEP1_TABLE.map(([r, b]) => JSON.stringify([r, b])));
+    expect(keys.size).toBe(8);
+    expect(keys.has(JSON.stringify([false, 'bounded']))).toBe(false);
   });
 
-  it.each(TABLE)(
-    'ruinRisk=%p boundedness=%p shape=%p -> %s %p byDoubt=%p',
-    (ruinRisk, boundedness, shape, profile, reasons, byDoubt) => {
-      expect(classifyOptionAsymmetry(facts(ruinRisk, boundedness, shape, { optionId: 7 }))).toEqual({
+  it.each(STEP1_TABLE)(
+    'step 1: ruinRisk=%p boundedness=%p -> concave %p byDoubt=%p, whatever harm and gains say',
+    (ruinRisk, boundedness, reasons, byDoubt) => {
+      for (const h of BOOLS) {
+        for (const g of BOOLS) {
+          for (const s of SHAPES) {
+            expect(
+              classifyOptionAsymmetry(comboFacts([ruinRisk, boundedness, s, 'low', 'much_larger', h, g], { optionId: 7 })),
+            ).toEqual({ optionId: 7, profile: 'concave', byDoubt, reasons });
+          }
+        }
+      }
+    },
+  );
+
+  it.each(HARM_TABLE)(
+    'fragility test: harmAccelerates=%p shape=%p lMax.magnitude=%p upside.magnitude=%p gains=%p -> %s %p byDoubt=%p',
+    (h, s, lm, um, g, profile, reasons, byDoubt) => {
+      expect(classifyOptionAsymmetry(comboFacts([false, 'bounded', s, lm, um, h, g], { optionId: 7 }))).toEqual({
         optionId: 7,
         profile,
         byDoubt,
@@ -274,29 +306,18 @@ describe('rule 2: literal decision table (magnitudes unknown)', () => {
     },
   );
 
-  it('Warning iff concave: 24 of 27 combinations', () => {
-    const concave = TABLE.filter((row) => row[3] === 'concave');
-    expect(concave).toHaveLength(24);
-  });
-});
-
-describe('rule 2: literal magnitude table (bounded Upside, U >> L)', () => {
-  it('covers the 12 magnitude combinations: 1 convex, 8 firm linear, 3 linear by doubt', () => {
-    expect(MAGNITUDE_TABLE).toHaveLength(12);
-    const keys = MAGNITUDE_TABLE.map(([lm, um]) => JSON.stringify([lm, um]));
-    expect(new Set(keys).size).toBe(12);
-    for (const lm of L_MAX_MAGNITUDES) {
-      for (const um of UPSIDE_MAGNITUDES) expect(keys).toContain(JSON.stringify([lm, um]));
-    }
-    expect(MAGNITUDE_TABLE.filter((row) => row[2] === 'convex')).toHaveLength(1);
-    expect(MAGNITUDE_TABLE.filter((row) => row[2] === 'linear' && !row[4])).toHaveLength(8);
-    expect(MAGNITUDE_TABLE.filter((row) => row[2] === 'linear' && row[4])).toHaveLength(3);
+  it('Upside x gains table: every V class with each gains value, open and bounded', () => {
+    expect(UPSIDE_TABLE).toHaveLength(30);
+    const keys = UPSIDE_TABLE.map(([s, lm, um, g]) => JSON.stringify([s, lm, um, g]));
+    expect(new Set(keys).size).toBe(30);
+    expect(UPSIDE_TABLE.filter((row) => row[4] === 'convex')).toHaveLength(2);
+    expect(UPSIDE_TABLE.filter((row) => row[4] === 'convex' && row[6])).toHaveLength(0);
   });
 
-  it.each(MAGNITUDE_TABLE)(
-    'lMax.magnitude=%p upside.magnitude=%p -> %s %p byDoubt=%p',
-    (lMaxMagnitude, upsideMagnitude, profile, reasons, byDoubt) => {
-      expect(classifyOptionAsymmetry(boundedUpside(lMaxMagnitude, upsideMagnitude, { optionId: 7 }))).toEqual({
+  it.each(UPSIDE_TABLE)(
+    'harm not accelerating: shape=%p lMax.magnitude=%p upside.magnitude=%p gains=%p -> %s %p byDoubt=%p',
+    (s, lm, um, g, profile, reasons, byDoubt) => {
+      expect(classifyOptionAsymmetry(upsideStep(s, lm, um, g, { optionId: 7 }))).toEqual({
         optionId: 7,
         profile,
         byDoubt,
@@ -304,65 +325,87 @@ describe('rule 2: literal magnitude table (bounded Upside, U >> L)', () => {
       });
     },
   );
-});
 
-describe('rule 2: properties over every combination (shapes x magnitudes)', () => {
-  it('(a) convex iff false/bounded/open, or false/bounded/bounded with a low L_max and a far larger Upside', () => {
-    for (const combo of COMBOS) {
-      const [r, b, s, lm, um] = combo;
-      const expected =
-        r === false && b === 'bounded' && (s === 'open' || (s === 'bounded' && lm === 'low' && um === 'much_larger'));
-      expect(profileOf(combo) === 'convex').toBe(expected);
-    }
+  it('the tables list every distinct reason list R2 can produce', () => {
+    const listed = new Set([
+      ...STEP1_TABLE.map((row) => JSON.stringify(row[2])),
+      ...HARM_TABLE.map((row) => JSON.stringify(row[6])),
+      ...UPSIDE_TABLE.map((row) => JSON.stringify(row[5])),
+    ]);
+    const produced = new Set(COMBOS.map((c) => JSON.stringify(classifyOptionAsymmetry(comboFacts(c)).reasons)));
+    expect([...produced].sort()).toEqual([...listed].sort());
   });
 
-  it('(a2) never convex by doubt; convex with a bounded Upside requires low and much_larger declared', () => {
+  it('engineVersion is 0.8.0', () => {
+    expect(ENGINE_VERSION).toBe('0.8.0');
+    expect(classifyAsymmetry(dilemmaFacts([option()])).engineVersion).toBe('0.8.0');
+  });
+});
+
+describe('rule 2: properties over every combination of the seven facts', () => {
+  it('(a) convex iff no Ruin, bounded, harm false, gains true and a convex candidate, all declared', () => {
     let convex = 0;
     for (const combo of COMBOS) {
-      const result = classifyOptionAsymmetry(comboFacts(combo));
-      if (result.profile !== 'convex') continue;
-      convex += 1;
-      expect(result.byDoubt).toBe(false);
-      if (combo[2] === 'bounded') {
-        expect(combo[3]).toBe('low');
-        expect(combo[4]).toBe('much_larger');
-      }
+      const [r, b, s, lm, um, h, g] = combo;
+      const candidate = s === 'open' || (s === 'bounded' && lm === 'low' && um === 'much_larger');
+      const expected = r === false && b === 'bounded' && h === false && g === true && candidate;
+      expect(profileOf(combo) === 'convex').toBe(expected);
+      if (expected) convex += 1;
     }
+    // open: 4 x 3 magnitude combinations; bounded: 1.
     expect(convex).toBe(12 + 1);
+  });
+
+  it('(a2) never convex by doubt', () => {
+    for (const combo of COMBOS) {
+      const result = classifyOptionAsymmetry(comboFacts(combo));
+      if (result.profile === 'convex') expect(result.byDoubt).toBe(false);
+    }
+  });
+
+  it('(a3) the facts R2 does not read for a combination do not alter its output', () => {
+    for (const combo of COMBOS) {
+      expect(classifyOptionAsymmetry(comboFacts(readFacts(combo)))).toEqual(
+        classifyOptionAsymmetry(comboFacts(combo)),
+      );
+    }
   });
 
   it('(b) never better than the worst compatible; equal to it when the Upside shape is declared', () => {
     for (const combo of COMBOS) {
-      const ranks = completions(combo).map((c) => RANK[profileOf(c)]);
+      const ranks = completions(readFacts(combo)).map((c) => RANK[profileOf(c)]);
       const rank = RANK[profileOf(combo)];
       expect(rank).toBeLessThanOrEqual(Math.min(...ranks));
-      // With an unknown shape the 0.6.0 output is kept (linear by doubt), even when every bounded
-      // completion would be convex.
-      if (combo[2] !== null) expect(rank).toBe(Math.min(...ranks));
+      if (readFacts(combo)[2] !== null || isStep1(combo) || combo[5] !== false) {
+        expect(rank).toBe(Math.min(...ranks));
+      }
     }
   });
 
-  it('(c) byDoubt iff some completion gives a strictly better profile', () => {
+  it('(c) byDoubt iff some completion of the facts R2 reads gives a strictly better profile', () => {
     for (const combo of COMBOS) {
       const result = classifyOptionAsymmetry(comboFacts(combo));
-      const better = completions(combo).some((c) => RANK[profileOf(c)] > RANK[result.profile]);
+      const better = completions(readFacts(combo)).some((c) => RANK[profileOf(c)] > RANK[result.profile]);
       expect(result.byDoubt).toBe(better);
     }
   });
 
   it('(d) monotonicity: setting a fact to null or worsening it never improves the profile', () => {
+    const set = (c: Combo, i: number, v: Combo[number]): Combo => {
+      const copy = [...c] as Combo;
+      copy[i] = v;
+      return copy;
+    };
     const worsen: ((c: Combo) => Combo | null)[] = [
-      ([r, b, s, lm, um]) => (r === null ? null : [null, b, s, lm, um]),
-      ([r, b, s, lm, um]) => (b === null ? null : [r, null, s, lm, um]),
-      ([r, b, s, lm, um]) => (s === null ? null : [r, b, null, lm, um]),
-      ([r, b, s, lm, um]) => (lm === null ? null : [r, b, s, null, um]),
-      ([r, b, s, lm, um]) => (um === null ? null : [r, b, s, lm, null]),
-      ([r, b, s, lm, um]) => (r === false ? [true, b, s, lm, um] : null),
-      ([r, b, s, lm, um]) => (b === 'bounded' ? [r, 'unbounded', s, lm, um] : null),
-      ([r, b, s, lm, um]) => (s === 'open' ? [r, b, 'bounded', lm, um] : null),
-      ([r, b, s, lm, um]) => (lm === 'low' ? [r, b, s, 'medium', um] : null),
-      ([r, b, s, lm, um]) => (lm === 'medium' ? [r, b, s, 'high', um] : null),
-      ([r, b, s, lm, um]) => (um === 'much_larger' ? [r, b, s, lm, 'not_much_larger'] : null),
+      ...[0, 1, 2, 3, 4, 5, 6].map((i) => (c: Combo) => (c[i] === null ? null : set(c, i, null))),
+      (c) => (c[0] === false ? set(c, 0, true) : null),
+      (c) => (c[1] === 'bounded' ? set(c, 1, 'unbounded') : null),
+      (c) => (c[2] === 'open' ? set(c, 2, 'bounded') : null),
+      (c) => (c[3] === 'low' ? set(c, 3, 'medium') : null),
+      (c) => (c[3] === 'medium' ? set(c, 3, 'high') : null),
+      (c) => (c[4] === 'much_larger' ? set(c, 4, 'not_much_larger') : null),
+      (c) => (c[5] === false ? set(c, 5, true) : null),
+      (c) => (c[6] === true ? set(c, 6, false) : null),
     ];
     let checked = 0;
     for (const combo of COMBOS) {
@@ -388,28 +431,48 @@ describe('rule 2: properties over every combination (shapes x magnitudes)', () =
     }
   });
 
-  it('(f) outside the bounded-Upside branch the magnitudes do not alter the output (0.6.0 output kept)', () => {
+  it('(f) step 1 is independent of harm, gains and the Upside facts (0.7.0 output kept)', () => {
     let checked = 0;
     for (const combo of COMBOS) {
-      if (readsMagnitudes(combo)) continue;
-      const [r, b, s] = combo;
-      const row = TABLE.find(([tr, tb, ts]) => tr === r && tb === b && ts === s)!;
+      if (!isStep1(combo)) continue;
+      const row = STEP1_TABLE.find(([r, b]) => r === combo[0] && b === combo[1])!;
       expect(classifyOptionAsymmetry(comboFacts(combo))).toEqual({
         optionId: 1,
-        profile: row[3],
-        byDoubt: row[5],
-        reasons: row[4],
+        profile: 'concave',
+        byDoubt: row[3],
+        reasons: row[2],
       });
       checked += 1;
     }
-    expect(checked).toBe(324 - 12);
+    expect(checked).toBe(8 * 3 * 4 * 3 * 3 * 3);
   });
 
-  it('(f2) with a medium/high L_max magnitude the Upside magnitude is not read', () => {
+  it('(f2) harm true/null: the Upside facts and gains are not read', () => {
+    for (const combo of COMBOS) {
+      if (isStep1(combo) || combo[5] === false) continue;
+      const reference = classifyOptionAsymmetry(comboFacts([false, 'bounded', null, null, null, combo[5], null]));
+      expect(classifyOptionAsymmetry(comboFacts(combo))).toEqual(reference);
+    }
+  });
+
+  it('(f3) after a linear-firm Upside step gains is not read and adds no reason', () => {
+    for (const [lm, um] of [
+      ['medium', null],
+      ['high', 'much_larger'],
+      ['low', 'not_much_larger'],
+      [null, 'not_much_larger'],
+    ] as [Level | null, UpsideMagnitude | null][]) {
+      const base = classifyOptionAsymmetry(upsideStep('bounded', lm, um, null));
+      expect(base.reasons.some((r) => r.includes('gains'))).toBe(false);
+      for (const g of BOOLS) expect(classifyOptionAsymmetry(upsideStep('bounded', lm, um, g))).toEqual(base);
+    }
+  });
+
+  it('(f4) with a medium/high L_max magnitude the Upside magnitude is not read', () => {
     for (const lm of ['medium', 'high'] as const) {
-      const base = classifyOptionAsymmetry(boundedUpside(lm, null));
+      const base = classifyOptionAsymmetry(upsideStep('bounded', lm, null, true));
       for (const um of UPSIDE_MAGNITUDES) {
-        expect(classifyOptionAsymmetry(boundedUpside(lm, um))).toEqual(base);
+        expect(classifyOptionAsymmetry(upsideStep('bounded', lm, um, true))).toEqual(base);
       }
     }
   });
@@ -422,65 +485,93 @@ describe('rule 2: properties over every combination (shapes x magnitudes)', () =
       expect(classifyOptionReversibility(f).class).toBe('ventana');
     }
   });
+
+  it('(h) Warning iff concave, with the same byDoubt', () => {
+    for (const combo of COMBOS) {
+      const result = classifyAsymmetry(dilemmaFacts([comboFacts(combo)]));
+      const o = result.options[0]!;
+      expect(result.warnings).toEqual(
+        o.profile === 'concave' ? [{ code: 'concave_profile', optionId: 1, byDoubt: o.byDoubt }] : [],
+      );
+    }
+  });
 });
 
 describe('rule 2: Dilemma', () => {
   it('scenario 1: convex canica and linear status quo, no Warnings', () => {
     const result = classifyAsymmetry(
-      dilemmaFacts([
-        facts(false, 'bounded', 'open', { optionId: 1 }),
-        facts(false, 'bounded', 'bounded', { optionId: 2, isStatusQuo: true }, 'medium'),
-      ]),
+      dilemmaFacts([upsideStep('open', null, null, true, { optionId: 1 }), upsideStep('bounded', 'medium', null, null, { optionId: 2, isStatusQuo: true })]),
     );
-    expect(ENGINE_VERSION).toBe('0.7.0');
     expect(result).toEqual({
-      engineVersion: ENGINE_VERSION,
+      engineVersion: '0.8.0',
       options: [
         {
           optionId: 1,
           profile: 'convex',
           byDoubt: false,
-          reasons: ['no_ruin_risk', 'l_max_bounded', 'upside_open'],
+          reasons: ['no_ruin_risk', 'l_max_bounded', 'harm_not_accelerating', 'upside_open', 'gains_from_variability'],
         },
         {
           optionId: 2,
           profile: 'linear',
           byDoubt: false,
-          reasons: ['no_ruin_risk', 'l_max_bounded', 'l_max_magnitude_medium', 'upside_bounded'],
+          reasons: ['no_ruin_risk', 'l_max_bounded', 'harm_not_accelerating', 'l_max_magnitude_medium', 'upside_bounded'],
         },
       ],
       warnings: [],
     });
   });
 
-  it('U >> L: a small loss against a far larger bounded gain is convex, with no Warning', () => {
+  it('accelerating harm makes a bounded, ruin-free Option concave with a firm Warning', () => {
     const result = classifyAsymmetry(
       dilemmaFacts([
-        boundedUpside('low', 'much_larger', { optionId: 1 }),
-        boundedUpside('low', 'not_much_larger', { optionId: 2 }),
-        boundedUpside(null, 'much_larger', { optionId: 3, isStatusQuo: true }),
+        comboFacts([false, 'bounded', 'open', null, null, true, true], { optionId: 1 }),
+        comboFacts([false, 'bounded', 'open', null, null, null, true], { optionId: 2 }),
+      ]),
+    );
+    expect(result.options).toEqual([
+      { optionId: 1, profile: 'concave', byDoubt: false, reasons: ['no_ruin_risk', 'l_max_bounded', 'harm_accelerates'] },
+      {
+        optionId: 2,
+        profile: 'concave',
+        byDoubt: true,
+        reasons: ['no_ruin_risk', 'l_max_bounded', 'harm_acceleration_unknown'],
+      },
+    ]);
+    expect(result.warnings).toEqual([
+      { code: 'concave_profile', optionId: 1, byDoubt: false },
+      { code: 'concave_profile', optionId: 2, byDoubt: true },
+    ]);
+  });
+
+  it('U >> L with gains: a small loss against a far larger bounded gain is convex, with no Warning', () => {
+    const result = classifyAsymmetry(
+      dilemmaFacts([
+        upsideStep('bounded', 'low', 'much_larger', true, { optionId: 1 }),
+        upsideStep('bounded', 'low', 'much_larger', false, { optionId: 2 }),
+        upsideStep('bounded', null, 'much_larger', true, { optionId: 3, isStatusQuo: true }),
       ]),
     );
     expect(result).toEqual({
-      engineVersion: '0.7.0',
+      engineVersion: '0.8.0',
       options: [
         {
           optionId: 1,
           profile: 'convex',
           byDoubt: false,
-          reasons: ['no_ruin_risk', 'l_max_bounded', 'l_max_magnitude_low', 'upside_bounded', 'upside_much_larger'],
+          reasons: [...B, 'l_max_magnitude_low', 'upside_bounded', 'upside_much_larger', 'gains_from_variability'],
         },
         {
           optionId: 2,
           profile: 'linear',
           byDoubt: false,
-          reasons: ['no_ruin_risk', 'l_max_bounded', 'l_max_magnitude_low', 'upside_bounded', 'upside_not_much_larger'],
+          reasons: [...B, 'l_max_magnitude_low', 'upside_bounded', 'upside_much_larger', 'no_gains_from_variability'],
         },
         {
           optionId: 3,
           profile: 'linear',
           byDoubt: true,
-          reasons: ['no_ruin_risk', 'l_max_bounded', 'l_max_magnitude_unknown', 'upside_bounded', 'upside_much_larger'],
+          reasons: [...B, 'l_max_magnitude_unknown', 'upside_bounded', 'upside_much_larger', 'gains_from_variability'],
         },
       ],
       warnings: [],
@@ -489,7 +580,7 @@ describe('rule 2: Dilemma', () => {
 
   it('scenario 2: firm concave generates a Warning', () => {
     const result = classifyAsymmetry(
-      dilemmaFacts([facts(true, 'unbounded', 'open', { optionId: 3, ruinDomains: ['finances'] })]),
+      dilemmaFacts([comboFacts([true, 'unbounded', 'open', null, null, null, null], { optionId: 3, ruinDomains: ['finances'] })]),
     );
     expect(result.options).toEqual([
       { optionId: 3, profile: 'concave', byDoubt: false, reasons: ['ruin_risk', 'l_max_unbounded'] },
@@ -497,32 +588,13 @@ describe('rule 2: Dilemma', () => {
     expect(result.warnings).toEqual([{ code: 'concave_profile', optionId: 3, byDoubt: false }]);
   });
 
-  it('scenario 3: doubt never improves the profile', () => {
-    const result = classifyAsymmetry(
-      dilemmaFacts([
-        facts(false, null, 'open', { optionId: 1 }),
-        facts(false, 'bounded', null, { optionId: 2 }),
-      ]),
-    );
-    expect(result.options).toEqual([
-      { optionId: 1, profile: 'concave', byDoubt: true, reasons: ['l_max_unknown'] },
-      {
-        optionId: 2,
-        profile: 'linear',
-        byDoubt: true,
-        reasons: ['no_ruin_risk', 'l_max_bounded', 'upside_unknown'],
-      },
-    ]);
-    expect(result.warnings).toEqual([{ code: 'concave_profile', optionId: 1, byDoubt: true }]);
-  });
-
   it('one Warning per concave Option in input order, including the status quo; order preserved', () => {
     const result = classifyAsymmetry(
       dilemmaFacts([
-        facts(null, 'bounded', 'open', { optionId: 9 }),
-        facts(false, 'bounded', 'open', { optionId: 4 }),
-        facts(false, 'unbounded', 'bounded', { optionId: 2, isStatusQuo: true }),
-        boundedUpside('low', 'much_larger', { optionId: 5 }),
+        comboFacts([null, 'bounded', 'open', null, null, false, true], { optionId: 9 }),
+        option({ optionId: 4 }),
+        comboFacts([false, 'unbounded', 'bounded', null, null, false, true], { optionId: 2, isStatusQuo: true }),
+        upsideStep('bounded', 'low', 'much_larger', true, { optionId: 5 }),
       ]),
     );
     expect(result.options.map((o) => o.optionId)).toEqual([9, 4, 2, 5]);
@@ -535,17 +607,18 @@ describe('rule 2: Dilemma', () => {
   it('exact keys and no numbers except optionId', () => {
     const result = classifyAsymmetry(
       dilemmaFacts([
-        facts(true, 'unbounded', 'open', { optionId: 1 }),
-        facts(false, 'bounded', 'open', { optionId: 2 }),
-        boundedUpside('low', 'much_larger', { optionId: 3 }),
-        boundedUpside(null, null, { optionId: 4 }),
+        comboFacts([true, 'unbounded', 'open', null, null, null, null], { optionId: 1 }),
+        option({ optionId: 2 }),
+        upsideStep('bounded', 'low', 'much_larger', true, { optionId: 3 }),
+        comboFacts([false, 'bounded', 'bounded', null, null, true, null], { optionId: 4 }),
+        upsideStep(null, null, null, null, { optionId: 5 }),
       ]),
     );
     expect(Object.keys(result)).toEqual(['engineVersion', 'options', 'warnings']);
     for (const o of result.options) {
       expect(Object.keys(o)).toEqual(['optionId', 'profile', 'byDoubt', 'reasons']);
     }
-    expect(result.warnings).toHaveLength(1);
+    expect(result.warnings).toHaveLength(2);
     for (const w of result.warnings) {
       expect(Object.keys(w)).toEqual(['code', 'optionId', 'byDoubt']);
     }
@@ -635,7 +708,13 @@ describe('rule 2: rejected input', () => {
       { upside: { text: '', shape: 'bounded', magnitude: undefined as unknown as UpsideMagnitude } },
       'undefined',
     ],
-    // Validated even when R2 does not read them (open Upside, concave Option).
+    ['harmAccelerates', { harmAccelerates: 'maybe' as unknown as boolean }, 'maybe'],
+    ['harmAccelerates', { harmAccelerates: undefined as unknown as boolean }, 'undefined'],
+    ['harmAccelerates', { harmAccelerates: 0 as unknown as boolean }, '0'],
+    ['gainsFromVariability', { gainsFromVariability: 'often' as unknown as boolean }, 'often'],
+    ['gainsFromVariability', { gainsFromVariability: undefined as unknown as boolean }, 'undefined'],
+    ['gainsFromVariability', { gainsFromVariability: 1 as unknown as boolean }, '1'],
+    // Validated even when R2 does not read them (open Upside, concave Option, linear-firm step).
     [
       'upside.magnitude',
       { ruinRisk: true, upside: { text: '', shape: 'open', magnitude: 'low' as unknown as UpsideMagnitude } },
@@ -646,6 +725,9 @@ describe('rule 2: rejected input', () => {
       { ruinRisk: true, lMax: { text: '', boundedness: 'unbounded', magnitude: 'tiny' as unknown as Level } },
       'tiny',
     ],
+    ['harmAccelerates', { ruinRisk: true, harmAccelerates: 'sometimes' as unknown as boolean }, 'sometimes'],
+    ['gainsFromVariability', { ruinRisk: null, gainsFromVariability: 'lots' as unknown as boolean }, 'lots'],
+    ['gainsFromVariability', { harmAccelerates: true, gainsFromVariability: 'x' as unknown as boolean }, 'x'],
   ];
 
   it.each(invalidFields)('invalid field %s: names the field and not the value', (field, overrides, value) => {
@@ -664,15 +746,21 @@ describe('rule 2: rejected input', () => {
     expect(message.replace(field, '')).not.toContain(value);
   });
 
-  it('validation order: ruinRisk, lMax.boundedness, lMax.magnitude, upside.shape, upside.magnitude', () => {
+  it('validation order: ruinRisk, lMax.boundedness, lMax.magnitude, upside.shape, upside.magnitude, harmAccelerates, gainsFromVariability', () => {
     const badLMax = { text: '', boundedness: 'small' as Boundedness, magnitude: 'giant' as Level };
     const badUpside = { text: '', shape: 'huge' as UpsideShape, magnitude: 'enormous' as UpsideMagnitude };
+    const badNew = {
+      harmAccelerates: 'maybe' as unknown as boolean,
+      gainsFromVariability: 'often' as unknown as boolean,
+    };
     const cases: [Partial<OptionFacts>, string][] = [
-      [{ ruinRisk: 'yes' as unknown as boolean, lMax: badLMax, upside: badUpside }, 'ruinRisk'],
-      [{ lMax: badLMax, upside: badUpside }, 'lMax.boundedness'],
-      [{ lMax: { ...badLMax, boundedness: 'bounded' }, upside: badUpside }, 'lMax.magnitude'],
-      [{ upside: badUpside }, 'upside.shape'],
-      [{ upside: { ...badUpside, shape: 'bounded' } }, 'upside.magnitude'],
+      [{ ruinRisk: 'yes' as unknown as boolean, lMax: badLMax, upside: badUpside, ...badNew }, 'ruinRisk'],
+      [{ lMax: badLMax, upside: badUpside, ...badNew }, 'lMax.boundedness'],
+      [{ lMax: { ...badLMax, boundedness: 'bounded' }, upside: badUpside, ...badNew }, 'lMax.magnitude'],
+      [{ upside: badUpside, ...badNew }, 'upside.shape'],
+      [{ upside: { ...badUpside, shape: 'bounded' }, ...badNew }, 'upside.magnitude'],
+      [{ ...badNew }, 'harmAccelerates'],
+      [{ gainsFromVariability: badNew.gainsFromVariability }, 'gainsFromVariability'],
     ];
     for (const [overrides, field] of cases) {
       expect(() => classifyOptionAsymmetry(option(overrides))).toThrow(
@@ -695,10 +783,11 @@ describe('rule 2: rejected input', () => {
 describe('rule 2: determinism, independence and no R1 regression', () => {
   const input = (): DilemmaFacts =>
     dilemmaFacts([
-      facts(false, 'bounded', 'open', { optionId: 1 }),
-      facts(null, null, null, { optionId: 2, isStatusQuo: true }),
-      facts(true, 'bounded', 'bounded', { optionId: 3, ruinDomains: ['health'] }),
-      boundedUpside('low', 'much_larger', { optionId: 4 }),
+      option({ optionId: 1 }),
+      comboFacts([null, null, null, null, null, null, null], { optionId: 2, isStatusQuo: true }),
+      comboFacts([true, 'bounded', 'bounded', null, null, null, null], { optionId: 3, ruinDomains: ['health'] }),
+      upsideStep('bounded', 'low', 'much_larger', true, { optionId: 4 }),
+      comboFacts([false, 'bounded', 'open', null, null, true, true], { optionId: 5 }),
     ]);
 
   it('same frozen input -> same output, without mutating the input', () => {
@@ -739,11 +828,13 @@ describe('rule 2: determinism, independence and no R1 regression', () => {
           optionId: 1,
           lMax: { text: '', boundedness: 'small' as Boundedness, magnitude: null },
           upside: undefined as unknown as OptionFacts['upside'],
+          harmAccelerates: 'bogus' as unknown as boolean,
+          gainsFromVariability: undefined as unknown as boolean,
         }),
       ]),
     );
     expect(r1).toEqual({
-      engineVersion: '0.7.0',
+      engineVersion: '0.8.0',
       class: 'canica',
       byDoubt: false,
       options: [
@@ -757,14 +848,16 @@ describe('rule 2: determinism, independence and no R1 regression', () => {
     });
   });
 
-  it('R1 and R3-R6 neither read nor validate upside.magnitude: identical output for every value', () => {
-    const base = (magnitude: unknown) =>
+  it('R1 and R3-R6 neither read nor validate upside.magnitude, harmAccelerates or gainsFromVariability', () => {
+    const base = (magnitude: unknown, harm: unknown, gains: unknown) =>
       dilemmaFacts([
         option({
           optionId: 1,
           ruinRisk: false,
           lMax: { text: '', boundedness: 'bounded', magnitude: 'low' },
           upside: { text: '', shape: 'bounded', magnitude: magnitude as UpsideMagnitude },
+          harmAccelerates: harm as boolean,
+          gainsFromVariability: gains as boolean,
           addsComplexity: true,
           subtractiveAlternativeExists: true,
           reliesOnUntestedNovelty: true,
@@ -776,13 +869,19 @@ describe('rule 2: determinism, independence and no R1 regression', () => {
           optionId: 2,
           lMax: { text: '', boundedness: 'bounded', magnitude: 'medium' },
           upside: { text: '', shape: 'bounded', magnitude: magnitude as UpsideMagnitude },
+          harmAccelerates: harm as boolean,
+          gainsFromVariability: gains as boolean,
         }),
       ]);
     const rules = [classifyReversibility, classifyBarbell, classifyViaNegativa, classifyLindy, classifySkinInTheGame];
+    const values: unknown[] = [true, false, null, 'bogus', undefined];
     for (const rule of rules) {
-      const reference = rule(base(null));
+      const reference = rule(base(null, null, null));
       for (const magnitude of ['much_larger', 'not_much_larger', 'bogus', undefined]) {
-        expect(rule(base(magnitude))).toEqual(reference);
+        expect(rule(base(magnitude, null, null))).toEqual(reference);
+      }
+      for (const harm of values) {
+        for (const gains of values) expect(rule(base(null, harm, gains))).toEqual(reference);
       }
     }
   });

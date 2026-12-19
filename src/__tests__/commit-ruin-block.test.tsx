@@ -81,7 +81,9 @@ const canica = (overrides: Partial<OptionFactsAnswers> = {}): OptionFactsAnswers
   ruinRisk: false,
   lMaxBoundedness: 'bounded',
   lMaxMagnitude: 'low',
+  harmAccelerates: false,
   upsideShape: 'open',
+  gainsFromVariability: true,
   addsComplexity: false,
   reliesOnUntestedNovelty: false,
   affectsOthers: false,
@@ -241,6 +243,9 @@ describe.each([
     expect(screen.getByTestId(`fact-${a}-ruinRisk-yes`).props.accessibilityState).toMatchObject({ checked: true });
 
     await fireEvent.press(screen.getByTestId(`fact-${a}-ruinRisk-no`));
+    // engine-fragility-test: with no Ruin and a bounded loss, the fragility questions now apply.
+    await fireEvent.press(screen.getByTestId(`fact-${a}-harmAccelerates-no`));
+    await fireEvent.press(screen.getByTestId(`fact-${a}-gainsFromVariability-yes`));
     await fireEvent.press(screen.getByRole('button', { name: language === 'en' ? 'Confirm Facts' : 'Confirmar Hechos' }));
     await waitFor(() => expect(screen).toHavePathname(`/evaluation/${id}`));
     await screen.findByTestId('evaluation-screen');

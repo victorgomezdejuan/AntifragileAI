@@ -101,7 +101,9 @@ const CANICA_UI: [string, string][] = [
   ['ruinRisk', 'no'],
   ['lMaxBoundedness', 'bounded'],
   ['lMaxMagnitude', 'low'],
+  ['harmAccelerates', 'no'],
   ['upsideShape', 'open'],
+  ['gainsFromVariability', 'yes'],
   ['addsComplexity', 'no'],
   ['reliesOnUntestedNovelty', 'no'],
   ['affectsOthers', 'no'],
@@ -115,7 +117,9 @@ const canica = (overrides: Partial<OptionFactsAnswers> = {}): OptionFactsAnswers
   ruinRisk: false,
   lMaxBoundedness: 'bounded',
   lMaxMagnitude: 'low',
+  harmAccelerates: false,
   upsideShape: 'open',
+  gainsFromVariability: true,
   addsComplexity: false,
   reliesOnUntestedNovelty: false,
   affectsOthers: false,
@@ -255,7 +259,7 @@ describe('Evaluation screen', () => {
     expect(screen.getByTestId(`evaluation-warning-${own[0]}-doubt`)).toBeTruthy();
     expect(
       screen.getByText(
-        'No has declarado si la pérdida máxima de «Emprender» está acotada o si hay riesgo de Ruina; mientras no lo hagas, se trata como cóncava.',
+        'No has declarado si «Emprender» tiene riesgo de Ruina, si su pérdida máxima está acotada o si el daño se acelera con el tamaño del revés; mientras no lo hagas, se trata como cóncava.',
       ),
     ).toBeTruthy();
     expect(screen.queryByText(/tiene un perfil cóncavo/)).toBeNull();

@@ -8,8 +8,10 @@ const extracted = (overrides: Partial<Record<keyof ExtractedFacts, unknown>> = {
     ruinRisk: false,
     lMaxBoundedness: 'bounded',
     lMaxMagnitude: 'low',
+    harmAccelerates: false,
     upsideShape: 'open',
     upsideMagnitude: null,
+    gainsFromVariability: true,
     addsComplexity: false,
     subtractiveAlternativeExists: true,
     reliesOnUntestedNovelty: false,
@@ -57,7 +59,13 @@ describe('toOptionFactsAnswers (extraction -> form)', () => {
   });
 
   it('upsideMagnitude: prefilled when it applies, null -> unanswered, removed when it does not apply', () => {
-    const bounded = { ruinRisk: false, lMaxBoundedness: 'bounded', lMaxMagnitude: 'low', upsideShape: 'bounded' };
+    const bounded = {
+      ruinRisk: false,
+      lMaxBoundedness: 'bounded',
+      lMaxMagnitude: 'low',
+      harmAccelerates: false,
+      upsideShape: 'bounded',
+    };
     const prefilled = toOptionFactsAnswers(extracted({ ...bounded, upsideMagnitude: 'much_larger' }));
     expect(prefilled.upsideMagnitude).toBe('much_larger');
     expect(missingAnswers(prefilled)).toEqual(['affectsOthers']);
@@ -77,10 +85,47 @@ describe('toOptionFactsAnswers (extraction -> form)', () => {
       { upsideShape: 'open' },
       { ruinRisk: true },
       { lMaxBoundedness: 'unbounded' },
+      { harmAccelerates: true },
+      { harmAccelerates: null },
     ]) {
       const answers = toOptionFactsAnswers(extracted({ ...bounded, ...overrides, upsideMagnitude: 'much_larger' }));
       expect('upsideMagnitude' in answers).toBe(false);
     }
+  });
+
+  it('harmAccelerates / gainsFromVariability: prefilled when they apply, null -> unanswered, dropped when they do not apply', () => {
+    const prefilled = toOptionFactsAnswers(extracted({ harmAccelerates: false, gainsFromVariability: true }));
+    expect(prefilled.harmAccelerates).toBe(false);
+    expect(prefilled.gainsFromVariability).toBe(true);
+    expect(missingAnswers(prefilled)).toEqual(['affectsOthers']);
+
+    const silent = toOptionFactsAnswers(extracted({ harmAccelerates: null, gainsFromVariability: null }));
+    expect('harmAccelerates' in silent).toBe(false);
+    expect('gainsFromVariability' in silent).toBe(false);
+    // Gains depends on harm being "No": it does not apply yet.
+    expect(missingAnswers(silent)).toEqual(['harmAccelerates', 'affectsOthers']);
+
+    const gainsSilent = toOptionFactsAnswers(extracted({ harmAccelerates: false, gainsFromVariability: null }));
+    expect(missingAnswers(gainsSilent)).toEqual(['gainsFromVariability', 'affectsOthers']);
+
+    // Accelerating harm: gains does not apply and the value is dropped.
+    const accelerating = toOptionFactsAnswers(extracted({ harmAccelerates: true, gainsFromVariability: true }));
+    expect(accelerating.harmAccelerates).toBe(true);
+    expect('gainsFromVariability' in accelerating).toBe(false);
+
+    // Ruin or an unbounded loss: neither question applies.
+    for (const overrides of [{ ruinRisk: true }, { lMaxBoundedness: 'unbounded' }, { ruinRisk: null }]) {
+      const answers = toOptionFactsAnswers(extracted({ ...overrides, harmAccelerates: false, gainsFromVariability: true }));
+      expect('harmAccelerates' in answers).toBe(false);
+      expect('gainsFromVariability' in answers).toBe(false);
+    }
+
+    // Linear-firm Upside step (bounded Upside with a medium loss): gains does not apply.
+    const linearFirm = toOptionFactsAnswers(
+      extracted({ upsideShape: 'bounded', lMaxMagnitude: 'medium', harmAccelerates: false, gainsFromVariability: true }),
+    );
+    expect(linearFirm.harmAccelerates).toBe(false);
+    expect('gainsFromVariability' in linearFirm).toBe(false);
   });
 
   it('keeps the conditionals that apply and the Ruin domains only with ruinRisk true', () => {

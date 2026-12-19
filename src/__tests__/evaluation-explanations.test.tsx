@@ -44,7 +44,9 @@ const STATUS_QUO: OptionFactsAnswers = {
   ruinRisk: false,
   lMaxBoundedness: 'bounded',
   lMaxMagnitude: 'low',
+  harmAccelerates: false,
   upsideShape: 'open',
+  gainsFromVariability: true,
   addsComplexity: false,
   reliesOnUntestedNovelty: 'unknown',
   longStandingAlternativeExists: true,
@@ -68,7 +70,7 @@ const NOTE = {
   en: "Explanations written by AI from the Heuristic Engine's conclusions; the conclusions do not change.",
 } as const;
 const TEMPLATE = {
-  warning: `«${OPTION}» tiene un perfil cóncavo: la pérdida máxima no está acotada o hay riesgo de Ruina. Lo que puedes perder pesa más que lo que puedes ganar.`,
+  warning: `«${OPTION}» tiene un perfil cóncavo: hay riesgo de Ruina, la pérdida máxima no está acotada o el daño crece más deprisa que el revés. Los imprevistos te perjudican más de lo que te benefician.`,
   via: 'Esta Opción añade complejidad y hay una vía por sustracción. ¿Qué puedes quitar primero?',
   lindyDoubt:
     'No has declarado si depende de algo nuevo sin historial o si hay una práctica longeva equivalente. Compruébalo antes de apostar por lo nuevo.',

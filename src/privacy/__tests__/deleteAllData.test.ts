@@ -181,8 +181,8 @@ describe('deleteAllData', () => {
     expect(await nonEmptyTables(fresh)).toEqual([]);
     expect(await fresh.getFirst('SELECT COUNT(*) AS n FROM llm_crisis_flag')).toEqual({ n: 0 });
     await expect(createLlmCrisisFlagRepository(fresh).isFlagged(id, fingerprint)).resolves.toBe(false);
-    expect(LATEST_VERSION).toBe(7);
-    expect(await fresh.getFirst('PRAGMA user_version')).toEqual({ user_version: 7 });
+    expect(LATEST_VERSION).toBe(8);
+    expect(await fresh.getFirst('PRAGMA user_version')).toEqual({ user_version: 8 });
   });
 
   it('retrying on already deleted data is idempotent', async () => {

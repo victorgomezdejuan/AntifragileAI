@@ -16,8 +16,10 @@ const facts = (overrides: Json = {}): Json => ({
   ruinRisk: false,
   lMaxBoundedness: 'bounded',
   lMaxMagnitude: 'low',
+  harmAccelerates: null,
   upsideShape: 'open',
   upsideMagnitude: null,
+  gainsFromVariability: null,
   addsComplexity: null,
   subtractiveAlternativeExists: null,
   reliesOnUntestedNovelty: false,
@@ -105,6 +107,18 @@ describe('parseExtractionResult', () => {
     expect(parsed.value.options[0].facts.upsideMagnitude).toBe(upsideMagnitude);
   });
 
+  it.each([
+    [true, false],
+    [false, true],
+    [null, null],
+  ])('accepts harmAccelerates %p and gainsFromVariability %p', (harmAccelerates, gainsFromVariability) => {
+    const parsed = parseExtractionResult(result({ options: [option('a', false, { harmAccelerates, gainsFromVariability })] }));
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.value.options[0].facts.harmAccelerates).toBe(harmAccelerates);
+    expect(parsed.value.options[0].facts.gainsFromVariability).toBe(gainsFromVariability);
+  });
+
   it('accepts 5 user Options + status quo and no Assumption', () => {
     const options = ['a', 'b', 'c', 'd', 'e'].map((d) => option(d, false)).concat([option('sq', true)]);
     expect(parseExtractionResult(result({ options, candidateAssumptions: [] })).ok).toBe(true);
@@ -120,6 +134,10 @@ describe('parseExtractionResult', () => {
     ['missing upsideMagnitude', (() => { const f = facts(); delete f.upsideMagnitude; return result({ options: [{ description: 'a', isStatusQuo: false, facts: f }] }); })(), 'missing_key'],
     ['upsideMagnitude outside the enum', result({ options: [option('a', false, { upsideMagnitude: 'huge' })] }), 'invalid_fact'],
     ['numeric upsideMagnitude', result({ options: [option('a', false, { upsideMagnitude: 10 })] }), 'invalid_fact'],
+    ['missing harmAccelerates', (() => { const f = facts(); delete f.harmAccelerates; return result({ options: [{ description: 'a', isStatusQuo: false, facts: f }] }); })(), 'missing_key'],
+    ['missing gainsFromVariability', (() => { const f = facts(); delete f.gainsFromVariability; return result({ options: [{ description: 'a', isStatusQuo: false, facts: f }] }); })(), 'missing_key'],
+    ['string harmAccelerates', result({ options: [option('a', false, { harmAccelerates: 'yes' })] }), 'invalid_fact'],
+    ['numeric gainsFromVariability', result({ options: [option('a', false, { gainsFromVariability: 1 })] }), 'invalid_fact'],
     ['no Options', result({ options: [] }), 'invalid_options'],
     ['7 Opciones', result({ options: [1, 2, 3, 4, 5, 6, 7].map((i) => option(`o${i}`, i === 7)) }), 'too_many_options'],
     ['2 status quo', result({ options: [option('a', true), option('b', true)] }), 'too_many_status_quo'],

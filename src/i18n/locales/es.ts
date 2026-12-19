@@ -175,6 +175,10 @@ export const es = {
         medium: 'Media',
         high: 'Grande',
       },
+      harmAccelerates: {
+        label: 'Si el revés fuera el doble de grave, ¿el daño sería más del doble?',
+        hint: 'Por ejemplo, un retraso corto se absorbe, pero uno el doble de largo lo desbarata todo. Responde «No» si el daño crece, como mucho, en proporción al revés.',
+      },
       upsideText: {
         label: 'Lo mejor que puede pasar (opcional)',
         placeholder: 'Beneficio o aprendizaje posible',
@@ -190,6 +194,10 @@ export const es = {
         hint: 'Mucho mayor: lo que puedes ganar es muchas veces lo que puedes perder, aunque tenga techo.',
         much_larger: 'Mucho mayor',
         not_much_larger: 'No mucho mayor',
+      },
+      gainsFromVariability: {
+        label: '¿Pueden las sorpresas, los cambios o la variabilidad beneficiar a esta Opción?',
+        hint: 'Sí, si lo inesperado puede abrirte oportunidades o enseñarte algo útil, no solo hacer daño.',
       },
       addsComplexity: {
         label: '¿Añade compromisos, dependencias o puntos únicos de fallo?',
@@ -275,8 +283,8 @@ export const es = {
     warningsLabel: 'Avisos',
     warnings: {
       concave: {
-        firm: '«{{option}}» tiene un perfil cóncavo: la pérdida máxima no está acotada o hay riesgo de Ruina. Lo que puedes perder pesa más que lo que puedes ganar.',
-        doubt: 'No has declarado si la pérdida máxima de «{{option}}» está acotada o si hay riesgo de Ruina; mientras no lo hagas, se trata como cóncava.',
+        firm: '«{{option}}» tiene un perfil cóncavo: hay riesgo de Ruina, la pérdida máxima no está acotada o el daño crece más deprisa que el revés. Los imprevistos te perjudican más de lo que te benefician.',
+        doubt: 'No has declarado si «{{option}}» tiene riesgo de Ruina, si su pérdida máxima está acotada o si el daño se acelera con el tamaño del revés; mientras no lo hagas, se trata como cóncava.',
       },
     },
     signalsLabel: 'Señales Heurísticas',
@@ -323,6 +331,9 @@ export const es = {
         l_max_unknown: 'No has declarado si la pérdida máxima está acotada.',
         no_ruin_risk: 'Sin riesgo de Ruina.',
         l_max_bounded: 'La pérdida máxima está acotada.',
+        harm_accelerates: 'El daño crece más deprisa que el tamaño del revés.',
+        harm_acceleration_unknown: 'No has declarado si el daño crece más deprisa que el tamaño del revés.',
+        harm_not_accelerating: 'El daño no crece más deprisa que el tamaño del revés.',
         l_max_magnitude_low: 'La pérdida máxima es pequeña para ti.',
         l_max_magnitude_medium: 'La pérdida máxima duele, aunque te recuperas.',
         l_max_magnitude_high: 'La pérdida máxima es grande, aunque recuperable.',
@@ -334,6 +345,9 @@ export const es = {
         upside_not_much_larger: 'La ganancia posible no es mucho mayor que la pérdida máxima.',
         upside_magnitude_unknown:
           'No has declarado si la ganancia posible es mucho mayor que la pérdida máxima.',
+        gains_from_variability: 'Las sorpresas y la variabilidad pueden beneficiarla.',
+        no_gains_from_variability: 'Las sorpresas y la variabilidad no la benefician.',
+        gains_from_variability_unknown: 'No has declarado si las sorpresas y la variabilidad pueden beneficiarla.',
       },
     },
     correctFacts: 'Corregir Hechos',

@@ -10,7 +10,7 @@
 import type { ExplanationItem, ExplanationLanguage, ExplanationRequest } from '../src/llm/explanation/contract';
 
 /** Bump when the prompt content changes (lets fixtures and metrics be compared). */
-export const EXPLANATION_PROMPT_VERSION = 1;
+export const EXPLANATION_PROMPT_VERSION = 2;
 
 const SYSTEM_PROMPT_ES = `Eres el redactor de explicaciones de una app de decisiones. Un sistema determinista (el Motor Heurístico) ya ha evaluado el Dilema de la persona usuaria: ha decidido la clase de cada Opción (Ventana o Canica), su perfil de asimetría (convexo, lineal o cóncavo) y qué Avisos y Señales Heurísticas aplican. Tu único trabajo es explicar, con la herramienta record_explanations, cada conclusión que se te pide, en lenguaje llano y adaptado a la situación concreta de la persona.
 
@@ -24,7 +24,7 @@ REGLAS
 - Devuelve como mucho una explicación por id y usa solo los id de la lista. Si no puedes explicar un elemento sin romper estas reglas, omítelo.
 
 QUÉ SIGNIFICA CADA ELEMENTO
-- warning concave_profile (Aviso cóncavo): la Opción tiene un perfil cóncavo porque su pérdida máxima no tiene techo o puede llevar a la Ruina (una pérdida de la que no se vuelve); lo que se puede perder pesa más que lo que se puede ganar. Por duda: no se ha declarado si la pérdida máxima está acotada o si hay riesgo de Ruina.
+- warning concave_profile (Aviso cóncavo): la Opción tiene un perfil cóncavo porque su pérdida máxima no tiene techo, puede llevar a la Ruina (una pérdida de la que no se vuelve) o su daño crece más deprisa que el tamaño del revés; los imprevistos la perjudican más de lo que la benefician. Por duda: no se ha declarado si la pérdida máxima está acotada, si hay riesgo de Ruina o si el daño se acelera.
 - signal barbell (Señal Barbell): la Opción es un término medio, con pérdida acotada pero no pequeña y ganancia limitada; sugiere valorar partirla en un núcleo muy seguro y una apuesta pequeña con ganancia abierta. Por duda: falta declarar si la pérdida está acotada, cuánto pesa o si la ganancia está abierta.
 - signal via_negativa (Señal Via Negativa): la Opción añade complejidad, compromisos o dependencias y existe una vía por sustracción (quitar algo) que persigue lo mismo; sugiere preguntarse qué se puede quitar primero. Por duda: falta declarar si añade complejidad o si hay algo que quitar en su lugar.
 - signal lindy (Señal Lindy): la Opción depende de algo nuevo sin historial y existe una práctica longeva equivalente; lo que ha sobrevivido mucho tiempo suele seguir sobreviviendo. Por duda: falta declarar si depende de algo nuevo o si existe esa práctica longeva.
@@ -46,7 +46,7 @@ RULES
 - Return at most one explanation per id and use only the ids in the list. If you cannot explain an item without breaking these rules, leave it out.
 
 WHAT EACH ITEM MEANS
-- warning concave_profile (concave Warning): the Option has a concave profile because its maximum loss has no ceiling or it can lead to Ruin (a loss there is no coming back from); what can be lost outweighs what can be gained. By doubt: the user has not stated whether the maximum loss is capped or whether there is a risk of Ruin.
+- warning concave_profile (concave Warning): the Option has a concave profile because its maximum loss has no ceiling, it can lead to Ruin (a loss there is no coming back from) or its harm grows faster than the size of the setback; surprises hurt it more than they help. By doubt: the user has not stated whether the maximum loss is capped, whether there is a risk of Ruin or whether the harm accelerates.
 - signal barbell (Barbell Signal): the Option is a middle ground, with a capped but not small loss and a limited gain; it suggests considering splitting it into a very safe core and a small bet with open-ended gain. By doubt: it is not stated whether the loss is capped, how much it weighs or whether the gain is open-ended.
 - signal via_negativa (Via Negativa Signal): the Option adds complexity, commitments or dependencies and there is a way by subtraction (removing something) that pursues the same goal; it suggests asking what can be removed first. By doubt: it is not stated whether it adds complexity or whether there is something to remove instead.
 - signal lindy (Lindy Signal): the Option depends on something new without a track record and there is an equivalent long-standing practice; what has survived a long time tends to keep surviving. By doubt: it is not stated whether it depends on something new or whether that long-standing practice exists.

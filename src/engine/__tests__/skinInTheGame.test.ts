@@ -27,6 +27,8 @@ function option(overrides: Partial<OptionFacts> = {}): OptionFacts {
     ruinDomains: [],
     lMax: { text: '', boundedness: 'bounded', magnitude: 'medium' },
     upside: { text: '', shape: 'bounded', magnitude: null },
+    harmAccelerates: null,
+    gainsFromVariability: null,
     affectsOthers: null,
     reliesOnAdviceWithoutSkin: null,
     reliesOnUntestedNovelty: null,
@@ -239,9 +241,9 @@ describe('rule 6: Dilemma', () => {
         facts(true, false, { optionId: 2 }),
       ]),
     );
-    expect(ENGINE_VERSION).toBe('0.7.0');
+    expect(ENGINE_VERSION).toBe('0.8.0');
     expect(result).toEqual({
-      engineVersion: '0.7.0',
+      engineVersion: '0.8.0',
       options: [
         {
           optionId: 1,
@@ -563,7 +565,7 @@ describe('rule 6: determinism, independence and no R1-R5 regression', () => {
     const r4 = classifyViaNegativa(dilemmaFacts([odd]));
     const r5 = classifyLindy(dilemmaFacts([odd]));
     for (const r of [r1, r2, r3, r4, r5]) {
-      expect(r.engineVersion).toBe('0.7.0');
+      expect(r.engineVersion).toBe('0.8.0');
     }
     expect(r1).toEqual(classifyReversibility(dilemmaFacts([clean])));
     expect(r2).toEqual(classifyAsymmetry(dilemmaFacts([clean])));

@@ -46,7 +46,9 @@ const STATUS_QUO: OptionFactsAnswers = {
   ruinRisk: false,
   lMaxBoundedness: 'bounded',
   lMaxMagnitude: 'low',
+  harmAccelerates: false,
   upsideShape: 'open',
+  gainsFromVariability: true,
   addsComplexity: false,
   reliesOnUntestedNovelty: 'unknown',
   longStandingAlternativeExists: true,
@@ -57,7 +59,7 @@ const STATUS_QUO: OptionFactsAnswers = {
 const LLM_WARNING = 'Abrir la cafetería con Marta puede costarte más de lo que te devuelve: la pérdida no tiene un techo claro.';
 const LLM_VIA = 'Abrir la cafetería suma un local, un préstamo y una sociedad. Pregúntate qué podrías quitar primero.';
 const NOTE = 'Explicaciones redactadas por IA a partir de las conclusiones del Motor Heurístico; las conclusiones no cambian.';
-const TEMPLATE_WARNING = `«${OPTION}» tiene un perfil cóncavo: la pérdida máxima no está acotada o hay riesgo de Ruina. Lo que puedes perder pesa más que lo que puedes ganar.`;
+const TEMPLATE_WARNING = `«${OPTION}» tiene un perfil cóncavo: hay riesgo de Ruina, la pérdida máxima no está acotada o el daño crece más deprisa que el revés. Los imprevistos te perjudican más de lo que te benefician.`;
 const TEMPLATE_VIA = 'Esta Opción añade complejidad y hay una vía por sustracción. ¿Qué puedes quitar primero?';
 
 const PROXY_BODY = JSON.stringify({

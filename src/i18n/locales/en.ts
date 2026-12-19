@@ -176,6 +176,10 @@ export const en: Catalog = {
         medium: 'Medium',
         high: 'Large',
       },
+      harmAccelerates: {
+        label: 'If the setback were twice as bad, would the harm be more than twice as big?',
+        hint: 'For example, a short delay is absorbed but one twice as long derails everything. Answer No if the harm grows at most in proportion to the setback.',
+      },
       upsideText: {
         label: 'The best that can happen (optional)',
         placeholder: 'Possible benefit or learning',
@@ -191,6 +195,10 @@ export const en: Catalog = {
         hint: 'Far larger: what you can gain is many times what you can lose, even with a ceiling.',
         much_larger: 'Far larger',
         not_much_larger: 'Not far larger',
+      },
+      gainsFromVariability: {
+        label: 'Could surprises, changes or variability benefit this Option?',
+        hint: 'Yes, if the unexpected can open opportunities or teach you something useful, not only cause harm.',
       },
       addsComplexity: {
         label: 'Does it add commitments, dependencies or single points of failure?',
@@ -274,8 +282,8 @@ export const en: Catalog = {
     warningsLabel: 'Warnings',
     warnings: {
       concave: {
-        firm: '"{{option}}" has a concave profile: the maximum loss is not capped or there is a risk of Ruin. What you can lose outweighs what you can gain.',
-        doubt: 'You have not stated whether the maximum loss of "{{option}}" is capped or whether there is a risk of Ruin; until you do, it is treated as concave.',
+        firm: '"{{option}}" has a concave profile: there is a risk of Ruin, the maximum loss is not capped or the harm grows faster than the setback. Surprises hurt you more than they help.',
+        doubt: 'You have not stated whether "{{option}}" carries a risk of Ruin, whether its maximum loss is capped or whether the harm accelerates with the size of the setback; until you do, it is treated as concave.',
       },
     },
     signalsLabel: 'Heuristic Signals',
@@ -322,6 +330,9 @@ export const en: Catalog = {
         l_max_unknown: 'You have not stated whether the maximum loss is capped.',
         no_ruin_risk: 'No risk of Ruin.',
         l_max_bounded: 'The maximum loss is capped.',
+        harm_accelerates: 'The harm grows faster than the size of the setback.',
+        harm_acceleration_unknown: 'You have not stated whether the harm grows faster than the size of the setback.',
+        harm_not_accelerating: 'The harm does not grow faster than the size of the setback.',
         l_max_magnitude_low: 'The maximum loss is small for you.',
         l_max_magnitude_medium: 'The maximum loss would hurt, though you would recover.',
         l_max_magnitude_high: 'The maximum loss is large, though recoverable.',
@@ -333,6 +344,9 @@ export const en: Catalog = {
         upside_not_much_larger: 'The possible gain is not far larger than the maximum loss.',
         upside_magnitude_unknown:
           'You have not stated whether the possible gain is far larger than the maximum loss.',
+        gains_from_variability: 'Surprises and variability can benefit it.',
+        no_gains_from_variability: 'Surprises and variability do not benefit it.',
+        gains_from_variability_unknown: 'You have not stated whether surprises and variability can benefit it.',
       },
     },
     correctFacts: 'Correct Facts',

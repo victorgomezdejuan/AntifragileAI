@@ -61,10 +61,12 @@ export interface OptionFactsAnswers {
   lMaxText: string;
   lMaxBoundedness?: FactAnswer<Boundedness>;
   lMaxMagnitude?: FactAnswer<Level>;
+  harmAccelerates?: FactAnswer<boolean>;
   /** Optional free text (user content; the Engine does not read it). */
   upsideText: string;
   upsideShape?: FactAnswer<UpsideShape>;
   upsideMagnitude?: FactAnswer<UpsideMagnitude>;
+  gainsFromVariability?: FactAnswer<boolean>;
   addsComplexity?: FactAnswer<boolean>;
   subtractiveAlternativeExists?: FactAnswer<boolean>;
   reliesOnUntestedNovelty?: FactAnswer<boolean>;
@@ -80,8 +82,10 @@ export const FACT_FIELDS = [
   'ruinRisk',
   'lMaxBoundedness',
   'lMaxMagnitude',
+  'harmAccelerates',
   'upsideShape',
   'upsideMagnitude',
+  'gainsFromVariability',
   'addsComplexity',
   'subtractiveAlternativeExists',
   'reliesOnUntestedNovelty',
@@ -103,8 +107,10 @@ export const FACT_FIELD_VALUES: {
   ruinRisk: BOOLEAN_VALUES,
   lMaxBoundedness: BOUNDEDNESS_VALUES,
   lMaxMagnitude: LEVEL_VALUES,
+  harmAccelerates: BOOLEAN_VALUES,
   upsideShape: UPSIDE_SHAPE_VALUES,
   upsideMagnitude: UPSIDE_MAGNITUDE_VALUES,
+  gainsFromVariability: BOOLEAN_VALUES,
   addsComplexity: BOOLEAN_VALUES,
   subtractiveAlternativeExists: BOOLEAN_VALUES,
   reliesOnUntestedNovelty: BOOLEAN_VALUES,
@@ -129,14 +135,31 @@ export function applicableFields(answers: OptionFactsAnswers): FactField[] {
       case 'lMaxMagnitude':
         // R3: a `low` magnitude rules out Barbell even if the boundedness is unknown.
         return answers.lMaxBoundedness === 'bounded' || answers.lMaxBoundedness === UNKNOWN;
+      case 'harmAccelerates':
+        // R2 fragility test (0.8.0): only read with no Ruin and a bounded L_max.
+        return answers.ruinRisk === false && answers.lMaxBoundedness === 'bounded';
       case 'upsideMagnitude':
-        // R2 (U >> L): only read with no Ruin, bounded L_max, bounded Upside and a small or unknown
-        // L_max magnitude (with medium/large it stays linear whatever the answer).
+        // R2 (U >> L): only read with no Ruin, bounded L_max, harm not accelerating, bounded Upside
+        // and a small or unknown L_max magnitude (with medium/large it stays linear whatever the answer).
         return (
           answers.ruinRisk === false &&
           answers.lMaxBoundedness === 'bounded' &&
+          answers.harmAccelerates === false &&
           answers.upsideShape === 'bounded' &&
           (answers.lMaxMagnitude === 'low' || answers.lMaxMagnitude === UNKNOWN)
+        );
+      case 'gainsFromVariability':
+        // R2 (0.8.0): only read when the Upside step can still give convex (a convex candidate or
+        // an Upside that is open by doubt); after a linear-firm Upside step it is not read.
+        return (
+          answers.ruinRisk === false &&
+          answers.lMaxBoundedness === 'bounded' &&
+          answers.harmAccelerates === false &&
+          (answers.upsideShape === 'open' ||
+            answers.upsideShape === UNKNOWN ||
+            (answers.upsideShape === 'bounded' &&
+              (answers.lMaxMagnitude === 'low' || answers.lMaxMagnitude === UNKNOWN) &&
+              (answers.upsideMagnitude === 'much_larger' || answers.upsideMagnitude === UNKNOWN)))
         );
       case 'subtractiveAlternativeExists':
         // R4: `addsComplexity = false` already rules out the Signal.
@@ -225,9 +248,11 @@ function toNewOptionFacts(optionId: number, answers: OptionFactsAnswers): NewOpt
     lMaxText: answers.lMaxText.trim(),
     lMaxBoundedness: toStored(answers, applicable, 'lMaxBoundedness'),
     lMaxMagnitude: toStored(answers, applicable, 'lMaxMagnitude'),
+    harmAccelerates: toStored(answers, applicable, 'harmAccelerates'),
     upsideText: answers.upsideText.trim(),
     upsideShape: toStored(answers, applicable, 'upsideShape'),
     upsideMagnitude: toStored(answers, applicable, 'upsideMagnitude'),
+    gainsFromVariability: toStored(answers, applicable, 'gainsFromVariability'),
     addsComplexity: toStored(answers, applicable, 'addsComplexity'),
     subtractiveAlternativeExists: toStored(answers, applicable, 'subtractiveAlternativeExists'),
     reliesOnUntestedNovelty: toStored(answers, applicable, 'reliesOnUntestedNovelty'),
@@ -243,8 +268,10 @@ const RECORD_FIELD: { readonly [K in FactField]: keyof OptionFactsRecord } = {
   ruinRisk: 'ruinRisk',
   lMaxBoundedness: 'lMaxBoundedness',
   lMaxMagnitude: 'lMaxMagnitude',
+  harmAccelerates: 'harmAccelerates',
   upsideShape: 'upsideShape',
   upsideMagnitude: 'upsideMagnitude',
+  gainsFromVariability: 'gainsFromVariability',
   addsComplexity: 'addsComplexity',
   subtractiveAlternativeExists: 'subtractiveAlternativeExists',
   reliesOnUntestedNovelty: 'reliesOnUntestedNovelty',
@@ -267,9 +294,11 @@ export function answersFromRecord(record: OptionFactsRecord): OptionFactsAnswers
     const value = record[RECORD_FIELD[field]];
     writable[field] = value === null ? UNKNOWN : value;
   }
-  // Conditional questions depend on always-visible ones (and `upsideMagnitude` also on
-  // `lMaxMagnitude`, which is applicable whenever `lMaxBoundedness` is `bounded`): non-applicable
-  // ones are removed. A `NULL` `upside_magnitude` from before v7 reads as "I don't know".
+  // Conditional questions depend only on earlier ones (`upsideMagnitude` also on `lMaxMagnitude`
+  // and `harmAccelerates`; `gainsFromVariability` on all of those): non-applicable ones are
+  // removed. A `NULL` `upside_magnitude` from before v7, or a `NULL` `harm_accelerates` /
+  // `gains_from_variability` from before v8, reads as "I don't know" when it applies; with
+  // `harmAccelerates` "I don't know", the questions that depend on it are hidden and removed.
   const applicable = applicableFields(all);
   for (const field of FACT_FIELDS) {
     if (!applicable.includes(field)) delete writable[field];
@@ -349,6 +378,8 @@ const toOptionFacts = (option: OptionRecord, record: NewOptionFacts): OptionFact
   ruinDomains: record.ruinDomains.filter(isRuinDomain),
   lMax: { text: record.lMaxText, boundedness: record.lMaxBoundedness, magnitude: record.lMaxMagnitude },
   upside: { text: record.upsideText, shape: record.upsideShape, magnitude: record.upsideMagnitude },
+  harmAccelerates: record.harmAccelerates,
+  gainsFromVariability: record.gainsFromVariability,
   affectsOthers: record.affectsOthers,
   reliesOnAdviceWithoutSkin: record.reliesOnAdviceWithoutSkin,
   reliesOnUntestedNovelty: record.reliesOnUntestedNovelty,

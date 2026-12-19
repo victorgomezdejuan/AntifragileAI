@@ -257,6 +257,8 @@ async function createDilemmaAndEvaluate(L: Lang) {
     ['ruinRisk', 'no'],
     ['lMaxBoundedness', 'bounded'],
     ['lMaxMagnitude', 'high'],
+    // engine-fragility-test (D6): no Ruin + bounded loss asks whether the harm accelerates.
+    ['harmAccelerates', 'no'],
     ['upsideShape', 'bounded'],
     ['addsComplexity', 'no'],
     ['reliesOnUntestedNovelty', 'no'],
@@ -273,6 +275,7 @@ async function createDilemmaAndEvaluate(L: Lang) {
     ['ruinRisk', 'no'],
     ['lMaxBoundedness', 'bounded'],
     ['lMaxMagnitude', 'low'],
+    ['harmAccelerates', 'no'],
     ['upsideShape', 'bounded'],
     // engine-upside-magnitude (D5): small loss + bounded Upside asks for the Upside magnitude.
     ['upsideMagnitude', 'not_much_larger'],

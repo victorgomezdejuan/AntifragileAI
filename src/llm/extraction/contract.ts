@@ -49,8 +49,10 @@ export const EXTRACTED_FACT_FIELDS = [
   'ruinRisk',
   'lMaxBoundedness',
   'lMaxMagnitude',
+  'harmAccelerates',
   'upsideShape',
   'upsideMagnitude',
+  'gainsFromVariability',
   'addsComplexity',
   'subtractiveAlternativeExists',
   'reliesOnUntestedNovelty',
@@ -69,8 +71,10 @@ interface ExtractedFactValueMap {
   ruinRisk: boolean;
   lMaxBoundedness: Boundedness;
   lMaxMagnitude: Level;
+  harmAccelerates: boolean;
   upsideShape: UpsideShape;
   upsideMagnitude: UpsideMagnitude;
+  gainsFromVariability: boolean;
   addsComplexity: boolean;
   subtractiveAlternativeExists: boolean;
   reliesOnUntestedNovelty: boolean;
@@ -88,8 +92,10 @@ export const EXTRACTED_FACT_VALUES: {
   ruinRisk: BOOLEAN_VALUES,
   lMaxBoundedness: BOUNDEDNESS_VALUES,
   lMaxMagnitude: LEVEL_VALUES,
+  harmAccelerates: BOOLEAN_VALUES,
   upsideShape: UPSIDE_SHAPE_VALUES,
   upsideMagnitude: UPSIDE_MAGNITUDE_VALUES,
+  gainsFromVariability: BOOLEAN_VALUES,
   addsComplexity: BOOLEAN_VALUES,
   subtractiveAlternativeExists: BOOLEAN_VALUES,
   reliesOnUntestedNovelty: BOOLEAN_VALUES,

@@ -58,6 +58,9 @@ export const ASYMMETRY_REASON_KEYS: {
   l_max_unknown: 'evaluation.reasons.asymmetry.l_max_unknown',
   no_ruin_risk: 'evaluation.reasons.asymmetry.no_ruin_risk',
   l_max_bounded: 'evaluation.reasons.asymmetry.l_max_bounded',
+  harm_accelerates: 'evaluation.reasons.asymmetry.harm_accelerates',
+  harm_acceleration_unknown: 'evaluation.reasons.asymmetry.harm_acceleration_unknown',
+  harm_not_accelerating: 'evaluation.reasons.asymmetry.harm_not_accelerating',
   l_max_magnitude_low: 'evaluation.reasons.asymmetry.l_max_magnitude_low',
   l_max_magnitude_medium: 'evaluation.reasons.asymmetry.l_max_magnitude_medium',
   l_max_magnitude_high: 'evaluation.reasons.asymmetry.l_max_magnitude_high',
@@ -68,6 +71,9 @@ export const ASYMMETRY_REASON_KEYS: {
   upside_much_larger: 'evaluation.reasons.asymmetry.upside_much_larger',
   upside_not_much_larger: 'evaluation.reasons.asymmetry.upside_not_much_larger',
   upside_magnitude_unknown: 'evaluation.reasons.asymmetry.upside_magnitude_unknown',
+  gains_from_variability: 'evaluation.reasons.asymmetry.gains_from_variability',
+  no_gains_from_variability: 'evaluation.reasons.asymmetry.no_gains_from_variability',
+  gains_from_variability_unknown: 'evaluation.reasons.asymmetry.gains_from_variability_unknown',
 };
 
 export interface EvaluationSignalView {

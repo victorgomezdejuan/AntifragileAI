@@ -538,9 +538,11 @@ export function FactsForm({ dilemmaId }: Props) {
               {textField('lMaxText')}
               {question('lMaxBoundedness')}
               {question('lMaxMagnitude')}
+              {question('harmAccelerates')}
               {textField('upsideText')}
               {question('upsideShape')}
               {question('upsideMagnitude')}
+              {question('gainsFromVariability')}
               {question('addsComplexity')}
               {question('subtractiveAlternativeExists')}
               {question('reliesOnUntestedNovelty')}

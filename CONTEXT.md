@@ -38,13 +38,16 @@ Loss from which there is no recovery (health, reputation, solvency, key relation
 Worst plausible loss of a Decision, declared by the user and strictly bounded. A Decision with an unbounded L_max is not convex.
 
 ### Upside
-Potential benefit or learning of a Decision. It is convex when the Upside is open-ended or, while bounded, disproportionate relative to a small L_max (U >> L). "Far larger" is the user's qualitative judgement (Upside magnitude), never a ratio or a figure.
+Potential benefit or learning of a Decision. It can make an Option convex when the Upside is open-ended or, while bounded, disproportionate relative to a small L_max (U >> L), provided the harm does not accelerate and the Option gains from variability (see Fragility test). "Far larger" is the user's qualitative judgement (Upside magnitude), never a ratio or a figure.
 
 ### Asymmetry Profile
-Classification of an Option's L_max / Upside relationship: convex (benefits from volatility), linear or concave (volatility harms).
+Classification of an Option's response to shocks and variability, from its L_max, its Upside and the Fragility test: convex (benefits from volatility), linear or concave (volatility harms).
 
 ### Convexity / Concavity
 Curvature of the payoff function. Convex: variability improves the average outcome (E[f(X)] ≥ f(E[X])). Concave: disturbances produce accelerating losses.
+
+### Fragility test
+The second-order question that detects concavity: does the harm grow faster than the size of the shock (a setback twice as bad hurts more than twice)? If so, the Option is fragile (concave) even with a bounded L_max. Its counterpart asks whether surprises and variability can benefit the Option; without that, an Option is never convex. Both are the user's yes / no / "I don't know" judgements, never figures.
 
 ### Antifragility
 Property of improving with volatility, stress and error. Different from Resilience, which only withstands and returns to the initial state.

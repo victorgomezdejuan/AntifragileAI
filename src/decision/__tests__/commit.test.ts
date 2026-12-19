@@ -63,7 +63,9 @@ const canica = (overrides: Partial<OptionFactsAnswers> = {}): OptionFactsAnswers
   lMaxText: '  Unos 200 € y algunas tardes  ',
   lMaxBoundedness: 'bounded',
   lMaxMagnitude: 'low',
+  harmAccelerates: false,
   upsideShape: 'open',
+  gainsFromVariability: true,
   addsComplexity: false,
   reliesOnUntestedNovelty: false,
   affectsOthers: false,
@@ -143,6 +145,17 @@ describe('commitCanicaDecision: happy commit (scenario 1)', () => {
     // Sealed: the exact confirmed Facts and the full recalculated Evaluation (D3).
     expect(decision!.sealedFacts).toEqual(JSON.parse(JSON.stringify(confirmedFacts)));
     expect(decision!.sealedEvaluation).toEqual(JSON.parse(JSON.stringify(evaluate(confirmedFacts))));
+    // engine-fragility-test (scenario 10): the fragility-test facts and the 0.8.0 version are sealed.
+    const sealedRow = await db.getFirst<{ sealed_facts_json: string; engine_version: string }>(
+      'SELECT sealed_facts_json, engine_version FROM decision WHERE id = ?',
+      [decisionId],
+    );
+    expect(sealedRow!.engine_version).toBe('0.8.0');
+    const sealedOwn = (JSON.parse(sealedRow!.sealed_facts_json) as { options: { optionId: number }[] }).options.find(
+      (o) => o.optionId === own,
+    );
+    expect(sealedOwn).toMatchObject({ harmAccelerates: false, gainsFromVariability: true });
+    expect((decision!.sealedEvaluation as { asymmetry: { options: { optionId: number; profile: string }[] } }).asymmetry.options.find((o) => o.optionId === own)?.profile).toBe('convex');
 
     expect(
       await db.getAll('SELECT position, text, weight, state FROM assumption WHERE decision_id = ? ORDER BY position', [

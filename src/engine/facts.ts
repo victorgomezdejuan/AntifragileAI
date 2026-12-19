@@ -3,7 +3,9 @@
  * Pure TypeScript, no dependencies. Unknown = `null` ("not declared / I don't know"):
  * the Engine never replaces it with a default value.
  * All fields are stable: those of R1 (reversibility, cost, Ruin), those of R2
- * (`lMax.boundedness`, `upside.shape`, `upside.magnitude`; since 0.7.0 also `lMax.magnitude`), that of R3 (`lMax.magnitude`), those of R4 (`addsComplexity`,
+ * (`lMax.boundedness`, `upside.shape`, `upside.magnitude`; since 0.7.0 also `lMax.magnitude`;
+ * since 0.8.0 also `harmAccelerates` and `gainsFromVariability`), that of R3 (`lMax.magnitude`),
+ * those of R4 (`addsComplexity`,
  * `subtractiveAlternativeExists`), those of R5 (`reliesOnUntestedNovelty`,
  * `longStandingAlternativeExists`) and those of R6 (`affectsOthers`, `reliesOnAdviceWithoutSkin`).
  * `ruinDomains` is informational.
@@ -72,6 +74,20 @@ export interface OptionFacts {
     readonly shape: UpsideShape | null;
     readonly magnitude: UpsideMagnitude | null;
   };
+  /**
+   * R2 (stable, since 0.8.0), the fragility test: if the setback were twice as bad, the harm would
+   * be more than twice as big (`true`, harm accelerates with the size of the shock: concave even
+   * with a bounded L_max), it grows at most in proportion (`false`), not declared or not
+   * applicable (`null`). Qualitative: no figures, curves or ratios. Only read with no Ruin and a
+   * bounded L_max.
+   */
+  readonly harmAccelerates: boolean | null;
+  /**
+   * R2 (stable, since 0.8.0): surprises, changes or variability can benefit the Option (`true`,
+   * necessary but not sufficient for convex), they can only harm it or add nothing (`false`), not
+   * declared or not applicable (`null`). Only read when the Option could otherwise be convex.
+   */
+  readonly gainsFromVariability: boolean | null;
   /**
    * R6 (stable): the Option's consequences fall on other people and the decision-maker does not
    * bear them to a comparable degree (decides for others or recommends without risking anything)
