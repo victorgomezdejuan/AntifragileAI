@@ -167,7 +167,7 @@ describe('deleteAllData', () => {
     expect(await fresh.getFirst('PRAGMA user_version')).toEqual({ user_version: LATEST_VERSION });
   });
 
-  it('persist-llm-crisis-flag (scenario 6): deletes the persisted LLM crisis flags with the database (recreated at v6)', async () => {
+  it('persist-llm-crisis-flag (scenario 6): deletes the persisted LLM crisis flags with the database (recreated at the latest version)', async () => {
     const db = getDatabase();
     const flags = createLlmCrisisFlagRepository(db);
     const { id } = (await db.getFirst<{ id: number }>("SELECT id FROM dilemma WHERE status = 'evaluated'"))!;
@@ -181,8 +181,8 @@ describe('deleteAllData', () => {
     expect(await nonEmptyTables(fresh)).toEqual([]);
     expect(await fresh.getFirst('SELECT COUNT(*) AS n FROM llm_crisis_flag')).toEqual({ n: 0 });
     await expect(createLlmCrisisFlagRepository(fresh).isFlagged(id, fingerprint)).resolves.toBe(false);
-    expect(LATEST_VERSION).toBe(6);
-    expect(await fresh.getFirst('PRAGMA user_version')).toEqual({ user_version: 6 });
+    expect(LATEST_VERSION).toBe(7);
+    expect(await fresh.getFirst('PRAGMA user_version')).toEqual({ user_version: 7 });
   });
 
   it('retrying on already deleted data is idempotent', async () => {

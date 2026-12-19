@@ -11,11 +11,13 @@ import {
   LEVEL_VALUES,
   REVERSIBILITY_VALUES,
   RUIN_DOMAIN_VALUES,
+  UPSIDE_MAGNITUDE_VALUES,
   UPSIDE_SHAPE_VALUES,
   type Boundedness,
   type Level,
   type Reversibility,
   type RuinDomain,
+  type UpsideMagnitude,
   type UpsideShape,
 } from '../../engine/facts';
 
@@ -48,6 +50,7 @@ export const EXTRACTED_FACT_FIELDS = [
   'lMaxBoundedness',
   'lMaxMagnitude',
   'upsideShape',
+  'upsideMagnitude',
   'addsComplexity',
   'subtractiveAlternativeExists',
   'reliesOnUntestedNovelty',
@@ -67,6 +70,7 @@ interface ExtractedFactValueMap {
   lMaxBoundedness: Boundedness;
   lMaxMagnitude: Level;
   upsideShape: UpsideShape;
+  upsideMagnitude: UpsideMagnitude;
   addsComplexity: boolean;
   subtractiveAlternativeExists: boolean;
   reliesOnUntestedNovelty: boolean;
@@ -85,6 +89,7 @@ export const EXTRACTED_FACT_VALUES: {
   lMaxBoundedness: BOUNDEDNESS_VALUES,
   lMaxMagnitude: LEVEL_VALUES,
   upsideShape: UPSIDE_SHAPE_VALUES,
+  upsideMagnitude: UPSIDE_MAGNITUDE_VALUES,
   addsComplexity: BOOLEAN_VALUES,
   subtractiveAlternativeExists: BOOLEAN_VALUES,
   reliesOnUntestedNovelty: BOOLEAN_VALUES,

@@ -3,7 +3,7 @@
  * Pure TypeScript, no dependencies. Unknown = `null` ("not declared / I don't know"):
  * the Engine never replaces it with a default value.
  * All fields are stable: those of R1 (reversibility, cost, Ruin), those of R2
- * (`lMax.boundedness`, `upside.shape`), that of R3 (`lMax.magnitude`), those of R4 (`addsComplexity`,
+ * (`lMax.boundedness`, `upside.shape`, `upside.magnitude`; since 0.7.0 also `lMax.magnitude`), that of R3 (`lMax.magnitude`), those of R4 (`addsComplexity`,
  * `subtractiveAlternativeExists`), those of R5 (`reliesOnUntestedNovelty`,
  * `longStandingAlternativeExists`) and those of R6 (`affectsOthers`, `reliesOnAdviceWithoutSkin`).
  * `ruinDomains` is informational.
@@ -22,6 +22,11 @@ export const RUIN_DOMAIN_VALUES = [
 export const BOUNDEDNESS_VALUES = ['bounded', 'unbounded'] as const;
 /** Upside open or bounded (R2). */
 export const UPSIDE_SHAPE_VALUES = ['open', 'bounded'] as const;
+/**
+ * Bounded Upside compared with this Option's maximum loss (R2, since 0.7.0). Relational and
+ * qualitative: there is no absolute Upside scale, no ratio and no figure.
+ */
+export const UPSIDE_MAGNITUDE_VALUES = ['much_larger', 'not_much_larger'] as const;
 
 export type Reversibility = (typeof REVERSIBILITY_VALUES)[number];
 export type Level = (typeof LEVEL_VALUES)[number];
@@ -29,6 +34,8 @@ export type RuinDomain = (typeof RUIN_DOMAIN_VALUES)[number];
 /** L_max bounded or not. */
 export type Boundedness = (typeof BOUNDEDNESS_VALUES)[number];
 export type UpsideShape = (typeof UPSIDE_SHAPE_VALUES)[number];
+/** Bounded Upside far larger than the maximum loss (U >> L) or not. */
+export type UpsideMagnitude = (typeof UPSIDE_MAGNITUDE_VALUES)[number];
 
 export interface OptionFacts {
   /** Option id (integer > 0, unique within the Dilemma). */
@@ -43,7 +50,8 @@ export interface OptionFacts {
   /** Informational: R1 validates it but does not use it to classify. */
   readonly ruinDomains: readonly RuinDomain[];
   /**
-   * `boundedness`: R2 and R3 (stable). `magnitude`: R3 (stable, Barbell); relative to the user's
+   * `boundedness`: R2 and R3 (stable). `magnitude`: R2 (U >> L, since 0.7.0) and R3 (stable,
+   * Barbell); relative to the user's
    * situation: `low` = absorbed without relevant consequences, `medium` = hurts but is
    * recoverable, `high` = significant but bounded and recoverable.
    * `text` is user content: the Engine does not read it.
@@ -53,8 +61,17 @@ export interface OptionFacts {
     readonly boundedness: Boundedness | null;
     readonly magnitude: Level | null;
   };
-  /** `shape`: R2 and R3 (stable). `text` is user content: the Engine does not read it. */
-  readonly upside: { readonly text: string; readonly shape: UpsideShape | null };
+  /**
+   * `shape`: R2 and R3 (stable). `magnitude`: R2 (stable, since 0.7.0): with a bounded Upside,
+   * whether the gain is far larger than this Option's maximum loss (`much_larger`) or not
+   * (`not_much_larger`); not declared or not applicable → `null`. `text` is user content: the
+   * Engine does not read it.
+   */
+  readonly upside: {
+    readonly text: string;
+    readonly shape: UpsideShape | null;
+    readonly magnitude: UpsideMagnitude | null;
+  };
   /**
    * R6 (stable): the Option's consequences fall on other people and the decision-maker does not
    * bear them to a comparable degree (decides for others or recommends without risking anything)

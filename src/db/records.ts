@@ -70,6 +70,8 @@ export interface OptionFactsRecord {
   lMaxMagnitude: 'low' | 'medium' | 'high' | null;
   upsideText: string;
   upsideShape: 'open' | 'bounded' | null;
+  /** v7: bounded Upside far larger than the L_max (U >> L) or not; `NULL` in rows from before v7. */
+  upsideMagnitude: 'much_larger' | 'not_much_larger' | null;
   affectsOthers: boolean | null;
   reliesOnAdviceWithoutSkin: boolean | null;
   reliesOnUntestedNovelty: boolean | null;

@@ -14,7 +14,7 @@ Intuition, pros-and-cons lists, conversations with third parties (often without 
 
 ## Goals
 
-1. Help evaluate a Dilemma with the five heuristics (Reversibility, Barbell, Via Negativa, Lindy, Skin in the Game) and the asymmetry principle: bounded L_max, open Upside, avoid Ruin.
+1. Help evaluate a Dilemma with the five heuristics (Reversibility, Barbell, Via Negativa, Lindy, Skin in the Game) and the asymmetry principle: bounded L_max, an open Upside or one far larger than a small L_max (U >> L), avoid Ruin.
 2. Slow down Ventanas (mandatory Pre-mortem, Containment Plan, L_max) and speed up Canicas (Experiment approach).
 3. Treat decisions as perishable: Assumptions with Check-in and Validity Fresh / Aging / Stale.
 4. Measure the user's calibration with Blind Reviews and the Overconfidence Index.

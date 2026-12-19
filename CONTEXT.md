@@ -38,7 +38,7 @@ Loss from which there is no recovery (health, reputation, solvency, key relation
 Worst plausible loss of a Decision, declared by the user and strictly bounded. A Decision with an unbounded L_max is not convex.
 
 ### Upside
-Potential benefit or learning of a Decision. It is convex when the Upside is open-ended or disproportionate relative to L_max (U >> L).
+Potential benefit or learning of a Decision. It is convex when the Upside is open-ended or, while bounded, disproportionate relative to a small L_max (U >> L). "Far larger" is the user's qualitative judgement (Upside magnitude), never a ratio or a figure.
 
 ### Asymmetry Profile
 Classification of an Option's L_max / Upside relationship: convex (benefits from volatility), linear or concave (volatility harms).

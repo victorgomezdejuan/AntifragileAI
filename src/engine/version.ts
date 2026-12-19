@@ -3,6 +3,7 @@
  * (`decision.engine_version`). Bump it if any rule's output changes for the same input
  * (minor also when adding a rule). 0.1.0: rule 1. 0.2.0: + rule 2 (Asymmetry).
  * 0.3.0: + rule 3 (Barbell). 0.4.0: + rule 4 (Via Negativa). 0.5.0: + rule 5 (Lindy).
- * 0.6.0: + rule 6 (Skin in the Game).
+ * 0.6.0: + rule 6 (Skin in the Game). 0.7.0: rule 2 reads the L_max magnitude and the Upside
+ * magnitude (a bounded Upside far larger than a small L_max is convex, U >> L).
  */
-export const ENGINE_VERSION = '0.6.0';
+export const ENGINE_VERSION = '0.7.0';

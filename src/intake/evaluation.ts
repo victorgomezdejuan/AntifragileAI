@@ -58,9 +58,16 @@ export const ASYMMETRY_REASON_KEYS: {
   l_max_unknown: 'evaluation.reasons.asymmetry.l_max_unknown',
   no_ruin_risk: 'evaluation.reasons.asymmetry.no_ruin_risk',
   l_max_bounded: 'evaluation.reasons.asymmetry.l_max_bounded',
+  l_max_magnitude_low: 'evaluation.reasons.asymmetry.l_max_magnitude_low',
+  l_max_magnitude_medium: 'evaluation.reasons.asymmetry.l_max_magnitude_medium',
+  l_max_magnitude_high: 'evaluation.reasons.asymmetry.l_max_magnitude_high',
+  l_max_magnitude_unknown: 'evaluation.reasons.asymmetry.l_max_magnitude_unknown',
   upside_open: 'evaluation.reasons.asymmetry.upside_open',
   upside_bounded: 'evaluation.reasons.asymmetry.upside_bounded',
   upside_unknown: 'evaluation.reasons.asymmetry.upside_unknown',
+  upside_much_larger: 'evaluation.reasons.asymmetry.upside_much_larger',
+  upside_not_much_larger: 'evaluation.reasons.asymmetry.upside_not_much_larger',
+  upside_magnitude_unknown: 'evaluation.reasons.asymmetry.upside_magnitude_unknown',
 };
 
 export interface EvaluationSignalView {

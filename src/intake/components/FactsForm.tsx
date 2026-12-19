@@ -447,6 +447,8 @@ export function FactsForm({ dilemmaId }: Props) {
         return t(`facts.questions.lMaxMagnitude.${value as 'low' | 'medium' | 'high'}`);
       case 'upsideShape':
         return t(`facts.questions.upsideShape.${value as 'open' | 'bounded'}`);
+      case 'upsideMagnitude':
+        return t(`facts.questions.upsideMagnitude.${value as 'much_larger' | 'not_much_larger'}`);
       default:
         return value;
     }
@@ -538,6 +540,7 @@ export function FactsForm({ dilemmaId }: Props) {
               {question('lMaxMagnitude')}
               {textField('upsideText')}
               {question('upsideShape')}
+              {question('upsideMagnitude')}
               {question('addsComplexity')}
               {question('subtractiveAlternativeExists')}
               {question('reliesOnUntestedNovelty')}

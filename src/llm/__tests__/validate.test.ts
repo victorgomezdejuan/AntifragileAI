@@ -17,6 +17,7 @@ const facts = (overrides: Json = {}): Json => ({
   lMaxBoundedness: 'bounded',
   lMaxMagnitude: 'low',
   upsideShape: 'open',
+  upsideMagnitude: null,
   addsComplexity: null,
   subtractiveAlternativeExists: null,
   reliesOnUntestedNovelty: false,
@@ -97,6 +98,13 @@ describe('parseExtractionResult', () => {
     expect(Object.keys(parsed.value).sort()).toEqual(['candidateAssumptions', 'crisisSignal', 'options']);
   });
 
+  it.each(['much_larger', 'not_much_larger', null])('accepts upsideMagnitude %p', (upsideMagnitude) => {
+    const parsed = parseExtractionResult(result({ options: [option('a', false, { upsideShape: 'bounded', upsideMagnitude })] }));
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(parsed.value.options[0].facts.upsideMagnitude).toBe(upsideMagnitude);
+  });
+
   it('accepts 5 user Options + status quo and no Assumption', () => {
     const options = ['a', 'b', 'c', 'd', 'e'].map((d) => option(d, false)).concat([option('sq', true)]);
     expect(parseExtractionResult(result({ options, candidateAssumptions: [] })).ok).toBe(true);
@@ -109,6 +117,9 @@ describe('parseExtractionResult', () => {
     ['extra field in facts', result({ options: [option('a', false, { ruinProbability: 0.1 })] }), 'unknown_key'],
     ['missing crisisSignal', (() => { const r = result(); delete r.crisisSignal; return r; })(), 'missing_key'],
     ['missing a fact', (() => { const f = facts(); delete f.affectsOthers; return result({ options: [{ description: 'a', isStatusQuo: false, facts: f }] }); })(), 'missing_key'],
+    ['missing upsideMagnitude', (() => { const f = facts(); delete f.upsideMagnitude; return result({ options: [{ description: 'a', isStatusQuo: false, facts: f }] }); })(), 'missing_key'],
+    ['upsideMagnitude outside the enum', result({ options: [option('a', false, { upsideMagnitude: 'huge' })] }), 'invalid_fact'],
+    ['numeric upsideMagnitude', result({ options: [option('a', false, { upsideMagnitude: 10 })] }), 'invalid_fact'],
     ['no Options', result({ options: [] }), 'invalid_options'],
     ['7 Opciones', result({ options: [1, 2, 3, 4, 5, 6, 7].map((i) => option(`o${i}`, i === 7)) }), 'too_many_options'],
     ['2 status quo', result({ options: [option('a', true), option('b', true)] }), 'too_many_status_quo'],

@@ -24,6 +24,7 @@ import {
   LEVEL_VALUES,
   REVERSIBILITY_VALUES,
   RUIN_DOMAIN_VALUES,
+  UPSIDE_MAGNITUDE_VALUES,
   UPSIDE_SHAPE_VALUES,
   evaluate,
   type Boundedness,
@@ -32,6 +33,7 @@ import {
   type OptionFacts,
   type Reversibility,
   type RuinDomain,
+  type UpsideMagnitude,
   type UpsideShape,
 } from '@/engine';
 import type { Clock } from '@/lib/clock';
@@ -62,6 +64,7 @@ export interface OptionFactsAnswers {
   /** Optional free text (user content; the Engine does not read it). */
   upsideText: string;
   upsideShape?: FactAnswer<UpsideShape>;
+  upsideMagnitude?: FactAnswer<UpsideMagnitude>;
   addsComplexity?: FactAnswer<boolean>;
   subtractiveAlternativeExists?: FactAnswer<boolean>;
   reliesOnUntestedNovelty?: FactAnswer<boolean>;
@@ -78,6 +81,7 @@ export const FACT_FIELDS = [
   'lMaxBoundedness',
   'lMaxMagnitude',
   'upsideShape',
+  'upsideMagnitude',
   'addsComplexity',
   'subtractiveAlternativeExists',
   'reliesOnUntestedNovelty',
@@ -100,6 +104,7 @@ export const FACT_FIELD_VALUES: {
   lMaxBoundedness: BOUNDEDNESS_VALUES,
   lMaxMagnitude: LEVEL_VALUES,
   upsideShape: UPSIDE_SHAPE_VALUES,
+  upsideMagnitude: UPSIDE_MAGNITUDE_VALUES,
   addsComplexity: BOOLEAN_VALUES,
   subtractiveAlternativeExists: BOOLEAN_VALUES,
   reliesOnUntestedNovelty: BOOLEAN_VALUES,
@@ -124,6 +129,15 @@ export function applicableFields(answers: OptionFactsAnswers): FactField[] {
       case 'lMaxMagnitude':
         // R3: a `low` magnitude rules out Barbell even if the boundedness is unknown.
         return answers.lMaxBoundedness === 'bounded' || answers.lMaxBoundedness === UNKNOWN;
+      case 'upsideMagnitude':
+        // R2 (U >> L): only read with no Ruin, bounded L_max, bounded Upside and a small or unknown
+        // L_max magnitude (with medium/large it stays linear whatever the answer).
+        return (
+          answers.ruinRisk === false &&
+          answers.lMaxBoundedness === 'bounded' &&
+          answers.upsideShape === 'bounded' &&
+          (answers.lMaxMagnitude === 'low' || answers.lMaxMagnitude === UNKNOWN)
+        );
       case 'subtractiveAlternativeExists':
         // R4: `addsComplexity = false` already rules out the Signal.
         return answers.addsComplexity === true || answers.addsComplexity === UNKNOWN;
@@ -213,6 +227,7 @@ function toNewOptionFacts(optionId: number, answers: OptionFactsAnswers): NewOpt
     lMaxMagnitude: toStored(answers, applicable, 'lMaxMagnitude'),
     upsideText: answers.upsideText.trim(),
     upsideShape: toStored(answers, applicable, 'upsideShape'),
+    upsideMagnitude: toStored(answers, applicable, 'upsideMagnitude'),
     addsComplexity: toStored(answers, applicable, 'addsComplexity'),
     subtractiveAlternativeExists: toStored(answers, applicable, 'subtractiveAlternativeExists'),
     reliesOnUntestedNovelty: toStored(answers, applicable, 'reliesOnUntestedNovelty'),
@@ -229,6 +244,7 @@ const RECORD_FIELD: { readonly [K in FactField]: keyof OptionFactsRecord } = {
   lMaxBoundedness: 'lMaxBoundedness',
   lMaxMagnitude: 'lMaxMagnitude',
   upsideShape: 'upsideShape',
+  upsideMagnitude: 'upsideMagnitude',
   addsComplexity: 'addsComplexity',
   subtractiveAlternativeExists: 'subtractiveAlternativeExists',
   reliesOnUntestedNovelty: 'reliesOnUntestedNovelty',
@@ -251,7 +267,9 @@ export function answersFromRecord(record: OptionFactsRecord): OptionFactsAnswers
     const value = record[RECORD_FIELD[field]];
     writable[field] = value === null ? UNKNOWN : value;
   }
-  // Conditional questions depend only on always-visible ones: non-applicable ones are removed.
+  // Conditional questions depend on always-visible ones (and `upsideMagnitude` also on
+  // `lMaxMagnitude`, which is applicable whenever `lMaxBoundedness` is `bounded`): non-applicable
+  // ones are removed. A `NULL` `upside_magnitude` from before v7 reads as "I don't know".
   const applicable = applicableFields(all);
   for (const field of FACT_FIELDS) {
     if (!applicable.includes(field)) delete writable[field];
@@ -330,7 +348,7 @@ const toOptionFacts = (option: OptionRecord, record: NewOptionFacts): OptionFact
   ruinRisk: record.ruinRisk,
   ruinDomains: record.ruinDomains.filter(isRuinDomain),
   lMax: { text: record.lMaxText, boundedness: record.lMaxBoundedness, magnitude: record.lMaxMagnitude },
-  upside: { text: record.upsideText, shape: record.upsideShape },
+  upside: { text: record.upsideText, shape: record.upsideShape, magnitude: record.upsideMagnitude },
   affectsOthers: record.affectsOthers,
   reliesOnAdviceWithoutSkin: record.reliesOnAdviceWithoutSkin,
   reliesOnUntestedNovelty: record.reliesOnUntestedNovelty,

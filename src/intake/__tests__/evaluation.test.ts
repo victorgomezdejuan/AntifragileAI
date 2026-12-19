@@ -33,7 +33,7 @@ function option(overrides: Partial<OptionFacts>): OptionFacts {
     ruinRisk: false,
     ruinDomains: [],
     lMax: { text: '', boundedness: 'bounded', magnitude: 'low' },
-    upside: { text: '', shape: 'open' },
+    upside: { text: '', shape: 'open', magnitude: null },
     affectsOthers: false,
     reliesOnAdviceWithoutSkin: false,
     reliesOnUntestedNovelty: false,
@@ -55,12 +55,12 @@ const MIXED = facts([
     reversibility: null,
     ruinRisk: null,
     lMax: { text: '', boundedness: null, magnitude: null },
-    upside: { text: '', shape: null },
+    upside: { text: '', shape: null, magnitude: null },
   }),
   option({
     optionId: 1,
     lMax: { text: '', boundedness: 'bounded', magnitude: 'medium' },
-    upside: { text: '', shape: 'bounded' },
+    upside: { text: '', shape: 'bounded', magnitude: null },
     addsComplexity: null,
     reliesOnUntestedNovelty: true,
     longStandingAlternativeExists: true,
@@ -138,7 +138,7 @@ describe('Evaluation texts (D5, D6)', () => {
 
   it('every R1 and R2 reason code has a key in ES and EN', () => {
     const keys = [...Object.values(REVERSIBILITY_REASON_KEYS), ...Object.values(ASYMMETRY_REASON_KEYS)];
-    expect(keys).toHaveLength(11 + 9);
+    expect(keys).toHaveLength(11 + 16);
     for (const key of keys) {
       expect(typeof lookup(es, key)).toBe('string');
       expect(typeof lookup(en, key)).toBe('string');
@@ -164,6 +164,32 @@ describe('Evaluation texts (D5, D6)', () => {
     expect(en.evaluation.signals.barbell.firm).toContain('~90/10');
     expect(es.evaluation.signals.via_negativa.firm).toContain('¿Qué puedes quitar primero?');
     expect(en.evaluation.signals.via_negativa.firm).toContain('What can you remove first?');
+  });
+
+  it('engine-upside-magnitude texts exist in ES and EN with no digits or "%"', () => {
+    const reasonCodes = [
+      'l_max_magnitude_low',
+      'l_max_magnitude_medium',
+      'l_max_magnitude_high',
+      'l_max_magnitude_unknown',
+      'upside_much_larger',
+      'upside_not_much_larger',
+      'upside_magnitude_unknown',
+    ] as const;
+    for (const catalog of [es, en]) {
+      const texts = [
+        ...reasonCodes.map((code) => catalog.evaluation.reasons.asymmetry[code]),
+        ...Object.values(catalog.facts.questions.upsideMagnitude),
+      ];
+      expect(texts).toHaveLength(7 + 4);
+      for (const text of texts) {
+        expect(typeof text).toBe('string');
+        expect(text.length).toBeGreaterThan(0);
+        expect(text).not.toMatch(/\d|%/);
+      }
+    }
+    expect(Object.keys(es.facts.questions.upsideMagnitude).sort()).toEqual(['hint', 'label', 'much_larger', 'not_much_larger']);
+    expect(Object.keys(en.facts.questions.upsideMagnitude).sort()).toEqual(['hint', 'label', 'much_larger', 'not_much_larger']);
   });
 
   it('no text in the evaluation block contains "%" (no probabilities or system confidence)', () => {

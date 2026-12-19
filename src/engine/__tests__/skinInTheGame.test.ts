@@ -26,7 +26,7 @@ function option(overrides: Partial<OptionFacts> = {}): OptionFacts {
     ruinRisk: false,
     ruinDomains: [],
     lMax: { text: '', boundedness: 'bounded', magnitude: 'medium' },
-    upside: { text: '', shape: 'bounded' },
+    upside: { text: '', shape: 'bounded', magnitude: null },
     affectsOthers: null,
     reliesOnAdviceWithoutSkin: null,
     reliesOnUntestedNovelty: null,
@@ -220,7 +220,7 @@ describe('rule 6: properties over the 9 combinations', () => {
                 reversalCost: 'high',
                 ruinDomains: ['health', 'legal'],
                 lMax: { text: 'free text', boundedness: 'unbounded', magnitude: 'high' },
-                upside: { text: 'other text', shape: 'open' },
+                upside: { text: 'other text', shape: 'open', magnitude: null },
               });
               expect(varied).toEqual(base);
             }
@@ -239,9 +239,9 @@ describe('rule 6: Dilemma', () => {
         facts(true, false, { optionId: 2 }),
       ]),
     );
-    expect(ENGINE_VERSION).toBe('0.6.0');
+    expect(ENGINE_VERSION).toBe('0.7.0');
     expect(result).toEqual({
-      engineVersion: '0.6.0',
+      engineVersion: '0.7.0',
       options: [
         {
           optionId: 1,
@@ -497,7 +497,7 @@ describe('rule 6: rejected input', () => {
       affectsOthers: true,
       reliesOnAdviceWithoutSkin: false,
       lMax: null as unknown as OptionFacts['lMax'],
-      upside: { text: '', shape: 'huge' as unknown as OptionFacts['upside']['shape'] },
+      upside: { text: '', shape: 'huge' as unknown as OptionFacts['upside']['shape'], magnitude: null },
       ruinRisk: 'yes' as unknown as boolean,
       reliesOnUntestedNovelty: 'yes' as unknown as boolean,
       longStandingAlternativeExists: 'no' as unknown as boolean,
@@ -539,7 +539,7 @@ describe('rule 6: determinism, independence and no R1-R5 regression', () => {
         reversalCost: 'high' as const,
         ruinDomains: ['legal', 'reputation'] as const,
         lMax: { text: 'free text', boundedness: null, magnitude: 'low' as const },
-        upside: { text: 'other text', shape: 'open' as const },
+        upside: { text: 'other text', shape: 'open' as const, magnitude: null },
         reliesOnUntestedNovelty: true,
         longStandingAlternativeExists: true,
         addsComplexity: true,
@@ -563,7 +563,7 @@ describe('rule 6: determinism, independence and no R1-R5 regression', () => {
     const r4 = classifyViaNegativa(dilemmaFacts([odd]));
     const r5 = classifyLindy(dilemmaFacts([odd]));
     for (const r of [r1, r2, r3, r4, r5]) {
-      expect(r.engineVersion).toBe('0.6.0');
+      expect(r.engineVersion).toBe('0.7.0');
     }
     expect(r1).toEqual(classifyReversibility(dilemmaFacts([clean])));
     expect(r2).toEqual(classifyAsymmetry(dilemmaFacts([clean])));

@@ -337,6 +337,16 @@ CREATE TABLE llm_crisis_flag (
 ) WITHOUT ROWID;
 `;
 
+/**
+ * v7 (`engine-upside-magnitude`, D6): the Upside magnitude relative to the L_max (R2, U >> L). No
+ * backfill: existing rows read `NULL` (= "I don't know"). `ADD COLUMN` does not fire the
+ * `option_facts_sealed_update` trigger, which stays unchanged.
+ */
+const V7 = `
+ALTER TABLE option_facts ADD COLUMN upside_magnitude TEXT
+  CHECK (upside_magnitude IN ('much_larger', 'not_much_larger'));
+`;
+
 /** Published migrations: never edited; a schema change is a new version. */
 export const MIGRATIONS: readonly Migration[] = [
   { version: 1, sql: V1 },
@@ -345,6 +355,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 4, sql: V4 },
   { version: 5, sql: V5 },
   { version: 6, sql: V6 },
+  { version: 7, sql: V7 },
 ];
 
 function assertContiguous(migrations: readonly Migration[]): void {

@@ -188,7 +188,9 @@ describe('Barbell structure when committing', () => {
 
   it('scenario 2: a doubt Signal shows the doubt introduction', async () => {
     await start();
-    const { id, own } = await seed(middle({ lMaxMagnitude: UNKNOWN }));
+    // engine-upside-magnitude (D5): with an unknown L_max magnitude and a bounded Upside the Upside
+    // magnitude question applies; "not far larger" keeps R2 linear without doubt.
+    const { id, own } = await seed(middle({ lMaxMagnitude: UNKNOWN, upsideMagnitude: 'not_much_larger' }));
     await openCommit(id);
     await fireEvent.press(screen.getByTestId(`commit-option-${own}`));
     expect(screen.getByTestId('commit-barbell')).toBeTruthy();

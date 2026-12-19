@@ -525,6 +525,7 @@ describe('Facts per Option (facts-manual-form)', () => {
     lMaxMagnitude: null,
     upsideText: "Learn with 'quotes'",
     upsideShape: 'open',
+    upsideMagnitude: null,
     affectsOthers: false,
     reliesOnAdviceWithoutSkin: false,
     reliesOnUntestedNovelty: true,
@@ -557,6 +558,23 @@ describe('Facts per Option (facts-manual-form)', () => {
       { ...facts(a.id, { reversibility: 'no', reversalCost: null }), updatedAt: NOW + 1000 },
     ]);
     expect(await repo.getByOption(999)).toBeNull();
+  });
+
+  it('round-trips upsideMagnitude (v7): much_larger, not_much_larger and NULL, also through ON CONFLICT', async () => {
+    const { a, b, statusQuo } = await draft();
+    const repo = createOptionFactsRepository(db, clock);
+    const bounded: Partial<NewOptionFacts> = { ruinRisk: false, ruinDomains: [], lMaxMagnitude: 'low', upsideShape: 'bounded' };
+    await repo.upsert(facts(a.id, { ...bounded, upsideMagnitude: 'much_larger' }));
+    await repo.upsert(facts(b.id, { ...bounded, upsideMagnitude: 'not_much_larger' }));
+    await repo.upsert(facts(statusQuo.id, { ...bounded, upsideMagnitude: null }));
+    expect((await repo.getByOption(a.id))?.upsideMagnitude).toBe('much_larger');
+    expect((await repo.getByOption(b.id))?.upsideMagnitude).toBe('not_much_larger');
+    expect((await repo.getByOption(statusQuo.id))?.upsideMagnitude).toBeNull();
+
+    await repo.upsert(facts(a.id, { ...bounded, upsideMagnitude: null }));
+    await repo.upsert(facts(statusQuo.id, { ...bounded, upsideMagnitude: 'much_larger' }));
+    expect((await repo.getByOption(a.id))?.upsideMagnitude).toBeNull();
+    expect((await repo.getByOption(statusQuo.id))?.upsideMagnitude).toBe('much_larger');
   });
 
   it('markEvaluated moves draft/evaluated to evaluated with facts_confirmed_at and updated_at (Clock); updateDraftContent voids it', async () => {
