@@ -12,8 +12,16 @@ const parsed = (json: unknown) => {
 };
 
 describe('explanations prompt', () => {
-  it('has a version (2 since engine-fragility-test)', () => {
-    expect(EXPLANATION_PROMPT_VERSION).toBe(2);
+  it('has a version (3 since engine-optionality-signal)', () => {
+    expect(EXPLANATION_PROMPT_VERSION).toBe(3);
+  });
+
+  it.each([
+    ['es', '- signal optionality (Señal Opcionalidad): ', 'mientras otra Opción mantiene las opciones abiertas', 'No digas qué Opción elegir.'],
+    ['en', '- signal optionality (Optionality Signal): ', 'while another Option keeps the options open', 'Do not say which Option to choose.'],
+  ] as const)('%s: explains the Optionality Signal without naming which Option to choose', (language, ...fragments) => {
+    const prompt = EXPLANATION_SYSTEM_PROMPTS[language];
+    for (const fragment of fragments) expect(prompt).toContain(fragment);
   });
 
   it.each([
@@ -32,7 +40,7 @@ describe('explanations prompt', () => {
     const prompt = EXPLANATION_SYSTEM_PROMPTS[language];
     for (const fragment of fragments) expect(prompt).toContain(fragment);
     // Explains every code the app can request.
-    for (const code of ['concave_profile', 'barbell', 'via_negativa', 'lindy', 'skin_in_the_game']) expect(prompt).toContain(code);
+    for (const code of ['concave_profile', 'barbell', 'via_negativa', 'lindy', 'skin_in_the_game', 'optionality']) expect(prompt).toContain(code);
     // The prompt itself contains no numbers the LLM could imitate.
     expect(prompt).not.toMatch(/[0-9%]/);
   });

@@ -82,6 +82,10 @@ export interface OptionFactsRecord {
   longStandingAlternativeExists: boolean | null;
   addsComplexity: boolean | null;
   subtractiveAlternativeExists: boolean | null;
+  /** v9: the Option locks the user in (R7); `NULL` in rows from before v9. */
+  locksIn: boolean | null;
+  /** v9: the Option opens new choices without obligation (R7); `NULL` in rows from before v9 or when not applicable. */
+  opensOptions: boolean | null;
   /** Epoch ms (Clock) of the last confirmation. */
   updatedAt: number;
 }

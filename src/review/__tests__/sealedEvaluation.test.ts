@@ -1,5 +1,5 @@
 // blind-review-reveal (D5): defensive summary of the sealed Evaluation of the chosen Option. Exact
-// keys, concave by doubt, firm Signals before by-doubt ones (R3 → R6), sections missing from old
+// keys, concave by doubt, firm Signals before by-doubt ones (R3 → R7), sections missing from old
 // Engines, malformed JSON or missing Option → `null` (never throws). Plus the boundary:
 // `src/review` does not import `@/engine` or `@/intake` at runtime.
 import { readdirSync, readFileSync } from 'node:fs';
@@ -27,6 +27,8 @@ function option(overrides: Partial<OptionFacts> = {}): OptionFacts {
     longStandingAlternativeExists: false,
     addsComplexity: false,
     subtractiveAlternativeExists: false,
+    locksIn: false,
+    opensOptions: null,
     ...overrides,
   };
 }
@@ -159,15 +161,15 @@ describe('summarizeSealedEvaluation', () => {
     });
   });
 
-  it('a 0.8.0 sealed Evaluation: U >> L with gains is convex; accelerating harm is concave with a firm Warning', () => {
+  it('a current sealed Evaluation (R2 since 0.8.0): U >> L with gains is convex; accelerating harm is concave with a firm Warning', () => {
     const uGreaterThanL = option({ optionId: 5, upside: { text: '', shape: 'bounded', magnitude: 'much_larger' } });
     const sealed = JSON.parse(JSON.stringify(evaluate(dilemmaFacts([uGreaterThanL])))) as Record<string, unknown>;
-    expect(sealed.engineVersion).toBe('0.8.0');
+    expect(sealed.engineVersion).toBe('0.9.0');
     expect(summarizeSealedEvaluation(sealed, 5)).toMatchObject({ profile: 'convex', profileByDoubt: false, concaveWarning: false });
 
     const fragile = option({ optionId: 6, harmAccelerates: true });
     const sealedFragile = JSON.parse(JSON.stringify(evaluate(dilemmaFacts([fragile])))) as Record<string, unknown>;
-    expect(sealedFragile.engineVersion).toBe('0.8.0');
+    expect(sealedFragile.engineVersion).toBe('0.9.0');
     expect(summarizeSealedEvaluation(sealedFragile, 6)).toMatchObject({
       profile: 'concave',
       profileByDoubt: false,
@@ -176,7 +178,52 @@ describe('summarizeSealedEvaluation', () => {
     });
   });
 
-  it('within each group it keeps R3 → R6', () => {
+  // engine-optionality-signal (D9): hand-written as 0.8.0 sealed it, with no `optionality` section;
+  // never recomputed with the current Engine.
+  it('a literal 0.8.0 sealed Evaluation (no optionality section) renders with no Optionality chip', () => {
+    const sealed080 = {
+      engineVersion: '0.8.0',
+      reversibility: {
+        engineVersion: '0.8.0',
+        class: 'canica',
+        byDoubt: false,
+        options: [{ optionId: 5, class: 'canica', byDoubt: false, reasons: ['reversible', 'reversal_cost_low', 'no_ruin_risk'] }],
+      },
+      asymmetry: {
+        engineVersion: '0.8.0',
+        options: [{ optionId: 5, profile: 'linear', byDoubt: false, reasons: ['no_ruin_risk', 'l_max_bounded', 'harm_not_accelerating', 'upside_bounded'] }],
+        warnings: [],
+      },
+      barbell: { engineVersion: '0.8.0', options: [], signals: [] },
+      viaNegativa: { engineVersion: '0.8.0', options: [], signals: [] },
+      lindy: { engineVersion: '0.8.0', options: [], signals: [{ code: 'lindy', optionId: 5, byDoubt: true }] },
+      skinInTheGame: { engineVersion: '0.8.0', options: [], signals: [] },
+    };
+    expect(summarizeSealedEvaluation(sealed080, 5)).toEqual({
+      optionClass: 'canica',
+      classByDoubt: false,
+      profile: 'linear',
+      profileByDoubt: false,
+      concaveWarning: false,
+      warningByDoubt: false,
+      signals: [{ code: 'lindy', byDoubt: true }],
+    });
+  });
+
+  it('a 0.9.0 sealed Evaluation with the Optionality Signal on the chosen Option yields its chip (firm or by doubt)', () => {
+    const locking = option({ optionId: 5, locksIn: true, opensOptions: false });
+    const open = option({ optionId: 6, isStatusQuo: true, locksIn: false });
+    const sealed = JSON.parse(JSON.stringify(evaluate(dilemmaFacts([locking, open])))) as Record<string, unknown>;
+    expect(sealed.engineVersion).toBe('0.9.0');
+    expect(summarizeSealedEvaluation(sealed, 5)?.signals).toEqual([{ code: 'optionality', byDoubt: false }]);
+    expect(summarizeSealedEvaluation(sealed, 6)?.signals).toEqual([]);
+
+    const unknown = option({ optionId: 5, locksIn: null, opensOptions: null });
+    const sealedDoubt = JSON.parse(JSON.stringify(evaluate(dilemmaFacts([unknown, open])))) as Record<string, unknown>;
+    expect(summarizeSealedEvaluation(sealedDoubt, 5)?.signals).toEqual([{ code: 'optionality', byDoubt: true }]);
+  });
+
+  it('within each group it keeps R3 → R7', () => {
     const many = option({
       optionId: 9,
       lMax: { text: '', boundedness: 'bounded', magnitude: 'medium' },
@@ -186,8 +233,12 @@ describe('summarizeSealedEvaluation', () => {
       subtractiveAlternativeExists: true,
       affectsOthers: true,
     });
-    const summary = summarizeSealedEvaluation(JSON.parse(JSON.stringify(evaluate(dilemmaFacts([many])))), 9);
+    const open = option({ optionId: 2, isStatusQuo: true, locksIn: false });
+    const summary = summarizeSealedEvaluation(JSON.parse(JSON.stringify(evaluate(dilemmaFacts([many, open])))), 9);
     expect(summary?.signals.map((s) => s.code)).toEqual(['barbell', 'via_negativa', 'lindy', 'skin_in_the_game']);
+    const manyLocking = { ...many, locksIn: true, opensOptions: false };
+    const withR7 = summarizeSealedEvaluation(JSON.parse(JSON.stringify(evaluate(dilemmaFacts([manyLocking, open])))), 9);
+    expect(withR7?.signals.map((s) => s.code)).toEqual(['barbell', 'via_negativa', 'lindy', 'skin_in_the_game', 'optionality']);
   });
 
   it('missing Signal sections (Engine older than those rules) = no Signals', () => {

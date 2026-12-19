@@ -264,6 +264,7 @@ async function createDilemmaAndEvaluate(L: Lang) {
     ['reliesOnUntestedNovelty', 'no'],
     ['affectsOthers', 'no'],
     ['reliesOnAdviceWithoutSkin', 'no'],
+    ['locksIn', 'no'],
   ]) {
     await answer(own, field, key);
   }
@@ -283,6 +284,7 @@ async function createDilemmaAndEvaluate(L: Lang) {
     ['reliesOnUntestedNovelty', 'no'],
     ['affectsOthers', 'no'],
     ['reliesOnAdviceWithoutSkin', 'no'],
+    ['locksIn', 'no'],
   ]) {
     await answer(sq, field, key);
   }

@@ -73,9 +73,11 @@ export interface OptionFactsAnswers {
   longStandingAlternativeExists?: FactAnswer<boolean>;
   affectsOthers?: FactAnswer<boolean>;
   reliesOnAdviceWithoutSkin?: FactAnswer<boolean>;
+  locksIn?: FactAnswer<boolean>;
+  opensOptions?: FactAnswer<boolean>;
 }
 
-/** Single-choice questions read by the Engine, in order R1 → R6. */
+/** Single-choice questions read by the Engine, in order R1 → R7. */
 export const FACT_FIELDS = [
   'reversibility',
   'reversalCost',
@@ -92,6 +94,8 @@ export const FACT_FIELDS = [
   'longStandingAlternativeExists',
   'affectsOthers',
   'reliesOnAdviceWithoutSkin',
+  'locksIn',
+  'opensOptions',
 ] as const;
 
 export type FactField = (typeof FACT_FIELDS)[number];
@@ -117,6 +121,8 @@ export const FACT_FIELD_VALUES: {
   longStandingAlternativeExists: BOOLEAN_VALUES,
   affectsOthers: BOOLEAN_VALUES,
   reliesOnAdviceWithoutSkin: BOOLEAN_VALUES,
+  locksIn: BOOLEAN_VALUES,
+  opensOptions: BOOLEAN_VALUES,
 };
 
 /** Empty answers for one Option (every question unanswered). */
@@ -167,6 +173,9 @@ export function applicableFields(answers: OptionFactsAnswers): FactField[] {
       case 'longStandingAlternativeExists':
         // R5: same.
         return answers.reliesOnUntestedNovelty === true || answers.reliesOnUntestedNovelty === UNKNOWN;
+      case 'opensOptions':
+        // R7 (0.9.0): `locksIn = false` is already an open posture whatever the answer.
+        return answers.locksIn === true || answers.locksIn === UNKNOWN;
       default:
         return true;
     }
@@ -259,6 +268,8 @@ function toNewOptionFacts(optionId: number, answers: OptionFactsAnswers): NewOpt
     longStandingAlternativeExists: toStored(answers, applicable, 'longStandingAlternativeExists'),
     affectsOthers: toStored(answers, applicable, 'affectsOthers'),
     reliesOnAdviceWithoutSkin: toStored(answers, applicable, 'reliesOnAdviceWithoutSkin'),
+    locksIn: toStored(answers, applicable, 'locksIn'),
+    opensOptions: toStored(answers, applicable, 'opensOptions'),
   };
 }
 
@@ -278,6 +289,8 @@ const RECORD_FIELD: { readonly [K in FactField]: keyof OptionFactsRecord } = {
   longStandingAlternativeExists: 'longStandingAlternativeExists',
   affectsOthers: 'affectsOthers',
   reliesOnAdviceWithoutSkin: 'reliesOnAdviceWithoutSkin',
+  locksIn: 'locksIn',
+  opensOptions: 'opensOptions',
 };
 
 const isRuinDomain = (value: string): value is RuinDomain => (RUIN_DOMAIN_VALUES as readonly string[]).includes(value);
@@ -299,6 +312,7 @@ export function answersFromRecord(record: OptionFactsRecord): OptionFactsAnswers
   // removed. A `NULL` `upside_magnitude` from before v7, or a `NULL` `harm_accelerates` /
   // `gains_from_variability` from before v8, reads as "I don't know" when it applies; with
   // `harmAccelerates` "I don't know", the questions that depend on it are hidden and removed.
+  // `NULL` `locks_in` / `opens_options` from before v9 read as "I don't know" (both apply).
   const applicable = applicableFields(all);
   for (const field of FACT_FIELDS) {
     if (!applicable.includes(field)) delete writable[field];
@@ -386,6 +400,8 @@ const toOptionFacts = (option: OptionRecord, record: NewOptionFacts): OptionFact
   longStandingAlternativeExists: record.longStandingAlternativeExists,
   addsComplexity: record.addsComplexity,
   subtractiveAlternativeExists: record.subtractiveAlternativeExists,
+  locksIn: record.locksIn,
+  opensOptions: record.opensOptions,
 });
 
 /**

@@ -19,6 +19,7 @@ const fullAnswers = (): OptionFactsAnswers => ({
   reliesOnUntestedNovelty: false,
   affectsOthers: false,
   reliesOnAdviceWithoutSkin: false,
+  locksIn: false,
 });
 
 /**

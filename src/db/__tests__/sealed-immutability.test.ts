@@ -245,6 +245,8 @@ describe('Facts of committed Options (option_facts)', () => {
         longStandingAlternativeExists: null,
         addsComplexity: null,
         subtractiveAlternativeExists: null,
+        locksIn: false,
+        opensOptions: null,
       }),
     ).rejects.toThrow('sealed_reasoning_immutable');
     expect(await factsOf(seeded.change.id)).toEqual({ reversibility: 'yes', l_max_text: 'Perder dos meses' });

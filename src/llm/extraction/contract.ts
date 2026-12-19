@@ -59,6 +59,8 @@ export const EXTRACTED_FACT_FIELDS = [
   'longStandingAlternativeExists',
   'affectsOthers',
   'reliesOnAdviceWithoutSkin',
+  'locksIn',
+  'opensOptions',
 ] as const;
 
 export type ExtractedFactField = (typeof EXTRACTED_FACT_FIELDS)[number];
@@ -81,6 +83,8 @@ interface ExtractedFactValueMap {
   longStandingAlternativeExists: boolean;
   affectsOthers: boolean;
   reliesOnAdviceWithoutSkin: boolean;
+  locksIn: boolean;
+  opensOptions: boolean;
 }
 
 /** Allowed values of each fact (besides `null`). */
@@ -102,6 +106,8 @@ export const EXTRACTED_FACT_VALUES: {
   longStandingAlternativeExists: BOOLEAN_VALUES,
   affectsOthers: BOOLEAN_VALUES,
   reliesOnAdviceWithoutSkin: BOOLEAN_VALUES,
+  locksIn: BOOLEAN_VALUES,
+  opensOptions: BOOLEAN_VALUES,
 };
 
 export const EXTRACTED_RUIN_DOMAINS = RUIN_DOMAIN_VALUES;

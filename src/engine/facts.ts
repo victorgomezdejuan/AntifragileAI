@@ -7,8 +7,8 @@
  * since 0.8.0 also `harmAccelerates` and `gainsFromVariability`), that of R3 (`lMax.magnitude`),
  * those of R4 (`addsComplexity`,
  * `subtractiveAlternativeExists`), those of R5 (`reliesOnUntestedNovelty`,
- * `longStandingAlternativeExists`) and those of R6 (`affectsOthers`, `reliesOnAdviceWithoutSkin`).
- * `ruinDomains` is informational.
+ * `longStandingAlternativeExists`), those of R6 (`affectsOthers`, `reliesOnAdviceWithoutSkin`) and
+ * those of R7 (`locksIn`, `opensOptions`, since 0.9.0). `ruinDomains` is informational.
  */
 
 export const REVERSIBILITY_VALUES = ['yes', 'partial', 'no'] as const;
@@ -126,6 +126,20 @@ export interface OptionFacts {
    * It is declared on the Option that adds complexity; the Engine does not look at other Options.
    */
   readonly subtractiveAlternativeExists: boolean | null;
+  /**
+   * R7 (stable, since 0.9.0): the Option ties the user down with commitments, lock-in periods,
+   * exclusivities or costs that are hard to get back, which would stop them from taking other paths
+   * later (`true`); they could change course without being trapped (`false`); not declared
+   * (`null`). Qualitative: no durations, amounts or figures.
+   */
+  readonly locksIn: boolean | null;
+  /**
+   * R7 (stable, since 0.9.0): the Option opens new possibilities (contacts, skills, doors) the user
+   * could take up later if they suit them, with no obligation (`true`, the right, not the
+   * obligation); it does not (`false`); not declared or not applicable (`null`; not asked when
+   * `locksIn` is `false`). `true` excludes the closing posture even with `locksIn = true`.
+   */
+  readonly opensOptions: boolean | null;
 }
 
 export interface DilemmaFacts {

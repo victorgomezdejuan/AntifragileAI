@@ -85,6 +85,19 @@ describe.each(['es', 'en'] as const)('system prompt %s', (language) => {
     );
   });
 
+  it('describes lock-in and new choices without obligation (engine-optionality-signal)', () => {
+    expect(prompt).toMatch(
+      language === 'es'
+        ? /^- locksIn: true si la Opción ata con compromisos, permanencias.*Clave para Opcionalidad\.$/m
+        : /^- locksIn: true if the Option ties the user down with commitments, lock-in periods.*Key for Optionality\.$/m,
+    );
+    expect(prompt).toMatch(
+      language === 'es'
+        ? /^- opensOptions: solo si locksIn no es false: true si la Opción abre posibilidades nuevas.*sin obligación.*Clave para Opcionalidad\.$/m
+        : /^- opensOptions: only if locksIn is not false: true if the Option opens new possibilities.*no obligation.*Key for Optionality\.$/m,
+    );
+  });
+
   it('contains no digits or percentages', () => {
     expect(prompt).not.toMatch(/\d/);
     expect(prompt).not.toMatch(/%/);
@@ -105,8 +118,8 @@ describe('user message', () => {
     expect(message).toContain('- Opción A');
   });
 
-  it('the prompt version is a positive integer (3 since engine-fragility-test)', () => {
+  it('the prompt version is a positive integer (4 since engine-optionality-signal)', () => {
     expect(Number.isInteger(EXTRACTION_PROMPT_VERSION) && EXTRACTION_PROMPT_VERSION > 0).toBe(true);
-    expect(EXTRACTION_PROMPT_VERSION).toBe(3);
+    expect(EXTRACTION_PROMPT_VERSION).toBe(4);
   });
 });

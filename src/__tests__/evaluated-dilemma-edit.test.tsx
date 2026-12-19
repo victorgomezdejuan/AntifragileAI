@@ -83,6 +83,7 @@ const canica = (): OptionFactsAnswers => ({
   reliesOnUntestedNovelty: false,
   affectsOthers: false,
   reliesOnAdviceWithoutSkin: false,
+  locksIn: false,
 });
 const CANICA_UI: [string, string][] = [
   ['reversibility', 'yes'],
@@ -97,6 +98,7 @@ const CANICA_UI: [string, string][] = [
   ['reliesOnUntestedNovelty', 'no'],
   ['affectsOthers', 'no'],
   ['reliesOnAdviceWithoutSkin', 'no'],
+  ['locksIn', 'no'],
 ];
 
 /** Evaluated Dilemma (Facts confirmed with the past Clock for every Option). */

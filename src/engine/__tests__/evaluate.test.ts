@@ -1,9 +1,10 @@
-// Evaluation (R1–R6 composition): exact keys, equal to each rule on its own, no figures except
+// Evaluation (R1–R7 composition): exact keys, equal to each rule on its own, no figures except
 // `optionId`/`engineVersion`, input not mutated and errors propagated.
 import {
   classifyAsymmetry,
   classifyBarbell,
   classifyLindy,
+  classifyOptionality,
   classifyReversibility,
   classifySkinInTheGame,
   classifyViaNegativa,
@@ -32,6 +33,8 @@ function option(overrides: Partial<OptionFacts> = {}): OptionFacts {
     longStandingAlternativeExists: true,
     addsComplexity: true,
     subtractiveAlternativeExists: null,
+    locksIn: null,
+    opensOptions: null,
     ...overrides,
   };
 }
@@ -54,10 +57,10 @@ const SAMPLE = dilemmaFacts([
   option({ optionId: 12, affectsOthers: false, reliesOnAdviceWithoutSkin: false, addsComplexity: false }),
 ]);
 
-describe('evaluate (R1–R6 composition)', () => {
+describe('evaluate (R1–R7 composition)', () => {
   it('returns exactly the Evaluation keys', () => {
     expect(Object.keys(evaluate(SAMPLE)).sort()).toEqual(
-      ['asymmetry', 'barbell', 'engineVersion', 'lindy', 'reversibility', 'skinInTheGame', 'viaNegativa'].sort(),
+      ['asymmetry', 'barbell', 'engineVersion', 'lindy', 'optionality', 'reversibility', 'skinInTheGame', 'viaNegativa'].sort(),
     );
   });
 
@@ -70,6 +73,7 @@ describe('evaluate (R1–R6 composition)', () => {
     expect(result.viaNegativa).toEqual(classifyViaNegativa(SAMPLE));
     expect(result.lindy).toEqual(classifyLindy(SAMPLE));
     expect(result.skinInTheGame).toEqual(classifySkinInTheGame(SAMPLE));
+    expect(result.optionality).toEqual(classifyOptionality(SAMPLE));
     expect(result.reversibility.options.map((o) => o.optionId)).toEqual([7, 3, 12]);
   });
 

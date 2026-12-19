@@ -29,6 +29,8 @@
               "longStandingAlternativeExists": true,
               "affectsOthers": true,
               "reliesOnAdviceWithoutSkin": false,
+              "locksIn": null,
+              "opensOptions": null,
               "ruinDomains": [],
               "lMaxText": "",
               "upsideText": "A calmer life by the sea with the kids"
@@ -53,6 +55,8 @@
               "longStandingAlternativeExists": null,
               "affectsOthers": false,
               "reliesOnAdviceWithoutSkin": null,
+              "locksIn": null,
+              "opensOptions": null,
               "ruinDomains": [],
               "lMaxText": "",
               "upsideText": ""

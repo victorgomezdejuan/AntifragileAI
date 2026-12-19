@@ -32,6 +32,8 @@ function option(overrides: Partial<OptionFacts> = {}): OptionFacts {
     longStandingAlternativeExists: null,
     addsComplexity: null,
     subtractiveAlternativeExists: null,
+    locksIn: null,
+    opensOptions: null,
     ...overrides,
   };
 }

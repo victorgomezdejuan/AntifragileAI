@@ -781,8 +781,11 @@
       "./init.sh passes"
     ],
     "notes": "Phase 0 (Taleb alignment, review of 2026-12-19; before phase 1). Optionality (\"the option is a substitute for knowledge\"; the right, not the obligation) is the core mechanism of antifragility in Antifragile (book IV), and CONTEXT.md/build-brief list \"prefer decisions that open options\" as a complement, but no Fact, Signal or text captures it: reversibility only says whether one can go back, not whether the Option creates new choices or imposes lock-in. Proposed facts: opensOptions and locksIn (qualitative). Like R3-R6, the Engine emits a code only; the text is an i18n template. Decide in the spec whether the Signal is per Option only (current R3-R6 convention) or compares against another Option. Chained after the previous Engine feature only to serialize changes to OptionFacts, ENGINE_VERSION, the Facts form, the extraction prompt and the schema migration.",
-    "status": "not_started",
-    "evidence": []
+    "status": "accepted",
+    "evidence": [
+      "2026-12-19 validator (independiente): accept — ./init.sh exit 0 (122 suites / 2370 tests); negatives NC1 (locksIn null read as false, 15 fail), NC4 (Option as its own alternative, 6 fail), NC5 (firm with an unknown alternative, 5 fail), NC9 (opensOptions always applicable, 93 fail) and an extra one (optionality dropped from SEALED_SIGNAL_SOURCES, 3 fail) re-applied and reverted with identical files; NC2/NC3/NC6/NC7/NC8 recorded by the implementer. R7 matches the posture and Signal tables and D3/D5/D6 (no alternative id in the output, validation before comparison); migration v9 two ADD COLUMN with CHECK, no backfill, triggers untouched; ENGINE_VERSION 0.9.0, extraction prompt v4, explanation prompt v3; literal 0.8.0 sealed Evaluations still render (unit + flow scenario 8); ES/EN complete, no digits or % in new copy; no guard test relaxed. Screenshots 03 (ES firm OPCIONALIDAD) and 09 (pre-v9 by doubt) reviewed. Device steps pending: revealed 0.9.0 sealed chip and committing an Option with the Signal (covered by flow scenarios 8-9). iOS not verified. D1, D3 and D7 flagged for owner review in the PR."
+    ],
+    "evidence_file": "docs/evidence/engine-optionality-signal/evidence.md"
   },
   {
     "id": "engine-iatrogenics-signal",

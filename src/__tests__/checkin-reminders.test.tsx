@@ -86,6 +86,7 @@ const canica = (): OptionFactsAnswers => ({
   reliesOnUntestedNovelty: false,
   affectsOthers: false,
   reliesOnAdviceWithoutSkin: false,
+  locksIn: false,
 });
 
 describe('Check-in reminders (checkin-reminders)', () => {

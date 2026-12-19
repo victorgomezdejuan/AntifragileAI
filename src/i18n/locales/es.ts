@@ -223,6 +223,15 @@ export const es = {
         label: '¿Te basas en el consejo de alguien que no pierde nada si sale mal?',
         hint: 'Por ejemplo, alguien que cobra igual pase lo que pase.',
       },
+      locksIn: {
+        label:
+          '¿Esta Opción te ata con compromisos, permanencias o costes que te impedirían tomar otros caminos más adelante?',
+        hint: 'Por ejemplo, una hipoteca, un contrato con permanencia o una inversión difícil de recuperar. Responde «No» si podrías cambiar de rumbo sin quedar atrapado.',
+      },
+      opensOptions: {
+        label: '¿Te abre nuevas posibilidades que podrías aprovechar más adelante si te convienen, sin obligación de hacerlo?',
+        hint: 'Por ejemplo, contactos, habilidades o puertas que hoy no tienes. Es el derecho, no la obligación.',
+      },
     },
     errors: {
       options_required: 'Añade al menos una Opción propia antes de confirmar.',
@@ -308,6 +317,11 @@ export const es = {
         title: 'SKIN IN THE GAME',
         firm: 'Las consecuencias recaen sobre otros que no las asumen como tú, o te basas en el consejo de alguien que no pierde nada si sale mal. Pesa ese desequilibrio antes de decidir.',
         doubt: 'No has declarado si las consecuencias recaen sobre otros ni si te basas en el consejo de alguien que no arriesga nada. Revísalo antes de decidir.',
+      },
+      optionality: {
+        title: 'OPCIONALIDAD',
+        firm: 'Te ata y no te abre nuevas posibilidades, mientras que otra Opción mantiene tus opciones abiertas. Antes de cerrar puertas, pregúntate qué ganas a cambio de renunciar a elegir más adelante.',
+        doubt: 'No has declarado si te ata, si te abre nuevas posibilidades o si otra Opción mantiene tus opciones abiertas. Revísalo antes de cerrar puertas.',
       },
     },
     reasons: {
