@@ -17,7 +17,7 @@ Vocabulary as in `CONTEXT.md`. The whole domain lives on the device of a single 
 
 ## Relationships
 
-- Dilemma 1 — 1..n Option (always includes a status quo Option, created by the system together with the Dilemma). In the MVP it is always visible and cannot be hidden or edited (`dilemma-draft-capture`, Q2); hiding it is deferred to `facts-manual-form`/`evaluation-screen` (column `option.hidden` already planned).
+- Dilemma 1 — 1..n Option (always includes a status quo Option, created by the system together with the Dilemma). It is always visible and cannot be hidden or edited (`dilemma-draft-capture`, Q2): "do nothing" is always a legitimate Option (iatrogenics). Hiding it was dropped by the owner (2026-12-19, `status-quo-hide` removed); the schema column `option.hidden` stays unused (always `0`).
 - Dilemma 1 — 0..1 confirmed Extracted Facts — 0..1 current Evaluation (re-evaluating replaces the previous one while the Dilemma is not committed).
 - Committed Dilemma 1 — 1 Decision.
 - Decision 1 — 2..4 Assumptions (≥ 1 Key).

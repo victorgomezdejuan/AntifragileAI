@@ -697,6 +697,193 @@
     "evidence_file": "docs/evidence/release-build-config/evidence.md"
   },
   {
+    "id": "commit-ruin-block",
+    "area": "decision",
+    "title": "An Option with risk of Ruin cannot be committed",
+    "user_visible_behavior": "Committing is blocked when the chosen Option has a declared (or undeclared) risk of Ruin, with an explanation to remove the path to Ruin first and \"Correct Facts\"; the Ruin question covers the people who depend on the user.",
+    "depends_on": [
+      "commit-ventana-gate",
+      "facts-manual-form"
+    ],
+    "verification": [
+      "Spec with the domain rules updated first (docs/domain-model.md, CONTEXT.md, CONSTRAINTS.md as needed)",
+      "Service tests: ruinRisk true or null on the chosen Option rejects the commit (new error codes), ruinRisk false with a bounded L_max still commits; the gate reads the chosen Option's confirmed Facts",
+      "Flow tests in ES and EN (blocked commit, Correct Facts, re-evaluation); emulator walkthrough with screenshots",
+      "./init.sh passes"
+    ],
+    "notes": "Phase 0 (Taleb alignment, review of 2026-12-19; before phase 1). Taleb: Ruin is absorbing and non-ergodic (\"the irreversibility of ruin\"; precautionary principle): no Upside compensates it, and repeated exposure to a small chance of Ruin makes it certain over time. Today the gate (src/decision/commit.ts) only checks L_max boundedness, so an Option declared with ruinRisk = true and a \"bounded\" L_max can be committed, contradicting CONTEXT.md (\"avoiding Ruin takes priority over any upside\"). Open questions for the planner: what to do when every Option, the status quo included, carries Ruin (block all vs. explicit acknowledgement of the least-ruinous path); whether the Facts form should flag ruinRisk = true together with a bounded L_max as inconsistent. The Ruin question/hint is extended to \"you or the people who depend on you\" (no new fact).",
+    "status": "not_started",
+    "evidence": []
+  },
+  {
+    "id": "engine-upside-magnitude",
+    "area": "engine",
+    "title": "A bounded but much larger Upside than a small L_max is recognized",
+    "user_visible_behavior": "The Evaluation distinguishes \"U >> L\" Options instead of classifying them as linear.",
+    "depends_on": [
+      "engine-asymmetry-profile",
+      "facts-manual-form",
+      "evaluation-screen",
+      "llm-facts-prefill",
+      "commit-ruin-block"
+    ],
+    "verification": [
+      "Spec with the domain rules updated first (docs/domain-model.md, CONTEXT.md, CONSTRAINTS.md as needed)",
+      "Engine case table for the Upside magnitude with a new ENGINE_VERSION; sealed Evaluations of older versions still render",
+      "Facts form, extraction prompt/schema and Evaluation updated; unit and flow tests in ES and EN; emulator walkthrough with screenshots",
+      "./init.sh passes"
+    ],
+    "notes": "Phase 0 (Taleb alignment, review of 2026-12-19; before phase 1). Moved from phase 5 by the Taleb-alignment review: convexity is the asymmetry of the payoff, so a bounded but disproportionate Upside against a small L_max (U >> L, CONTEXT.md \"Upside\") is convex, yet R2 calls it linear. Update docs/build-brief.md and docs/risks-and-open-questions.md (remove it from \"Later\" / implementation-time questions). Needs a declared Upside magnitude in OptionFacts, a migration and a new ENGINE_VERSION. Depends on commit-ruin-block only to keep the phase 0 order.",
+    "status": "not_started",
+    "evidence": []
+  },
+  {
+    "id": "engine-fragility-test",
+    "area": "engine",
+    "title": "The Engine detects fragility by whether harm accelerates with the size of the shock",
+    "user_visible_behavior": "The Facts form asks, per Option, whether the damage grows faster than the size of a setback (a twice-as-bad surprise hurts more than twice) and whether surprises and variability could help it; the Asymmetry Profile and its reasons use these answers.",
+    "depends_on": [
+      "engine-upside-magnitude",
+      "evaluation-screen",
+      "llm-facts-prefill"
+    ],
+    "verification": [
+      "Spec with the domain rules updated first (docs/domain-model.md, CONTEXT.md, CONSTRAINTS.md as needed)",
+      "Engine case table for the new facts (firm, by doubt, invalid values -> EngineInputError) with a new ENGINE_VERSION; sealed Evaluations of older versions still render",
+      "Facts form, extraction prompt/schema and Evaluation updated; flow tests in ES and EN; emulator walkthrough with screenshots",
+      "./init.sh passes"
+    ],
+    "notes": "Phase 0 (Taleb alignment, review of 2026-12-19; before phase 1). Taleb's operational definition of fragility is concavity to stressors: harm that accelerates as the shock grows (Taleb & Douady, \"Mathematical Definition, Mapping, and Detection of (Anti)Fragility\"; Taleb, Canetti et al., IMF 2012 \"A New Heuristic Measure of Fragility and Tail Risks\"). Today R2 infers concavity only from Ruin or an unbounded L_max, and convexity only from an open Upside; it never asks the second-order question nor whether the Option gains from volatility (antifragility proper). Proposed facts (qualitative, yes/no/I don't know): harmAccelerates (accelerating harm -> concave, firm, even with a bounded L_max) and gainsFromVariability (needed, together with a bounded L_max and no Ruin, for convex). No figures. Chained after the previous Engine feature only to serialize changes to OptionFacts, ENGINE_VERSION, the Facts form, the extraction prompt and the schema migration.",
+    "status": "not_started",
+    "evidence": []
+  },
+  {
+    "id": "engine-optionality-signal",
+    "area": "engine",
+    "title": "The Engine emits an Optionality Signal on Options that close future options",
+    "user_visible_behavior": "The Facts form asks whether the Option opens new choices the user could take later without obligation, or locks them in; the Evaluation shows an OPTIONALITY Signal on Options that close options while another Option keeps them open.",
+    "depends_on": [
+      "engine-fragility-test"
+    ],
+    "verification": [
+      "Spec with the domain rules updated first (docs/domain-model.md, CONTEXT.md, CONSTRAINTS.md as needed)",
+      "Engine case table for the new facts and the Signal (firm, by doubt, no Signal, invalid values) with a new ENGINE_VERSION",
+      "Facts form, extraction prompt/schema, Evaluation card and sealed-chip rendering in the reveal; flow tests in ES and EN; emulator walkthrough with screenshots",
+      "./init.sh passes"
+    ],
+    "notes": "Phase 0 (Taleb alignment, review of 2026-12-19; before phase 1). Optionality (\"the option is a substitute for knowledge\"; the right, not the obligation) is the core mechanism of antifragility in Antifragile (book IV), and CONTEXT.md/build-brief list \"prefer decisions that open options\" as a complement, but no Fact, Signal or text captures it: reversibility only says whether one can go back, not whether the Option creates new choices or imposes lock-in. Proposed facts: opensOptions and locksIn (qualitative). Like R3-R6, the Engine emits a code only; the text is an i18n template. Decide in the spec whether the Signal is per Option only (current R3-R6 convention) or compares against another Option. Chained after the previous Engine feature only to serialize changes to OptionFacts, ENGINE_VERSION, the Facts form, the extraction prompt and the schema migration.",
+    "status": "not_started",
+    "evidence": []
+  },
+  {
+    "id": "engine-iatrogenics-signal",
+    "area": "engine",
+    "title": "The Engine flags an intervention that is worse shaped than doing nothing",
+    "user_visible_behavior": "When an Option adds complexity and its Asymmetry Profile is worse than the status quo's, the Evaluation shows an IATROGENICS Signal: the intervention must justify itself against doing nothing.",
+    "depends_on": [
+      "engine-optionality-signal"
+    ],
+    "verification": [
+      "Spec with the domain rules updated first (docs/domain-model.md, CONTEXT.md, CONSTRAINTS.md as needed)",
+      "Engine case table (profile order concave < linear < convex, by-doubt handling, status quo never flagged) with a new ENGINE_VERSION",
+      "Evaluation card and sealed-chip rendering; flow tests in ES and EN; emulator walkthrough with screenshots",
+      "./init.sh passes"
+    ],
+    "notes": "Phase 0 (Taleb alignment, review of 2026-12-19; before phase 1). Taleb (Antifragile, book III): iatrogenics and naive interventionism; the burden of proof falls on whoever proposes to intervene. The status quo Option exists for this reason (CONTEXT.md), but the Engine never compares an intervention with it: R1-R6 are strictly per Option. This is the first cross-Option rule: it reads only R2 profiles and addsComplexity, already computed, and emits a code with the Option id. The status quo is never hidden (status-quo-hide was dropped by the owner on 2026-12-19): this Signal makes its comparison visible instead. Chained after the previous Engine feature only to serialize changes to OptionFacts, ENGINE_VERSION, the Facts form, the extraction prompt and the schema migration.",
+    "status": "not_started",
+    "evidence": []
+  },
+  {
+    "id": "canica-experiment-framing",
+    "area": "decision",
+    "title": "A Canica can be committed as a bounded Experiment",
+    "user_visible_behavior": "When committing a Canica the user can frame it as an Experiment: what they want to learn, a cost cap and a stop rule; it is sealed with the rest and shown in the reveal.",
+    "depends_on": [
+      "commit-canica-decision",
+      "blind-review-reveal"
+    ],
+    "verification": [
+      "Spec with the domain rules updated first (docs/domain-model.md, CONTEXT.md, CONSTRAINTS.md as needed)",
+      "Service tests: optional fields (all or none), length limits, crisis gate, only offered for Canica, sealed and immutable; migration with the next schema version and deleteAllData unchanged or extended",
+      "Reveal shows the Experiment block; flow tests in ES and EN; emulator walkthrough with screenshots",
+      "./init.sh passes"
+    ],
+    "notes": "Phase 0 (Taleb alignment, review of 2026-12-19; before phase 1). The build brief promises to \"speed up Canicas (Experiment approach)\" and CONTEXT.md defines Experiment, but nothing implements it (no \"experiment\" in src/ or app/). Taleb: convex tinkering, trial and error with small bounded losses (\"hormesis\"; many cheap trials beat planning); the value of a Canica is the information it buys. The stop rule bounds the downside in time as well as money.",
+    "status": "not_started",
+    "evidence": []
+  },
+  {
+    "id": "review-exposure-outcome",
+    "area": "review",
+    "title": "The Blind Review records how big the actual loss was and whether an unexpected gain appeared",
+    "user_visible_behavior": "When recording the Actual Outcome, the user also states, blind, the size of the loss suffered (none/small/medium/large/unrecoverable) and whether an unexpected benefit appeared; the reveal compares that loss with the sealed L_max and shows the sealed L_max text.",
+    "depends_on": [
+      "blind-review-reveal"
+    ],
+    "verification": [
+      "Spec with the domain rules updated first (docs/domain-model.md, CONTEXT.md, CONSTRAINTS.md as needed)",
+      "Service tests: new mandatory answers recorded once with the Outcome, derived \"downside held / exceeded\" comparison against the sealed L_max magnitude (Canica without magnitude handled), migration with the next schema version",
+      "Recording form still shows nothing sealed besides the Success Criterion; reveal shows the comparison and the sealed L_max; flow tests in ES and EN; emulator walkthrough",
+      "./init.sh passes"
+    ],
+    "notes": "Phase 0 (Taleb alignment, review of 2026-12-19; before phase 1). Taleb: what matters is the payoff, not whether one was right (\"you eat payoffs, not probabilities\"; Taleb & Tetlock 2013, \"On the Difference between Binary Prediction and True Exposure\"). The app's promise is a bounded downside, yet the review never checks whether the loss stayed within L_max, the only figure the user commits to besides the confidence. Recording the loss size blind and deriving the comparison on reveal keeps the anti-hindsight shield. Reveal rule change: the sealed L_max text becomes visible after recording (today it is never shown).",
+    "status": "not_started",
+    "evidence": []
+  },
+  {
+    "id": "calibration-by-exposure",
+    "area": "calibration",
+    "title": "Calibration separates hit rate from exposure and Canicas from Ventanas",
+    "user_visible_behavior": "The Calibration tab shows how many revealed Decisions kept their loss within the sealed L_max and how many had an unexpected gain, and shows the Overconfidence Index separately for Canicas and Ventanas, explaining that failing often on small convex bets is not a defect.",
+    "depends_on": [
+      "review-exposure-outcome",
+      "overconfidence-index"
+    ],
+    "verification": [
+      "Spec with the domain rules updated first (docs/domain-model.md, CONTEXT.md, CONSTRAINTS.md as needed)",
+      "Derived counts only from revealed records (never persisted, no % and no invented probabilities), provisional marks per group, empty states",
+      "Flow tests in ES and EN; emulator walkthrough with screenshots",
+      "./init.sh passes"
+    ],
+    "notes": "Phase 0 (Taleb alignment, review of 2026-12-19; before phase 1). A single Overconfidence Index over binary success criteria rewards being right, which Taleb argues is the wrong target for convex strategies (Fooled by Randomness: frequency vs. magnitude; Taleb 2020, \"On the Statistical Differences between Binary Forecasts and Real World Payoffs\"): a well-run Canica can fail most of the time and still be antifragile. Keeping I_s is fine (it measures the user's own declared confidence), but it must be read next to exposure. Precedes convexity-learning-metrics (R_c, V_a), which stays post-beta.",
+    "status": "not_started",
+    "evidence": []
+  },
+  {
+    "id": "review-process-reflection",
+    "area": "review",
+    "title": "After the reveal the user separates decision quality from luck",
+    "user_visible_behavior": "After revealing a Blind Review the user can answer, optionally, how else it could plausibly have turned out, whether the outcome was mostly due to their decision or to chance, and what they would change next time.",
+    "depends_on": [
+      "blind-review-reveal"
+    ],
+    "verification": [
+      "Spec with the domain rules updated first (docs/domain-model.md, CONTEXT.md, CONSTRAINTS.md as needed)",
+      "Service tests: optional, once only, only after the reveal, length limits and crisis gate, migration with the next schema version, deleteAllData covers it; not used in any metric",
+      "Flow tests in ES and EN; emulator walkthrough with screenshots",
+      "./init.sh passes"
+    ],
+    "notes": "Phase 0 (Taleb alignment, review of 2026-12-19; before phase 1). Taleb, Fooled by Randomness: judge a decision by the alternative histories, not by the outcome that happened; resulting rewards lucky fools. Antifragile systems learn from each small error (aviation vs. restaurants). The reveal today shows the comparison but asks nothing about process; this is the first step towards Learning Velocity (V_a, post-beta). The luck/decision answer is qualitative: no figures.",
+    "status": "not_started",
+    "evidence": []
+  },
+  {
+    "id": "commit-confidence-no-percent",
+    "area": "decision",
+    "title": "The Initial Confidence input shows \"out of 100\" instead of a percent sign",
+    "user_visible_behavior": "The commit screen asks for the Initial Confidence as a whole number \"out of 100\", consistent with the rest of the app, without a % suffix.",
+    "depends_on": [
+      "commit-canica-decision"
+    ],
+    "verification": [
+      "Component test in ES and EN without \"%\" next to the input; emulator screenshot",
+      "./init.sh passes"
+    ],
+    "notes": "Phase 0 (Taleb alignment, review of 2026-12-19; before phase 1). Closes the open item in PROGRESS.md (commit screen, seen in session 047). Taleb's distrust of false precision: CONSTRAINTS.md asks for \"N out of 100\" so that no number looks like a computed probability.",
+    "status": "not_started",
+    "evidence": []
+  },
+  {
     "id": "device-verification-pass",
     "area": "verification",
     "title": "Behaviors that Expo Go could not show are verified on development builds",
@@ -954,25 +1141,6 @@
     "evidence": []
   },
   {
-    "id": "status-quo-hide",
-    "area": "intake",
-    "title": "The user can hide the \"do nothing\" Option",
-    "user_visible_behavior": "In a Draft the user can hide the status quo Option and show it again; a hidden status quo is not evaluated or offered for commitment.",
-    "depends_on": [
-      "dilemma-draft-capture",
-      "facts-manual-form",
-      "evaluation-screen"
-    ],
-    "verification": [
-      "Hide/show updates option.hidden; Facts minimums and the Evaluation ignore a hidden status quo (tests)",
-      "Flow test in ES and EN; emulator check",
-      "./init.sh passes"
-    ],
-    "notes": "Phase 3 (product gaps; before the closed beta). Described in docs/domain-model.md; deferred since dilemma-draft-capture (Q2).",
-    "status": "not_started",
-    "evidence": []
-  },
-  {
     "id": "accessibility-pass",
     "area": "design",
     "title": "The full cycle is usable with a screen reader and large text",
@@ -1183,12 +1351,21 @@
       "decision-delete",
       "evaluated-dilemma-edit",
       "local-data-export",
-      "status-quo-hide",
       "accessibility-pass",
       "facts-flow-user-validation",
       "ai-sharing-consent",
       "ai-content-reporting",
-      "store-submission-declarations"
+      "store-submission-declarations",
+      "commit-ruin-block",
+      "engine-upside-magnitude",
+      "engine-fragility-test",
+      "engine-optionality-signal",
+      "engine-iatrogenics-signal",
+      "canica-experiment-framing",
+      "review-exposure-outcome",
+      "calibration-by-exposure",
+      "review-process-reflection",
+      "commit-confidence-no-percent"
     ],
     "verification": [
       "Beta build distributed (TestFlight / Play internal testing) to 5–10 users for >= 6 weeks",
@@ -1214,26 +1391,7 @@
       "Unit and flow tests in ES and EN; emulator or device walkthrough with screenshots",
       "./init.sh passes"
     ],
-    "notes": "Phase 5 (post-beta; prioritize with beta data). It is a non-goal or \"Later / Not MVP\" item of the MVP (docs/build-brief.md, docs/risks-and-open-questions.md): update those docs before planning it. Only if beta users find 14 days annoying (implementation-time question).",
-    "status": "not_started",
-    "evidence": []
-  },
-  {
-    "id": "engine-upside-magnitude",
-    "area": "engine",
-    "title": "A bounded but much larger Upside than a small L_max is recognized",
-    "user_visible_behavior": "The Evaluation distinguishes \"U >> L\" Options instead of classifying them as linear.",
-    "depends_on": [
-      "engine-asymmetry-profile",
-      "facts-manual-form",
-      "closed-beta"
-    ],
-    "verification": [
-      "Spec with the domain rules updated first (docs/domain-model.md, CONTEXT.md, CONSTRAINTS.md as needed)",
-      "Unit and flow tests in ES and EN; emulator or device walkthrough with screenshots",
-      "./init.sh passes"
-    ],
-    "notes": "Phase 5 (post-beta; prioritize with beta data). It is a non-goal or \"Later / Not MVP\" item of the MVP (docs/build-brief.md, docs/risks-and-open-questions.md): update those docs before planning it. Needs a declared Upside magnitude in OptionFacts and a new ENGINE_VERSION; deferred to the beta (open item).",
+    "notes": "Phase 5 (post-beta; prioritize with beta data). It is a non-goal or \"Later / Not MVP\" item of the MVP (docs/build-brief.md, docs/risks-and-open-questions.md): update those docs before planning it. Only if beta users find 14 days annoying (implementation-time question). Taleb-alignment review (2026-12-19): do not offer intervals shorter than 14 days; Fooled by Randomness: the more often one checks, the more noise one sees relative to signal (only longer intervals).",
     "status": "not_started",
     "evidence": []
   },
