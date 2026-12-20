@@ -462,7 +462,7 @@ describe('fragility test: prefill, migration, older sealed Evaluations and commi
     const decision = await repos.decisions.create({ ...canicaDecision(dilemma.id, own.id), ...build(own.id), status: 'reviewed' });
     const review = await repos.reviews.create({ decisionId: decision.id, scheduledFor: committedAt + 30 * DAY_MS });
     await db().run(
-      "UPDATE blind_review SET recorded_at = ?, actual_outcome = 'Fue bien', fulfillment = 'met', unforeseen_shocks_json = '[]', revealed_at = ? WHERE id = ?",
+      "UPDATE blind_review SET recorded_at = ?, actual_loss = 'none', unexpected_gain = 0, actual_outcome = 'Fue bien', fulfillment = 'met', unforeseen_shocks_json = '[]', revealed_at = ? WHERE id = ?",
       [committedAt + 31 * DAY_MS, committedAt + 32 * DAY_MS, review.id],
     );
     return decision.id;

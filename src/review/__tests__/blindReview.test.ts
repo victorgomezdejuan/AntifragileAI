@@ -75,6 +75,8 @@ async function seed(opts: { status?: DecisionStatus; dilemma?: string } = {}) {
 const input = (overrides: Partial<BlindReviewInput> = {}): BlindReviewInput => ({
   actualOutcome: '  Me mudé y volví a los tres meses  ',
   fulfillment: 'partial',
+  actualLoss: 'medium',
+  unexpectedGain: false,
   shocks: ['  La empresa cerró la oficina  ', ''],
   ...overrides,
 });
@@ -190,6 +192,8 @@ describe('scenario 2: happy recording of an in-progress Decision', () => {
       actualOutcome: 'Me mudé y volví a los tres meses',
       fulfillment: 'partial',
       unforeseenShocks: ['La empresa cerró la oficina'],
+      actualLoss: 'medium',
+      unexpectedGain: false,
       revealedAt: null,
     });
     expect(await repos.decisions.getById(decision.id)).toMatchObject({ status: 'reviewed', updatedAt: T + 30 * DAY_MS + 5 });
@@ -227,9 +231,13 @@ describe('scenario 3: reverted and late review', () => {
       expect.objectContaining({ decisionId: decision.id, availability: 'available', isReverted: true }),
     ]);
     expect(await loadBlindReview(db, clock, decision.id)).toMatchObject({ status: 'ready', view: { isReverted: true, dayNumber: 230 } });
-    await recordBlindReview(db, clock, decision.id, input());
+    await recordBlindReview(db, clock, decision.id, input({ actualLoss: 'unrecoverable', unexpectedGain: true }));
     expect(await status(decision.id)).toBe('reverted');
-    expect((await repos.reviews.getById(review.id))?.recordedAt).toBe(T + 230 * DAY_MS);
+    expect(await repos.reviews.getById(review.id)).toMatchObject({
+      recordedAt: T + 230 * DAY_MS,
+      actualLoss: 'unrecoverable',
+      unexpectedGain: true,
+    });
     expect(await listBlindReviews(db, clock)).toEqual([
       expect.objectContaining({ decisionId: decision.id, availability: 'recorded', isReverted: true }),
     ]);
@@ -302,6 +310,16 @@ describe('scenario 6: validation and double recording', () => {
     ['> 1000', input({ actualOutcome: 'x'.repeat(1001) }), 'invalid_outcome'],
     ['no Fulfillment', input({ fulfillment: null }), 'invalid_fulfillment'],
     ['unknown Fulfillment', input({ fulfillment: 'great' as never }), 'invalid_fulfillment'],
+    // review-exposure-outcome (D2): both answers mandatory, no defaults, known values only.
+    ['no Actual Loss', input({ actualLoss: null }), 'invalid_actual_loss'],
+    ['unknown Actual Loss', input({ actualLoss: 'huge' as never }), 'invalid_actual_loss'],
+    ['Actual Loss undefined', input({ actualLoss: undefined as never }), 'invalid_actual_loss'],
+    ['no unexpected benefit', input({ unexpectedGain: null }), 'invalid_unexpected_gain'],
+    ['unexpected benefit as a string', input({ unexpectedGain: 'yes' as never }), 'invalid_unexpected_gain'],
+    ['unexpected benefit as 1', input({ unexpectedGain: 1 as never }), 'invalid_unexpected_gain'],
+    ['no Fulfillment and no loss (order)', input({ fulfillment: null, actualLoss: null }), 'invalid_fulfillment'],
+    ['no loss and no benefit (order)', input({ actualLoss: null, unexpectedGain: null }), 'invalid_actual_loss'],
+    ['no benefit and 4 shocks (order)', input({ unexpectedGain: null, shocks: ['a', 'b', 'c', 'd'] }), 'invalid_unexpected_gain'],
     ['4 shocks', input({ shocks: ['a', 'b', 'c', 'd'] }), 'too_many_shocks'],
     ['shock > 160', input({ shocks: ['x'.repeat(161)] }), 'shock_too_long'],
   ])('%s → %s without writing', async (_n, payload, code) => {
@@ -314,8 +332,23 @@ describe('scenario 6: validation and double recording', () => {
 
   it('accepts the exact limits (1000 and 3 × 160) and discards empty shocks', () => {
     expect(
-      validateBlindReviewInput({ actualOutcome: 'x'.repeat(1000), fulfillment: 'met', shocks: ['a'.repeat(160), '', 'b', ' c '] }),
-    ).toEqual({ ok: true, value: { actualOutcome: 'x'.repeat(1000), fulfillment: 'met', shocks: ['a'.repeat(160), 'b', 'c'] } });
+      validateBlindReviewInput({
+        actualOutcome: 'x'.repeat(1000),
+        fulfillment: 'met',
+        actualLoss: 'none',
+        unexpectedGain: true,
+        shocks: ['a'.repeat(160), '', 'b', ' c '],
+      }),
+    ).toEqual({
+      ok: true,
+      value: {
+        actualOutcome: 'x'.repeat(1000),
+        fulfillment: 'met',
+        actualLoss: 'none',
+        unexpectedGain: true,
+        shocks: ['a'.repeat(160), 'b', 'c'],
+      },
+    });
   });
 
   it('already recorded → already_recorded without changes; the trigger still aborts a direct UPDATE', async () => {
@@ -324,11 +357,17 @@ describe('scenario 6: validation and double recording', () => {
     await recordBlindReview(db, clock, decision.id, input());
     const recorded = await repos.reviews.getById(review.id);
     clock.advanceBy(DAY_MS);
-    expect(await codeOf(recordBlindReview(db, clock, decision.id, input({ actualOutcome: 'Otro' })))).toBe('already_recorded');
+    expect(
+      await codeOf(
+        recordBlindReview(db, clock, decision.id, input({ actualOutcome: 'Otro', actualLoss: 'none', unexpectedGain: true })),
+      ),
+    ).toBe('already_recorded');
     expect(await repos.reviews.getById(review.id)).toEqual(recorded);
-    await expect(db.run("UPDATE blind_review SET fulfillment = 'met' WHERE id = ?", [review.id])).rejects.toThrow(
-      'actual_outcome_immutable',
-    );
+    for (const assignment of ["fulfillment = 'met'", "actual_loss = 'none'", 'unexpected_gain = 1']) {
+      await expect(db.run(`UPDATE blind_review SET ${assignment} WHERE id = ?`, [review.id])).rejects.toThrow(
+        'actual_outcome_immutable',
+      );
+    }
   });
 
   it('missing id → not_found; archived → not_eligible; no Review → not_eligible', async () => {

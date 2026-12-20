@@ -89,7 +89,7 @@ async function seed(opts: SeedOptions = {}) {
   }
   const review = await repos.reviews.create({ decisionId: decision.id, scheduledFor: clock.now().getTime() + 30 * DAY_MS });
   if (opts.recorded) {
-    await db.run("UPDATE blind_review SET recorded_at = ?, actual_outcome = 'x', fulfillment = 'met' WHERE id = ?", [
+    await db.run("UPDATE blind_review SET recorded_at = ?, actual_loss = 'none', unexpected_gain = 0, actual_outcome = 'x', fulfillment = 'met' WHERE id = ?", [
       clock.now().getTime() + DAY_MS,
       review.id,
     ]);
@@ -385,7 +385,7 @@ describe('not eligible / races (scenario 7)', () => {
     const { decision } = await seed();
     expect((await loadReevaluation(db, decision.id)).status).toBe('ready');
     // Another screen records the Actual Outcome in between.
-    await db.run("UPDATE blind_review SET recorded_at = ?, actual_outcome = 'x', fulfillment = 'met' WHERE decision_id = ?", [
+    await db.run("UPDATE blind_review SET recorded_at = ?, actual_loss = 'none', unexpected_gain = 0, actual_outcome = 'x', fulfillment = 'met' WHERE decision_id = ?", [
       clock.now().getTime(),
       decision.id,
     ]);

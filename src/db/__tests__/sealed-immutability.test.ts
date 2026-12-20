@@ -179,7 +179,7 @@ describe('Blind Review: Actual Outcome', () => {
 
   const record = () =>
     db.run(
-      "UPDATE blind_review SET recorded_at = ?, actual_outcome = 'Me quedé', fulfillment = 'partial', unforeseen_shocks_json = '[]' WHERE id = ?",
+      "UPDATE blind_review SET recorded_at = ?, actual_loss = 'none', unexpected_gain = 0, actual_outcome = 'Me quedé', fulfillment = 'partial', unforeseen_shocks_json = '[]' WHERE id = ?",
       [NOW + 31 * DAY_MS, reviewId],
     );
 
@@ -227,6 +227,77 @@ describe('Blind Review: Actual Outcome', () => {
       'revealed_at_immutable',
     );
     expect(await repos.reviews.getById(reviewId)).toMatchObject({ revealedAt: NOW + 32 * DAY_MS });
+  });
+});
+
+// review-exposure-outcome (v11, D1): Actual Loss and unexpected benefit, mandatory with the
+// recording and immutable afterwards (own triggers: `blind_review_outcome_immutable` lists columns).
+describe('Blind Review: Actual Loss and unexpected benefit (v11)', () => {
+  let reviewId: number;
+  const RECORDED_AT = NOW + 31 * DAY_MS;
+
+  beforeEach(async () => {
+    reviewId = (await repos.reviews.create({ decisionId: seeded.decision.id, scheduledFor: NOW + 30 * DAY_MS })).id;
+  });
+
+  const recordWith = (exposure: string) =>
+    db.run(
+      `UPDATE blind_review SET recorded_at = ?, ${exposure}actual_outcome = 'x', fulfillment = 'met', unforeseen_shocks_json = '[]' WHERE id = ?`,
+      [RECORDED_AT, reviewId],
+    );
+
+  it('recording without both answers, or with only one, aborts with blind_review_exposure_invalid and writes nothing', async () => {
+    const before = await repos.reviews.getById(reviewId);
+    for (const exposure of ['', "actual_loss = 'small', ", 'unexpected_gain = 1, ']) {
+      await expect(recordWith(exposure)).rejects.toThrow('blind_review_exposure_invalid');
+    }
+    expect(await repos.reviews.getById(reviewId)).toEqual(before);
+  });
+
+  it('the answers cannot be set before recording, and an INSERT must respect the shape', async () => {
+    for (const assignment of ["actual_loss = 'none'", 'unexpected_gain = 0']) {
+      await expect(db.run(`UPDATE blind_review SET ${assignment} WHERE id = ?`, [reviewId])).rejects.toThrow(
+        'blind_review_exposure_invalid',
+      );
+    }
+    const other = await committedDecision(repos);
+    await expect(
+      db.run("INSERT INTO blind_review (decision_id, scheduled_for, actual_loss) VALUES (?, 1, 'small')", [other.decision.id]),
+    ).rejects.toThrow('blind_review_exposure_invalid');
+    await expect(
+      db.run(
+        `INSERT INTO blind_review (decision_id, scheduled_for, recorded_at, actual_outcome, fulfillment, unforeseen_shocks_json)
+         VALUES (?, 1, 2, 'x', 'met', '[]')`,
+        [other.decision.id],
+      ),
+    ).rejects.toThrow('blind_review_exposure_invalid');
+  });
+
+  it('unknown values are rejected by the column CHECKs', async () => {
+    await expect(recordWith("actual_loss = 'huge', unexpected_gain = 0, ")).rejects.toThrow(/CHECK/);
+    await expect(recordWith("actual_loss = 'small', unexpected_gain = 2, ")).rejects.toThrow(/CHECK/);
+  });
+
+  it('recorded together, the answers are immutable (edit or null), a same-value write is a no-op and the reveal still works', async () => {
+    await recordWith("actual_loss = 'medium', unexpected_gain = 0, ");
+    expect(await repos.reviews.getById(reviewId)).toMatchObject({ actualLoss: 'medium', unexpectedGain: false });
+    for (const assignment of [
+      "actual_loss = 'none'",
+      'actual_loss = NULL',
+      'unexpected_gain = 1',
+      'unexpected_gain = NULL',
+    ]) {
+      await expect(db.run(`UPDATE blind_review SET ${assignment} WHERE id = ?`, [reviewId])).rejects.toThrow(
+        'actual_outcome_immutable',
+      );
+    }
+    await db.run("UPDATE blind_review SET actual_loss = 'medium', unexpected_gain = 0 WHERE id = ?", [reviewId]);
+    await db.run('UPDATE blind_review SET revealed_at = ? WHERE id = ?', [RECORDED_AT + 1, reviewId]);
+    expect(await repos.reviews.getById(reviewId)).toMatchObject({
+      actualLoss: 'medium',
+      unexpectedGain: false,
+      revealedAt: RECORDED_AT + 1,
+    });
   });
 });
 

@@ -395,6 +395,8 @@ async function recordReview(L: Lang, decisionId: number) {
 
   await fireEvent.changeText(screen.getByTestId('blind-review-outcome'), L.user.outcome);
   await fireEvent.press(screen.getByTestId('blind-review-fulfillment-partial'));
+  await fireEvent.press(screen.getByTestId('blind-review-loss-small'));
+  await fireEvent.press(screen.getByTestId('blind-review-gain-no'));
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   spies.push(alert);
   await fireEvent.press(screen.getByTestId('blind-review-submit'));

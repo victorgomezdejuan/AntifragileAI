@@ -403,6 +403,46 @@ BEGIN
 END;
 `;
 
+/**
+ * v11 (`review-exposure-outcome`, D1): the Actual Loss (`none`..`unrecoverable`) and whether an
+ * unexpected benefit appeared, both mandatory and recorded once together with the Actual Outcome.
+ * No backfill: Reviews recorded before v11 keep `NULL` and cannot be back-filled.
+ * `blind_review_outcome_immutable` (v1) lists explicit columns and is not edited (published
+ * migration), so the new columns get their own shape and immutability triggers.
+ */
+const V11 = `
+ALTER TABLE blind_review ADD COLUMN actual_loss TEXT
+  CHECK (actual_loss IN ('none', 'small', 'medium', 'large', 'unrecoverable'));
+ALTER TABLE blind_review ADD COLUMN unexpected_gain INTEGER CHECK (unexpected_gain IN (0, 1));
+
+CREATE TRIGGER blind_review_exposure_shape_insert
+BEFORE INSERT ON blind_review
+WHEN NOT (
+  (NEW.recorded_at IS NULL AND NEW.actual_loss IS NULL AND NEW.unexpected_gain IS NULL)
+  OR (NEW.recorded_at IS NOT NULL AND NEW.actual_loss IS NOT NULL AND NEW.unexpected_gain IS NOT NULL)
+)
+BEGIN
+  SELECT RAISE(ABORT, 'blind_review_exposure_invalid');
+END;
+
+CREATE TRIGGER blind_review_exposure_shape_update
+BEFORE UPDATE OF recorded_at, actual_loss, unexpected_gain ON blind_review
+WHEN (OLD.recorded_at IS NULL AND NEW.recorded_at IS NOT NULL
+      AND (NEW.actual_loss IS NULL OR NEW.unexpected_gain IS NULL))
+  OR (NEW.recorded_at IS NULL AND (NEW.actual_loss IS NOT NULL OR NEW.unexpected_gain IS NOT NULL))
+BEGIN
+  SELECT RAISE(ABORT, 'blind_review_exposure_invalid');
+END;
+
+CREATE TRIGGER blind_review_exposure_immutable
+BEFORE UPDATE OF actual_loss, unexpected_gain ON blind_review
+WHEN OLD.recorded_at IS NOT NULL
+  AND (NEW.actual_loss IS NOT OLD.actual_loss OR NEW.unexpected_gain IS NOT OLD.unexpected_gain)
+BEGIN
+  SELECT RAISE(ABORT, 'actual_outcome_immutable');
+END;
+`;
+
 /** Published migrations: never edited; a schema change is a new version. */
 export const MIGRATIONS: readonly Migration[] = [
   { version: 1, sql: V1 },
@@ -415,6 +455,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 8, sql: V8 },
   { version: 9, sql: V9 },
   { version: 10, sql: V10 },
+  { version: 11, sql: V11 },
 ];
 
 function assertContiguous(migrations: readonly Migration[]): void {

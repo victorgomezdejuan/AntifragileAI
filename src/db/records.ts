@@ -12,6 +12,8 @@ export type AssumptionWeight = 'key' | 'secondary';
 export type AssumptionState = 'intact' | 'weakened' | 'broken';
 export type AssumptionChangeSource = 'checkin' | 'manual';
 export type Fulfillment = 'met' | 'partial' | 'not_met';
+/** Actual Loss recorded in the Blind Review (`review-exposure-outcome`, v11). */
+export type ActualLoss = 'none' | 'small' | 'medium' | 'large' | 'unrecoverable';
 
 export interface DilemmaRecord {
   id: number;
@@ -169,6 +171,10 @@ export interface BlindReviewRecord {
   actualOutcome: string | null;
   fulfillment: Fulfillment | null;
   unforeseenShocks: unknown;
+  /** `null` until recorded, and for Reviews recorded before v11 (`review-exposure-outcome`). */
+  actualLoss: ActualLoss | null;
+  /** `null` until recorded, and for Reviews recorded before v11 (`review-exposure-outcome`). */
+  unexpectedGain: boolean | null;
   revealedAt: number | null;
 }
 
@@ -185,6 +191,10 @@ export interface BlindReviewRecording {
   fulfillment: Fulfillment;
   /** Unforeseen shocks, already trimmed; `[]` = none (never `NULL` after recording). */
   unforeseenShocks: string[];
+  /** Actual Loss (`review-exposure-outcome`): mandatory, written in the same `UPDATE`. */
+  actualLoss: ActualLoss;
+  /** Whether an unexpected benefit appeared (`review-exposure-outcome`): mandatory. */
+  unexpectedGain: boolean;
 }
 
 /** Completed Check-in (`checkin`, v4): append-only, also with no changes (`changedCount = 0`). */

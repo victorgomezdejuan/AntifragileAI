@@ -6,6 +6,8 @@
  * - `not_found`: the Decision does not exist.
  * - `invalid_outcome`: Actual Outcome empty or longer than 1000 characters after `trim`.
  * - `invalid_fulfillment`: Fulfillment missing or unknown.
+ * - `invalid_actual_loss` (`review-exposure-outcome`): Actual Loss missing or unknown.
+ * - `invalid_unexpected_gain` (`review-exposure-outcome`): unexpected benefit missing (not yes/no).
  * - `too_many_shocks`: more than 3 non-empty shocks.
  * - `shock_too_long`: a shock longer than 160 characters after `trim`.
  * - `already_recorded`: the Actual Outcome was already recorded.
@@ -18,6 +20,8 @@ export type BlindReviewErrorCode =
   | 'not_found'
   | 'invalid_outcome'
   | 'invalid_fulfillment'
+  | 'invalid_actual_loss'
+  | 'invalid_unexpected_gain'
   | 'too_many_shocks'
   | 'shock_too_long'
   | 'already_recorded'

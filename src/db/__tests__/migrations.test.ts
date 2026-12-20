@@ -55,6 +55,12 @@ const V5_TRIGGERS = [...V4_TRIGGERS, 'reevaluation_append_only'].sort();
 const V6_TABLES = [...V5_TABLES, 'llm_crisis_flag'].sort();
 // v10 (`canica-experiment-framing`): Experiment shape and immutability triggers on `decision`.
 const V10_TRIGGERS = [...V5_TRIGGERS, 'decision_experiment_sealed', 'decision_experiment_shape'].sort();
+const V11_TRIGGERS = [
+  ...V10_TRIGGERS,
+  'blind_review_exposure_immutable',
+  'blind_review_exposure_shape_insert',
+  'blind_review_exposure_shape_update',
+].sort();
 const LATEST = MIGRATIONS.length;
 
 let db: SqlDatabase;
@@ -629,9 +635,8 @@ describe('runMigrations', () => {
     expect(updated?.opensOptions).toBe(false);
   });
 
-  it('migrates an empty database to the latest version (v10) with the three nullable experiment columns and the two Experiment triggers', async () => {
-    expect(LATEST).toBe(10);
-    await expect(runMigrations(db)).resolves.toEqual({ from: 0, to: 10 });
+  it('migrates an empty database to v10 with the three nullable experiment columns and the two Experiment triggers', async () => {
+    await expect(runMigrations(db, MIGRATIONS.slice(0, 10))).resolves.toEqual({ from: 0, to: 10 });
 
     expect(await userVersion(db)).toBe(10);
     expect(await schemaObjects(db, 'table')).toEqual(V6_TABLES);
@@ -656,7 +661,7 @@ describe('runMigrations', () => {
     const decisionsBefore = await db.getAll('SELECT * FROM decision ORDER BY id');
     const dilemmasBefore = await db.getAll('SELECT * FROM dilemma ORDER BY id');
 
-    await expect(runMigrations(db)).resolves.toEqual({ from: 9, to: 10 });
+    await expect(runMigrations(db, MIGRATIONS.slice(0, 10))).resolves.toEqual({ from: 9, to: 10 });
 
     const after = await db.getAll<Record<string, unknown>>('SELECT * FROM decision ORDER BY id');
     expect(after).toEqual(
@@ -676,6 +681,61 @@ describe('runMigrations', () => {
         decision.id,
       ]),
     ).rejects.toThrow('sealed_reasoning_immutable');
+  });
+
+  it('migrates an empty database to the latest version (v11) with the two nullable exposure columns and the three exposure triggers', async () => {
+    expect(LATEST).toBe(11);
+    await expect(runMigrations(db)).resolves.toEqual({ from: 0, to: 11 });
+
+    expect(await userVersion(db)).toBe(11);
+    expect(await schemaObjects(db, 'table')).toEqual(V6_TABLES);
+    expect(await schemaObjects(db, 'index')).toEqual(V5_INDEXES);
+    expect(await schemaObjects(db, 'trigger')).toEqual(V11_TRIGGERS);
+    const columns = await db.getAll<{ name: string; notnull: number; dflt_value: unknown }>(
+      `SELECT name, "notnull", dflt_value FROM pragma_table_info(?)
+       WHERE name IN ('actual_loss', 'unexpected_gain') ORDER BY cid`,
+      ['blind_review'],
+    );
+    expect(columns).toEqual([
+      { name: 'actual_loss', notnull: 0, dflt_value: null },
+      { name: 'unexpected_gain', notnull: 0, dflt_value: null },
+    ]);
+  });
+
+  it('migrates v10 -> v11 on a v10 database with a recorded Review: rows kept, exposure NULL, still revealable and never back-filled', async () => {
+    await runMigrations(db, MIGRATIONS.slice(0, 10));
+    const repos = repositories(db, createFixedClock(FIXED_NOW));
+    const { decision } = await committedDecision(repos);
+    const scheduled = await committedDecision(repos);
+    await db.run('INSERT INTO blind_review (decision_id, scheduled_for) VALUES (?, ?)', [decision.id, 1000]);
+    await db.run('INSERT INTO blind_review (decision_id, scheduled_for) VALUES (?, ?)', [scheduled.decision.id, 2000]);
+    await db.run(
+      "UPDATE blind_review SET recorded_at = 1500, actual_outcome = 'x', fulfillment = 'met', unforeseen_shocks_json = '[]' WHERE decision_id = ?",
+      [decision.id],
+    );
+    const before = await db.getAll('SELECT * FROM blind_review ORDER BY id');
+
+    await expect(runMigrations(db)).resolves.toEqual({ from: 10, to: 11 });
+
+    expect(await db.getAll('SELECT * FROM blind_review ORDER BY id')).toEqual(
+      before.map((row) => ({ ...(row as object), actual_loss: null, unexpected_gain: null })),
+    );
+    // A legacy recorded Review cannot be back-filled, but it can still be revealed.
+    await expect(
+      db.run("UPDATE blind_review SET actual_loss = 'small', unexpected_gain = 0 WHERE decision_id = ?", [decision.id]),
+    ).rejects.toThrow('actual_outcome_immutable');
+    await db.run('UPDATE blind_review SET revealed_at = 1600 WHERE decision_id = ?', [decision.id]);
+    expect(await db.getFirst('SELECT revealed_at, actual_loss FROM blind_review WHERE decision_id = ?', [decision.id])).toEqual({
+      revealed_at: 1600,
+      actual_loss: null,
+    });
+    // The unrecorded one now needs both answers to be recorded.
+    await expect(
+      db.run(
+        "UPDATE blind_review SET recorded_at = 2500, actual_outcome = 'y', fulfillment = 'met', unforeseen_shocks_json = '[]' WHERE decision_id = ?",
+        [scheduled.decision.id],
+      ),
+    ).rejects.toThrow('blind_review_exposure_invalid');
   });
 
   describe('v6: llm_crisis_flag', () => {

@@ -2,14 +2,15 @@
  * Blind Review reveal (`blind-review-reveal`, no React). A **Recorded** Review (`reviewed`/`reverted`
  * Decision) is revealed only once (`revealed_at` = Clock, D1), without changing `decision.status`;
  * revealing again is a success with no write. Only after revealing is the closed comparison DTO
- * returned (`BlindReviewRevealView`, D3/D4): never Assumptions, L_max, Barbell, sealed Facts,
- * reasons, `engineVersion`, the raw sealed Evaluation, the keep justification, or absolute dates.
+ * returned (`BlindReviewRevealView`, D3/D4): never Assumptions, Barbell, sealed Facts (only the
+ * sealed L_max text and size, `review-exposure-outcome` D6), reasons, `engineVersion`, the raw sealed Evaluation, the keep justification, or absolute dates.
  * Never logs user content: errors carry a code and an id.
  */
 import {
   createBlindReviewRepository,
   createDecisionRepository,
   withTransaction,
+  type ActualLoss,
   type DecisionStatus,
   type Fulfillment,
   type ReversibilityClass,
@@ -19,6 +20,13 @@ import type { Clock } from '@/lib/clock';
 
 import { FULFILLMENT_VALUES, headerOf, READ_ONLY_CLOCK, RECORDED_STATUSES } from './blindReview';
 import { BlindReviewError } from './errors';
+import {
+  compareLossWithLMax,
+  isActualLoss,
+  sealedLMaxMagnitude,
+  type DownsideCheck,
+  type SealedLMaxMagnitude,
+} from './exposure';
 import { dayNumber } from './schedule';
 import { summarizeSealedEvaluation, type SealedEvaluationSummary } from './sealedEvaluation';
 
@@ -40,6 +48,11 @@ export interface BlindReviewRevealView {
     containmentPlan: string | null;
     /** Sealed Experiment of a Canica (`canica-experiment-framing`, D9), or `null` if there is none. */
     experiment: { learning: string; costCap: string; stopRule: string } | null;
+    /**
+     * Sealed L_max (`review-exposure-outcome`, D6): the Decision's text trimmed (`''` → `null`) and
+     * the size from the chosen Option's sealed Facts (`null` if not declared or unreadable).
+     */
+    lMax: { text: string | null; magnitude: SealedLMaxMagnitude | null };
     /** `null` if the sealed Evaluation is not recognized (D5). */
     evaluation: SealedEvaluationSummary | null;
   };
@@ -48,6 +61,11 @@ export interface BlindReviewRevealView {
     actualOutcome: string;
     fulfillment: Fulfillment;
     unforeseenShocks: string[];
+    /**
+     * Actual Loss, unexpected benefit and the derived Downside Check (`review-exposure-outcome`,
+     * D6, never persisted); `null` for Reviews recorded before v11.
+     */
+    exposure: { actualLoss: ActualLoss; unexpectedGain: boolean; downside: DownsideCheck } | null;
   };
 }
 
@@ -114,6 +132,17 @@ export async function loadRevealedReview(db: SqlDatabase, decisionId: number): P
   if (fulfillment === null || !(FULFILLMENT_VALUES as readonly string[]).includes(fulfillment)) {
     return { status: 'not_eligible' };
   }
+  const lMaxMagnitude = sealedLMaxMagnitude(decision.sealedFacts, decision.chosenOptionId);
+  const lMaxText = typeof decision.lMax === 'string' ? decision.lMax.trim() : '';
+  const exposure =
+    isActualLoss(review.actualLoss) && typeof review.unexpectedGain === 'boolean'
+      ? {
+          actualLoss: review.actualLoss,
+          unexpectedGain: review.unexpectedGain,
+          // Derived on every read, never stored (`CONSTRAINTS.md`).
+          downside: compareLossWithLMax(review.actualLoss, lMaxMagnitude),
+        }
+      : null;
   const shocks = Array.isArray(review.unforeseenShocks)
     ? (review.unforeseenShocks as unknown[]).filter((shock): shock is string => typeof shock === 'string')
     : [];
@@ -134,12 +163,14 @@ export async function loadRevealedReview(db: SqlDatabase, decisionId: number): P
               stopRule: decision.experiment.stopRule,
             }
           : null,
+        lMax: { text: lMaxText.length > 0 ? lMaxText : null, magnitude: lMaxMagnitude },
         evaluation: summarizeSealedEvaluation(decision.sealedEvaluation, decision.chosenOptionId),
       },
       outcome: {
         actualOutcome: review.actualOutcome ?? '',
         fulfillment,
         unforeseenShocks: shocks,
+        exposure,
       },
     },
   };

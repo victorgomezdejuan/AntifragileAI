@@ -3,6 +3,8 @@
 // (exact keys, sentinels) and content-free reads in every non-`ready` state.
 import type { DecisionStatus, SqlDatabase } from '@/db';
 import { canicaDecision, migratedDatabase, repositories } from '@/db/testing/fixtures';
+import { MIGRATIONS, runMigrations } from '@/db';
+import { createNodeSqliteDatabase } from '@/db/testing/nodeSqliteDatabase';
 import { evaluate, type OptionFacts } from '@/engine';
 import { DAY_MS, type FixedClock } from '@/lib/clock';
 import { revertDecision } from '@/tracking';
@@ -42,6 +44,7 @@ const EXPERIMENT = {
   costCap: 'EXPERIMENT-COSTCAP 20 € y dos tardes',
   stopRule: 'EXPERIMENT-STOPRULE paro tras dos sesiones',
 };
+/** Hidden before the reveal (the sealed L_max text is shown after it: `review-exposure-outcome` D6). */
 const HIDDEN_SENTINELS = [
   'SENTINEL-LMAX',
   'SENTINEL-SAFE',
@@ -53,14 +56,19 @@ const HIDDEN_SENTINELS = [
   'SENTINEL-ENGINE',
 ];
 
-const facts = (optionId: number): OptionFacts => ({
+/** Hidden even after the reveal. */
+const NEVER_SHOWN_SENTINELS = HIDDEN_SENTINELS.filter((sentinel) => sentinel !== 'SENTINEL-LMAX');
+
+type Magnitude = OptionFacts['lMax']['magnitude'];
+
+const facts = (optionId: number, magnitude: Magnitude = 'low'): OptionFacts => ({
   optionId,
   isStatusQuo: false,
   reversibility: 'no',
   reversalCost: 'high',
   ruinRisk: false,
   ruinDomains: [],
-  lMax: { text: 'SENTINEL-FACT-LMAX', boundedness: null, magnitude: 'low' },
+  lMax: { text: 'SENTINEL-FACT-LMAX', boundedness: null, magnitude },
   upside: { text: 'SENTINEL-FACT-UPSIDE', shape: 'bounded', magnitude: null },
   harmAccelerates: false,
   gainsFromVariability: true,
@@ -75,10 +83,24 @@ const facts = (optionId: number): OptionFacts => ({
 });
 
 /** Ventana Decision committed at T with a real sealed Evaluation and sentinel Sealed Reasoning. */
-async function seed(opts: { status?: DecisionStatus; canica?: boolean; experiment?: boolean } = {}) {
+type SeedOptions = {
+  status?: DecisionStatus;
+  canica?: boolean;
+  experiment?: boolean;
+  /** Sealed L_max size of the chosen Option (`review-exposure-outcome`); default `low`. */
+  magnitude?: Magnitude;
+  /** Decision L_max text; default the sentinel. */
+  lMax?: string;
+};
+
+async function seed(opts: SeedOptions = {}) {
   const dilemma = await repos.dilemmas.create({ text: DILEMMA, language: 'es', status: 'committed' });
   const option = await repos.options.create({ dilemmaId: dilemma.id, position: 0, description: OPTION, isStatusQuo: false });
-  const sealedFacts = { options: [facts(option.id)], candidateAssumptions: [], confirmedByUser: true };
+  const sealedFacts = {
+    options: [facts(option.id, opts.magnitude === undefined ? 'low' : opts.magnitude)],
+    candidateAssumptions: [],
+    confirmedByUser: true,
+  };
   const decision = await repos.decisions.create({
     ...canicaDecision(dilemma.id, option.id),
     ...(opts.canica
@@ -92,7 +114,7 @@ async function seed(opts: { status?: DecisionStatus; canica?: boolean; experimen
         }),
     successCriterion: CRITERION,
     initialConfidence: 87,
-    lMax: 'SENTINEL-LMAX',
+    lMax: opts.lMax ?? 'SENTINEL-LMAX',
     barbellSafe: 'SENTINEL-SAFE',
     barbellBet: 'SENTINEL-BET',
     engineVersion: 'SENTINEL-ENGINE',
@@ -107,15 +129,17 @@ async function seed(opts: { status?: DecisionStatus; canica?: boolean; experimen
 const input = (overrides: Partial<BlindReviewInput> = {}): BlindReviewInput => ({
   actualOutcome: 'Me mudé y volví a los tres meses',
   fulfillment: 'partial',
+  actualLoss: 'small',
+  unexpectedGain: false,
   shocks: ['La empresa cerró la oficina'],
   ...overrides,
 });
 
 /** Records at T + 31 d (the Decision moves to reviewed, or stays reverted). */
-async function seedRecorded(opts: { status?: DecisionStatus; canica?: boolean; experiment?: boolean } = {}) {
+async function seedRecorded(opts: SeedOptions = {}, overrides: Partial<BlindReviewInput> = {}) {
   const seeded = await seed(opts);
   clock.set(new Date(T + 31 * DAY_MS));
-  await recordBlindReview(db, clock, seeded.decision.id, input());
+  await recordBlindReview(db, clock, seeded.decision.id, input(overrides));
   return seeded;
 }
 
@@ -254,9 +278,13 @@ describe('scenario 4: closed DTO (D4) only after revealing', () => {
     );
     expect(Object.keys(view.chosenOption).sort()).toEqual(['description', 'isStatusQuo']);
     expect(Object.keys(view.original).sort()).toEqual(
-      ['containmentPlan', 'evaluation', 'experiment', 'initialConfidence', 'preMortem', 'successCriterion'].sort(),
+      ['containmentPlan', 'evaluation', 'experiment', 'initialConfidence', 'lMax', 'preMortem', 'successCriterion'].sort(),
     );
-    expect(Object.keys(view.outcome).sort()).toEqual(['actualOutcome', 'fulfillment', 'unforeseenShocks'].sort());
+    expect(Object.keys(view.original.lMax).sort()).toEqual(['magnitude', 'text']);
+    expect(Object.keys(view.outcome).sort()).toEqual(
+      ['actualOutcome', 'exposure', 'fulfillment', 'unforeseenShocks'].sort(),
+    );
+    expect(Object.keys(view.outcome.exposure ?? {}).sort()).toEqual(['actualLoss', 'downside', 'unexpectedGain']);
     expect(view).toEqual({
       decisionId: decision.id,
       dilemmaText: DILEMMA,
@@ -270,6 +298,7 @@ describe('scenario 4: closed DTO (D4) only after revealing', () => {
         preMortem: PREMORTEM,
         containmentPlan: CONTAINMENT,
         experiment: null,
+        lMax: { text: 'SENTINEL-LMAX', magnitude: 'low' },
         evaluation: {
           optionClass: 'ventana',
           classByDoubt: false,
@@ -284,11 +313,50 @@ describe('scenario 4: closed DTO (D4) only after revealing', () => {
         actualOutcome: 'Me mudé y volví a los tres meses',
         fulfillment: 'partial',
         unforeseenShocks: ['La empresa cerró la oficina'],
+        exposure: { actualLoss: 'small', unexpectedGain: false, downside: 'held' },
       },
     });
     const serialized = JSON.stringify(view);
-    HIDDEN_SENTINELS.forEach((sentinel) => expect(serialized).not.toContain(sentinel));
+    NEVER_SHOWN_SENTINELS.forEach((sentinel) => expect(serialized).not.toContain(sentinel));
     expect(serialized).not.toContain('%');
+  });
+
+  it.each([
+    ['medium', 'small', 'held'],
+    ['low', 'medium', 'exceeded'],
+    ['high', 'large', 'held'],
+    ['low', 'unrecoverable', 'exceeded'],
+    [null, 'unrecoverable', 'exceeded'],
+    [null, 'small', 'not_comparable'],
+    [null, 'none', 'held'],
+  ] as const)(
+    'review-exposure-outcome D4/D6: sealed size %s and loss %s → %s (derived on read, never stored)',
+    async (magnitude, actualLoss, downside) => {
+      const { decision } = await seedRecorded({ magnitude, lMax: 'Perder 3.000 € de ahorro' }, { actualLoss, unexpectedGain: true });
+      await revealBlindReview(db, clock, decision.id);
+      const loaded = await loadRevealedReview(db, decision.id);
+      if (loaded.status !== 'ready') throw new Error('expected ready');
+      expect(loaded.view.original.lMax).toEqual({ text: 'Perder 3.000 € de ahorro', magnitude });
+      expect(loaded.view.outcome.exposure).toEqual({ actualLoss, unexpectedGain: true, downside });
+      const row = await db.getFirst<Record<string, unknown>>('SELECT * FROM blind_review WHERE decision_id = ?', [decision.id]);
+      expect(Object.keys(row ?? {})).not.toContain('downside');
+      expect(JSON.stringify(row)).not.toContain(downside);
+    },
+  );
+
+  it('review-exposure-outcome D6: an empty or blank sealed L_max text → null; a Canica with unreadable Facts → size null', async () => {
+    const blank = await seedRecorded({ lMax: '   ' });
+    await revealBlindReview(db, clock, blank.decision.id);
+    const loadedBlank = await loadRevealedReview(db, blank.decision.id);
+    if (loadedBlank.status !== 'ready') throw new Error('expected ready');
+    expect(loadedBlank.view.original.lMax).toEqual({ text: null, magnitude: 'low' });
+
+    const canica = await seedRecorded({ canica: true, lMax: '' }, { actualLoss: 'small' });
+    await revealBlindReview(db, clock, canica.decision.id);
+    const loadedCanica = await loadRevealedReview(db, canica.decision.id);
+    if (loadedCanica.status !== 'ready') throw new Error('expected ready');
+    expect(loadedCanica.view.original.lMax).toEqual({ text: null, magnitude: null });
+    expect(loadedCanica.view.outcome.exposure).toEqual({ actualLoss: 'small', unexpectedGain: false, downside: 'not_comparable' });
   });
 
   it('before revealing no read carries Confidence, Pre-mortem or Containment', async () => {
@@ -337,6 +405,44 @@ describe('scenario 4: closed DTO (D4) only after revealing', () => {
     await loadRevealedReview(db, decision.id);
     await loadBlindReview(db, clock, decision.id);
     expect(run).not.toHaveBeenCalled();
+  });
+});
+
+describe('review-exposure-outcome D6: Review recorded before v11', () => {
+  it('migrated from v10 the reveal works, shows the L_max and exposure is null; the columns cannot be back-filled', async () => {
+    const legacyDb = await createNodeSqliteDatabase(':memory:');
+    try {
+      await runMigrations(legacyDb, MIGRATIONS.slice(0, 10));
+      const legacyRepos = repositories(legacyDb, clock);
+      const dilemma = await legacyRepos.dilemmas.create({ text: DILEMMA, language: 'es', status: 'committed' });
+      const option = await legacyRepos.options.create({ dilemmaId: dilemma.id, position: 0, description: OPTION, isStatusQuo: false });
+      const sealedFacts = { options: [facts(option.id, 'medium')], candidateAssumptions: [], confirmedByUser: true };
+      const decision = await legacyRepos.decisions.create({
+        ...canicaDecision(dilemma.id, option.id),
+        lMax: 'Perder 3.000 € de ahorro',
+        sealedFacts,
+        status: 'reviewed',
+      });
+      await legacyDb.run('INSERT INTO blind_review (decision_id, scheduled_for) VALUES (?, ?)', [decision.id, T + 30 * DAY_MS]);
+      await legacyDb.run(
+        "UPDATE blind_review SET recorded_at = ?, actual_outcome = 'x', fulfillment = 'met', unforeseen_shocks_json = '[]' WHERE decision_id = ?",
+        [T + 31 * DAY_MS, decision.id],
+      );
+      await expect(runMigrations(legacyDb)).resolves.toEqual({ from: 10, to: MIGRATIONS.length });
+
+      expect(await loadRevealedReview(legacyDb, decision.id)).toEqual({ status: 'not_revealed' });
+      clock.set(new Date(T + 32 * DAY_MS));
+      await expect(revealBlindReview(legacyDb, clock, decision.id)).resolves.toEqual({ revealed: true });
+      const loaded = await loadRevealedReview(legacyDb, decision.id);
+      if (loaded.status !== 'ready') throw new Error('expected ready');
+      expect(loaded.view.original.lMax).toEqual({ text: 'Perder 3.000 € de ahorro', magnitude: 'medium' });
+      expect(loaded.view.outcome.exposure).toBeNull();
+      await expect(
+        legacyDb.run("UPDATE blind_review SET actual_loss = 'small', unexpected_gain = 0 WHERE decision_id = ?", [decision.id]),
+      ).rejects.toThrow('actual_outcome_immutable');
+    } finally {
+      await legacyDb.close();
+    }
   });
 });
 

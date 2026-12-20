@@ -160,6 +160,8 @@ describe('repositories (scenario 3)', () => {
       actualOutcome: null,
       fulfillment: null,
       unforeseenShocks: null,
+      actualLoss: null,
+      unexpectedGain: null,
       revealedAt: null,
     };
     expect(await repos.reviews.getById(seeded.review.id)).toEqual(review);
@@ -871,7 +873,7 @@ describe('assumptionRepository.changeState (assumption-checkin, D4)', () => {
   it('writes nothing if the Decision already has an Actual Outcome recorded', async () => {
     const { decision, assumption } = await seedActive('pending_review');
     const review = await repos.reviews.create({ decisionId: decision.id, scheduledFor: NOW + 30 * DAY_MS });
-    await db.run("UPDATE blind_review SET recorded_at = ?, actual_outcome = 'x', fulfillment = 'met' WHERE id = ?", [
+    await db.run("UPDATE blind_review SET recorded_at = ?, actual_loss = 'none', unexpected_gain = 0, actual_outcome = 'x', fulfillment = 'met' WHERE id = ?", [
       NOW + 31 * DAY_MS,
       review.id,
     ]);
@@ -916,7 +918,7 @@ describe('checkinRepository (checkin-reminders, D1)', () => {
     await expect(checkins.insert({ decisionId: 999, completedAt: NOW, changedCount: 0 })).resolves.toBe(false);
     const decision = await seedDecision();
     const review = await repos.reviews.create({ decisionId: decision.id, scheduledFor: NOW + 30 * DAY_MS });
-    await db.run("UPDATE blind_review SET recorded_at = ?, actual_outcome = 'x', fulfillment = 'met' WHERE id = ?", [
+    await db.run("UPDATE blind_review SET recorded_at = ?, actual_loss = 'none', unexpected_gain = 0, actual_outcome = 'x', fulfillment = 'met' WHERE id = ?", [
       NOW + DAY_MS,
       review.id,
     ]);
@@ -935,7 +937,7 @@ describe('Reevaluation (stale-reevaluation, D1/D2/D6)', () => {
     await repos.assumptions.create({ decisionId: decision.id, position: 1, text: 's', weight: 'secondary', state: 'broken' });
     const review = await repos.reviews.create({ decisionId: decision.id, scheduledFor: NOW + 30 * DAY_MS });
     if (opts.recorded) {
-      await db.run("UPDATE blind_review SET recorded_at = ?, actual_outcome = 'x', fulfillment = 'met' WHERE id = ?", [
+      await db.run("UPDATE blind_review SET recorded_at = ?, actual_loss = 'none', unexpected_gain = 0, actual_outcome = 'x', fulfillment = 'met' WHERE id = ?", [
         NOW + DAY_MS,
         review.id,
       ]);
@@ -1050,6 +1052,8 @@ describe('Blind Review: recording and statuses (blind-review-record, D4/D6)', ()
     actualOutcome: 'What happened',
     fulfillment: 'partial' as const,
     unforeseenShocks: ['shock'],
+    actualLoss: 'medium' as const,
+    unexpectedGain: true,
   });
 
   it('record writes from exactly day 30 (not day 29 nor scheduled_for − 1 ms) and stores the shocks as JSON', async () => {
@@ -1064,9 +1068,19 @@ describe('Blind Review: recording and statuses (blind-review-record, D4/D6)', ()
       actualOutcome: 'What happened',
       fulfillment: 'partial',
       unforeseenShocks: ['shock'],
+      actualLoss: 'medium',
+      unexpectedGain: true,
     });
     const raw = await db.getFirst<{ s: string }>('SELECT unforeseen_shocks_json AS s FROM blind_review WHERE id = ?', [review.id]);
     expect(raw?.s).toBe('["shock"]');
+    // `review-exposure-outcome` (D2): both answers in the same UPDATE, the benefit stored as 0/1.
+    expect(
+      await db.getFirst('SELECT actual_loss, unexpected_gain FROM blind_review WHERE id = ?', [review.id]),
+    ).toEqual({ actual_loss: 'medium', unexpected_gain: 1 });
+    await expect(
+      repos.reviews.record(decision.id, { ...recording(DUE), actualLoss: 'none', unexpectedGain: false }, DUE),
+    ).resolves.toBe(false);
+    expect(await repos.reviews.getById(review.id)).toMatchObject({ actualLoss: 'medium', unexpectedGain: true });
   });
 
   it('record accepts pending_review and reverted (late too) and stores [] with no shocks', async () => {
@@ -1104,7 +1118,7 @@ describe('Blind Review: recording and statuses (blind-review-record, D4/D6)', ()
     const reverted = await seedReview('reverted');
     const reviewed = await seedReview('reviewed');
     const recordedActive = await seedReview();
-    await db.run("UPDATE blind_review SET recorded_at = ?, actual_outcome = 'x', fulfillment = 'met' WHERE id = ?", [
+    await db.run("UPDATE blind_review SET recorded_at = ?, actual_loss = 'none', unexpected_gain = 0, actual_outcome = 'x', fulfillment = 'met' WHERE id = ?", [
       DUE,
       recordedActive.review.id,
     ]);
@@ -1241,7 +1255,7 @@ describe('decision-history: markArchived (D3) and hasRevert (D4)', () => {
     if (review !== 'none') {
       const created = await repos.reviews.create({ decisionId: decision.id, scheduledFor: DUE });
       if (review !== 'unrecorded') {
-        await db.run("UPDATE blind_review SET recorded_at = ?, actual_outcome = 'x', fulfillment = 'met' WHERE id = ?", [
+        await db.run("UPDATE blind_review SET recorded_at = ?, actual_loss = 'none', unexpected_gain = 0, actual_outcome = 'x', fulfillment = 'met' WHERE id = ?", [
           DUE,
           created.id,
         ]);

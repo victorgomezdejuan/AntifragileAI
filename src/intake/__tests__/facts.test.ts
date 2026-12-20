@@ -800,7 +800,7 @@ describe('persisted LLM flag across an app restart', () => {
       expect(freshIntake.confirmFacts).not.toBe(confirmFacts);
       const reopened = await freshTesting.createNodeSqliteDatabase(file);
       try {
-        await expect(freshDb.runMigrations(reopened)).resolves.toEqual({ from: 10, to: 10 });
+        await expect(freshDb.runMigrations(reopened)).resolves.toEqual({ from: 11, to: 11 });
         const draft = (await freshIntake.loadDraft(reopened, id))!;
         const answers = { [draft.options[0].id]: full(), [draft.statusQuo!.id]: full() };
         const before = await reopened.getAll('SELECT * FROM dilemma ORDER BY id');

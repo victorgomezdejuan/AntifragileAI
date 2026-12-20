@@ -13,6 +13,7 @@ import {
   createOptionRepository,
   createReevaluationRepository,
   withTransaction,
+  type ActualLoss,
   type DecisionRecord,
   type DecisionStatus,
   type Fulfillment,
@@ -23,6 +24,7 @@ import type { Clock } from '@/lib/clock';
 import { CrisisSignalError, hasCrisisSignal } from '@/safety';
 
 import { BlindReviewError, type BlindReviewErrorCode } from './errors';
+import { isActualLoss } from './exposure';
 import { dayNumber, daysUntilAvailable, isReviewAvailable } from './schedule';
 
 /** Recording limits (D6), lengths after `trim`. */
@@ -84,20 +86,39 @@ export type BlindReviewLoadResult =
   | { status: 'scheduled'; daysUntilAvailable: number }
   | { status: 'ready'; view: BlindReviewView };
 
-/** What the form submits (not normalized). `fulfillment` has no default value. */
+/**
+ * What the form submits (not normalized). `fulfillment`, `actualLoss` and `unexpectedGain` have no
+ * default value (`unexpectedGain`/`actualLoss`: `review-exposure-outcome`, D2).
+ */
 export interface BlindReviewInput {
   actualOutcome: string;
   fulfillment: Fulfillment | null;
+  actualLoss: ActualLoss | null;
+  unexpectedGain: boolean | null;
   shocks: readonly string[];
 }
 
 export type BlindReviewInputCode = Extract<
   BlindReviewErrorCode,
-  'invalid_outcome' | 'invalid_fulfillment' | 'too_many_shocks' | 'shock_too_long'
+  | 'invalid_outcome'
+  | 'invalid_fulfillment'
+  | 'invalid_actual_loss'
+  | 'invalid_unexpected_gain'
+  | 'too_many_shocks'
+  | 'shock_too_long'
 >;
 
 export type BlindReviewValidation =
-  | { ok: true; value: { actualOutcome: string; fulfillment: Fulfillment; shocks: string[] } }
+  | {
+      ok: true;
+      value: {
+        actualOutcome: string;
+        fulfillment: Fulfillment;
+        actualLoss: ActualLoss;
+        unexpectedGain: boolean;
+        shocks: string[];
+      };
+    }
   | { ok: false; code: BlindReviewInputCode };
 
 // Reads do not use the clock; the repositories require it in their constructor.
@@ -231,7 +252,9 @@ export function blindReviewHasCrisisSignal(input: Pick<BlindReviewInput, 'actual
 
 /**
  * Pure validation (D6): Actual Outcome 1–1000 after `trim`; known Fulfillment (no default value);
- * shocks trimmed, empty ones discarded, at most 3 and each ≤ 160.
+ * known Actual Loss and a boolean unexpected benefit (`review-exposure-outcome`, D2, no default
+ * values); shocks trimmed, empty ones discarded, at most 3 and each ≤ 160. Order: outcome →
+ * fulfillment → loss → benefit → shocks.
  */
 export function validateBlindReviewInput(input: BlindReviewInput): BlindReviewValidation {
   const actualOutcome = typeof input.actualOutcome === 'string' ? input.actualOutcome.trim() : '';
@@ -241,11 +264,22 @@ export function validateBlindReviewInput(input: BlindReviewInput): BlindReviewVa
   if (!(FULFILLMENT_VALUES as readonly unknown[]).includes(input.fulfillment)) {
     return { ok: false, code: 'invalid_fulfillment' };
   }
+  if (!isActualLoss(input.actualLoss)) return { ok: false, code: 'invalid_actual_loss' };
+  if (typeof input.unexpectedGain !== 'boolean') return { ok: false, code: 'invalid_unexpected_gain' };
   const raw = Array.isArray(input.shocks) ? input.shocks : [];
   const shocks = raw.map((shock) => (typeof shock === 'string' ? shock.trim() : '')).filter((shock) => shock.length > 0);
   if (shocks.length > BLIND_REVIEW_LIMITS.shocksMax) return { ok: false, code: 'too_many_shocks' };
   if (shocks.some((shock) => shock.length > BLIND_REVIEW_LIMITS.shockMax)) return { ok: false, code: 'shock_too_long' };
-  return { ok: true, value: { actualOutcome, fulfillment: input.fulfillment as Fulfillment, shocks } };
+  return {
+    ok: true,
+    value: {
+      actualOutcome,
+      fulfillment: input.fulfillment as Fulfillment,
+      actualLoss: input.actualLoss,
+      unexpectedGain: input.unexpectedGain,
+      shocks,
+    },
+  };
 }
 
 /**
@@ -270,7 +304,7 @@ export async function recordBlindReview(
   if (hasCrisisSignal(texts)) throw new CrisisSignalError('local');
   const validation = validateBlindReviewInput(input);
   if (!validation.ok) throw new BlindReviewError(validation.code, decisionId);
-  const { actualOutcome, fulfillment, shocks } = validation.value;
+  const { actualOutcome, fulfillment, actualLoss, unexpectedGain, shocks } = validation.value;
 
   const decisions = createDecisionRepository(db, clock);
   const reviews = createBlindReviewRepository(db, clock);
@@ -280,7 +314,7 @@ export async function recordBlindReview(
     if (!decision) throw new BlindReviewError('not_found', decisionId);
     const written = await reviews.record(
       decisionId,
-      { recordedAt: now, actualOutcome, fulfillment, unforeseenShocks: shocks },
+      { recordedAt: now, actualOutcome, fulfillment, unforeseenShocks: shocks, actualLoss, unexpectedGain },
       now,
     );
     if (!written) {

@@ -845,8 +845,11 @@
       "./init.sh passes"
     ],
     "notes": "Phase 0 (Taleb alignment, review of 2026-12-19; before phase 1). Taleb: what matters is the payoff, not whether one was right (\"you eat payoffs, not probabilities\"; Taleb & Tetlock 2013, \"On the Difference between Binary Prediction and True Exposure\"). The app's promise is a bounded downside, yet the review never checks whether the loss stayed within L_max, the only figure the user commits to besides the confidence. Recording the loss size blind and deriving the comparison on reveal keeps the anti-hindsight shield. Reveal rule change: the sealed L_max text becomes visible after recording (today it is never shown).",
-    "status": "not_started",
-    "evidence": []
+    "status": "accepted",
+    "evidence": [
+      "2026-12-20 validator (independiente): accept. Re-ran ./init.sh exit 0 (128 suites / 2657 tests, feature list, typecheck, lint clean); re-applied negatives N1, N2, N3, N4, N7 (5/375, 4/34, 5/44, 2/36, 4/17 failed) and restored (md5 and git status identical); code review against D1-D8 (V11 additive, guarded UPDATE, validation order, pure exposure.ts, L_max/exposure only in revealed DTO, neutral unselected selectors, amber not coral); edited tests only add seeds/pins/new answers and the D6 SENTINEL-LMAX move, no assertion loosened; three declared deviations justified; 3 of 8 screenshots checked. Low findings fixed by the orchestrator before commit: domain-model Downside Check table row merged with the next paragraph, reveal.ts header comment now names the sealed L_max text and size. Not re-run: emulator, iOS, N5/N6."
+    ],
+    "evidence_file": "docs/evidence/review-exposure-outcome/evidence.md"
   },
   {
     "id": "calibration-by-exposure",
