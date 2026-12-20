@@ -123,6 +123,7 @@ describe('repositories (scenario 3)', () => {
       containmentPlan: 'Mantener el piso de Madrid alquilado 6 meses',
       barbellSafe: 'Excedencia de un año',
       barbellBet: 'Proyecto propio en Lisboa',
+      experiment: null,
       sealedFacts: { options: [{ reversibility: 'yes' }] },
       sealedEvaluation: { classification: 'canica', signals: ['lindy'] },
       engineVersion: '0.0.0-test',
@@ -360,6 +361,59 @@ describe('integrity (scenario 4)', () => {
           containmentPlan: 'plan',
         }),
       ).resolves.toMatchObject({ reversibilityClass: 'ventana' });
+    });
+
+    // canica-experiment-framing (D1): shape and Canica-only enforced by `decision_experiment_shape`.
+    const EXPERIMENT = { learning: 'Si alguien pagaría', costCap: '20 €', stopRule: 'Tras dos sesiones' };
+
+    it('accepts a Canica with a full Experiment and reads it back; without one, experiment is null', async () => {
+      const created = await repos.decisions.create({ ...canicaDecision(dilemmaId, optionId), experiment: EXPERIMENT });
+      expect(created.experiment).toEqual(EXPERIMENT);
+      expect(await db.getFirst('SELECT experiment_learning, experiment_cost_cap, experiment_stop_rule FROM decision')).toEqual({
+        experiment_learning: 'Si alguien pagaría',
+        experiment_cost_cap: '20 €',
+        experiment_stop_rule: 'Tras dos sesiones',
+      });
+      const other = await repos.dilemmas.create({ text: 'e', language: 'es' });
+      const otherOption = await repos.options.create({ dilemmaId: other.id, position: 0, description: 'b', isStatusQuo: false });
+      expect((await repos.decisions.create(canicaDecision(other.id, otherOption.id))).experiment).toBeNull();
+    });
+
+    it('rejects a Ventana with an Experiment (decision_experiment_invalid)', async () => {
+      await expect(
+        repos.decisions.create({
+          ...canicaDecision(dilemmaId, optionId),
+          reversibilityClass: 'ventana',
+          preMortem: 'pm',
+          containmentPlan: 'plan',
+          experiment: EXPERIMENT,
+        }),
+      ).rejects.toThrow('decision_experiment_invalid');
+      expect(await count('decision')).toBe(0);
+    });
+
+    const rawInsert = (learning: string | null, costCap: string | null, stopRule: string | null) =>
+      db.run(
+        `INSERT INTO decision (dilemma_id, chosen_option_id, reversibility_class, success_criterion, initial_confidence,
+           l_max, sealed_facts_json, sealed_evaluation_json, engine_version, committed_at, status, updated_at,
+           experiment_learning, experiment_cost_cap, experiment_stop_rule)
+         VALUES (?, ?, 'canica', 'c', 50, '', '{}', '{}', '0', 1, 'active', 1, ?, ?, ?)`,
+        [dilemmaId, optionId, learning, costCap, stopRule],
+      );
+
+    it.each([
+      ['only the learning', ['x', null, null]],
+      ['learning and cost cap', ['x', 'y', null]],
+      ['only the stop rule', [null, null, 'z']],
+    ] as const)('rejects a partial Experiment (%s) with decision_experiment_invalid', async (_name, parts) => {
+      await expect(rawInsert(parts[0], parts[1], parts[2])).rejects.toThrow('decision_experiment_invalid');
+      expect(await count('decision')).toBe(0);
+    });
+
+    it('rejects a blank Experiment part with the column CHECK', async () => {
+      await expect(rawInsert('x', '  ', 'z')).rejects.toThrow(/CHECK/);
+      await expect(rawInsert('', 'y', 'z')).rejects.toThrow(/CHECK/);
+      expect(await count('decision')).toBe(0);
     });
 
     it('rejects a second Decision for the same Dilemma', async () => {

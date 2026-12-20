@@ -38,6 +38,8 @@ export interface BlindReviewRevealView {
     initialConfidence: number;
     preMortem: string | null;
     containmentPlan: string | null;
+    /** Sealed Experiment of a Canica (`canica-experiment-framing`, D9), or `null` if there is none. */
+    experiment: { learning: string; costCap: string; stopRule: string } | null;
     /** `null` if the sealed Evaluation is not recognized (D5). */
     evaluation: SealedEvaluationSummary | null;
   };
@@ -125,6 +127,13 @@ export async function loadRevealedReview(db: SqlDatabase, decisionId: number): P
         initialConfidence: decision.initialConfidence,
         preMortem: decision.preMortem,
         containmentPlan: decision.containmentPlan,
+        experiment: decision.experiment
+          ? {
+              learning: decision.experiment.learning,
+              costCap: decision.experiment.costCap,
+              stopRule: decision.experiment.stopRule,
+            }
+          : null,
         evaluation: summarizeSealedEvaluation(decision.sealedEvaluation, decision.chosenOptionId),
       },
       outcome: {

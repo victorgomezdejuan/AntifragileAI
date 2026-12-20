@@ -124,6 +124,23 @@ export function BlindReviewReveal({ view, onBackToList, footer }: Props) {
             {original.containmentPlan}
           </Field>
         ) : null}
+        {original.experiment !== null ? (
+          <View style={styles.experiment} testID="blind-review-reveal-experiment">
+            <View style={styles.chips}>
+              <Chip label={t('review.reveal.experiment.chip')} tone="convex" />
+            </View>
+            <Text style={styles.label}>{t('review.reveal.experiment.title')}</Text>
+            <Field label={t('review.reveal.experiment.learningLabel')} testID="blind-review-reveal-experiment-learning">
+              {original.experiment.learning}
+            </Field>
+            <Field label={t('review.reveal.experiment.costCapLabel')} testID="blind-review-reveal-experiment-cost-cap">
+              {original.experiment.costCap}
+            </Field>
+            <Field label={t('review.reveal.experiment.stopRuleLabel')} testID="blind-review-reveal-experiment-stop-rule">
+              {original.experiment.stopRule}
+            </Field>
+          </View>
+        ) : null}
         <SealedEvaluation evaluation={original.evaluation} />
       </Card>
 
@@ -179,6 +196,9 @@ const styles = StyleSheet.create({
   },
   field: {
     gap: spacing.xs,
+  },
+  experiment: {
+    gap: spacing.sm,
   },
   option: {
     ...typography.headlineSm,

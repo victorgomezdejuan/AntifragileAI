@@ -23,6 +23,7 @@ import {
   REVIEW_HORIZON_DAYS,
   validateBarbellInput,
   validateCommitInput,
+  validateExperimentInput,
   validateRuinGate,
   validateVentanaCommitInput,
   type CommitForm,
@@ -31,6 +32,7 @@ import {
 } from '../commit';
 import { CommitValidationError, DecisionNotCommittableError, type CommitValidationCode } from '../errors';
 import { BarbellFields } from './BarbellFields';
+import { ExperimentFields } from './ExperimentFields';
 import { RuinBlock } from './RuinBlock';
 import { VentanaCommitActions, VentanaGateFields } from './VentanaGateFields';
 
@@ -53,7 +55,9 @@ const WEIGHTS: readonly AssumptionWeight[] = ['key', 'secondary'];
  * help resources are shown without writing anything. If the chosen Option has a Barbell Signal,
  * the optional "Barbell structure" section (`BarbellFields`, `decision-barbell-structure`). The
  * "Decision committed" state shows nothing of what was sealed (only the template Barbell Bar if
- * Barbell was sealed) and returns to Intake. If the chosen Option carries a risk of Ruin in the
+ * Barbell was sealed, and a template note if an Experiment was sealed) and returns to Intake. Only on a
+ * Canica, the optional collapsed "Experiment" section (`ExperimentFields`, `canica-experiment-framing`).
+ * If the chosen Option carries a risk of Ruin in the
  * confirmed Facts (`commit-ruin-block`), `RuinBlock` explains it, offers "Correct Facts" and sealing
  * is disabled.
  */
@@ -81,6 +85,12 @@ export function CommitCanicaScreen({ dilemmaId }: Props) {
   const [barbellSafe, setBarbellSafe] = useState('');
   const [barbellBet, setBarbellBet] = useState('');
   const [sealedBarbell, setSealedBarbell] = useState(false);
+  // Optional Experiment (Canica only, `canica-experiment-framing`): collapsed = not sent (D6, D7).
+  const [experimentOpen, setExperimentOpen] = useState(false);
+  const [experimentLearning, setExperimentLearning] = useState('');
+  const [experimentCostCap, setExperimentCostCap] = useState('');
+  const [experimentStopRule, setExperimentStopRule] = useState('');
+  const [sealedExperiment, setSealedExperiment] = useState(false);
   const [showHoldHint, setShowHoldHint] = useState(false);
   const [error, setError] = useState<CommitValidationCode | 'generic' | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -152,6 +162,10 @@ export function CommitCanicaScreen({ dilemmaId }: Props) {
       assumptions: assumptions.map(({ text, weight }) => ({ text, weight })),
       // Only with a Barbell Signal on the chosen Option: hidden content is not scanned, validated or saved.
       ...(chosenBarbellSignal ? { barbell: { safe: barbellSafe, bet: barbellBet } } : {}),
+      // Only on a Canica and with the section expanded: collapsed content is not scanned, validated or saved.
+      ...(!isVentana && experimentOpen
+        ? { experiment: { learning: experimentLearning, costCap: experimentCostCap, stopRule: experimentStopRule } }
+        : {}),
     };
     const input: CommitInput | VentanaCommitInput = isVentana
       ? { ...base, lMax: lMaxText, preMortem, containmentPlan }
@@ -182,7 +196,9 @@ export function CommitCanicaScreen({ dilemmaId }: Props) {
           input,
         );
     const invalidAny =
-      invalid ?? validateBarbellInput(Object.keys(form.barbellSignalByOption).map(Number), input);
+      invalid ??
+      validateBarbellInput(Object.keys(form.barbellSignalByOption).map(Number), input) ??
+      validateExperimentInput(form.dilemmaClass, input);
     if (invalidAny) {
       setError(invalidAny.code);
       return null;
@@ -200,6 +216,9 @@ export function CommitCanicaScreen({ dilemmaId }: Props) {
       // Anonymous beta event (`beta-anonymous-events`, D6): only the path's class.
       void trackBetaEvent({ name: 'decision_comprometida', decisionClass: isVentana ? 'ventana' : 'canica' });
       setSealedBarbell(Boolean(input.barbell?.safe.trim() && input.barbell.bet.trim()));
+      setSealedExperiment(
+        Boolean(input.experiment?.learning.trim() && input.experiment.costCap.trim() && input.experiment.stopRule.trim()),
+      );
       setStatus('committed');
       // Schedules the 14-day Check-in reminder (`checkin-reminders`, D6) and then the 30-day Blind
       // Review reminder (`review-reminder`, D4): chained so the permission is not requested twice at
@@ -253,6 +272,11 @@ export function CommitCanicaScreen({ dilemmaId }: Props) {
                 betLabel={t('commit.barbell.bar.betLegend')}
               />
             </View>
+          ) : null}
+          {sealedExperiment ? (
+            <Text style={styles.note} testID="commit-done-experiment">
+              {t('commit.done.experiment')}
+            </Text>
           ) : null}
           <PrimaryButton label={t('commit.done.back')} onPress={goToIntake} testID="commit-done-back" />
         </Card>
@@ -353,6 +377,19 @@ export function CommitCanicaScreen({ dilemmaId }: Props) {
             onChangeSafe={setBarbellSafe}
             bet={barbellBet}
             onChangeBet={setBarbellBet}
+          />
+        ) : null}
+
+        {!isVentana ? (
+          <ExperimentFields
+            expanded={experimentOpen}
+            onToggle={() => setExperimentOpen((open) => !open)}
+            learning={experimentLearning}
+            onChangeLearning={setExperimentLearning}
+            costCap={experimentCostCap}
+            onChangeCostCap={setExperimentCostCap}
+            stopRule={experimentStopRule}
+            onChangeStopRule={setExperimentStopRule}
           />
         ) : null}
 

@@ -9,8 +9,10 @@
  * recalculated Evaluation, both paths seal the optional Barbell structure
  * (`decision-barbell-structure`: safe part and convex bet, both or neither). Before validating,
  * all free text goes through the crisis gate of `src/safety`. Neither path seals a chosen Option
- * whose confirmed Facts do not say `ruinRisk === false` (`commit-ruin-block`, `validateRuinGate`). Works offline and never logs user
- * content.
+ * whose confirmed Facts do not say `ruinRisk === false` (`commit-ruin-block`, `validateRuinGate`). Only
+ * the Canica path seals the optional Experiment (`canica-experiment-framing`: what the user wants to
+ * learn, cost cap and stop rule, all three or none); the Ventana path rejects it. Works offline and
+ * never logs user content.
  */
 import {
   createAssumptionRepository,
@@ -49,6 +51,10 @@ export const COMMIT_LIMITS = {
   /** Optional Barbell structure (D2 of `decision-barbell-structure`). */
   barbellSafe: 300,
   barbellBet: 300,
+  /** Optional Experiment of a Canica (D2 of `canica-experiment-framing`). */
+  experimentLearning: 300,
+  experimentCostCap: 200,
+  experimentStopRule: 300,
 } as const;
 
 export interface CommitAssumptionInput {
@@ -60,6 +66,16 @@ export interface CommitAssumptionInput {
 export interface CommitBarbellInput {
   safe: string;
   bet: string;
+}
+
+/**
+ * Experiment framing of a Canica (D3 of `canica-experiment-framing`): what the user wants to learn,
+ * the most they will spend on the test and when they stop. Free text, all three or none.
+ */
+export interface CommitExperimentInput {
+  learning: string;
+  costCap: string;
+  stopRule: string;
 }
 
 export interface CommitInput {
@@ -74,6 +90,11 @@ export interface CommitInput {
    * or with both parts empty = no Barbell (`NULL`/`NULL`).
    */
   barbell?: CommitBarbellInput | null;
+  /**
+   * Optional Experiment (D3 of `canica-experiment-framing`): only accepted by the Canica path. Absent,
+   * `null` or with the three parts empty = no Experiment (`NULL`×3).
+   */
+  experiment?: CommitExperimentInput | null;
 }
 
 /** Commit input for a Ventana: the Canica input plus the gate (D3, D4, D6). */
@@ -121,9 +142,9 @@ const ruinOptions = (facts: DilemmaFacts): CommitOptionRuin[] =>
 const trimmed = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
 
 /**
- * `true` if any non-empty free text of the commit (Criterion, Assumptions, Barbell parts and, for a
- * Ventana, L_max, Pre-mortem and Containment Plan) has a crisis signal (D7; D4 of
- * `decision-barbell-structure`). Pure; never returns the fragment.
+ * `true` if any non-empty free text of the commit (Criterion, Assumptions, Barbell parts, Experiment
+ * parts and, for a Ventana, L_max, Pre-mortem and Containment Plan) has a crisis signal (D7; D4 of
+ * `decision-barbell-structure`; D4 of `canica-experiment-framing`). Pure; never returns the fragment.
  */
 export function commitTextsHaveCrisisSignal(input: CommitInput | VentanaCommitInput): boolean {
   const ventana = input as Partial<VentanaCommitInput>;
@@ -136,6 +157,9 @@ export function commitTextsHaveCrisisSignal(input: CommitInput | VentanaCommitIn
     ventana.containmentPlan,
     input.barbell?.safe,
     input.barbell?.bet,
+    input.experiment?.learning,
+    input.experiment?.costCap,
+    input.experiment?.stopRule,
   ]
     .map(trimmed)
     .filter((text) => text.length > 0);
@@ -259,6 +283,40 @@ function barbellToSeal(input: CommitInput): { barbellSafe: string | null; barbel
     : { barbellSafe: null, barbellBet: null };
 }
 
+/**
+ * Validates the optional Experiment (D2, D3 of `canica-experiment-framing`) after the Barbell. Without
+ * `experiment` or with the three parts empty after `trim`: `null` (no Experiment). With content: the
+ * sealed class must be Canica (`experiment_not_canica`), all three parts filled in
+ * (`experiment_incomplete`) and within their limits. Pure.
+ */
+export function validateExperimentInput(
+  reversibilityClass: ReversibilityClass,
+  input: Pick<CommitInput, 'experiment'>,
+): { code: CommitValidationCode } | null {
+  const learning = trimmed(input.experiment?.learning);
+  const costCap = trimmed(input.experiment?.costCap);
+  const stopRule = trimmed(input.experiment?.stopRule);
+  if (learning.length === 0 && costCap.length === 0 && stopRule.length === 0) return null;
+  if (reversibilityClass !== 'canica') return { code: 'experiment_not_canica' };
+  if (learning.length === 0 || costCap.length === 0 || stopRule.length === 0) {
+    return { code: 'experiment_incomplete' };
+  }
+  if (learning.length > COMMIT_LIMITS.experimentLearning) return { code: 'experiment_learning_too_long' };
+  if (costCap.length > COMMIT_LIMITS.experimentCostCap) return { code: 'experiment_cost_cap_too_long' };
+  if (stopRule.length > COMMIT_LIMITS.experimentStopRule) return { code: 'experiment_stop_rule_too_long' };
+  return null;
+}
+
+/** Experiment parts to seal, already validated: trimmed, or `null`×3 if there is none (never `''`). */
+function experimentToSeal(input: CommitInput): { experiment: CommitExperimentInput | null } {
+  const learning = trimmed(input.experiment?.learning);
+  const costCap = trimmed(input.experiment?.costCap);
+  const stopRule = trimmed(input.experiment?.stopRule);
+  return learning.length > 0 && costCap.length > 0 && stopRule.length > 0
+    ? { experiment: { learning, costCap, stopRule } }
+    : { experiment: null };
+}
+
 /** Ids of the Options with a Barbell Signal (firm or by doubt) in an Evaluation (D1). */
 const barbellSignaledIds = (evaluation: Evaluation): number[] =>
   evaluation.barbell.signals.map((signal) => signal.optionId);
@@ -368,6 +426,8 @@ interface SealParams {
   /** Both or neither (table CHECK); never `''`. */
   barbellSafe: string | null;
   barbellBet: string | null;
+  /** All three parts or `null` (DB trigger); never `''`; only for a Canica. */
+  experiment: CommitExperimentInput | null;
 }
 
 /**
@@ -396,6 +456,7 @@ function sealDecision(db: SqlDatabase, clock: Clock, params: SealParams): Promis
       containmentPlan: params.containmentPlan,
       barbellSafe: params.barbellSafe,
       barbellBet: params.barbellBet,
+      experiment: params.experiment,
       sealedFacts: params.facts,
       sealedEvaluation: params.evaluation,
       engineVersion: params.evaluation.engineVersion,
@@ -421,7 +482,7 @@ function sealDecision(db: SqlDatabase, clock: Clock, params: SealParams): Promis
  * Commits a Canica. Order: `evaluated` Dilemma → confirmed Facts → `evaluate()` → Canica class →
  * persisted LLM crisis flag (`persist-llm-crisis-flag`) → crisis gate (D7 of `commit-ventana-gate`) → Ruin gate
  * (`commit-ruin-block`; unreachable today under R1, wired as defense in depth) → validation → Barbell (with the Signal from the
- * recalculated Evaluation, never from the UI) → `sealDecision`. Throws
+ * recalculated Evaluation, never from the UI) → Experiment (`canica-experiment-framing`) → `sealDecision`. Throws
  * `DecisionNotCommittableError`, `CrisisSignalError` or `CommitValidationError`; in all those cases
  * it writes nothing.
  */
@@ -443,6 +504,8 @@ export async function commitCanicaDecision(
   if (invalid) throw new CommitValidationError(invalid.code, invalid.index);
   const invalidBarbell = validateBarbellInput(barbellSignaledIds(evaluation), input);
   if (invalidBarbell) throw new CommitValidationError(invalidBarbell.code);
+  const invalidExperiment = validateExperimentInput('canica', input);
+  if (invalidExperiment) throw new CommitValidationError(invalidExperiment.code);
   const chosenOptionId = input.chosenOptionId as number;
   const chosen = facts.options.find((option) => option.optionId === chosenOptionId)!;
   return sealDecision(db, clock, {
@@ -459,6 +522,7 @@ export async function commitCanicaDecision(
     preMortem: null,
     containmentPlan: null,
     ...barbellToSeal(input),
+    ...experimentToSeal(input),
   });
 }
 
@@ -466,7 +530,7 @@ export async function commitCanicaDecision(
  * Commits a Ventana (`commit-ventana-gate`). Order: `evaluated` Dilemma → confirmed Facts →
  * `evaluate()` → Ventana class (D1) → persisted LLM crisis flag → crisis gate (D7) → Ruin gate (`commit-ruin-block`) →
  * Ventana gate and common validation (D5) →
- * Barbell → `sealDecision`. L_max boundedness comes from the confirmed Facts being sealed (D2),
+ * Barbell → Experiment (always rejected: `experiment_not_canica`) → `sealDecision`. L_max boundedness comes from the confirmed Facts being sealed (D2),
  * never from the UI. Throws `DecisionNotCommittableError`, `CrisisSignalError` or
  * `CommitValidationError`; in all those cases it writes nothing.
  */
@@ -489,6 +553,9 @@ export async function commitVentanaDecision(
   if (invalid) throw new CommitValidationError(invalid.code, invalid.index);
   const invalidBarbell = validateBarbellInput(barbellSignaledIds(evaluation), input);
   if (invalidBarbell) throw new CommitValidationError(invalidBarbell.code);
+  // The service does not trust the UI: the Experiment is only sealed on a Canica (D3, D5).
+  const invalidExperiment = validateExperimentInput('ventana', input);
+  if (invalidExperiment) throw new CommitValidationError(invalidExperiment.code);
   return sealDecision(db, clock, {
     dilemmaId,
     factsConfirmedAt,
@@ -503,5 +570,6 @@ export async function commitVentanaDecision(
     preMortem: input.preMortem.trim(),
     containmentPlan: input.containmentPlan.trim(),
     ...barbellToSeal(input),
+    experiment: null,
   });
 }
