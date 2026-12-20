@@ -151,13 +151,15 @@ describe('commitCanicaDecision: happy commit (scenario 1)', () => {
       'SELECT sealed_facts_json, engine_version FROM decision WHERE id = ?',
       [decisionId],
     );
-    // engine-optionality-signal (scenario 9): the R7 facts and the 0.9.0 version are sealed.
-    expect(sealedRow!.engine_version).toBe('0.9.0');
+    // engine-optionality-signal (scenario 9): the R7 facts are sealed; engine-iatrogenics-signal: the
+    // current 0.10.0 version and its `iatrogenics` section are sealed.
+    expect(sealedRow!.engine_version).toBe('0.10.0');
     const sealedOwn = (JSON.parse(sealedRow!.sealed_facts_json) as { options: { optionId: number }[] }).options.find(
       (o) => o.optionId === own,
     );
     expect(sealedOwn).toMatchObject({ harmAccelerates: false, gainsFromVariability: true, locksIn: false, opensOptions: null });
-    expect((decision!.sealedEvaluation as { optionality: { engineVersion: string } }).optionality.engineVersion).toBe('0.9.0');
+    expect((decision!.sealedEvaluation as { optionality: { engineVersion: string } }).optionality.engineVersion).toBe('0.10.0');
+    expect((decision!.sealedEvaluation as { iatrogenics: { engineVersion: string } }).iatrogenics.engineVersion).toBe('0.10.0');
     expect((decision!.sealedEvaluation as { asymmetry: { options: { optionId: number; profile: string }[] } }).asymmetry.options.find((o) => o.optionId === own)?.profile).toBe('convex');
 
     expect(

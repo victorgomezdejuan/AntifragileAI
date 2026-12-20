@@ -273,7 +273,11 @@ describe('Evaluation screen', () => {
       `evaluation-signal-${own[0]}-barbell-doubt`,
       `evaluation-signal-${own[0]}-lindy-doubt`,
       `evaluation-signal-${own[0]}-skin_in_the_game-doubt`,
+      // engine-iatrogenics-signal: adds complexity and is concave by doubt against the status quo (R8 last).
+      `evaluation-signal-${own[0]}-iatrogenics-doubt`,
     ]);
+    expect(within(`evaluation-signal-${own[0]}-iatrogenics-doubt`)).toContain('IATROGENIA');
+    expect(within(`evaluation-signal-${own[0]}-iatrogenics-doubt`)).toContain('POR DUDA');
     expect(within(`evaluation-signal-${own[0]}-via_negativa`)).toContain('¿Qué puedes quitar primero?');
     expect(within(`evaluation-signal-${own[0]}-via_negativa`)).not.toContain('POR DUDA');
     expect(within(`evaluation-signal-${own[0]}-barbell-doubt`)).toContain('POR DUDA');

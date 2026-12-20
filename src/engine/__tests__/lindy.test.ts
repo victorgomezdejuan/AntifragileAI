@@ -231,9 +231,9 @@ describe('rule 5: Dilemma', () => {
         facts(true, true, { optionId: 2 }),
       ]),
     );
-    expect(ENGINE_VERSION).toBe('0.9.0');
+    expect(ENGINE_VERSION).toBe('0.10.0');
     expect(result).toEqual({
-      engineVersion: '0.9.0',
+      engineVersion: '0.10.0',
       options: [
         { optionId: 1, signal: false, byDoubt: false, reasons: ['no_novelty_reliance'] },
         {
@@ -559,7 +559,7 @@ describe('rule 5: determinism, independence and no R1-R4 regression', () => {
     const r3 = classifyBarbell(dilemmaFacts([odd]));
     const r4 = classifyViaNegativa(dilemmaFacts([odd]));
     for (const r of [r1, r2, r3, r4]) {
-      expect(r.engineVersion).toBe('0.9.0');
+      expect(r.engineVersion).toBe('0.10.0');
     }
     expect(r1).toEqual(classifyReversibility(dilemmaFacts([clean])));
     expect(r2).toEqual(classifyAsymmetry(dilemmaFacts([clean])));

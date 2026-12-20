@@ -25,7 +25,10 @@ import {
 const NOW = new Date('2026-12-09T09:00:00.000Z');
 const TEXT = '¿Dejo la consultora para abrir una cafetería con Marta?';
 
-/** Firm Ventana, firm concave and firm Via Negativa. */
+/**
+ * Firm Ventana, firm concave, firm Via Negativa and (since 0.10.0) firm Iatrogenics: it adds complexity
+ * and its concave profile is worse than the convex status quo's.
+ */
 const CAFE: OptionFactsAnswers = {
   ...emptyAnswers(),
   reversibility: 'no',
@@ -110,6 +113,7 @@ describe('slots and request (pure)', () => {
     expect(items).toEqual([
       { id: 'warning:o1', kind: 'warning', option: 'o1', code: 'concave_profile', byDoubt: false },
       { id: 'signal:o1:via_negativa', kind: 'signal', option: 'o1', code: 'via_negativa', byDoubt: false },
+      { id: 'signal:o1:iatrogenics', kind: 'signal', option: 'o1', code: 'iatrogenics', byDoubt: false },
       { id: 'signal:o2:lindy', kind: 'signal', option: 'o2', code: 'lindy', byDoubt: true },
     ]);
   });
@@ -144,12 +148,24 @@ describe('loadExplanations: valid response and budget (scenarios 1 and 2)', () =
     const texts = await loadExplanations(db, clock, await loaded(), 'es', explain);
 
     expect(explain).toHaveBeenCalledTimes(1);
-    expect(explain.mock.calls[0][0].items.map((item) => item.id)).toEqual(['warning:o1', 'signal:o1:via_negativa', 'signal:o2:lindy']);
+    expect(explain.mock.calls[0][0].items.map((item) => item.id)).toEqual([
+      'warning:o1',
+      'signal:o1:via_negativa',
+      'signal:o1:iatrogenics',
+      'signal:o2:lindy',
+    ]);
     expect([...texts]).toEqual([
       ['warning:o1', W],
       ['signal:o1:via_negativa', V],
     ]);
     expect(await row()).toMatchObject({ state: 'ready', language: 'es', engineVersion: ENGINE_VERSION, updatedAt: clock.now().getTime() });
+  });
+
+  it('engine-iatrogenics-signal (scenario 8): a valid body for the iatrogenics slot is returned', async () => {
+    const I = 'Antes de abrir la cafetería, pregúntate qué ganas que no te dé seguir en la consultora.';
+    const explain = gateway({ ok: true, result: { explanations: [...VALID.explanations, { id: 'signal:o1:iatrogenics', text: I }] } });
+    const texts = await loadExplanations(db, clock, await loaded(), 'es', explain);
+    expect(texts.get('signal:o1:iatrogenics')).toBe(I);
   });
 
   it('loading again (new instance, same focus or reopening) does not call again', async () => {

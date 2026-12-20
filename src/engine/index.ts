@@ -11,4 +11,5 @@ export * from './viaNegativa';
 export * from './lindy';
 export * from './skinInTheGame';
 export * from './optionality';
+export * from './iatrogenics';
 export * from './evaluate';

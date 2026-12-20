@@ -291,7 +291,7 @@ describe('rule 3: Dilemma', () => {
         facts('bounded', 'low', 'bounded', { optionId: 2, isStatusQuo: true }),
       ]),
     );
-    expect(ENGINE_VERSION).toBe('0.9.0');
+    expect(ENGINE_VERSION).toBe('0.10.0');
     expect(result).toEqual({
       engineVersion: ENGINE_VERSION,
       options: [
@@ -542,12 +542,12 @@ describe('rule 3: determinism, independence and no R1 and R2 regression', () => 
       upside: { text: '', shape: 'open', magnitude: null },
     });
     expect(classifyOptionReversibility(odd).class).toBe('canica');
-    expect(classifyReversibility(dilemmaFacts([odd])).engineVersion).toBe('0.9.0');
+    expect(classifyReversibility(dilemmaFacts([odd])).engineVersion).toBe('0.10.0');
     // Since 0.7.0 R2 reads the L_max magnitude (U >> L) and therefore validates it.
     expect(() => classifyAsymmetry(dilemmaFacts([odd]))).toThrow('invalid_fact_value: lMax.magnitude');
     const valid = option({ ...odd, lMax: { text: '', boundedness: 'bounded', magnitude: 'high' } });
     expect(classifyAsymmetry(dilemmaFacts([valid]))).toEqual({
-      engineVersion: '0.9.0',
+      engineVersion: '0.10.0',
       options: [
         {
           optionId: 1,

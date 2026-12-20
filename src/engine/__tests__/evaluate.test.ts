@@ -1,8 +1,9 @@
-// Evaluation (R1–R7 composition): exact keys, equal to each rule on its own, no figures except
+// Evaluation (R1–R8 composition): exact keys, equal to each rule on its own, no figures except
 // `optionId`/`engineVersion`, input not mutated and errors propagated.
 import {
   classifyAsymmetry,
   classifyBarbell,
+  classifyIatrogenics,
   classifyLindy,
   classifyOptionality,
   classifyReversibility,
@@ -57,10 +58,20 @@ const SAMPLE = dilemmaFacts([
   option({ optionId: 12, affectsOthers: false, reliesOnAdviceWithoutSkin: false, addsComplexity: false }),
 ]);
 
-describe('evaluate (R1–R7 composition)', () => {
+describe('evaluate (R1–R8 composition)', () => {
   it('returns exactly the Evaluation keys', () => {
     expect(Object.keys(evaluate(SAMPLE)).sort()).toEqual(
-      ['asymmetry', 'barbell', 'engineVersion', 'lindy', 'optionality', 'reversibility', 'skinInTheGame', 'viaNegativa'].sort(),
+      [
+        'asymmetry',
+        'barbell',
+        'engineVersion',
+        'iatrogenics',
+        'lindy',
+        'optionality',
+        'reversibility',
+        'skinInTheGame',
+        'viaNegativa',
+      ].sort(),
     );
   });
 
@@ -74,6 +85,9 @@ describe('evaluate (R1–R7 composition)', () => {
     expect(result.lindy).toEqual(classifyLindy(SAMPLE));
     expect(result.skinInTheGame).toEqual(classifySkinInTheGame(SAMPLE));
     expect(result.optionality).toEqual(classifyOptionality(SAMPLE));
+    expect(result.iatrogenics).toEqual(classifyIatrogenics(SAMPLE));
+    expect(result.engineVersion).toBe('0.10.0');
+    expect(result.iatrogenics.engineVersion).toBe('0.10.0');
     expect(result.reversibility.options.map((o) => o.optionId)).toEqual([7, 3, 12]);
   });
 
@@ -95,6 +109,10 @@ describe('evaluate (R1–R7 composition)', () => {
     expect(() => evaluate(dilemmaFacts([option()], { confirmedByUser: false }))).toThrow(EngineInputError);
     expect(() => evaluate(dilemmaFacts([]))).toThrow(EngineInputError);
     expect(() => evaluate(dilemmaFacts([option(), option()]))).toThrow(EngineInputError);
+    // R8: more than one status quo.
+    expect(() =>
+      evaluate(dilemmaFacts([option({ optionId: 1, isStatusQuo: true }), option({ optionId: 2, isStatusQuo: true })])),
+    ).toThrow(EngineInputError);
     expect(() => evaluate(dilemmaFacts([option({ lMax: { text: '', boundedness: 'x' as never, magnitude: null } })]))).toThrow(
       EngineInputError,
     );

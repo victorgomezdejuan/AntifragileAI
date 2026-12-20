@@ -322,6 +322,11 @@ export const en: Catalog = {
         firm: 'It ties you down and does not open new possibilities, while another Option keeps your options open. Before closing doors, ask yourself what you gain in exchange for giving up choosing later.',
         doubt: 'You have not stated whether it ties you down, whether it opens new possibilities or whether another Option keeps your options open. Check it before closing doors.',
       },
+      iatrogenics: {
+        title: 'IATROGENICS',
+        firm: 'It adds complexity and its Asymmetry Profile is worse than doing nothing. Whoever proposes to intervene must show it improves on what you already have: ask yourself what you gain that keeping things as they are would not give you.',
+        doubt: 'You have not stated whether it adds complexity or whether its Asymmetry Profile is worse than doing nothing. Compare it with keeping things as they are before intervening.',
+      },
     },
     reasons: {
       reversibility: {

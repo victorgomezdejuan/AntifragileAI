@@ -496,7 +496,7 @@ describe('confirmFacts', () => {
     expect(byId(own[2].id)).toMatchObject({ harmAccelerates: true, gainsFromVariability: null });
     expect(byId(statusQuo.id)).toMatchObject({ harmAccelerates: null, gainsFromVariability: null });
     const evaluation = evaluate(facts);
-    expect(evaluation.engineVersion).toBe('0.9.0');
+    expect(evaluation.engineVersion).toBe('0.10.0');
     expect(evaluation.asymmetry.options.map((o) => [o.optionId, o.profile, o.byDoubt])).toEqual([
       [own[0].id, 'convex', false],
       [own[1].id, 'linear', true],

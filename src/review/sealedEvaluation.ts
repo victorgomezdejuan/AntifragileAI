@@ -9,6 +9,7 @@
 import type {
   AsymmetryProfile,
   BarbellSignal,
+  IatrogenicsSignal,
   LindySignal,
   OptionalitySignal,
   ReversibilityClass,
@@ -20,7 +21,7 @@ const CLASSES = ['canica', 'ventana'] as const satisfies readonly ReversibilityC
 const PROFILES = ['convex', 'linear', 'concave'] as const satisfies readonly AsymmetryProfile[];
 
 /**
- * Heuristic Signal codes in rule order (R3 → R7), with the Evaluation section that contains them
+ * Heuristic Signal codes in rule order (R3 → R8), with the Evaluation section that contains them
  * (same order as `SIGNAL_CODES` in `src/intake/evaluation.ts`).
  */
 export const SEALED_SIGNAL_SOURCES = [
@@ -30,8 +31,17 @@ export const SEALED_SIGNAL_SOURCES = [
   { code: 'skin_in_the_game', section: 'skinInTheGame' },
   // R7 (0.9.0); a missing section (Engine < 0.9.0) means no Optionality Signals.
   { code: 'optionality', section: 'optionality' },
+  // R8 (0.10.0); a missing section (Engine < 0.10.0) means no Iatrogenics Signals.
+  { code: 'iatrogenics', section: 'iatrogenics' },
 ] as const satisfies readonly {
-  code: (BarbellSignal | ViaNegativaSignal | LindySignal | SkinInTheGameSignal | OptionalitySignal)['code'];
+  code: (
+    | BarbellSignal
+    | ViaNegativaSignal
+    | LindySignal
+    | SkinInTheGameSignal
+    | OptionalitySignal
+    | IatrogenicsSignal
+  )['code'];
   section: string;
 }[];
 

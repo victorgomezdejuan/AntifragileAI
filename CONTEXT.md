@@ -53,7 +53,7 @@ The second-order question that detects concavity: does the harm grow faster than
 Property of improving with volatility, stress and error. Different from Resilience, which only withstands and returns to the initial state.
 
 ### Heuristic Signal
-Engine observation tied to one of the heuristics: Reversibility, Barbell, Via Negativa, Lindy, Skin in the Game and, since engine `0.9.0`, Optionality.
+Engine observation tied to one of the heuristics: Reversibility, Barbell, Via Negativa, Lindy, Skin in the Game and, since engine `0.9.0`, Optionality and, since engine `0.10.0`, Iatrogenics.
 
 ### Barbell
 Structure of a Decision into an ultra-safe part (~90%) and a convex bet (~10%), avoiding the deceptive-risk "moderate middle". It applies within each Decision, not to the user's portfolio.
@@ -69,6 +69,9 @@ Symmetry between who decides and who suffers the consequences. It is flagged whe
 
 ### Optionality
 The right, but not the obligation, to take a path later ("the option is a substitute for knowledge"). Prefer decisions that open options over those that lock you in. Different from reversibility: reversibility says whether you can go back; optionality says whether the Option creates new choices or imposes lock-in (commitments, lock-in periods, exclusive ties, sunk costs). In the Engine, the Optionality Signal is emitted on an Option that locks the user in without opening new choices while another Option keeps the options open; it never names that other Option.
+
+### Iatrogenics
+Harm caused by the intervention itself (naive interventionism). The burden of proof falls on whoever proposes to intervene: doing nothing (the status quo Option) is the benchmark. In the Engine, the Iatrogenics Signal is emitted on an Option that adds complexity and whose Asymmetry Profile is worse than the status quo's (concave < linear < convex); the status quo itself never gets it, and the Signal never names it in the Engine output.
 
 ### Pre-mortem
 Exercise of imagining that the Decision has already failed and explaining why. Mandatory for Ventanas.

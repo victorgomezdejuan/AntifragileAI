@@ -8,5 +8,6 @@
  * reads the fragility test (harm that accelerates with the size of the setback -> concave, even
  * with a bounded L_max) and whether the Option gains from variability (needed for convex).
  * 0.9.0: + rule 7 (Optionality), the first rule that compares an Option with the other Options.
+ * 0.10.0: + rule 8 (Iatrogenics), which compares each intervention with the status quo's R2 profile.
  */
-export const ENGINE_VERSION = '0.9.0';
+export const ENGINE_VERSION = '0.10.0';

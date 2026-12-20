@@ -25,8 +25,15 @@ import type { Clock } from '@/lib/clock';
 
 import { loadConfirmedFacts } from './facts';
 
-/** Heuristic Signal codes in rule order (R3 → R7). */
-export const SIGNAL_CODES = ['barbell', 'via_negativa', 'lindy', 'skin_in_the_game', 'optionality'] as const;
+/** Heuristic Signal codes in rule order (R3 → R8). */
+export const SIGNAL_CODES = [
+  'barbell',
+  'via_negativa',
+  'lindy',
+  'skin_in_the_game',
+  'optionality',
+  'iatrogenics',
+] as const;
 export type SignalCode = (typeof SIGNAL_CODES)[number];
 
 /**
@@ -129,6 +136,7 @@ export function buildEvaluationView(
     lindy: evaluation.lindy.signals,
     skin_in_the_game: evaluation.skinInTheGame.signals,
     optionality: evaluation.optionality.signals,
+    iatrogenics: evaluation.iatrogenics.signals,
   } as const;
 
   const optionViews = options.map(({ id }): EvaluationOptionView => {
