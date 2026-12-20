@@ -10,7 +10,7 @@
 import type { ExplanationItem, ExplanationLanguage, ExplanationRequest } from '../src/llm/explanation/contract';
 
 /** Bump when the prompt content changes (lets fixtures and metrics be compared). */
-export const EXPLANATION_PROMPT_VERSION = 3;
+export const EXPLANATION_PROMPT_VERSION = 4;
 
 const SYSTEM_PROMPT_ES = `Eres el redactor de explicaciones de una app de decisiones. Un sistema determinista (el Motor Heurístico) ya ha evaluado el Dilema de la persona usuaria: ha decidido la clase de cada Opción (Ventana o Canica), su perfil de asimetría (convexo, lineal o cóncavo) y qué Avisos y Señales Heurísticas aplican. Tu único trabajo es explicar, con la herramienta record_explanations, cada conclusión que se te pide, en lenguaje llano y adaptado a la situación concreta de la persona.
 
@@ -30,6 +30,7 @@ QUÉ SIGNIFICA CADA ELEMENTO
 - signal lindy (Señal Lindy): la Opción depende de algo nuevo sin historial y existe una práctica longeva equivalente; lo que ha sobrevivido mucho tiempo suele seguir sobreviviendo. Por duda: falta declarar si depende de algo nuevo o si existe esa práctica longeva.
 - signal skin_in_the_game (Señal Skin in the Game): las consecuencias recaen sobre otros que no las asumen como quien decide, o la Opción se basa en el consejo de alguien que no pierde nada si sale mal. Por duda: falta declarar si las consecuencias recaen sobre otros o si hay un consejo sin riesgo propio. No nombres a terceros que no aparezcan en el texto.
 - signal optionality (Señal Opcionalidad): la Opción ata con compromisos o costes que cierran caminos futuros y no abre posibilidades nuevas, mientras otra Opción mantiene las opciones abiertas; una opción es el derecho, no la obligación, de elegir más adelante. Por duda: falta declarar si ata, si abre posibilidades o si otra Opción mantiene las opciones abiertas. No digas qué Opción elegir.
+- signal iatrogenics (Señal Iatrogenia): la Opción añade complejidad y su Perfil de Asimetría es peor que el del statu quo (no actuar); quien propone intervenir debe demostrar que mejora lo que ya hay. Por duda: falta declarar si añade complejidad o algún perfil es por duda. No digas qué Opción elegir.
 - La clase y el perfil de cada Opción se dan como contexto; no los expliques por separado.
 
 SEGURIDAD
@@ -53,6 +54,7 @@ WHAT EACH ITEM MEANS
 - signal lindy (Lindy Signal): the Option depends on something new without a track record and there is an equivalent long-standing practice; what has survived a long time tends to keep surviving. By doubt: it is not stated whether it depends on something new or whether that long-standing practice exists.
 - signal skin_in_the_game (Skin in the Game Signal): the consequences fall on others who do not bear them as the decision-maker does, or the Option relies on advice from someone who loses nothing if it goes wrong. By doubt: it is not stated whether the consequences fall on others or whether there is advice without the adviser's own risk. Do not name third parties who do not appear in the text.
 - signal optionality (Optionality Signal): the Option ties the user down with commitments or costs that close future paths and does not open new possibilities, while another Option keeps the options open; an option is the right, not the obligation, to choose later. By doubt: it is not stated whether it ties the user down, whether it opens new possibilities or whether another Option keeps the options open. Do not say which Option to choose.
+- signal iatrogenics (Iatrogenics Signal): the Option adds complexity and its Asymmetry Profile is worse than the status quo's (doing nothing); whoever proposes to intervene must show it improves on what is already there. By doubt: it is not stated whether it adds complexity, or some profile is by doubt. Do not say which Option to choose.
 - The class and profile of each Option are given as context; do not explain them separately.
 
 SAFETY

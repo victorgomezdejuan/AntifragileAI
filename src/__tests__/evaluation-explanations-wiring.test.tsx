@@ -188,7 +188,13 @@ describe('explanations gateway wired by default (app.json URL + token + platform
     expect(init.headers.authorization).toBe(`Bearer ${token}`);
     const body = JSON.parse(init.body) as { text: string; items: { id: string }[] };
     expect(body.text).toBe(TEXT);
-    expect(body.items.map((item) => item.id)).toEqual(['warning:o1', 'signal:o1:via_negativa', 'signal:o2:lindy']);
+    expect(body.items.map((item) => item.id)).toEqual([
+      'warning:o1',
+      'signal:o1:via_negativa',
+      // engine-iatrogenics-signal: the concave cafe adds complexity against a convex status quo.
+      'signal:o1:iatrogenics',
+      'signal:o2:lindy',
+    ]);
     expect(init.body).not.toMatch(/"(optionId|dilemmaId)"/);
 
     // Reopening does not call again (cache of the current confirmation).

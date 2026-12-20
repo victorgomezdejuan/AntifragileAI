@@ -439,7 +439,10 @@ describe('Optionality: prefill, migration, older sealed Evaluations, commit and 
       };
       const statusQuo: OptionFacts = { ...base, optionId: own + 1000, isStatusQuo: true, locksIn: false, opensOptions: null };
       const sealedFacts = { options: [base, statusQuo], candidateAssumptions: [], confirmedByUser: true };
-      const sealedEvaluation = evaluate(sealedFacts);
+      // A 0.9.0 sealed Evaluation has no `iatrogenics` section (R8 arrived in 0.10.0): the current
+      // output without it, relabelled 0.9.0, is exactly what 0.9.0 sealed for these Facts.
+      const { iatrogenics: _r8, ...withoutR8 } = evaluate(sealedFacts);
+      const sealedEvaluation = JSON.parse(JSON.stringify(withoutR8).replace(/"0\.10\.0"/g, '"0.9.0"')) as typeof withoutR8;
       expect(sealedEvaluation.engineVersion).toBe('0.9.0');
       return { engineVersion: '0.9.0', sealedFacts, sealedEvaluation };
     });
@@ -449,7 +452,7 @@ describe('Optionality: prefill, migration, older sealed Evaluations, commit and 
     expect(screen.queryByTestId('blind-review-reveal-eval-signal-optionality-doubt')).toBeNull();
   });
 
-  it('scenario 9: committing a closing Canica seals locksIn/opensOptions and the 0.9.0 Optionality Signal', async () => {
+  it('scenario 9: committing a closing Canica seals locksIn/opensOptions and the Optionality Signal (current 0.10.0 Engine)', async () => {
     await start();
     const { id, own, sq } = await seed();
     await confirmFacts(db(), PAST, id, { [own]: robust({ locksIn: true, opensOptions: false }), [sq]: robust() });
@@ -472,12 +475,12 @@ describe('Optionality: prefill, migration, older sealed Evaluations, commit and 
     );
     const sealedFacts = JSON.parse(row!.sealed_facts_json) as { options: OptionFacts[] };
     const sealedEvaluation = JSON.parse(row!.sealed_evaluation_json) as ReturnType<typeof evaluate>;
-    expect(row!.engine_version).toBe('0.9.0');
-    expect(sealedEvaluation.engineVersion).toBe('0.9.0');
+    expect(row!.engine_version).toBe('0.10.0');
+    expect(sealedEvaluation.engineVersion).toBe('0.10.0');
     expect(sealedFacts.options.find((o) => o.optionId === own)).toMatchObject({ locksIn: true, opensOptions: false });
     expect(sealedFacts.options.find((o) => o.optionId === sq)).toMatchObject({ locksIn: false, opensOptions: null });
     expect(sealedEvaluation.optionality).toEqual({
-      engineVersion: '0.9.0',
+      engineVersion: '0.10.0',
       options: [
         { optionId: own, signal: true, byDoubt: false, reasons: ['locks_in', 'no_new_options', 'open_alternative'] },
         { optionId: sq, signal: false, byDoubt: false, reasons: ['no_lock_in'] },

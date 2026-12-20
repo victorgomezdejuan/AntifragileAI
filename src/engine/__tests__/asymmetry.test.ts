@@ -338,9 +338,9 @@ describe('rule 2: literal tables (0.8.0)', () => {
     expect([...produced].sort()).toEqual([...listed].sort());
   });
 
-  it('engineVersion is 0.8.0', () => {
-    expect(ENGINE_VERSION).toBe('0.9.0');
-    expect(classifyAsymmetry(dilemmaFacts([option()])).engineVersion).toBe('0.9.0');
+  it('engineVersion is the current 0.10.0', () => {
+    expect(ENGINE_VERSION).toBe('0.10.0');
+    expect(classifyAsymmetry(dilemmaFacts([option()])).engineVersion).toBe('0.10.0');
   });
 });
 
@@ -505,7 +505,7 @@ describe('rule 2: Dilemma', () => {
       dilemmaFacts([upsideStep('open', null, null, true, { optionId: 1 }), upsideStep('bounded', 'medium', null, null, { optionId: 2, isStatusQuo: true })]),
     );
     expect(result).toEqual({
-      engineVersion: '0.9.0',
+      engineVersion: '0.10.0',
       options: [
         {
           optionId: 1,
@@ -555,7 +555,7 @@ describe('rule 2: Dilemma', () => {
       ]),
     );
     expect(result).toEqual({
-      engineVersion: '0.9.0',
+      engineVersion: '0.10.0',
       options: [
         {
           optionId: 1,
@@ -836,7 +836,7 @@ describe('rule 2: determinism, independence and no R1 regression', () => {
       ]),
     );
     expect(r1).toEqual({
-      engineVersion: '0.9.0',
+      engineVersion: '0.10.0',
       class: 'canica',
       byDoubt: false,
       options: [

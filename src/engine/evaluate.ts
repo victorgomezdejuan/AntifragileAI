@@ -1,5 +1,5 @@
 /**
- * Heuristic Engine Evaluation: composition of rules R1–R7 over the same Extracted Facts. It only
+ * Heuristic Engine Evaluation: composition of rules R1–R8 over the same Extracted Facts. It only
  * groups the full outputs of each rule (same Option order as the input); it derives no new data,
  * so it does not change `ENGINE_VERSION`. This is the shape that will be sealed with the Decision.
  * Pure and deterministic: does not mutate the input, no clock, randomness or IO. Each rule validates
@@ -8,6 +8,7 @@
 import { classifyAsymmetry, type AsymmetryEvaluation } from './asymmetry';
 import { classifyBarbell, type BarbellEvaluation } from './barbell';
 import type { DilemmaFacts } from './facts';
+import { classifyIatrogenics, type IatrogenicsEvaluation } from './iatrogenics';
 import { classifyLindy, type LindyEvaluation } from './lindy';
 import { classifyOptionality, type OptionalityEvaluation } from './optionality';
 import { classifyReversibility, type ReversibilityEvaluation } from './reversibility';
@@ -31,9 +32,11 @@ export interface Evaluation {
   readonly skinInTheGame: SkinInTheGameEvaluation;
   /** R7. */
   readonly optionality: OptionalityEvaluation;
+  /** R8. */
+  readonly iatrogenics: IatrogenicsEvaluation;
 }
 
-/** Runs R1–R7 over the confirmed Facts and returns a single Evaluation. */
+/** Runs R1–R8 over the confirmed Facts and returns a single Evaluation. */
 export function evaluate(facts: DilemmaFacts): Evaluation {
   return {
     engineVersion: ENGINE_VERSION,
@@ -44,5 +47,6 @@ export function evaluate(facts: DilemmaFacts): Evaluation {
     lindy: classifyLindy(facts),
     skinInTheGame: classifySkinInTheGame(facts),
     optionality: classifyOptionality(facts),
+    iatrogenics: classifyIatrogenics(facts),
   };
 }

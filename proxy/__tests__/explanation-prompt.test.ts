@@ -12,8 +12,16 @@ const parsed = (json: unknown) => {
 };
 
 describe('explanations prompt', () => {
-  it('has a version (3 since engine-optionality-signal)', () => {
-    expect(EXPLANATION_PROMPT_VERSION).toBe(3);
+  it('has a version (4 since engine-iatrogenics-signal)', () => {
+    expect(EXPLANATION_PROMPT_VERSION).toBe(4);
+  });
+
+  it.each([
+    ['es', '- signal iatrogenics (Señal Iatrogenia): ', 'peor que el del statu quo (no actuar)', 'quien propone intervenir debe demostrar', 'No digas qué Opción elegir.'],
+    ['en', '- signal iatrogenics (Iatrogenics Signal): ', "worse than the status quo's (doing nothing)", 'whoever proposes to intervene must show', 'Do not say which Option to choose.'],
+  ] as const)('%s: explains the Iatrogenics Signal against doing nothing without naming which Option to choose', (language, ...fragments) => {
+    const prompt = EXPLANATION_SYSTEM_PROMPTS[language];
+    for (const fragment of fragments) expect(prompt).toContain(fragment);
   });
 
   it.each([
@@ -40,7 +48,9 @@ describe('explanations prompt', () => {
     const prompt = EXPLANATION_SYSTEM_PROMPTS[language];
     for (const fragment of fragments) expect(prompt).toContain(fragment);
     // Explains every code the app can request.
-    for (const code of ['concave_profile', 'barbell', 'via_negativa', 'lindy', 'skin_in_the_game', 'optionality']) expect(prompt).toContain(code);
+    for (const code of ['concave_profile', 'barbell', 'via_negativa', 'lindy', 'skin_in_the_game', 'optionality', 'iatrogenics']) {
+      expect(prompt).toContain(code);
+    }
     // The prompt itself contains no numbers the LLM could imitate.
     expect(prompt).not.toMatch(/[0-9%]/);
   });

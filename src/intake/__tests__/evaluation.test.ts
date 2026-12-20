@@ -99,12 +99,14 @@ describe('buildEvaluationView (D4)', () => {
     expect(view.options[2].reversibilityReasons).toEqual(['reversibility_unknown', 'ruin_risk_unknown']);
   });
 
-  it('Signals: firm first, then by doubt; within each group R3 -> R6', () => {
+  it('Signals: firm first, then by doubt; within each group R3 -> R8', () => {
+    // Option 1 (linear, complexity unknown) against the concave-by-doubt status quo: Iatrogenics by doubt, last.
     expect(view.options[0].signals).toEqual([
       { code: 'barbell', byDoubt: false },
       { code: 'lindy', byDoubt: false },
       { code: 'via_negativa', byDoubt: true },
       { code: 'skin_in_the_game', byDoubt: true },
+      { code: 'iatrogenics', byDoubt: true },
     ]);
     expect(view.options[1].signals).toEqual([]);
     expect(view.options[2].signals).toEqual([{ code: 'barbell', byDoubt: true }]);
@@ -160,6 +162,16 @@ describe('Evaluation texts (D5, D6)', () => {
       }
       expect(catalog.evaluation.class.ventana.firm).not.toBe(catalog.evaluation.class.ventana.doubt);
       expect(catalog.evaluation.warnings.concave.firm).not.toBe(catalog.evaluation.warnings.concave.doubt);
+    }
+  });
+
+  it('Iatrogenics: last Signal code, with ES/EN templates and no digits or %', () => {
+    expect(SIGNAL_CODES[SIGNAL_CODES.length - 1]).toBe('iatrogenics');
+    expect(es.evaluation.signals.iatrogenics.title).toBe('IATROGENIA');
+    expect(en.evaluation.signals.iatrogenics.title).toBe('IATROGENICS');
+    for (const catalog of [es, en]) {
+      const { title, firm, doubt } = catalog.evaluation.signals.iatrogenics;
+      for (const text of [title, firm, doubt]) expect(text).not.toMatch(/\d|%/);
     }
   });
 

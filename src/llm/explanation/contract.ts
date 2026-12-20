@@ -12,7 +12,14 @@ export const EXPLANATION_LANGUAGES = ['es', 'en'] as const;
 export type ExplanationLanguage = (typeof EXPLANATION_LANGUAGES)[number];
 
 /** Mirror of `SIGNAL_CODES` in `src/intake/evaluation.ts` (equality checked by a test). */
-export const EXPLAINED_SIGNAL_CODES = ['barbell', 'via_negativa', 'lindy', 'skin_in_the_game', 'optionality'] as const;
+export const EXPLAINED_SIGNAL_CODES = [
+  'barbell',
+  'via_negativa',
+  'lindy',
+  'skin_in_the_game',
+  'optionality',
+  'iatrogenics',
+] as const;
 export type ExplainedSignalCode = (typeof EXPLAINED_SIGNAL_CODES)[number];
 
 /** The Engine's only Warning today (rule 2). */

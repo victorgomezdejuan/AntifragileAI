@@ -802,8 +802,11 @@
       "./init.sh passes"
     ],
     "notes": "Phase 0 (Taleb alignment, review of 2026-12-19; before phase 1). Taleb (Antifragile, book III): iatrogenics and naive interventionism; the burden of proof falls on whoever proposes to intervene. The status quo Option exists for this reason (CONTEXT.md), but the Engine never compares an intervention with it: R1-R6 are strictly per Option. This is the first cross-Option rule: it reads only R2 profiles and addsComplexity, already computed, and emits a code with the Option id. The status quo is never hidden (status-quo-hide was dropped by the owner on 2026-12-19): this Signal makes its comparison visible instead. Chained after the previous Engine feature only to serialize changes to OptionFacts, ENGINE_VERSION, the Facts form, the extraction prompt and the schema migration.",
-    "status": "not_started",
-    "evidence": []
+    "status": "accepted",
+    "evidence": [
+      "2026-12-20 validator (independiente): accept — ./init.sh exit 0 (124 suites / 2524 tests, baseline 122 / 2370); negatives NC2 (firmness ignores the Option's own doubt, 9 fail), NC3 (status quo profile instead of its best case, 14 fail), NC4 (status-quo branch removed, 19 fail) and NC8 (iatrogenics dropped from SEALED_SIGNAL_SOURCES, 4 fail) re-applied and reverted with identical files; NC1/NC5/NC6/NC7/NC9 recorded by the implementer. R8 matches D1-D6 and the 50-row literal table (4 worse / 10 worse unknown / 11 not worse); reuses classifyOptionAsymmetry; status quo never flagged; no status quo id, profile or text in the output; ENGINE_VERSION 0.10.0, explanation prompt v4, no migration, no Facts form or extraction change; 0.8.0/0.9.0 sealed Evaluations still render without the chip; ES/EN complete, no digits or % in new copy; no guard test relaxed; session 051 archived per convention. Screenshots 01 (ES firm IATROGENIA) and 06 (EN by doubt) reviewed. Device steps pending: revealed sealed chip and committing a flagged Option (covered by flow scenarios 6-7). iOS not verified. D1, D2 and D11 flagged for owner review in the PR."
+    ],
+    "evidence_file": "docs/evidence/engine-iatrogenics-signal/evidence.md"
   },
   {
     "id": "canica-experiment-framing",

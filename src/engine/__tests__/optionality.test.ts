@@ -186,12 +186,12 @@ describe('rule 7: literal decision table (0.9.0)', () => {
     expect(seen.size).toBe(inTable.size);
   });
 
-  it('engineVersion is 0.9.0 in classifyOptionality and evaluate', () => {
-    expect(ENGINE_VERSION).toBe('0.9.0');
-    expect(classifyOptionality(dilemmaFacts([option()])).engineVersion).toBe('0.9.0');
+  it('engineVersion is the current 0.10.0 in classifyOptionality and evaluate', () => {
+    expect(ENGINE_VERSION).toBe('0.10.0');
+    expect(classifyOptionality(dilemmaFacts([option()])).engineVersion).toBe('0.10.0');
     const evaluation = evaluate(dilemmaFacts([option()]));
-    expect(evaluation.engineVersion).toBe('0.9.0');
-    expect(evaluation.optionality.engineVersion).toBe('0.9.0');
+    expect(evaluation.engineVersion).toBe('0.10.0');
+    expect(evaluation.optionality.engineVersion).toBe('0.10.0');
   });
 });
 
@@ -296,7 +296,7 @@ describe('rule 7: Dilemma', () => {
       dilemmaFacts([facts([true, false], { optionId: 4 }), facts([false, null], { optionId: 9, isStatusQuo: true })]),
     );
     expect(result).toEqual({
-      engineVersion: '0.9.0',
+      engineVersion: '0.10.0',
       options: [
         { optionId: 4, signal: true, byDoubt: false, reasons: ['locks_in', 'no_new_options', 'open_alternative'] },
         { optionId: 9, signal: false, byDoubt: false, reasons: ['no_lock_in'] },

@@ -542,12 +542,13 @@ describe('fragility test: prefill, migration, older sealed Evaluations and commi
         opensOptions: null,
       };
       const sealedFacts = { options: [option], candidateAssumptions: [], confirmedByUser: true };
-      // A 0.8.0 sealed Evaluation has no `optionality` section (R7 arrived in 0.9.0): the current
-      // output without it, relabelled 0.8.0, is exactly what 0.8.0 sealed for these Facts.
-      const { optionality: _r7, ...withoutR7 } = evaluate(sealedFacts);
-      const sealedEvaluation = JSON.parse(JSON.stringify(withoutR7).replace(/"0\.9\.0"/g, '"0.8.0"')) as typeof withoutR7;
+      // A 0.8.0 sealed Evaluation has no `optionality` (R7, 0.9.0) or `iatrogenics` (R8, 0.10.0)
+      // section: the current output without them, relabelled 0.8.0, is exactly what 0.8.0 sealed.
+      const { optionality: _r7, iatrogenics: _r8, ...withoutR7 } = evaluate(sealedFacts);
+      const sealedEvaluation = JSON.parse(JSON.stringify(withoutR7).replace(/"0\.10\.0"/g, '"0.8.0"')) as typeof withoutR7;
       expect(sealedEvaluation.engineVersion).toBe('0.8.0');
       expect('optionality' in sealedEvaluation).toBe(false);
+      expect('iatrogenics' in sealedEvaluation).toBe(false);
       return { engineVersion: '0.8.0', sealedFacts, sealedEvaluation };
     });
     await act(async () => router.back());
@@ -556,7 +557,7 @@ describe('fragility test: prefill, migration, older sealed Evaluations and commi
     expect(screen.queryByTestId('blind-review-reveal-eval-profile-doubt')).toBeNull();
   });
 
-  it('scenario 10: committing a convex Canica seals harmAccelerates, gainsFromVariability and the current (0.9.0) Evaluation', async () => {
+  it('scenario 10: committing a convex Canica seals harmAccelerates, gainsFromVariability and the current (0.10.0) Evaluation', async () => {
     await start();
     const { id, own, sq } = await seed();
     await confirmFacts(db(), PAST, id, { [own]: robust(), [sq]: robust({ gainsFromVariability: false }) });
@@ -579,8 +580,8 @@ describe('fragility test: prefill, migration, older sealed Evaluations and commi
     );
     const sealedFacts = JSON.parse(row!.sealed_facts_json) as { options: OptionFacts[] };
     const sealedEvaluation = JSON.parse(row!.sealed_evaluation_json) as ReturnType<typeof evaluate>;
-    expect(row!.engine_version).toBe('0.9.0');
-    expect(sealedEvaluation.engineVersion).toBe('0.9.0');
+    expect(row!.engine_version).toBe('0.10.0');
+    expect(sealedEvaluation.engineVersion).toBe('0.10.0');
     expect(sealedFacts.options.find((o) => o.optionId === own)).toMatchObject({ harmAccelerates: false, gainsFromVariability: true });
     expect(sealedFacts.options.find((o) => o.optionId === sq)).toMatchObject({ harmAccelerates: false, gainsFromVariability: false });
     expect(sealedEvaluation.asymmetry.options.find((o) => o.optionId === own)).toMatchObject({ profile: 'convex', byDoubt: false });

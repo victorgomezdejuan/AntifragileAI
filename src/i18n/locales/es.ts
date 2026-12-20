@@ -323,6 +323,11 @@ export const es = {
         firm: 'Te ata y no te abre nuevas posibilidades, mientras que otra Opción mantiene tus opciones abiertas. Antes de cerrar puertas, pregúntate qué ganas a cambio de renunciar a elegir más adelante.',
         doubt: 'No has declarado si te ata, si te abre nuevas posibilidades o si otra Opción mantiene tus opciones abiertas. Revísalo antes de cerrar puertas.',
       },
+      iatrogenics: {
+        title: 'IATROGENIA',
+        firm: 'Añade complejidad y su Perfil de Asimetría es peor que el de no actuar. Quien propone intervenir debe demostrar que mejora lo que ya tienes: pregúntate qué ganas que no te dé mantener la situación actual.',
+        doubt: 'No has declarado si añade complejidad o si su Perfil de Asimetría es peor que el de no actuar. Compáralo con mantener la situación actual antes de intervenir.',
+      },
     },
     reasons: {
       reversibility: {

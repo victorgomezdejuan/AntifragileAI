@@ -1,5 +1,5 @@
 // blind-review-reveal (D5): defensive summary of the sealed Evaluation of the chosen Option. Exact
-// keys, concave by doubt, firm Signals before by-doubt ones (R3 → R7), sections missing from old
+// keys, concave by doubt, firm Signals before by-doubt ones (R3 → R8), sections missing from old
 // Engines, malformed JSON or missing Option → `null` (never throws). Plus the boundary:
 // `src/review` does not import `@/engine` or `@/intake` at runtime.
 import { readdirSync, readFileSync } from 'node:fs';
@@ -35,7 +35,10 @@ function option(overrides: Partial<OptionFacts> = {}): OptionFacts {
 
 const dilemmaFacts = (options: OptionFacts[]): DilemmaFacts => ({ options, candidateAssumptions: [], confirmedByUser: true });
 
-/** Option 7: firm Ventana (irreversible), concave by doubt (undeclared L_max), firm Lindy and Via Negativa by doubt. */
+/**
+ * Option 7: firm Ventana (irreversible), concave by doubt (undeclared L_max), firm Lindy, Via Negativa
+ * by doubt and, since 0.10.0, Iatrogenics by doubt (adds complexity; concave by doubt vs a linear status quo).
+ */
 const CHOSEN = option({
   optionId: 7,
   reversibility: 'no',
@@ -61,6 +64,7 @@ describe('summarizeSealedEvaluation', () => {
       signals: [
         { code: 'lindy', byDoubt: false },
         { code: 'via_negativa', byDoubt: true },
+        { code: 'iatrogenics', byDoubt: true },
       ],
     });
     expect(Object.keys(summary!).sort()).toEqual(
@@ -164,12 +168,12 @@ describe('summarizeSealedEvaluation', () => {
   it('a current sealed Evaluation (R2 since 0.8.0): U >> L with gains is convex; accelerating harm is concave with a firm Warning', () => {
     const uGreaterThanL = option({ optionId: 5, upside: { text: '', shape: 'bounded', magnitude: 'much_larger' } });
     const sealed = JSON.parse(JSON.stringify(evaluate(dilemmaFacts([uGreaterThanL])))) as Record<string, unknown>;
-    expect(sealed.engineVersion).toBe('0.9.0');
+    expect(sealed.engineVersion).toBe('0.10.0');
     expect(summarizeSealedEvaluation(sealed, 5)).toMatchObject({ profile: 'convex', profileByDoubt: false, concaveWarning: false });
 
     const fragile = option({ optionId: 6, harmAccelerates: true });
     const sealedFragile = JSON.parse(JSON.stringify(evaluate(dilemmaFacts([fragile])))) as Record<string, unknown>;
-    expect(sealedFragile.engineVersion).toBe('0.9.0');
+    expect(sealedFragile.engineVersion).toBe('0.10.0');
     expect(summarizeSealedEvaluation(sealedFragile, 6)).toMatchObject({
       profile: 'concave',
       profileByDoubt: false,
@@ -210,11 +214,11 @@ describe('summarizeSealedEvaluation', () => {
     });
   });
 
-  it('a 0.9.0 sealed Evaluation with the Optionality Signal on the chosen Option yields its chip (firm or by doubt)', () => {
+  it('a current (0.10.0) sealed Evaluation with the Optionality Signal on the chosen Option yields its chip (firm or by doubt)', () => {
     const locking = option({ optionId: 5, locksIn: true, opensOptions: false });
     const open = option({ optionId: 6, isStatusQuo: true, locksIn: false });
     const sealed = JSON.parse(JSON.stringify(evaluate(dilemmaFacts([locking, open])))) as Record<string, unknown>;
-    expect(sealed.engineVersion).toBe('0.9.0');
+    expect(sealed.engineVersion).toBe('0.10.0');
     expect(summarizeSealedEvaluation(sealed, 5)?.signals).toEqual([{ code: 'optionality', byDoubt: false }]);
     expect(summarizeSealedEvaluation(sealed, 6)?.signals).toEqual([]);
 
@@ -223,7 +227,60 @@ describe('summarizeSealedEvaluation', () => {
     expect(summarizeSealedEvaluation(sealedDoubt, 5)?.signals).toEqual([{ code: 'optionality', byDoubt: true }]);
   });
 
-  it('within each group it keeps R3 → R7', () => {
+  // engine-iatrogenics-signal (D9): hand-written as 0.9.0 sealed it, with no `iatrogenics` section;
+  // never recomputed with the current Engine.
+  it('a literal 0.9.0 sealed Evaluation (no iatrogenics section) renders with no Iatrogenics chip', () => {
+    const sealed090 = {
+      engineVersion: '0.9.0',
+      reversibility: {
+        engineVersion: '0.9.0',
+        class: 'ventana',
+        byDoubt: false,
+        options: [{ optionId: 5, class: 'ventana', byDoubt: false, reasons: ['irreversible'] }],
+      },
+      asymmetry: {
+        engineVersion: '0.9.0',
+        options: [{ optionId: 5, profile: 'concave', byDoubt: false, reasons: ['l_max_unbounded'] }],
+        warnings: [{ code: 'concave_profile', optionId: 5, byDoubt: false }],
+      },
+      barbell: { engineVersion: '0.9.0', options: [], signals: [] },
+      viaNegativa: { engineVersion: '0.9.0', options: [], signals: [{ code: 'via_negativa', optionId: 5, byDoubt: false }] },
+      lindy: { engineVersion: '0.9.0', options: [], signals: [] },
+      skinInTheGame: { engineVersion: '0.9.0', options: [], signals: [] },
+      optionality: { engineVersion: '0.9.0', options: [], signals: [{ code: 'optionality', optionId: 5, byDoubt: true }] },
+    };
+    expect(summarizeSealedEvaluation(sealed090, 5)).toEqual({
+      optionClass: 'ventana',
+      classByDoubt: false,
+      profile: 'concave',
+      profileByDoubt: false,
+      concaveWarning: true,
+      warningByDoubt: false,
+      signals: [
+        { code: 'via_negativa', byDoubt: false },
+        { code: 'optionality', byDoubt: true },
+      ],
+    });
+  });
+
+  it('a 0.10.0 sealed Evaluation with the Iatrogenics Signal on the chosen Option yields its chip (firm or by doubt)', () => {
+    const intervention = option({ optionId: 5, addsComplexity: true, lMax: { text: '', boundedness: 'unbounded', magnitude: null } });
+    const statusQuo = option({ optionId: 6, isStatusQuo: true, upside: { text: '', shape: 'bounded', magnitude: 'not_much_larger' } });
+    const sealed = JSON.parse(JSON.stringify(evaluate(dilemmaFacts([intervention, statusQuo])))) as Record<string, unknown>;
+    expect(sealed.engineVersion).toBe('0.10.0');
+    expect(summarizeSealedEvaluation(sealed, 5)?.signals).toEqual([
+      { code: 'iatrogenics', byDoubt: false },
+    ]);
+    expect(summarizeSealedEvaluation(sealed, 6)?.signals).toEqual([]);
+
+    const unknown = { ...intervention, addsComplexity: null };
+    const sealedDoubt = JSON.parse(JSON.stringify(evaluate(dilemmaFacts([unknown, statusQuo])))) as Record<string, unknown>;
+    expect(summarizeSealedEvaluation(sealedDoubt, 5)?.signals).toEqual([
+      { code: 'iatrogenics', byDoubt: true },
+    ]);
+  });
+
+  it('within each group it keeps R3 → R8', () => {
     const many = option({
       optionId: 9,
       lMax: { text: '', boundedness: 'bounded', magnitude: 'medium' },
@@ -233,16 +290,29 @@ describe('summarizeSealedEvaluation', () => {
       subtractiveAlternativeExists: true,
       affectsOthers: true,
     });
-    const open = option({ optionId: 2, isStatusQuo: true, locksIn: false });
+    // Convex status quo (U >> L with gains): the linear `many` that adds complexity gets the firm Iatrogenics Signal.
+    const open = option({
+      optionId: 2,
+      isStatusQuo: true,
+      locksIn: false,
+      upside: { text: '', shape: 'bounded', magnitude: 'much_larger' },
+    });
     const summary = summarizeSealedEvaluation(JSON.parse(JSON.stringify(evaluate(dilemmaFacts([many, open])))), 9);
-    expect(summary?.signals.map((s) => s.code)).toEqual(['barbell', 'via_negativa', 'lindy', 'skin_in_the_game']);
+    expect(summary?.signals.map((s) => s.code)).toEqual(['barbell', 'via_negativa', 'lindy', 'skin_in_the_game', 'iatrogenics']);
     const manyLocking = { ...many, locksIn: true, opensOptions: false };
     const withR7 = summarizeSealedEvaluation(JSON.parse(JSON.stringify(evaluate(dilemmaFacts([manyLocking, open])))), 9);
-    expect(withR7?.signals.map((s) => s.code)).toEqual(['barbell', 'via_negativa', 'lindy', 'skin_in_the_game', 'optionality']);
+    expect(withR7?.signals.map((s) => s.code)).toEqual([
+      'barbell',
+      'via_negativa',
+      'lindy',
+      'skin_in_the_game',
+      'optionality',
+      'iatrogenics',
+    ]);
   });
 
   it('missing Signal sections (Engine older than those rules) = no Signals', () => {
-    const { barbell: _b, viaNegativa: _v, lindy: _l, skinInTheGame: _s, ...old } = SEALED;
+    const { barbell: _b, viaNegativa: _v, lindy: _l, skinInTheGame: _s, optionality: _o, iatrogenics: _i, ...old } = SEALED;
     expect(summarizeSealedEvaluation(old, 7)).toMatchObject({ optionClass: 'ventana', signals: [] });
   });
 

@@ -207,7 +207,13 @@ describe('LLM-written explanations in the Evaluation', () => {
         ['o1', OPTION, false, 'ventana', 'concave'],
         ['o2', SQ_ES, true, 'canica', 'convex'],
       ]);
-      expect(request.items.map((item) => item.id)).toEqual(['warning:o1', 'signal:o1:via_negativa', 'signal:o2:lindy']);
+      expect(request.items.map((item) => item.id)).toEqual([
+        'warning:o1',
+        'signal:o1:via_negativa',
+        // engine-iatrogenics-signal: the concave cafe adds complexity against a convex status quo.
+        'signal:o1:iatrogenics',
+        'signal:o2:lindy',
+      ]);
       // No SQLite ids in the request.
       expect(JSON.stringify(request)).not.toMatch(/"(optionId|dilemmaId)"/);
       expect(await explanationRow(id)).toEqual({ state: 'ready', language });
