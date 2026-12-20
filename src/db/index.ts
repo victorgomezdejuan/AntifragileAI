@@ -15,7 +15,7 @@ export { createOptionRepository } from './optionRepository';
 export { createOptionFactsRepository } from './optionFactsRepository';
 export { createDecisionRepository } from './decisionRepository';
 export { createAssumptionRepository, type AssumptionStateChange } from './assumptionRepository';
-export { createBlindReviewRepository } from './blindReviewRepository';
+export { createBlindReviewRepository, type CalibrationSampleRow } from './blindReviewRepository';
 export { createCheckinRepository, type CheckinRepository } from './checkinRepository';
 export { createReevaluationRepository, type ReevaluationRepository } from './reevaluationRepository';
 export { createLlmCrisisFlagRepository, type LlmCrisisFlagRepository } from './llmCrisisFlagRepository';
