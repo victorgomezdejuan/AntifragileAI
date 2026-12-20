@@ -492,6 +492,30 @@ export const en: Catalog = {
         betLegend: 'Convex bet ~10',
       },
     },
+    experiment: {
+      title: 'Experiment',
+      chip: 'EXPERIMENT',
+      optional: 'OPTIONAL',
+      intro:
+        'You can frame this Marble as an Experiment: a cheap, bounded test whose value is what it teaches you. Write what you want to learn, the most you are willing to spend on the test (no more than you can afford to lose) and when you will stop, so it stays bounded in time as well as in money or effort.',
+      open: 'Frame as an Experiment',
+      close: 'Remove the Experiment',
+      learning: {
+        label: 'What you want to learn',
+        hint: 'The question this test answers for you.',
+        placeholder: 'What will you find out?',
+      },
+      costCap: {
+        label: 'Cost cap',
+        hint: 'The most you will spend on the test: money, time or effort.',
+        placeholder: 'How much at most?',
+      },
+      stopRule: {
+        label: 'Stop rule',
+        hint: 'When, or on which signal, you stop the test.',
+        placeholder: 'When do you stop?',
+      },
+    },
     ruinBlocked: {
       title: 'This Option cannot be committed',
       declared:
@@ -527,6 +551,11 @@ export const en: Catalog = {
       barbell_not_signaled: 'The chosen Option has no Barbell Signal: leave the Barbell structure empty.',
       ruin_risk: 'This Option carries a risk of Ruin in your Facts. Correct them or choose another Option.',
       ruin_risk_unknown: 'You have not stated in your Facts whether this Option carries a risk of Ruin. Correct them or choose another Option.',
+      experiment_incomplete: 'For the Experiment, fill in all three parts or remove the Experiment.',
+      experiment_learning_too_long: 'What you want to learn is too long.',
+      experiment_cost_cap_too_long: 'The cost cap is too long.',
+      experiment_stop_rule_too_long: 'The stop rule is too long.',
+      experiment_not_canica: 'Only a Marble can be framed as an Experiment.',
       generic: 'The Decision could not be committed. Try again.',
     },
     done: {
@@ -534,6 +563,8 @@ export const en: Catalog = {
       body: "Your reasoning is sealed: it cannot be edited and you won't see it until you record the Actual Outcome in the Blind Review, in {{days}} days. That way you can compare what you thought with what happened without rewriting it.",
       back: 'Back to Intake',
       barbell: 'With a Barbell structure: a safe part and a convex bet.',
+      experiment:
+        'Experiment sealed: you will see what you wanted to learn, your cost cap and your stop rule when you reveal the Blind Review.',
     },
     unavailable: {
       title: 'This Dilemma cannot be committed here',
@@ -753,6 +784,13 @@ export const en: Catalog = {
       shocksLabel: 'UNFORESEEN SHOCKS',
       noShocks: 'No unforeseen shocks.',
       locked: 'The Actual Outcome is final and can no longer be edited.',
+      experiment: {
+        title: 'YOU FRAMED IT AS AN EXPERIMENT',
+        chip: 'EXPERIMENT',
+        learningLabel: 'WHAT YOU WANTED TO LEARN',
+        costCapLabel: 'YOUR COST CAP',
+        stopRuleLabel: 'YOUR STOP RULE',
+      },
     },
   },
   calibration: {

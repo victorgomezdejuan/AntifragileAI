@@ -29,7 +29,7 @@ Irreversible Decision or one with risk of ruin ("one-way door"). Concave harm fu
 Reversible Decision with low cost of failure and high information value ("two-way door"). The system favours speed and the Experiment approach.
 
 ### Experiment
-Framing of a Canica as a test bounded in cost and time whose main value is learning.
+Framing of a Canica as a test bounded in cost and time whose main value is learning. Optional framing of a Canica at commit: what you want to learn, Cost Cap (the most you will spend on the test: money, time or effort) and Stop Rule (when or on which signal you stop). All three or none; sealed with the Sealed Reasoning and shown only in the Blind Review reveal. Not available for Ventanas.
 
 ### Ruin
 Loss from which there is no recovery (health, reputation, solvency, key relationships), for the user or for the people who depend on them. Non-ergodic situation: the average does not protect whoever goes bust along the way. Avoiding Ruin takes priority over any upside. No Option with a declared or undeclared risk of Ruin is committed, in any class (Canica or Ventana), even if its L_max looks bounded: the path to Ruin is removed first and the Facts corrected, or another Option is chosen.

@@ -36,6 +36,12 @@ const OPTION = 'Aceptar la oferta';
 const CRITERION = 'Seguir allí en un año';
 const PREMORTEM = 'PREMORTEM-VISIBLE no encuentro piso';
 const CONTAINMENT = 'CONTAINMENT-VISIBLE mantener el piso de Madrid';
+// `canica-experiment-framing`: sealed Experiment of a Canica (only with `canica: true`).
+const EXPERIMENT = {
+  learning: 'EXPERIMENT-LEARNING si alguien pagaría',
+  costCap: 'EXPERIMENT-COSTCAP 20 € y dos tardes',
+  stopRule: 'EXPERIMENT-STOPRULE paro tras dos sesiones',
+};
 const HIDDEN_SENTINELS = [
   'SENTINEL-LMAX',
   'SENTINEL-SAFE',
@@ -69,7 +75,7 @@ const facts = (optionId: number): OptionFacts => ({
 });
 
 /** Ventana Decision committed at T with a real sealed Evaluation and sentinel Sealed Reasoning. */
-async function seed(opts: { status?: DecisionStatus; canica?: boolean } = {}) {
+async function seed(opts: { status?: DecisionStatus; canica?: boolean; experiment?: boolean } = {}) {
   const dilemma = await repos.dilemmas.create({ text: DILEMMA, language: 'es', status: 'committed' });
   const option = await repos.options.create({ dilemmaId: dilemma.id, position: 0, description: OPTION, isStatusQuo: false });
   const sealedFacts = { options: [facts(option.id)], candidateAssumptions: [], confirmedByUser: true };
@@ -91,6 +97,7 @@ async function seed(opts: { status?: DecisionStatus; canica?: boolean } = {}) {
     barbellBet: 'SENTINEL-BET',
     engineVersion: 'SENTINEL-ENGINE',
     status: opts.status ?? 'active',
+    experiment: opts.experiment ? EXPERIMENT : null,
   });
   await repos.assumptions.create({ decisionId: decision.id, position: 0, text: 'SENTINEL-ASSUMPTION', weight: 'key' });
   const review = await repos.reviews.create({ decisionId: decision.id, scheduledFor: T + 30 * DAY_MS });
@@ -105,7 +112,7 @@ const input = (overrides: Partial<BlindReviewInput> = {}): BlindReviewInput => (
 });
 
 /** Records at T + 31 d (the Decision moves to reviewed, or stays reverted). */
-async function seedRecorded(opts: { status?: DecisionStatus; canica?: boolean } = {}) {
+async function seedRecorded(opts: { status?: DecisionStatus; canica?: boolean; experiment?: boolean } = {}) {
   const seeded = await seed(opts);
   clock.set(new Date(T + 31 * DAY_MS));
   await recordBlindReview(db, clock, seeded.decision.id, input());
@@ -247,7 +254,7 @@ describe('scenario 4: closed DTO (D4) only after revealing', () => {
     );
     expect(Object.keys(view.chosenOption).sort()).toEqual(['description', 'isStatusQuo']);
     expect(Object.keys(view.original).sort()).toEqual(
-      ['containmentPlan', 'evaluation', 'initialConfidence', 'preMortem', 'successCriterion'].sort(),
+      ['containmentPlan', 'evaluation', 'experiment', 'initialConfidence', 'preMortem', 'successCriterion'].sort(),
     );
     expect(Object.keys(view.outcome).sort()).toEqual(['actualOutcome', 'fulfillment', 'unforeseenShocks'].sort());
     expect(view).toEqual({
@@ -262,6 +269,7 @@ describe('scenario 4: closed DTO (D4) only after revealing', () => {
         initialConfidence: 87,
         preMortem: PREMORTEM,
         containmentPlan: CONTAINMENT,
+        experiment: null,
         evaluation: {
           optionClass: 'ventana',
           classByDoubt: false,
@@ -305,6 +313,21 @@ describe('scenario 4: closed DTO (D4) only after revealing', () => {
     if (loaded.status !== 'ready') throw new Error('expected ready');
     expect(loaded.view.reversibilityClass).toBe('canica');
     expect(loaded.view.original).toMatchObject({ preMortem: null, containmentPlan: null, evaluation: null });
+  });
+
+  it('canica-experiment-framing D9: a sealed Experiment is in original.experiment only once revealed', async () => {
+    const { decision } = await seedRecorded({ canica: true, experiment: true });
+    const before = JSON.stringify([
+      await loadRevealedReview(db, decision.id),
+      await loadBlindReview(db, clock, decision.id),
+      await listBlindReviews(db, clock),
+    ]);
+    expect(before).not.toContain('EXPERIMENT-');
+    await revealBlindReview(db, clock, decision.id);
+    const loaded = await loadRevealedReview(db, decision.id);
+    if (loaded.status !== 'ready') throw new Error('expected ready');
+    expect(loaded.view.original.experiment).toEqual(EXPERIMENT);
+    expect(Object.keys(loaded.view.original.experiment ?? {}).sort()).toEqual(['costCap', 'learning', 'stopRule']);
   });
 
   it('reads do not write', async () => {

@@ -4,7 +4,7 @@ import { createFixedClock, DAY_MS } from '@/lib/clock';
 
 import { createOptionFactsRepository } from '../optionFactsRepository';
 
-import { committedDecision, FIXED_NOW, migratedDatabase, repositories } from '../testing/fixtures';
+import { canicaDecision, committedDecision, FIXED_NOW, migratedDatabase, repositories } from '../testing/fixtures';
 import type { SqlDatabase, SqlValue } from '../types';
 
 const NOW = FIXED_NOW.getTime();
@@ -52,6 +52,40 @@ describe('Decision: Sealed Reasoning', () => {
 
     expect(await decisionColumn(column)).toBe(before);
   });
+
+  // canica-experiment-framing (D1): `decision_experiment_sealed` (v10), also NULL -> text.
+  it.each(['experiment_learning', 'experiment_cost_cap', 'experiment_stop_rule'])(
+    'UPDATE decision SET %s (NULL -> text) fails with sealed_reasoning_immutable',
+    async (column) => {
+      await expect(db.run(`UPDATE decision SET ${column} = 'x' WHERE id = ?`, [seeded.decision.id])).rejects.toThrow(
+        'sealed_reasoning_immutable',
+      );
+      expect(await decisionColumn(column)).toBeNull();
+    },
+  );
+
+  it.each(['experiment_learning', 'experiment_cost_cap', 'experiment_stop_rule'])(
+    'UPDATE decision SET %s (text -> text) fails with sealed_reasoning_immutable',
+    async (column) => {
+      const dilemma = await repos.dilemmas.create({ text: 'e', language: 'es', status: 'committed' });
+      const option = await repos.options.create({ dilemmaId: dilemma.id, position: 0, description: 'o', isStatusQuo: false });
+      const withExperiment = await repos.decisions.create({
+        ...canicaDecision(dilemma.id, option.id),
+        experiment: { learning: 'l', costCap: 'c', stopRule: 's' },
+      });
+      await expect(db.run(`UPDATE decision SET ${column} = 'other' WHERE id = ?`, [withExperiment.id])).rejects.toThrow(
+        'sealed_reasoning_immutable',
+      );
+      await expect(db.run(`UPDATE decision SET ${column} = NULL WHERE id = ?`, [withExperiment.id])).rejects.toThrow(
+        'sealed_reasoning_immutable',
+      );
+      expect((await repos.decisions.getById(withExperiment.id))?.experiment).toEqual({
+        learning: 'l',
+        costCap: 'c',
+        stopRule: 's',
+      });
+    },
+  );
 
   it('UPDATE decision SET status, updated_at works', async () => {
     await db.run("UPDATE decision SET status = 'reverted', updated_at = ? WHERE id = ?", [NOW + 1, seeded.decision.id]);

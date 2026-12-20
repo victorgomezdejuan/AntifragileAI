@@ -92,6 +92,13 @@ export interface OptionFactsRecord {
 
 export type NewOptionFacts = Omit<OptionFactsRecord, 'updatedAt'>;
 
+/** Experiment framing of a Canica (`canica-experiment-framing`): free text, never `''`. */
+export interface DecisionExperiment {
+  learning: string;
+  costCap: string;
+  stopRule: string;
+}
+
 /** Committed Decision: everything except `status`/`updatedAt` is Sealed Reasoning (immutable). */
 export interface DecisionRecord {
   id: number;
@@ -106,6 +113,8 @@ export interface DecisionRecord {
   containmentPlan: string | null;
   barbellSafe: string | null;
   barbellBet: string | null;
+  /** Optional Experiment of a Canica (`canica-experiment-framing`, v10): all three parts or `null`. */
+  experiment: DecisionExperiment | null;
   /** Sealed copy of the Extracted Facts (JSON opaque to this layer). */
   sealedFacts: unknown;
   /** Sealed copy of the Evaluation (JSON opaque to this layer). */
@@ -116,9 +125,11 @@ export interface DecisionRecord {
   updatedAt: number;
 }
 
-export type NewDecision = Omit<DecisionRecord, 'id' | 'committedAt' | 'updatedAt' | 'status'> & {
+export type NewDecision = Omit<DecisionRecord, 'id' | 'committedAt' | 'updatedAt' | 'status' | 'experiment'> & {
   /** Defaults to `active`. */
   status?: DecisionStatus;
+  /** Defaults to `null` (no Experiment). */
+  experiment?: DecisionExperiment | null;
 };
 
 export interface AssumptionRecord {

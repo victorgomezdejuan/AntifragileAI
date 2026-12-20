@@ -495,6 +495,30 @@ export const es = {
         betLegend: 'Apuesta convexa ~10',
       },
     },
+    experiment: {
+      title: 'Experimento',
+      chip: 'EXPERIMENTO',
+      optional: 'OPCIONAL',
+      intro:
+        'Puedes plantear esta Canica como un Experimento: una prueba barata y acotada cuyo valor es lo que te enseña. Escribe qué quieres aprender, lo máximo que estás dispuesto a gastar en la prueba (no más de lo que puedes permitirte perder) y cuándo pararás, para que quede acotada en tiempo además de en dinero o esfuerzo.',
+      open: 'Plantear como Experimento',
+      close: 'Quitar el Experimento',
+      learning: {
+        label: 'Qué quieres aprender',
+        hint: 'La pregunta que esta prueba te responde.',
+        placeholder: '¿Qué vas a averiguar?',
+      },
+      costCap: {
+        label: 'Tope de coste',
+        hint: 'Lo máximo que gastarás en la prueba: dinero, tiempo o esfuerzo.',
+        placeholder: '¿Cuánto como máximo?',
+      },
+      stopRule: {
+        label: 'Regla de parada',
+        hint: 'Cuándo, o ante qué señal, paras la prueba.',
+        placeholder: '¿Cuándo paras?',
+      },
+    },
     ruinBlocked: {
       title: 'No se puede comprometer esta Opción',
       declared:
@@ -530,6 +554,11 @@ export const es = {
       barbell_not_signaled: 'La Opción elegida no tiene Señal Barbell: deja vacía la estructura Barbell.',
       ruin_risk: 'Esta Opción tiene riesgo de Ruina en tus Hechos. Corrígelos o elige otra Opción.',
       ruin_risk_unknown: 'No has indicado en tus Hechos si esta Opción tiene riesgo de Ruina. Corrígelos o elige otra Opción.',
+      experiment_incomplete: 'Para el Experimento, rellena las tres partes o quita el Experimento.',
+      experiment_learning_too_long: 'Lo que quieres aprender es demasiado largo.',
+      experiment_cost_cap_too_long: 'El tope de coste es demasiado largo.',
+      experiment_stop_rule_too_long: 'La regla de parada es demasiado larga.',
+      experiment_not_canica: 'Solo una Canica se puede plantear como Experimento.',
       generic: 'No se ha podido comprometer la Decisión. Inténtalo de nuevo.',
     },
     done: {
@@ -537,6 +566,8 @@ export const es = {
       body: 'Tu razonamiento ha quedado sellado: no se puede editar y no lo verás hasta que registres el Resultado Real en la Revisión a Ciegas, dentro de {{days}} días. Así podrás comparar lo que pensabas con lo que pasó sin reescribirlo.',
       back: 'Volver a Intake',
       barbell: 'Con estructura Barbell: una parte segura y una apuesta convexa.',
+      experiment:
+        'Experimento sellado: verás qué querías aprender, tu tope de coste y tu regla de parada cuando reveles la Revisión a Ciegas.',
     },
     unavailable: {
       title: 'Este Dilema no se puede comprometer aquí',
@@ -756,6 +787,13 @@ export const es = {
       shocksLabel: 'SHOCKS IMPREVISTOS',
       noShocks: 'Sin shocks imprevistos.',
       locked: 'El Resultado Real es definitivo y ya no se puede editar.',
+      experiment: {
+        title: 'LO PLANTEASTE COMO UN EXPERIMENTO',
+        chip: 'EXPERIMENTO',
+        learningLabel: 'QUÉ QUERÍAS APRENDER',
+        costCapLabel: 'TU TOPE DE COSTE',
+        stopRuleLabel: 'TU REGLA DE PARADA',
+      },
     },
   },
   calibration: {

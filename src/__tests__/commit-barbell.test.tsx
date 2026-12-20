@@ -4,7 +4,7 @@
 // the committed state only shows the template bar. `feature_list.json` verification:
 // the section appears only with a Barbell Signal and is optional. No network.
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 import { router } from 'expo-router';
 import { Alert, type AlertButton } from 'react-native';
 
@@ -167,7 +167,8 @@ describe('Barbell structure when committing', () => {
     expect(screen.getByTestId('commit-barbell-bar').props.accessibilityLabel).toMatch(/^Barra Barbell/);
     expect(screen.getByText('Parte segura ~90')).toBeTruthy();
     expect(screen.getByText('Apuesta convexa ~10')).toBeTruthy();
-    expect(screen.getAllByText('OPCIONAL')).toHaveLength(2);
+    // Scoped to the Barbell card: the Canica commit also shows the Experiment card (`canica-experiment-framing`).
+    expect(within(screen.getByTestId('commit-barbell')).getAllByText('OPCIONAL')).toHaveLength(2);
     expect(screen.getByTestId('commit-barbell-safe-input').props.value).toBe('');
     expect(screen.getByTestId('commit-barbell-bet-input').props.value).toBe('');
     expect(screen.getByLabelText('Parte segura')).toBeTruthy();
@@ -377,7 +378,7 @@ describe('Barbell structure when committing', () => {
     expect(screen.getByRole('header', { name: 'Barbell structure' })).toBeTruthy();
     expect(screen.getByText('BARBELL ~90/10')).toBeTruthy();
     expect(screen.getByText(/^The Engine sees this Option as a middle ground/)).toBeTruthy();
-    expect(screen.getAllByText('OPTIONAL')).toHaveLength(2);
+    expect(within(screen.getByTestId('commit-barbell')).getAllByText('OPTIONAL')).toHaveLength(2);
     expect(screen.getByText('Safe part ~90')).toBeTruthy();
     expect(screen.getByText('Convex bet ~10')).toBeTruthy();
     expect(screen.getByTestId('commit-barbell-bar').props.accessibilityLabel).toMatch(/^Barbell bar/);

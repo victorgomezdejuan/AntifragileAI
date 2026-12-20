@@ -29,7 +29,13 @@ export type CommitValidationCode =
   | 'barbell_not_signaled'
   // Ruin gate, both paths (`commit-ruin-block`).
   | 'ruin_risk'
-  | 'ruin_risk_unknown';
+  | 'ruin_risk_unknown'
+  // Optional Experiment of a Canica (`canica-experiment-framing`).
+  | 'experiment_incomplete'
+  | 'experiment_learning_too_long'
+  | 'experiment_cost_cap_too_long'
+  | 'experiment_stop_rule_too_long'
+  | 'experiment_not_canica';
 
 export class CommitValidationError extends Error {
   readonly code: CommitValidationCode;

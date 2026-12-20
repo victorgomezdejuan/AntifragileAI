@@ -15,6 +15,10 @@ interface DecisionRow {
   containment_plan: string | null;
   barbell_safe: string | null;
   barbell_bet: string | null;
+  // v10 (`canica-experiment-framing`); absent when reading a pre-v10 schema.
+  experiment_learning?: string | null;
+  experiment_cost_cap?: string | null;
+  experiment_stop_rule?: string | null;
   sealed_facts_json: string;
   sealed_evaluation_json: string;
   engine_version: string;
@@ -35,6 +39,14 @@ const toRecord = (row: DecisionRow): DecisionRecord => ({
   containmentPlan: row.containment_plan,
   barbellSafe: row.barbell_safe,
   barbellBet: row.barbell_bet,
+  experiment:
+    row.experiment_learning != null && row.experiment_cost_cap != null && row.experiment_stop_rule != null
+      ? {
+          learning: row.experiment_learning,
+          costCap: row.experiment_cost_cap,
+          stopRule: row.experiment_stop_rule,
+        }
+      : null,
   sealedFacts: JSON.parse(row.sealed_facts_json),
   sealedEvaluation: JSON.parse(row.sealed_evaluation_json),
   engineVersion: row.engine_version,
@@ -59,12 +71,20 @@ export function createDecisionRepository(db: SqlDatabase, clock: Clock) {
   return {
     async create(input: NewDecision): Promise<DecisionRecord> {
       const now = clock.now().getTime();
+      // The Experiment columns (v10) are only listed when there is an Experiment: without one they
+      // take their `NULL` default, so the same statement also seeds pre-v10 schemas (migration tests).
+      // The shape (all three or none, Canica only) is enforced by `decision_experiment_shape`.
+      const experiment = input.experiment ?? null;
+      const experimentColumns = experiment
+        ? ', experiment_learning, experiment_cost_cap, experiment_stop_rule'
+        : '';
+      const experimentPlaceholders = experiment ? ', ?, ?, ?' : '';
       const { lastInsertRowId } = await db.run(
         `INSERT INTO decision (
            dilemma_id, chosen_option_id, reversibility_class, success_criterion, initial_confidence,
            l_max, pre_mortem, containment_plan, barbell_safe, barbell_bet, sealed_facts_json,
-           sealed_evaluation_json, engine_version, committed_at, status, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           sealed_evaluation_json, engine_version, committed_at, status, updated_at${experimentColumns}
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${experimentPlaceholders})`,
         [
           input.dilemmaId,
           input.chosenOptionId,
@@ -82,6 +102,7 @@ export function createDecisionRepository(db: SqlDatabase, clock: Clock) {
           now,
           input.status ?? 'active',
           now,
+          ...(experiment ? [experiment.learning, experiment.costCap, experiment.stopRule] : []),
         ],
       );
       return (await getById(lastInsertRowId))!;

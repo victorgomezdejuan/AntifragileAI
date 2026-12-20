@@ -53,6 +53,8 @@ const V5_INDEXES = [...V4_INDEXES, 'dilemma_one_active_replacement', 'reevaluati
 const V5_TRIGGERS = [...V4_TRIGGERS, 'reevaluation_append_only'].sort();
 // v6 (`persist-llm-crisis-flag`): LLM crisis flag per Dilemma content (no index or trigger).
 const V6_TABLES = [...V5_TABLES, 'llm_crisis_flag'].sort();
+// v10 (`canica-experiment-framing`): Experiment shape and immutability triggers on `decision`.
+const V10_TRIGGERS = [...V5_TRIGGERS, 'decision_experiment_sealed', 'decision_experiment_shape'].sort();
 const LATEST = MIGRATIONS.length;
 
 let db: SqlDatabase;
@@ -433,9 +435,8 @@ describe('runMigrations', () => {
     expect((await createOptionFactsRepository(db, createFixedClock(FIXED_NOW)).getByOption(evaluatedOption.id))?.upsideMagnitude).toBe('much_larger');
   });
 
-  it('migrates an empty database to the latest version (v9) with the v8 and v9 option_facts columns and no new table, index or trigger', async () => {
-    expect(LATEST).toBe(9);
-    await expect(runMigrations(db)).resolves.toEqual({ from: 0, to: 9 });
+  it('migrates an empty database to v9 with the v8 and v9 option_facts columns and no new table, index or trigger', async () => {
+    await expect(runMigrations(db, MIGRATIONS.slice(0, 9))).resolves.toEqual({ from: 0, to: 9 });
 
     expect(await userVersion(db)).toBe(9);
     expect(await schemaObjects(db, 'table')).toEqual(V6_TABLES);
@@ -598,7 +599,7 @@ describe('runMigrations', () => {
     const before = await db.getAll('SELECT * FROM option_facts ORDER BY option_id');
     const dilemmasBefore = await db.getAll('SELECT * FROM dilemma ORDER BY id');
 
-    await expect(runMigrations(db)).resolves.toEqual({ from: 8, to: 9 });
+    await expect(runMigrations(db, MIGRATIONS.slice(0, 9))).resolves.toEqual({ from: 8, to: 9 });
 
     const after = await db.getAll<Record<string, unknown>>('SELECT * FROM option_facts ORDER BY option_id');
     expect(after).toEqual(before.map((row) => ({ ...(row as object), locks_in: null, opens_options: null })));
@@ -626,6 +627,55 @@ describe('runMigrations', () => {
     const updated = await factsRepo.getByOption(evaluatedOption.id);
     expect(updated?.locksIn).toBe(true);
     expect(updated?.opensOptions).toBe(false);
+  });
+
+  it('migrates an empty database to the latest version (v10) with the three nullable experiment columns and the two Experiment triggers', async () => {
+    expect(LATEST).toBe(10);
+    await expect(runMigrations(db)).resolves.toEqual({ from: 0, to: 10 });
+
+    expect(await userVersion(db)).toBe(10);
+    expect(await schemaObjects(db, 'table')).toEqual(V6_TABLES);
+    expect(await schemaObjects(db, 'index')).toEqual(V5_INDEXES);
+    expect(await schemaObjects(db, 'trigger')).toEqual(V10_TRIGGERS);
+    const columns = await db.getAll<{ name: string; notnull: number; dflt_value: unknown }>(
+      `SELECT name, "notnull", dflt_value FROM pragma_table_info(?)
+       WHERE name LIKE 'experiment_%' ORDER BY cid`,
+      ['decision'],
+    );
+    expect(columns).toEqual([
+      { name: 'experiment_learning', notnull: 0, dflt_value: null },
+      { name: 'experiment_cost_cap', notnull: 0, dflt_value: null },
+      { name: 'experiment_stop_rule', notnull: 0, dflt_value: null },
+    ]);
+  });
+
+  it('migrates v9 -> v10 on a v9 database with data: rows kept, experiment columns NULL, Decision still immutable', async () => {
+    await runMigrations(db, MIGRATIONS.slice(0, 9));
+    const repos = repositories(db, createFixedClock(FIXED_NOW));
+    const { decision, dilemma } = await committedDecision(repos);
+    const decisionsBefore = await db.getAll('SELECT * FROM decision ORDER BY id');
+    const dilemmasBefore = await db.getAll('SELECT * FROM dilemma ORDER BY id');
+
+    await expect(runMigrations(db)).resolves.toEqual({ from: 9, to: 10 });
+
+    const after = await db.getAll<Record<string, unknown>>('SELECT * FROM decision ORDER BY id');
+    expect(after).toEqual(
+      decisionsBefore.map((row) => ({
+        ...(row as object),
+        experiment_learning: null,
+        experiment_cost_cap: null,
+        experiment_stop_rule: null,
+      })),
+    );
+    expect(await db.getAll('SELECT * FROM dilemma ORDER BY id')).toEqual(dilemmasBefore);
+    expect(await repos.decisions.getById(decision.id)).toEqual({ ...decision, experiment: null });
+    expect(await repos.dilemmas.getById(dilemma.id)).toEqual(dilemma);
+    // A pre-v10 Decision cannot gain an Experiment afterwards.
+    await expect(
+      db.run("UPDATE decision SET experiment_learning = 'x', experiment_cost_cap = 'y', experiment_stop_rule = 'z' WHERE id = ?", [
+        decision.id,
+      ]),
+    ).rejects.toThrow('sealed_reasoning_immutable');
   });
 
   describe('v6: llm_crisis_flag', () => {

@@ -368,6 +368,41 @@ ALTER TABLE option_facts ADD COLUMN locks_in INTEGER CHECK (locks_in IN (0, 1));
 ALTER TABLE option_facts ADD COLUMN opens_options INTEGER CHECK (opens_options IN (0, 1));
 `;
 
+/**
+ * v10 (`canica-experiment-framing`, D1): the optional Experiment of a Canica (what the user wants
+ * to learn, cost cap and stop rule), free text, all three or none. No backfill: existing rows read
+ * `NULL` (no Experiment). `decision_sealed` (v1) lists explicit columns and is not edited (published
+ * migration), so the new columns get their own triggers: `decision_experiment_shape` (all three or
+ * none, and only on a Canica) and `decision_experiment_sealed` (immutable after the INSERT).
+ */
+const V10 = `
+ALTER TABLE decision ADD COLUMN experiment_learning TEXT
+  CHECK (experiment_learning IS NULL OR trim(experiment_learning) <> '');
+ALTER TABLE decision ADD COLUMN experiment_cost_cap TEXT
+  CHECK (experiment_cost_cap IS NULL OR trim(experiment_cost_cap) <> '');
+ALTER TABLE decision ADD COLUMN experiment_stop_rule TEXT
+  CHECK (experiment_stop_rule IS NULL OR trim(experiment_stop_rule) <> '');
+
+CREATE TRIGGER decision_experiment_shape
+BEFORE INSERT ON decision
+WHEN NOT (
+  (NEW.experiment_learning IS NULL AND NEW.experiment_cost_cap IS NULL AND NEW.experiment_stop_rule IS NULL)
+  OR (
+    NEW.experiment_learning IS NOT NULL AND NEW.experiment_cost_cap IS NOT NULL
+    AND NEW.experiment_stop_rule IS NOT NULL AND NEW.reversibility_class = 'canica'
+  )
+)
+BEGIN
+  SELECT RAISE(ABORT, 'decision_experiment_invalid');
+END;
+
+CREATE TRIGGER decision_experiment_sealed
+BEFORE UPDATE OF experiment_learning, experiment_cost_cap, experiment_stop_rule ON decision
+BEGIN
+  SELECT RAISE(ABORT, 'sealed_reasoning_immutable');
+END;
+`;
+
 /** Published migrations: never edited; a schema change is a new version. */
 export const MIGRATIONS: readonly Migration[] = [
   { version: 1, sql: V1 },
@@ -379,6 +414,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 7, sql: V7 },
   { version: 8, sql: V8 },
   { version: 9, sql: V9 },
+  { version: 10, sql: V10 },
 ];
 
 function assertContiguous(migrations: readonly Migration[]): void {

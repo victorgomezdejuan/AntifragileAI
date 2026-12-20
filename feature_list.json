@@ -824,8 +824,11 @@
       "./init.sh passes"
     ],
     "notes": "Phase 0 (Taleb alignment, review of 2026-12-19; before phase 1). The build brief promises to \"speed up Canicas (Experiment approach)\" and CONTEXT.md defines Experiment, but nothing implements it (no \"experiment\" in src/ or app/). Taleb: convex tinkering, trial and error with small bounded losses (\"hormesis\"; many cheap trials beat planning); the value of a Canica is the information it buys. The stop rule bounds the downside in time as well as money.",
-    "status": "not_started",
-    "evidence": []
+    "status": "accepted",
+    "evidence": [
+      "2026-12-20 validator (independiente): accept — ./init.sh exit 0 (126 suites / 2588 tests, baseline 124 / 2524); negatives N1 (card on a Ventana, 1 fail), N3 (Ventana path accepts an Experiment, 2 fail), N4 (Experiment parts out of the crisis scan, 10 fail) and N5 (decision_experiment_sealed trigger removed, 9 fail) re-applied and reverted with identical files; N2/N6/N7/N8 recorded by the implementer. Migration v10 append-only (v1-v9 and decision_sealed untouched; update trigger covers the three columns; shape trigger all-or-none + Canica only; non-blank CHECKs); Ventana rejected in UI, service and DB; only loadRevealedReview reads decision.experiment, nothing shown before the reveal (Active, Check-in, unrevealed history, Blind Review form); crisis gate on the three parts in service and screen; ES/EN via t(), no % or figures; edited pre-existing tests (schema pins 9->10, commit-barbell OPTIONAL count scoped to the Barbell card) not weakened; EN 'Marble' consistent with the chip and D11; session 052 archived verbatim. Screenshots es-03, es-06, en-02, en-04, en-06 reviewed. iOS not verified. D1, D5, D6 and D7 flagged for owner review in the PR."
+    ],
+    "evidence_file": "docs/evidence/canica-experiment-framing/evidence.md"
   },
   {
     "id": "review-exposure-outcome",
