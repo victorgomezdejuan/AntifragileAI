@@ -1230,18 +1230,68 @@ describe('Blind Review: recording and statuses (blind-review-record, D4/D6)', ()
     const reviewed = await reveal('reviewed', 80, 'met');
     const reverted = await reveal('reverted', 40, 'partial');
     const samples = await repos.reviews.listRevealedCalibrationSamples();
-    expect(samples).toEqual([
-      { initialConfidence: 80, fulfillment: 'met' },
-      { initialConfidence: 40, fulfillment: 'partial' },
-    ]);
-    samples.forEach((sample) => expect(Object.keys(sample).sort()).toEqual(['fulfillment', 'initialConfidence']));
+    // `calibration-by-exposure` (D1): class, chosen Option, sealed Facts, Actual Loss and benefit too.
+    const sampleOf = (decision: { chosenOptionId: number }, initialConfidence: number, fulfillment: string) => ({
+      initialConfidence,
+      fulfillment,
+      reversibilityClass: 'canica',
+      chosenOptionId: decision.chosenOptionId,
+      sealedFacts: { options: [{ reversibility: 'yes' }] },
+      actualLoss: 'medium',
+      unexpectedGain: true,
+    });
+    expect(samples).toEqual([sampleOf(reviewed, 80, 'met'), sampleOf(reverted, 40, 'partial')]);
+    samples.forEach((sample) =>
+      expect(Object.keys(sample).sort()).toEqual([
+        'actualLoss',
+        'chosenOptionId',
+        'fulfillment',
+        'initialConfidence',
+        'reversibilityClass',
+        'sealedFacts',
+        'unexpectedGain',
+      ]),
+    );
 
     await repos.decisions.delete(reviewed.id);
-    await expect(repos.reviews.listRevealedCalibrationSamples()).resolves.toEqual([
-      { initialConfidence: 40, fulfillment: 'partial' },
-    ]);
+    await expect(repos.reviews.listRevealedCalibrationSamples()).resolves.toEqual([sampleOf(reverted, 40, 'partial')]);
     await repos.decisions.delete(reverted.id);
     await expect(repos.reviews.listRevealedCalibrationSamples()).resolves.toEqual([]);
+  });
+
+  // `calibration-by-exposure` (D1): benefit as a boolean, a Ventana class, and malformed sealed Facts
+  // read as `null` without throwing (there is no `json_valid` CHECK on `sealed_facts_json`).
+  it('listRevealedCalibrationSamples: class, benefit false and malformed sealed Facts -> null', async () => {
+    const { decision } = await seedReview('active', 55);
+    await repos.reviews.record(decision.id, { ...recording(DUE), actualLoss: 'none', unexpectedGain: false }, DUE);
+    await repos.decisions.markReviewed(decision.id);
+    await repos.reviews.markRevealed(decision.id, DUE + DAY_MS);
+    const [sample] = await repos.reviews.listRevealedCalibrationSamples();
+    expect(sample).toMatchObject({ initialConfidence: 55, reversibilityClass: 'canica', actualLoss: 'none', unexpectedGain: false });
+
+    const dilemma = await repos.dilemmas.create({ text: 'Dilemma', language: 'es', status: 'committed' });
+    const option = await repos.options.create({ dilemmaId: dilemma.id, position: 0, description: 'X', isStatusQuo: false });
+    const { lastInsertRowId: brokenId } = await db.run(
+      `INSERT INTO decision (dilemma_id, chosen_option_id, reversibility_class, success_criterion, initial_confidence,
+         l_max, pre_mortem, containment_plan, sealed_facts_json, sealed_evaluation_json, engine_version, status,
+         committed_at, updated_at)
+       VALUES (?, ?, 'ventana', 'c', 30, 'l', 'p', 'c', '{', '{}', 'x', 'active', ?, ?)`,
+      [dilemma.id, option.id, NOW, NOW],
+    );
+    await repos.reviews.create({ decisionId: brokenId, scheduledFor: DUE });
+    await repos.reviews.record(brokenId, { ...recording(DUE), actualLoss: 'small' }, DUE);
+    await repos.decisions.markReviewed(brokenId);
+    await repos.reviews.markRevealed(brokenId, DUE + DAY_MS);
+    const samples = await repos.reviews.listRevealedCalibrationSamples();
+    expect(samples[1]).toEqual({
+      initialConfidence: 30,
+      fulfillment: 'partial',
+      reversibilityClass: 'ventana',
+      chosenOptionId: option.id,
+      sealedFacts: null,
+      actualLoss: 'small',
+      unexpectedGain: true,
+    });
   });
 });
 

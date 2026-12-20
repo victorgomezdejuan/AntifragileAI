@@ -10,6 +10,8 @@ import { TAB_TITLE_KEYS } from '@/navigation/tabs';
 import { colors, spacing, typography } from '@/theme';
 
 import { loadCalibration, type CalibrationView } from '../calibration';
+import { ClassBreakdownCard } from './ClassBreakdownCard';
+import { ExposureCard } from './ExposureCard';
 import { OverconfidenceIndicator } from './OverconfidenceIndicator';
 
 type LoadState = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; view: CalibrationView };
@@ -17,7 +19,8 @@ type LoadState = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; view
 /**
  * Calibration tab (`overconfidence-index`, D9): on focus it recomputes the Overconfidence Index
  * from the revealed Reviews (`loadCalibration`, never persisted). Read-only: it does not promote
- * Reviews or touch reminders. It only shows what `CalibrationView` contains, plus the link to the
+ * Reviews or touch reminders. It only shows what `CalibrationView` contains (since
+ * `calibration-by-exposure` also the exposure counts and the index per class), plus the link to the
  * Decision history (`decision-history`).
  */
 export function CalibrationScreen() {
@@ -60,7 +63,14 @@ export function CalibrationScreen() {
           <Text style={styles.body}>{t('calibration.empty.body')}</Text>
         </Card>
       ) : null}
-      {state.kind === 'ready' && state.view.status === 'ready' ? <OverconfidenceIndicator view={state.view} /> : null}
+      {/* `calibration-by-exposure` (D7): exposure above the I_s indicator, class breakdown below. */}
+      {state.kind === 'ready' && state.view.status === 'ready' ? (
+        <>
+          <ExposureCard exposure={state.view.exposure} />
+          <OverconfidenceIndicator view={state.view} />
+          <ClassBreakdownCard byClass={state.view.byClass} />
+        </>
+      ) : null}
       {/* `decision-history` (D10): always visible, also in the empty and error states. */}
       <SettingsLinkRow
         label={t('calibration.historyLink')}

@@ -1,6 +1,7 @@
 // overconfidence-index: pure computation of I_s (weights 1 / 0.5 / 0, provisional threshold 5, validation)
-// and its view in points (consistent rounding, -0, direction by sign).
-import { toCalibrationView } from '../calibration';
+// and its view in points (consistent rounding, -0, direction by sign). Since `calibration-by-exposure`
+// the points logic shared by the overall view and each class view is `toClassIndexView`.
+import { toClassIndexView } from '../calibration';
 import {
   computeOverconfidenceIndex,
   FULFILLMENT_SCORE,
@@ -31,7 +32,7 @@ describe('computeOverconfidenceIndex', () => {
       index: expect.closeTo(0.1, 10),
       provisional: true,
     });
-    expect(toCalibrationView(index)).toEqual({
+    expect(toClassIndexView(index)).toEqual({
       status: 'ready',
       reviewCount: 3,
       provisional: true,
@@ -49,7 +50,7 @@ describe('computeOverconfidenceIndex', () => {
   ] as const)('scenario 2: sign and edges %j -> %d points (%s)', (samples, points, direction) => {
     const index = computeOverconfidenceIndex(samples);
     expect(index?.index).toBe(points / 100);
-    const view = toCalibrationView(index);
+    const view = toClassIndexView(index);
     expect(view).toMatchObject({ status: 'ready', indexPoints: points, direction });
   });
 
@@ -63,7 +64,7 @@ describe('computeOverconfidenceIndex', () => {
 
   it('empty -> null and empty view', () => {
     expect(computeOverconfidenceIndex([])).toBeNull();
-    expect(toCalibrationView(null)).toEqual({ status: 'empty' });
+    expect(toClassIndexView(null)).toEqual({ status: 'empty' });
   });
 
   it.each([101, -1, 50.5, Number.NaN])('Confidence %p -> RangeError without content', (confidence) => {
@@ -80,11 +81,11 @@ describe('computeOverconfidenceIndex', () => {
   });
 });
 
-describe('toCalibrationView', () => {
+describe('toClassIndexView (points logic of every index view)', () => {
   it('consistent rounding: the displayed I_s is the difference of the rounded means', () => {
     // Exact means 10.25 and 37.5 -> "10 of 100", "38 of 100", I_s −28 (Math.round(−27.25) would give −27).
     const index = computeOverconfidenceIndex([s(10, 'met'), s(10, 'partial'), s(10, 'not_met'), s(11, 'not_met')]);
-    expect(toCalibrationView(index)).toEqual({
+    expect(toClassIndexView(index)).toEqual({
       status: 'ready',
       reviewCount: 4,
       provisional: true,
@@ -96,18 +97,18 @@ describe('toCalibrationView', () => {
   });
 
   it('rounds an exact .5 up despite floating-point error (29/2 = 14.5 -> 15)', () => {
-    const view = toCalibrationView(computeOverconfidenceIndex([s(14, 'not_met'), s(15, 'not_met')]));
+    const view = toClassIndexView(computeOverconfidenceIndex([s(14, 'not_met'), s(15, 'not_met')]));
     expect(view).toMatchObject({ confidencePoints: 15, fulfillmentPoints: 0, indexPoints: 15 });
   });
 
   it('normalizes -0 to 0', () => {
-    const view = toCalibrationView({ reviewCount: 1, meanConfidence: 0, meanFulfillment: 0, index: -0, provisional: true });
+    const view = toClassIndexView({ reviewCount: 1, meanConfidence: 0, meanFulfillment: 0, index: -0, provisional: true });
     expect(view).toMatchObject({ indexPoints: 0, confidencePoints: 0, fulfillmentPoints: 0, direction: 'none' });
     if (view.status !== 'ready') throw new Error('expected ready');
     expect(Object.is(view.indexPoints, -0)).toBe(false);
     expect(Object.is(view.confidencePoints, -0)).toBe(false);
     // Different means that become equal when rounded: no visible deviation.
-    const near = toCalibrationView({ reviewCount: 1, meanConfidence: 0.501, meanFulfillment: 0.5, index: 0.001, provisional: true });
+    const near = toClassIndexView({ reviewCount: 1, meanConfidence: 0.501, meanFulfillment: 0.5, index: 0.001, provisional: true });
     expect(near).toMatchObject({ indexPoints: 0, direction: 'none' });
   });
 });

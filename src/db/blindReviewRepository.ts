@@ -1,6 +1,13 @@
 import type { Clock } from '@/lib/clock';
 
-import type { ActualLoss, BlindReviewRecord, BlindReviewRecording, Fulfillment, NewBlindReview } from './records';
+import type {
+  ActualLoss,
+  BlindReviewRecord,
+  BlindReviewRecording,
+  Fulfillment,
+  NewBlindReview,
+  ReversibilityClass,
+} from './records';
 import type { SqlDatabase } from './types';
 
 interface BlindReviewRow {
@@ -15,6 +22,28 @@ interface BlindReviewRow {
   unexpected_gain: number | null;
   revealed_at: number | null;
 }
+
+/** One revealed Review as Calibration reads it (`calibration-by-exposure`, D1). */
+export interface CalibrationSampleRow {
+  initialConfidence: number;
+  fulfillment: Fulfillment;
+  reversibilityClass: ReversibilityClass;
+  chosenOptionId: number;
+  /** Parsed `decision.sealed_facts_json`; `null` if it is not valid JSON. */
+  sealedFacts: unknown;
+  actualLoss: ActualLoss | null;
+  unexpectedGain: boolean | null;
+}
+
+/** Parses JSON without throwing (there is no `json_valid` CHECK on the sealed columns). */
+const safeParseJson = (text: string | null): unknown => {
+  if (text == null) return null;
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return null;
+  }
+};
 
 const toRecord = (row: BlindReviewRow): BlindReviewRecord => ({
   id: row.id,
@@ -107,19 +136,41 @@ export function createBlindReviewRepository(db: SqlDatabase, _clock: Clock) {
       return changes > 0;
     },
     /**
-     * Calibration samples (`overconfidence-index`, D2), read-only: Initial Confidence and
-     * Fulfillment of each **revealed** Review (`revealed_at IS NOT NULL`), without filtering by the
-     * Decision's status (Reverted ones count). No text, ids or dates. Deleting a
-     * Decision excludes it through the cascade. It is the only read for the Overconfidence Index.
+     * Calibration samples (`overconfidence-index`, D2; widened by `calibration-by-exposure`, D1),
+     * read-only, of each **revealed** Review (`revealed_at IS NOT NULL`), without filtering by the
+     * Decision's status (Reverted ones count): Initial Confidence, Fulfillment, the Decision's class,
+     * the chosen Option id, the sealed Facts (only so that `loadCalibration` can reduce them to the
+     * L_max size; malformed JSON → `null`, never throws), the Actual Loss and the unexpected benefit
+     * (`null` for Reviews recorded before v11). No other text, no Review ids or dates. Deleting a
+     * Decision excludes it through the cascade. It is the only read for Calibration.
      */
-    async listRevealedCalibrationSamples(): Promise<{ initialConfidence: number; fulfillment: Fulfillment }[]> {
-      const rows = await db.getAll<{ initial_confidence: number; fulfillment: Fulfillment }>(
-        `SELECT d.initial_confidence AS initial_confidence, b.fulfillment AS fulfillment
+    async listRevealedCalibrationSamples(): Promise<CalibrationSampleRow[]> {
+      const rows = await db.getAll<{
+        initial_confidence: number;
+        fulfillment: Fulfillment;
+        reversibility_class: ReversibilityClass;
+        chosen_option_id: number;
+        sealed_facts_json: string;
+        actual_loss: ActualLoss | null;
+        unexpected_gain: number | null;
+      }>(
+        `SELECT d.initial_confidence AS initial_confidence, b.fulfillment AS fulfillment,
+           d.reversibility_class AS reversibility_class, d.chosen_option_id AS chosen_option_id,
+           d.sealed_facts_json AS sealed_facts_json, b.actual_loss AS actual_loss,
+           b.unexpected_gain AS unexpected_gain
          FROM blind_review b JOIN decision d ON d.id = b.decision_id
          WHERE b.revealed_at IS NOT NULL AND b.recorded_at IS NOT NULL AND b.fulfillment IS NOT NULL
          ORDER BY b.decision_id`,
       );
-      return rows.map((row) => ({ initialConfidence: row.initial_confidence, fulfillment: row.fulfillment }));
+      return rows.map((row) => ({
+        initialConfidence: row.initial_confidence,
+        fulfillment: row.fulfillment,
+        reversibilityClass: row.reversibility_class,
+        chosenOptionId: row.chosen_option_id,
+        sealedFacts: safeParseJson(row.sealed_facts_json),
+        actualLoss: row.actual_loss ?? null,
+        unexpectedGain: row.unexpected_gain == null ? null : row.unexpected_gain === 1,
+      }));
     },
     async delete(id: number): Promise<boolean> {
       const { changes } = await db.run('DELETE FROM blind_review WHERE id = ?', [id]);

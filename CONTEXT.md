@@ -113,7 +113,10 @@ What happened, in free text, plus the Success Criterion Fulfilment (met / partia
 Comparison, derived at the reveal and never stored, between the Actual Loss and the size of the sealed L_max: held, exceeded or not comparable (no sealed size). An unrecoverable loss always exceeds; no loss always holds.
 
 ### Overconfidence Index (I_s)
-Mean Initial Confidence minus the actual fulfilment rate across reviewed Decisions. Positive = overconfidence; negative = underconfidence.
+Mean Initial Confidence minus the actual fulfilment rate across reviewed Decisions. Positive = overconfidence; negative = underconfidence. Shown overall and per class, Canica and Ventana, each with its own number of reviews; a Canica that fails often with its loss within L_max is not a defect.
+
+### Exposure summary
+Calibration counts, over revealed Reviews that recorded the Actual Loss, how many held, exceeded or could not be compared with the sealed L_max (Downside Check) and how many had an unexpected benefit. Counts only, never rates; derived, never stored.
 
 ### Cumulative Convexity Ratio (R_c)
 Net gains on hits versus losses on failed experiments. R_c > 1 indicates antifragile behaviour. Out of the MVP.

@@ -867,8 +867,11 @@
       "./init.sh passes"
     ],
     "notes": "Phase 0 (Taleb alignment, review of 2026-12-19; before phase 1). A single Overconfidence Index over binary success criteria rewards being right, which Taleb argues is the wrong target for convex strategies (Fooled by Randomness: frequency vs. magnitude; Taleb 2020, \"On the Statistical Differences between Binary Forecasts and Real World Payoffs\"): a well-run Canica can fail most of the time and still be antifragile. Keeping I_s is fine (it measures the user's own declared confidence), but it must be read next to exposure. Precedes convexity-learning-metrics (R_c, V_a), which stays post-beta.",
-    "status": "not_started",
-    "evidence": []
+    "status": "accepted",
+    "evidence": [
+      "2026-12-20 validator (independiente): accept. Re-ran ./init.sh exit 0 (130 suites / 2684 tests, feature list, typed routes, typecheck, lint clean); re-applied negatives N1, N2, N3, N7 (5, 9, 12, 5 failed) and restored (git status and diff md5 identical); code review against D1-D8 (reader keeps WHERE/ORDER BY, safe sealed Facts parse, pure exposure.ts, D2 import without cycle, closed DTO with exact keys, no sealed Facts/L_max exposed, no %, ES/EN through t(), neutral colours); overconfidence.test.ts change keeps identical expectations, no assertion loosened; 2 of 5 screenshots checked. Non-blocking: calibration.ts imports from the @/review index (not a narrower path); Actual Loss relies on the DB CHECK. Not re-run: emulator, iOS, N4/N5/N6/N8."
+    ],
+    "evidence_file": "docs/evidence/calibration-by-exposure/evidence.md"
   },
   {
     "id": "review-process-reflection",

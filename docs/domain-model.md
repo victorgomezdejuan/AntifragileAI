@@ -13,7 +13,8 @@ Vocabulary as in `CONTEXT.md`. The whole domain lives on the device of a single 
 | **Decision** | chosen Option, Success Criterion, Initial Confidence (0–100), Barbell (safe part / convex bet, optional), Experiment (learning / cost cap / stop rule, optional, Canica only), Pre-mortem and Containment Plan (mandatory if Ventana), L_max, commit date, lifecycle status, Validity (derived) |
 | **Assumption** | text, weight (Key/Secondary), state (Intact/Weakened/Broken), change history |
 | **Blind Review** | scheduled day (30), recording date, Actual Outcome (text), Fulfillment (met=1 / partial=0.5 / not met=0), unforeseen shocks[], Actual Loss (none / small / medium / large / unrecoverable), unexpected benefit (yes/no), revealed (bool) |
-| **Overconfidence Index** | derived value, n of reviews, provisional (n < 5) |
+| **Overconfidence Index** | derived value, n of reviews, provisional (n < 5); also per class (Canica, Ventana), each with its own n and provisional mark |
+| **Exposure summary** | derived counts over revealed Reviews with a recorded Actual Loss: held / exceeded / not comparable (Downside Check), with an unexpected benefit, recorded n, not-recorded n, provisional (recorded n < 5) |
 
 ## Relationships
 
@@ -178,6 +179,10 @@ The I_s computation (and any delta or "gap") is added by `overconfidence-index`,
 I_s = mean(Initial Confidence / 100) − mean(Fulfillment), over revealed Reviews. Shown with n and as "provisional" if n < 5.
 
 Fulfillment: met = 1, partial = 0.5, not met = 0. Source (`overconfidence-index`): **only** **revealed** Blind Reviews (`revealed_at` not null), without filtering by Decision status (Reverted ones count; archiving is not deleting). The index is **derived**: it is recomputed every time the Calibration tab is shown and never persisted, so deleting a Decision (cascading to its Review) removes it from the computation. It is presented in points out of 100, without `%`: mean Confidence "N out of 100", mean Fulfillment "N out of 100" and signed I_s ("+14 points"), computed as the difference of the two already-rounded means; direction by sign only (Overconfidence > 0, Underconfidence < 0, No deviation = 0), with no severity thresholds. With n = 0, empty state. Brier score, history, R_c and V_a are out of the MVP.
+
+Per class (`calibration-by-exposure`): the same formula, rounding and presentation are applied separately to the revealed Reviews of Canica Decisions and of Ventana Decisions (`decision.reversibility_class`); each group has its own n and its own "provisional" mark (n < 5), independently of the other group and of the overall index, and a group with n = 0 shows an empty row. Canica n + Ventana n = overall n. The overall I_s is unchanged. A fixed note explains that failing often on a Canica is not a defect when the loss stays within L_max: for convex bets the target is the size of the loss, not the frequency of success.
+
+Exposure summary (`calibration-by-exposure`): over the same revealed Reviews, those that recorded the Actual Loss and the unexpected benefit (v11+) are counted as **recorded**; each one's Downside Check is derived with the same rule as the reveal (`compareLossWithLMax` with `sealedLMaxMagnitude` of the chosen Option's sealed Facts; malformed sealed Facts → size unknown) and counted as held, exceeded or not comparable; those with an unexpected benefit are counted too. Reviews recorded before v11 count as **not recorded** (in the overall and class I_s, never in held/exceeded). Invariants: held + exceeded + not comparable = recorded; unexpected benefit ≤ recorded; recorded + not recorded = overall n. Provisional if recorded < 5. Presented only as counts "N of M" (M = recorded), never as `%`, rates, ratios, averages or weighted losses, with no thresholds or verdicts; with recorded = 0 an empty note replaces the rows. Derived on every read, never persisted or cached.
 
 ## Key scenarios
 
