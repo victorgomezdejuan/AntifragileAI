@@ -203,6 +203,8 @@ async function recordAndReveal(decisionId: number) {
   expectNoExperimentText();
   await fireEvent.changeText(screen.getByTestId('blind-review-outcome'), OUTCOME);
   await fireEvent.press(screen.getByTestId('blind-review-fulfillment-partial'));
+  await fireEvent.press(screen.getByTestId('blind-review-loss-small'));
+  await fireEvent.press(screen.getByTestId('blind-review-gain-no'));
   const alert = spy(jest.spyOn(Alert, 'alert').mockImplementation(() => undefined));
   await fireEvent.press(screen.getByTestId('blind-review-submit'));
   const [, , buttons] = alert.mock.calls[0] as [string, string, AlertButton[]];

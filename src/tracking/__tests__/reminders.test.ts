@@ -45,7 +45,7 @@ async function seed(opts: { status?: DecisionStatus; recorded?: boolean } = {}) 
 }
 
 async function recordOutcome(reviewId: number) {
-  await db.run("UPDATE blind_review SET recorded_at = ?, actual_outcome = 'x', fulfillment = 'met' WHERE id = ?", [
+  await db.run("UPDATE blind_review SET recorded_at = ?, actual_loss = 'none', unexpected_gain = 0, actual_outcome = 'x', fulfillment = 'met' WHERE id = ?", [
     clock.now().getTime(),
     reviewId,
   ]);

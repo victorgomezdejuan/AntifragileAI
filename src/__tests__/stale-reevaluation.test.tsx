@@ -103,7 +103,7 @@ async function seedDecision(opts: SeedOptions = {}) {
   }
   const review = await repos.reviews.create({ decisionId: decision.id, scheduledFor: now + 30 * DAY_MS });
   if (opts.recorded) {
-    await db().run("UPDATE blind_review SET recorded_at = ?, actual_outcome = 'x', fulfillment = 'met' WHERE id = ?", [
+    await db().run("UPDATE blind_review SET recorded_at = ?, actual_loss = 'none', unexpected_gain = 0, actual_outcome = 'x', fulfillment = 'met' WHERE id = ?", [
       now + DAY_MS,
       review.id,
     ]);
@@ -398,7 +398,7 @@ describe('Reevaluation of a Stale Decision (stale-reevaluation)', () => {
     const { decisionId, reviewId } = await seedDecision();
     await openReevaluation(decisionId);
     await screen.findByTestId('reevaluation-screen');
-    await db().run("UPDATE blind_review SET recorded_at = ?, actual_outcome = 'x', fulfillment = 'met' WHERE id = ?", [
+    await db().run("UPDATE blind_review SET recorded_at = ?, actual_loss = 'none', unexpected_gain = 0, actual_outcome = 'x', fulfillment = 'met' WHERE id = ?", [
       Date.now(),
       reviewId,
     ]);

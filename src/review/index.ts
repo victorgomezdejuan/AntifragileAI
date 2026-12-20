@@ -26,6 +26,13 @@ export {
   type BlindReviewRevealView,
   type RevealedReviewLoadResult,
 } from './reveal';
+export {
+  ACTUAL_LOSS_VALUES,
+  compareLossWithLMax,
+  sealedLMaxMagnitude,
+  type DownsideCheck,
+  type SealedLMaxMagnitude,
+} from './exposure';
 export { summarizeSealedEvaluation, type SealedEvaluationSummary, type SealedSignalCode } from './sealedEvaluation';
 export {
   buildReviewReminder,

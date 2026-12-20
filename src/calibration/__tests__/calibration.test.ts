@@ -43,7 +43,7 @@ async function seed({ confidence, status = 'reviewed', scheduledInDays = -1, rec
   const review = await repos.reviews.create({ decisionId: decision.id, scheduledFor: T + scheduledInDays * DAY_MS });
   if (recorded) {
     await db.run(
-      "UPDATE blind_review SET recorded_at = ?, actual_outcome = 'SENTINEL-OUTCOME', fulfillment = ?, unforeseen_shocks_json = '[]' WHERE id = ?",
+      "UPDATE blind_review SET recorded_at = ?, actual_loss = 'none', unexpected_gain = 0, actual_outcome = 'SENTINEL-OUTCOME', fulfillment = ?, unforeseen_shocks_json = '[]' WHERE id = ?",
       [T, recorded, review.id],
     );
     if (revealed) await db.run('UPDATE blind_review SET revealed_at = ? WHERE id = ?', [T + 1, review.id]);

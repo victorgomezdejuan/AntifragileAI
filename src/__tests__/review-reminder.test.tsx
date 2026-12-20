@@ -211,6 +211,8 @@ describe('Blind Review reminder (review-reminder)', () => {
 
     await fireEvent.changeText(screen.getByTestId('blind-review-outcome'), 'Me mudé y salió bien');
     await fireEvent.press(screen.getByTestId('blind-review-fulfillment-met'));
+    await fireEvent.press(screen.getByTestId('blind-review-loss-small'));
+    await fireEvent.press(screen.getByTestId('blind-review-gain-no'));
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     spies.push(alert);
     await fireEvent.press(screen.getByTestId('blind-review-submit'));

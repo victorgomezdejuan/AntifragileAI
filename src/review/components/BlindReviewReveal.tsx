@@ -5,12 +5,19 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Card, Chip, GhostButton, type ChipTone } from '@/components/ui';
 import { colors, radii, spacing, typography } from '@/theme';
 
+import type { DownsideCheck } from '../exposure';
 import type { BlindReviewRevealView } from '../reveal';
 import type { SealedEvaluationSummary } from '../sealedEvaluation';
 import { REVIEW_CLASS_TONES } from './BlindReviewCard';
 
 /** Coral only on the concave profile (as in Evaluation) and on the Ventana class chip. */
 const PROFILE_TONES: Record<SealedEvaluationSummary['profile'], ChipTone> = { convex: 'convex', linear: 'neutral', concave: 'ruin' };
+
+/**
+ * Downside Check tones (`review-exposure-outcome`, D8): amber only when the loss exceeded the sealed
+ * L_max (non-critical warning). Never coral, even for an unrecoverable loss: it is retrospective.
+ */
+const DOWNSIDE_TONES: Record<DownsideCheck, ChipTone> = { held: 'neutral', exceeded: 'heuristic', not_comparable: 'neutral' };
 
 type Props = {
   view: BlindReviewRevealView;
@@ -80,10 +87,40 @@ function SealedEvaluation({ evaluation }: { evaluation: SealedEvaluationSummary 
   );
 }
 
+/** Recorded Actual Loss, unexpected benefit and Downside Check (D8); legacy Reviews show a note. */
+function Exposure({ exposure }: { exposure: BlindReviewRevealView['outcome']['exposure'] }) {
+  const { t } = useTranslation();
+  if (exposure === null) {
+    return (
+      <View style={styles.field} testID="blind-review-reveal-exposure-missing">
+        <Text style={styles.note}>{t('review.reveal.exposure.missing')}</Text>
+      </View>
+    );
+  }
+  return (
+    <>
+      <Field label={t('review.reveal.exposure.lossLabel')} testID="blind-review-reveal-loss">
+        {t(`review.form.loss.${exposure.actualLoss}`)}
+      </Field>
+      <Field label={t('review.reveal.exposure.gainLabel')} testID="blind-review-reveal-gain">
+        {t(exposure.unexpectedGain ? 'review.reveal.exposure.gain.yes' : 'review.reveal.exposure.gain.no')}
+      </Field>
+      <View style={styles.field} testID={`blind-review-reveal-downside-${exposure.downside}`}>
+        <Text style={styles.label}>{t('review.reveal.exposure.downsideLabel')}</Text>
+        <View style={styles.chips}>
+          <Chip label={t(`review.reveal.exposure.downside.${exposure.downside}`)} tone={DOWNSIDE_TONES[exposure.downside]} />
+        </View>
+        <Text style={styles.note}>{t(`review.reveal.exposure.downsideBody.${exposure.downside}`)}</Text>
+      </View>
+    </>
+  );
+}
+
 /**
  * Comparison of the revealed Review (`blind-review-reveal`, D7/D9): two stacked blocks, "What you
  * thought · Day 0" and "What happened · Day N", all read-only. Only shows what
- * `BlindReviewRevealView` provides: never Assumptions, L_max, Barbell, Facts, or justification. The
+ * `BlindReviewRevealView` provides: never Assumptions, Barbell, Facts (only the sealed L_max text and
+ * size, `review-exposure-outcome`), or justification. The
  * Initial Confidence is the user's number ("N of 100", no `%`); the Fulfillment, only its label.
  */
 export function BlindReviewReveal({ view, onBackToList, footer }: Props) {
@@ -124,6 +161,23 @@ export function BlindReviewReveal({ view, onBackToList, footer }: Props) {
             {original.containmentPlan}
           </Field>
         ) : null}
+        <View style={styles.field} testID="blind-review-reveal-lmax">
+          <Text style={styles.label}>{t('review.reveal.lMaxLabel')}</Text>
+          {/* User content, not routed through i18n; empty text shows a template note. */}
+          {original.lMax.text !== null ? (
+            <Text style={styles.body}>{original.lMax.text}</Text>
+          ) : (
+            <Text style={styles.note}>{t('review.reveal.lMaxEmpty')}</Text>
+          )}
+        </View>
+        <View style={styles.field} testID="blind-review-reveal-lmax-size">
+          <Text style={styles.label}>{t('review.reveal.lMaxSizeLabel')}</Text>
+          {original.lMax.magnitude !== null ? (
+            <Text style={styles.body}>{t(`review.reveal.lMaxSize.${original.lMax.magnitude}`)}</Text>
+          ) : (
+            <Text style={styles.note}>{t('review.reveal.lMaxSizeUnknown')}</Text>
+          )}
+        </View>
         {original.experiment !== null ? (
           <View style={styles.experiment} testID="blind-review-reveal-experiment">
             <View style={styles.chips}>
@@ -154,6 +208,7 @@ export function BlindReviewReveal({ view, onBackToList, footer }: Props) {
         <Field label={t('review.reveal.fulfillmentLabel')} testID="blind-review-reveal-fulfillment">
           {t(`review.form.fulfillment.${outcome.fulfillment}`)}
         </Field>
+        <Exposure exposure={outcome.exposure} />
         <View style={styles.field} testID="blind-review-reveal-shocks">
           <Text style={styles.label}>{t('review.reveal.shocksLabel')}</Text>
           {outcome.unforeseenShocks.length === 0 ? (

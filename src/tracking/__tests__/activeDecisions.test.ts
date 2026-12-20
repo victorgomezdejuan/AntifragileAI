@@ -157,7 +157,7 @@ describe('checkinDue (checkin-reminders, D2/D3/D9)', () => {
   it('an active Decision with a recorded Actual Outcome has no due Check-in (D3)', async () => {
     const decision = await seed();
     const review = await repos.reviews.create({ decisionId: decision.id, scheduledFor: clock.now().getTime() + 30 * DAY_MS });
-    await db.run("UPDATE blind_review SET recorded_at = ?, actual_outcome = 'x', fulfillment = 'met' WHERE id = ?", [
+    await db.run("UPDATE blind_review SET recorded_at = ?, actual_loss = 'none', unexpected_gain = 0, actual_outcome = 'x', fulfillment = 'met' WHERE id = ?", [
       clock.now().getTime(),
       review.id,
     ]);
@@ -217,7 +217,7 @@ describe('reevaluation (stale-reevaluation, D8)', () => {
   it('none if the Stale Decision already has a recorded Actual Outcome', async () => {
     const decision = await seed({ assumptions: [['key', 'broken']] });
     const review = await repos.reviews.create({ decisionId: decision.id, scheduledFor: clock.now().getTime() + 30 * DAY_MS });
-    await db.run("UPDATE blind_review SET recorded_at = ?, actual_outcome = 'x', fulfillment = 'met' WHERE id = ?", [
+    await db.run("UPDATE blind_review SET recorded_at = ?, actual_loss = 'none', unexpected_gain = 0, actual_outcome = 'x', fulfillment = 'met' WHERE id = ?", [
       clock.now().getTime(),
       review.id,
     ]);

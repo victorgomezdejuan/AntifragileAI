@@ -20,9 +20,12 @@ export const SEALED_SENTINELS = [
   'SENTINEL-ENGINE',
 ] as const;
 
-/** Never shown, not even after the reveal. */
+/**
+ * Never shown, not even after the reveal. The sealed L_max (`SENTINEL-LMAX`) left this list with
+ * `review-exposure-outcome` (D6): it is shown only after the reveal, so it stays in
+ * `SEALED_SENTINELS` and the revealed tests assert it positively.
+ */
 export const NEVER_SHOWN_SENTINELS = [
-  'SENTINEL-LMAX',
   'SENTINEL-SAFE',
   'SENTINEL-BET',
   'SENTINEL-ASSUMPTION',
@@ -119,6 +122,8 @@ export async function seedHistoryDecision(db: SqlDatabase, seed: HistorySeed): P
         actualOutcome: 'SENTINEL-OUTCOME',
         fulfillment: seed.fulfillment ?? 'partial',
         unforeseenShocks: ['SENTINEL-SHOCK'],
+        actualLoss: 'small',
+        unexpectedGain: false,
       },
       recordedAt,
     );

@@ -87,7 +87,7 @@ async function seedDecision({ daysAgo, status = 'active', option = 'Aceptar la o
   const review = await repos.reviews.create({ decisionId: decision.id, scheduledFor: committedAt + 30 * DAY_MS });
   if (recorded) {
     await db().run(
-      "UPDATE blind_review SET recorded_at = ?, actual_outcome = 'x', fulfillment = 'met', unforeseen_shocks_json = '[]' WHERE id = ?",
+      "UPDATE blind_review SET recorded_at = ?, actual_loss = 'none', unexpected_gain = 0, actual_outcome = 'x', fulfillment = 'met', unforeseen_shocks_json = '[]' WHERE id = ?",
       [committedAt + 31 * DAY_MS, review.id],
     );
   }
@@ -189,6 +189,18 @@ describe('Blind Review: recording (blind-review-record)', () => {
     await fireEvent.changeText(screen.getByTestId('blind-review-outcome'), '  Me mudé y volví a los tres meses  ');
     await fireEvent.press(screen.getByTestId('blind-review-fulfillment-partial'));
     expect(screen.getByTestId('blind-review-fulfillment-partial').props.accessibilityState).toMatchObject({ checked: true });
+    // review-exposure-outcome (D7): two more mandatory radio groups, nothing preselected.
+    [
+      ...['none', 'small', 'medium', 'large', 'unrecoverable'].map((v) => `blind-review-loss-${v}`),
+      'blind-review-gain-yes',
+      'blind-review-gain-no',
+    ].forEach((id) => {
+      expect(screen.getByTestId(id).props.accessibilityRole).toBe('radio');
+      expect(screen.getByTestId(id).props.accessibilityState).toMatchObject({ checked: false });
+    });
+    await fireEvent.press(screen.getByTestId('blind-review-loss-medium'));
+    await fireEvent.press(screen.getByTestId('blind-review-gain-no'));
+    expect(screen.getByTestId('blind-review-loss-medium').props.accessibilityState).toMatchObject({ checked: true });
     await fireEvent.press(screen.getByTestId('blind-review-add-shock'));
     await fireEvent.changeText(screen.getByTestId('blind-review-shock-0'), ' La empresa cerró la oficina ');
 
@@ -199,6 +211,7 @@ describe('Blind Review: recording (blind-review-record)', () => {
     let [title, body, buttons] = alert.mock.calls[0] as [string, string, AlertButton[]];
     expect(title).toBe('Registrar es definitivo');
     expect(body).not.toContain('Lisboa');
+    expect(body).toContain('la pérdida real, el beneficio inesperado');
     expect(buttons.map((b) => b.text)).toEqual(['Cancelar', 'Registrar']);
     // Cancel writes nothing.
     await act(async () => buttons[0].onPress?.());
@@ -216,6 +229,8 @@ describe('Blind Review: recording (blind-review-record)', () => {
       actualOutcome: 'Me mudé y volví a los tres meses',
       fulfillment: 'partial',
       unforeseenShocks: ['La empresa cerró la oficina'],
+      actualLoss: 'medium',
+      unexpectedGain: false,
       revealedAt: null,
     });
     expect(review?.recordedAt).toEqual(expect.any(Number));
@@ -248,6 +263,8 @@ describe('Blind Review: recording (blind-review-record)', () => {
     expect(flatten(within(screen.getByTestId('blind-review-day')).getByText(/.+/).props.children)).toBe('Día 230');
     await fireEvent.changeText(screen.getByTestId('blind-review-outcome'), 'La revertí y salió bien');
     await fireEvent.press(screen.getByTestId('blind-review-fulfillment-not_met'));
+    await fireEvent.press(screen.getByTestId('blind-review-loss-none'));
+    await fireEvent.press(screen.getByTestId('blind-review-gain-yes'));
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     spies.push(alert);
     await fireEvent.press(screen.getByTestId('blind-review-submit'));
@@ -255,7 +272,12 @@ describe('Blind Review: recording (blind-review-record)', () => {
     await act(async () => buttons[1].onPress?.());
     await screen.findByTestId('blind-review-recorded');
     expect((await readRepos().decisions.getById(decisionId))?.status).toBe('reverted');
-    expect(await readRepos().reviews.getById(reviewId)).toMatchObject({ fulfillment: 'not_met', unforeseenShocks: [] });
+    expect(await readRepos().reviews.getById(reviewId)).toMatchObject({
+      fulfillment: 'not_met',
+      unforeseenShocks: [],
+      actualLoss: 'none',
+      unexpectedGain: true,
+    });
   });
 
   it.each([
@@ -297,6 +319,14 @@ describe('Blind Review: recording (blind-review-record)', () => {
     await fireEvent.press(screen.getByTestId('blind-review-submit'));
     expect(flatten(screen.getByTestId('blind-review-error-message').props.children)).toBe(
       'Elige si cumpliste tu Criterio de Éxito.',
+    );
+    await fireEvent.press(screen.getByTestId('blind-review-fulfillment-met'));
+    await fireEvent.press(screen.getByTestId('blind-review-submit'));
+    expect(flatten(screen.getByTestId('blind-review-error-message').props.children)).toBe('Elige cuánto perdiste de verdad.');
+    await fireEvent.press(screen.getByTestId('blind-review-loss-small'));
+    await fireEvent.press(screen.getByTestId('blind-review-submit'));
+    expect(flatten(screen.getByTestId('blind-review-error-message').props.children)).toBe(
+      'Elige si apareció un beneficio que no esperabas.',
     );
     expect(alert).not.toHaveBeenCalled();
 
@@ -341,16 +371,23 @@ describe('Blind Review: recording (blind-review-record)', () => {
     expect(screen.getByText('Met')).toBeTruthy();
     expect(screen.getByText('Partial')).toBeTruthy();
     expect(screen.getByText('Not met')).toBeTruthy();
+    expect(screen.getByText('03 · How much did you actually lose?')).toBeTruthy();
+    expect(screen.getByText('Unrecoverable')).toBeTruthy();
+    expect(screen.getByText('04 · Did a benefit you did not expect appear?')).toBeTruthy();
+    expect(screen.getByText('05 · Unforeseen shocks')).toBeTruthy();
     expect(flatten(within(screen.getByTestId('blind-review-day')).getByText(/.+/).props.children)).toBe('Day 31');
     expectNoSealedContent();
 
     await fireEvent.changeText(screen.getByTestId('blind-review-outcome'), 'It went fine');
     await fireEvent.press(screen.getByTestId('blind-review-fulfillment-met'));
+    await fireEvent.press(screen.getByTestId('blind-review-loss-large'));
+    await fireEvent.press(screen.getByTestId('blind-review-gain-yes'));
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     spies.push(alert);
     await fireEvent.press(screen.getByTestId('blind-review-submit'));
-    const [title, , buttons] = alert.mock.calls[0] as [string, string, AlertButton[]];
+    const [title, enBody, buttons] = alert.mock.calls[0] as [string, string, AlertButton[]];
     expect(title).toBe('Recording is final');
+    expect(enBody).toContain('the actual loss, the unexpected benefit');
     expect(buttons.map((b) => b.text)).toEqual(['Cancel', 'Record']);
     await act(async () => buttons[1].onPress?.());
     expect(await screen.findByText('Back to Review')).toBeTruthy();

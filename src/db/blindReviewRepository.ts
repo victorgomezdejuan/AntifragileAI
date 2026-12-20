@@ -1,6 +1,6 @@
 import type { Clock } from '@/lib/clock';
 
-import type { BlindReviewRecord, BlindReviewRecording, Fulfillment, NewBlindReview } from './records';
+import type { ActualLoss, BlindReviewRecord, BlindReviewRecording, Fulfillment, NewBlindReview } from './records';
 import type { SqlDatabase } from './types';
 
 interface BlindReviewRow {
@@ -11,6 +11,8 @@ interface BlindReviewRow {
   actual_outcome: string | null;
   fulfillment: Fulfillment | null;
   unforeseen_shocks_json: string | null;
+  actual_loss: ActualLoss | null;
+  unexpected_gain: number | null;
   revealed_at: number | null;
 }
 
@@ -22,6 +24,8 @@ const toRecord = (row: BlindReviewRow): BlindReviewRecord => ({
   actualOutcome: row.actual_outcome,
   fulfillment: row.fulfillment,
   unforeseenShocks: row.unforeseen_shocks_json == null ? null : JSON.parse(row.unforeseen_shocks_json),
+  actualLoss: row.actual_loss ?? null,
+  unexpectedGain: row.unexpected_gain == null ? null : row.unexpected_gain === 1,
   revealedAt: row.revealed_at,
 });
 
@@ -57,12 +61,14 @@ export function createBlindReviewRepository(db: SqlDatabase, _clock: Clock) {
      * Records the Actual Outcome (D6 of `blind-review-record`). Guards in the `WHERE` of the
      * `UPDATE` itself: not yet recorded, Review due (`scheduled_for <= now`) and Decision
      * `active`/`pending_review`/`reverted`. Returns `false` if it wrote no row (the caller
-     * re-reads to find out why). Only `recordBlindReview` calls it, inside its transaction.
+     * re-reads to find out why). Only `recordBlindReview` calls it, inside its transaction. The
+     * Actual Loss and the unexpected benefit (`review-exposure-outcome`) go in this same `UPDATE`.
      */
     async record(decisionId: number, input: BlindReviewRecording, now: number): Promise<boolean> {
       const { changes } = await db.run(
         `UPDATE blind_review
-         SET recorded_at = ?, actual_outcome = ?, fulfillment = ?, unforeseen_shocks_json = ?
+         SET recorded_at = ?, actual_outcome = ?, fulfillment = ?, unforeseen_shocks_json = ?,
+           actual_loss = ?, unexpected_gain = ?
          WHERE decision_id = ? AND recorded_at IS NULL AND scheduled_for <= ?
            AND EXISTS (
              SELECT 1 FROM decision d
@@ -73,6 +79,8 @@ export function createBlindReviewRepository(db: SqlDatabase, _clock: Clock) {
           input.actualOutcome,
           input.fulfillment,
           JSON.stringify(input.unforeseenShocks),
+          input.actualLoss,
+          input.unexpectedGain ? 1 : 0,
           decisionId,
           now,
         ],

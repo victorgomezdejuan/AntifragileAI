@@ -144,6 +144,8 @@ describe('loadDecisionHistory (D8)', () => {
     expect(revealed.status).toBe('ready');
     expect(result.reveal).toEqual(revealed.status === 'ready' ? revealed.view : null);
     expect(result.reveal?.original.successCriterion).toBe('SENTINEL-CRITERION');
+    // `review-exposure-outcome` (D6): the sealed L_max text is shown only after the reveal.
+    expect(result.reveal?.original.lMax.text).toBe('SENTINEL-LMAX');
     const serialized = JSON.stringify(result);
     NEVER_SHOWN_SENTINELS.forEach((sentinel) => expect(serialized).not.toContain(sentinel));
   });

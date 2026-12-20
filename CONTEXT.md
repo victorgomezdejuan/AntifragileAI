@@ -35,7 +35,7 @@ Framing of a Canica as a test bounded in cost and time whose main value is learn
 Loss from which there is no recovery (health, reputation, solvency, key relationships), for the user or for the people who depend on them. Non-ergodic situation: the average does not protect whoever goes bust along the way. Avoiding Ruin takes priority over any upside. No Option with a declared or undeclared risk of Ruin is committed, in any class (Canica or Ventana), even if its L_max looks bounded: the path to Ruin is removed first and the Facts corrected, or another Option is chosen.
 
 ### L_max (Maximum Loss)
-Worst plausible loss of a Decision, declared by the user and strictly bounded. A Decision with an unbounded L_max is not convex.
+Worst plausible loss of a Decision, declared by the user and strictly bounded. A Decision with an unbounded L_max is not convex. It is sealed with the Decision; its text and size are shown again in the Blind Review reveal (never before).
 
 ### Upside
 Potential benefit or learning of a Decision. It can make an Option convex when the Upside is open-ended or, while bounded, disproportionate relative to a small L_max (U >> L), provided the harm does not accelerate and the Option gains from variability (see Fragility test). "Far larger" is the user's qualitative judgement (Upside magnitude), never a ratio or a figure.
@@ -107,7 +107,10 @@ Evaluation, Extracted Facts, Pre-mortem and Initial Confidence of a Decision. Im
 Scheduled retrospective (MVP: day 30) in which the user records the Actual Outcome before seeing the Sealed Reasoning.
 
 ### Actual Outcome
-What happened, in free text, plus the Success Criterion Fulfilment (met / partial / not met) and the unforeseen shocks that played a part.
+What happened, in free text, plus the Success Criterion Fulfilment (met / partial / not met), the unforeseen shocks that played a part, the Actual Loss — none / small / medium / large / unrecoverable, on the same scale as the L_max size — and whether an unexpected benefit appeared (yes / no). All recorded blind, once.
+
+### Downside Check
+Comparison, derived at the reveal and never stored, between the Actual Loss and the size of the sealed L_max: held, exceeded or not comparable (no sealed size). An unrecoverable loss always exceeds; no loss always holds.
 
 ### Overconfidence Index (I_s)
 Mean Initial Confidence minus the actual fulfilment rate across reviewed Decisions. Positive = overconfidence; negative = underconfidence.

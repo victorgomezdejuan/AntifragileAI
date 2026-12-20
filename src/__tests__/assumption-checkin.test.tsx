@@ -102,7 +102,7 @@ async function seedDecision(opts: SeedOptions = {}) {
   }
   const review = await repos.reviews.create({ decisionId: decision.id, scheduledFor: clock.now().getTime() + 30 * DAY_MS });
   if (opts.recorded) {
-    await db().run("UPDATE blind_review SET recorded_at = ?, actual_outcome = 'x', fulfillment = 'met' WHERE id = ?", [
+    await db().run("UPDATE blind_review SET recorded_at = ?, actual_loss = 'none', unexpected_gain = 0, actual_outcome = 'x', fulfillment = 'met' WHERE id = ?", [
       clock.now().getTime() + DAY_MS,
       review.id,
     ]);

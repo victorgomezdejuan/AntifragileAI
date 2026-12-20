@@ -33,6 +33,9 @@ const HIDDEN_SENTINELS = [
   'SENTINEL-ENGINE',
 ];
 
+/** Hidden even after revealing (the sealed L_max text is shown once revealed: `review-exposure-outcome` D6). */
+const REVEALED_HIDDEN_SENTINELS = HIDDEN_SENTINELS.filter((sentinel) => sentinel !== 'SENTINEL-LMAX');
+
 const realFetch = global.fetch;
 let fetchMock: jest.Mock;
 const spies: jest.SpyInstance[] = [];
@@ -133,7 +136,7 @@ async function seedDecision({ daysAgo, status = 'active', option = 'Aceptar la o
   const review = await repos.reviews.create({ decisionId: decision.id, scheduledFor: committedAt + 30 * DAY_MS });
   if (recorded) {
     await db().run(
-      "UPDATE blind_review SET recorded_at = ?, actual_outcome = 'Volvimos a Madrid', fulfillment = ?, unforeseen_shocks_json = '[]' WHERE id = ?",
+      "UPDATE blind_review SET recorded_at = ?, actual_loss = 'none', unexpected_gain = 0, actual_outcome = 'Volvimos a Madrid', fulfillment = ?, unforeseen_shocks_json = '[]' WHERE id = ?",
       [committedAt + 31 * DAY_MS, recorded, review.id],
     );
     if (revealed) {
@@ -168,10 +171,14 @@ const expectNothingSealed = () => {
   expect(texts).not.toContain('%');
 };
 
-/** After revealing: L_max, Assumptions, Barbell, Facts, justification, engineVersion and `%` still do not appear. */
+/**
+ * After revealing: Assumptions, Barbell, Facts, justification, engineVersion and `%` still do not
+ * appear; the sealed L_max text only inside its own field (`review-exposure-outcome` D6).
+ */
 const expectOnlyAllowedContent = () => {
   const texts = allText().join('\n');
-  HIDDEN_SENTINELS.forEach((sentinel) => expect(texts).not.toContain(sentinel));
+  REVEALED_HIDDEN_SENTINELS.forEach((sentinel) => expect(texts).not.toContain(sentinel));
+  expect(textOf('blind-review-reveal-lmax')).toContain('SENTINEL-LMAX');
   expect(texts).not.toContain('%');
 };
 
@@ -188,6 +195,8 @@ describe('Blind Review: reveal (blind-review-reveal)', () => {
 
     await fireEvent.changeText(screen.getByTestId('blind-review-outcome'), 'Me mudé y volví a los tres meses');
     await fireEvent.press(screen.getByTestId('blind-review-fulfillment-partial'));
+    await fireEvent.press(screen.getByTestId('blind-review-loss-small'));
+    await fireEvent.press(screen.getByTestId('blind-review-gain-yes'));
     await fireEvent.press(screen.getByTestId('blind-review-add-shock'));
     await fireEvent.changeText(screen.getByTestId('blind-review-shock-0'), 'La empresa cerró la oficina');
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
@@ -239,6 +248,12 @@ describe('Blind Review: reveal (blind-review-reveal)', () => {
     expect(textOf('blind-review-reveal-outcome-text')).toContain('Me mudé y volví a los tres meses');
     expect(textOf('blind-review-reveal-fulfillment')).toContain('Parcial');
     expect(textOf('blind-review-reveal-shocks')).toContain('La empresa cerró la oficina');
+    // review-exposure-outcome (D8): sealed L_max text and size, loss, benefit and Downside Check.
+    expect(textOf('blind-review-reveal-lmax')).toBe('TU L_MAX (PÉRDIDA MÁXIMA)\nSENTINEL-LMAX');
+    expect(textOf('blind-review-reveal-lmax-size')).toBe('TAMAÑO DE TU L_MAX\nPequeña');
+    expect(textOf('blind-review-reveal-loss')).toBe('PÉRDIDA REAL\nPequeña');
+    expect(textOf('blind-review-reveal-gain')).toBe('BENEFICIO INESPERADO\nSí apareció');
+    expect(textOf('blind-review-reveal-downside-held')).toContain('DENTRO DE TU L_MAX');
     expect(textOf('blind-review-reveal-locked')).toBe('El Resultado Real es definitivo y ya no se puede editar.');
     expectOnlyAllowedContent();
     noEditableFields();

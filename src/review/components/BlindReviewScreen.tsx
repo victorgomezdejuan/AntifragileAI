@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Card, Chip, GhostButton, PrimaryButton, TextField } from '@/components/ui';
-import { getDatabase, type Fulfillment } from '@/db';
+import { getDatabase, type ActualLoss, type Fulfillment } from '@/db';
 import { systemClock } from '@/lib/clock';
 import { CrisisSignalError } from '@/safety';
 import { trackBetaEvent } from '@/telemetry';
@@ -25,6 +25,8 @@ import { loadRevealedReview, revealBlindReview, type BlindReviewRevealView } fro
 import { REVIEW_CLASS_TONES } from './BlindReviewCard';
 import { BlindReviewReveal } from './BlindReviewReveal';
 import { FulfillmentSelector } from './FulfillmentSelector';
+import { GainSelector } from './GainSelector';
+import { LossSelector } from './LossSelector';
 
 type Props = {
   /** `null` = invalid id (not available). */
@@ -83,6 +85,9 @@ export function BlindReviewScreen({ decisionId }: Props) {
   const [state, setState] = useState<LoadState>(decisionId === null ? { kind: 'unavailable' } : { kind: 'loading' });
   const [outcome, setOutcome] = useState('');
   const [fulfillment, setFulfillment] = useState<Fulfillment | null>(null);
+  // `review-exposure-outcome` (D7): no default value; never derived from the sealed L_max.
+  const [actualLoss, setActualLoss] = useState<ActualLoss | null>(null);
+  const [unexpectedGain, setUnexpectedGain] = useState<boolean | null>(null);
   const [shocks, setShocks] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<BlindReviewErrorCode | null>(null);
@@ -119,7 +124,13 @@ export function BlindReviewScreen({ decisionId }: Props) {
     if (!view || busy) return;
     setBusy(true);
     try {
-      await recordBlindReview(getDatabase(), systemClock, view.decisionId, { actualOutcome: outcome, fulfillment, shocks });
+      await recordBlindReview(getDatabase(), systemClock, view.decisionId, {
+        actualOutcome: outcome,
+        fulfillment,
+        actualLoss,
+        unexpectedGain,
+        shocks,
+      });
       // Never throw: they cancel `checkin-<id>` and `review-<id>` (a recorded Review is not eligible).
       await syncCheckinReminders(getDatabase(), systemClock);
       await syncReviewReminders(getDatabase(), systemClock);
@@ -141,7 +152,7 @@ export function BlindReviewScreen({ decisionId }: Props) {
       router.push('/help-resources');
       return;
     }
-    const validation = validateBlindReviewInput({ actualOutcome: outcome, fulfillment, shocks });
+    const validation = validateBlindReviewInput({ actualOutcome: outcome, fulfillment, actualLoss, unexpectedGain, shocks });
     if (!validation.ok) {
       setError(validation.code);
       return;
@@ -304,6 +315,18 @@ export function BlindReviewScreen({ decisionId }: Props) {
       <Card style={styles.card}>
         <Text style={styles.sectionTitle}>{t('review.form.fulfillmentLabel')}</Text>
         <FulfillmentSelector value={fulfillment} onChange={edit(setFulfillment)} disabled={busy} />
+      </Card>
+
+      <Card style={styles.card}>
+        <Text style={styles.sectionTitle}>{t('review.form.lossLabel')}</Text>
+        <Text style={styles.note}>{t('review.form.lossHint')}</Text>
+        <LossSelector value={actualLoss} onChange={edit(setActualLoss)} disabled={busy} />
+      </Card>
+
+      <Card style={styles.card}>
+        <Text style={styles.sectionTitle}>{t('review.form.gainLabel')}</Text>
+        <Text style={styles.note}>{t('review.form.gainHint')}</Text>
+        <GainSelector value={unexpectedGain} onChange={edit(setUnexpectedGain)} disabled={busy} />
       </Card>
 
       <Card style={styles.card}>
