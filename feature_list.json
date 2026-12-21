@@ -933,8 +933,11 @@
       "Screenshots and results recorded in the evidence; ./init.sh passes"
     ],
     "notes": "Phase 1 (shippable build). Closes the on-device open items in PROGRESS.md (notification tap closes Expo Go, offline cold start, delete-all-data on device, large text). Since 2026-12-17 (user decision) it also holds the former verification item 3 of release-build-config: install the development build on the Android emulator and walk through the full cycle in ES and EN, following human steps H1, H2 and H4 in docs/release-builds.md (EAS account, eas init, device builds). Android only since 2026-12-21 (user decision: the roadmap targets Android; iOS is out of scope).",
-    "status": "not_started",
-    "evidence": []
+    "status": "accepted",
+    "evidence": [
+      "2026-12-21 validator (independiente): accept. Re-ran ./init.sh exit 0 (136 suites / 2758 tests, feature list, typed routes, typecheck, lint clean); APK sha256 match the EAS development and preview builds (preview re-downloaded from EAS); no change under src/, app/ or scripts/ vs origin/main; emulator state re-checked after S5 (fresh empty antifragile.db, export dir gone, 0 alarms, 0 notifications, settings restored); sample of screenshots (launcher, check-in notifications and tap from closed app, blind review before recording, Calibration n=2 PROVISIONAL, Ventana gate, offline cold start on preview, font_scale 1.3 Calibra... truncation, onboarding after delete) and frame check consistent; committed evidence holds only walkthrough test text, key names and row counts; sessions-058.md archive matches. Findings routed: tab truncation to accessibility-pass, commit-form stale error message to PROGRESS.md open items. iOS out of scope (user decision 2026-12-21)."
+    ],
+    "evidence_file": "docs/evidence/device-verification-pass/evidence.md"
   },
   {
     "id": "llm-proxy-deployment",
