@@ -301,6 +301,88 @@ describe('Blind Review: Actual Loss and unexpected benefit (v11)', () => {
   });
 });
 
+// review-process-reflection (D1, v12): the Process Reflection is written only after the reveal and
+// never updated; tested with raw SQL, bypassing the repository guard.
+describe('Process Reflection (v12)', () => {
+  const RECORDED_AT = NOW + 31 * DAY_MS;
+  const insertRaw = (decisionId: number, columns = "'otra historia', 'mixed', NULL") =>
+    db.run(
+      `INSERT INTO process_reflection (decision_id, alternatives, attribution, next_time, created_at) VALUES (?, ${columns}, ?)`,
+      [decisionId, RECORDED_AT + 2],
+    );
+  const count = async () => (await db.getFirst<{ n: number }>('SELECT COUNT(*) AS n FROM process_reflection'))?.n;
+
+  /** Review recorded (and optionally revealed) with the Decision in `status`. */
+  async function reviewIn(decisionId: number, { revealed, status }: { revealed: boolean; status: string }) {
+    await repos.reviews.create({ decisionId, scheduledFor: NOW + 30 * DAY_MS });
+    await db.run(
+      `UPDATE blind_review SET recorded_at = ?, actual_outcome = 'x', fulfillment = 'met', unforeseen_shocks_json = '[]',
+         actual_loss = 'small', unexpected_gain = 0 WHERE decision_id = ?`,
+      [RECORDED_AT, decisionId],
+    );
+    await db.run('UPDATE decision SET status = ? WHERE id = ?', [status === 'archived' ? 'reviewed' : status, decisionId]);
+    if (revealed) await db.run('UPDATE blind_review SET revealed_at = ? WHERE decision_id = ?', [RECORDED_AT + 1, decisionId]);
+    if (status === 'archived') await db.run("UPDATE decision SET status = 'archived' WHERE id = ?", [decisionId]);
+  }
+
+  it('an insert before the reveal, without a Review, or on an active/archived Decision aborts with process_reflection_not_revealed', async () => {
+    await expect(insertRaw(seeded.decision.id)).rejects.toThrow('process_reflection_not_revealed');
+    await reviewIn(seeded.decision.id, { revealed: false, status: 'reviewed' });
+    await expect(insertRaw(seeded.decision.id)).rejects.toThrow('process_reflection_not_revealed');
+    const active = await committedDecision(repos);
+    await repos.reviews.create({ decisionId: active.decision.id, scheduledFor: NOW + 30 * DAY_MS });
+    await expect(insertRaw(active.decision.id)).rejects.toThrow('process_reflection_not_revealed');
+    const archived = await committedDecision(repos);
+    await reviewIn(archived.decision.id, { revealed: true, status: 'archived' });
+    await expect(insertRaw(archived.decision.id)).rejects.toThrow('process_reflection_not_revealed');
+    expect(await count()).toBe(0);
+  });
+
+  it('after the reveal one row is written (reviewed and reverted); a duplicate violates the primary key', async () => {
+    await reviewIn(seeded.decision.id, { revealed: true, status: 'reviewed' });
+    await insertRaw(seeded.decision.id);
+    await expect(insertRaw(seeded.decision.id)).rejects.toThrow(/UNIQUE|PRIMARY KEY/);
+    const reverted = await committedDecision(repos);
+    await reviewIn(reverted.decision.id, { revealed: true, status: 'reverted' });
+    await insertRaw(reverted.decision.id, "NULL, NULL, 'menos prisa'");
+    expect(await count()).toBe(2);
+  });
+
+  it('any UPDATE aborts with process_reflection_immutable, even a no-op', async () => {
+    await reviewIn(seeded.decision.id, { revealed: true, status: 'reviewed' });
+    await insertRaw(seeded.decision.id);
+    const before = await db.getAll('SELECT * FROM process_reflection');
+    for (const assignment of [
+      "alternatives = 'reescrita'",
+      'alternatives = NULL',
+      "attribution = 'mostly_decision'",
+      "next_time = 'algo'",
+      'created_at = 0',
+      "attribution = 'mixed'",
+    ]) {
+      await expect(db.run(`UPDATE process_reflection SET ${assignment} WHERE decision_id = ?`, [seeded.decision.id])).rejects.toThrow(
+        'process_reflection_immutable',
+      );
+    }
+    expect(await db.getAll('SELECT * FROM process_reflection')).toEqual(before);
+  });
+
+  it('CHECKs: all-NULL, blank text and an unknown attribution are rejected', async () => {
+    await reviewIn(seeded.decision.id, { revealed: true, status: 'reviewed' });
+    for (const columns of ['NULL, NULL, NULL', "'   ', NULL, NULL", "NULL, NULL, ''", "NULL, 'luck', NULL", "NULL, '50%', NULL"]) {
+      await expect(insertRaw(seeded.decision.id, columns)).rejects.toThrow(/CHECK/);
+    }
+    expect(await count()).toBe(0);
+  });
+
+  it('deleting the Decision cascades to its reflection', async () => {
+    await reviewIn(seeded.decision.id, { revealed: true, status: 'reviewed' });
+    await insertRaw(seeded.decision.id);
+    await db.run('DELETE FROM decision WHERE id = ?', [seeded.decision.id]);
+    expect(await count()).toBe(0);
+  });
+});
+
 // facts-manual-form (v2): the per-Option Facts of a committed Dilemma are Sealed Reasoning.
 describe('Facts of committed Options (option_facts)', () => {
   const insertFacts = (optionId: number) =>

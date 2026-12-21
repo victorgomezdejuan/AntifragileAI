@@ -18,7 +18,25 @@ export {
   type BlindReviewValidation,
   type BlindReviewView,
 } from './blindReview';
-export { BlindReviewError, type BlindReviewErrorCode } from './errors';
+export {
+  BlindReviewError,
+  ProcessReflectionError,
+  type BlindReviewErrorCode,
+  type ProcessReflectionErrorCode,
+} from './errors';
+export {
+  ATTRIBUTION_VALUES,
+  loadProcessReflection,
+  processReflectionHasCrisisSignal,
+  REFLECTION_LIMITS,
+  saveProcessReflection,
+  validateProcessReflectionInput,
+  type ProcessReflectionInput,
+  type ProcessReflectionInputCode,
+  type ProcessReflectionLoadResult,
+  type ProcessReflectionValidation,
+  type ProcessReflectionView,
+} from './reflection';
 export {
   loadRevealedReview,
   REVEAL_VIEW_STATUSES,

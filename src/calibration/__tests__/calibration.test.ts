@@ -390,3 +390,23 @@ const extraDbs: SqlDatabase[] = [];
 afterEach(async () => {
   await Promise.all(extraDbs.splice(0).map((other) => other.close()));
 });
+
+// review-process-reflection (D9): Process Reflections never feed any metric.
+describe('review-process-reflection: not a metric', () => {
+  it('the Calibration view is identical with and without reflections on the revealed Reviews', async () => {
+    const ids = await seedScenario1();
+    const without = await loadCalibration(db);
+    const answers = [
+      { alternatives: 'Pudo salir peor', attribution: 'mostly_chance' as const, nextTime: null },
+      { alternatives: null, attribution: 'mostly_decision' as const, nextTime: 'Menos prisa' },
+      { alternatives: null, attribution: 'unclear' as const, nextTime: null },
+      { alternatives: 'Otra historia', attribution: 'mixed' as const, nextTime: 'Preguntar antes' },
+    ];
+    const decisionIds = Object.values(ids);
+    for (const [i, id] of decisionIds.entries()) {
+      await expect(repos.reflections.insert(id, answers[i], T + 2)).resolves.toBe(true);
+    }
+    expect(await db.getFirst('SELECT COUNT(*) AS n FROM process_reflection')).toEqual({ n: 4 });
+    expect(await loadCalibration(db)).toEqual(without);
+  });
+});

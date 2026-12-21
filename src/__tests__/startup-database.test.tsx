@@ -42,7 +42,7 @@ describe('startup with local database', () => {
     await act(async () => release(db));
 
     await waitFor(() => expect(tabs()).toHaveLength(4));
-    expect(await db.getFirst('PRAGMA user_version')).toEqual({ user_version: 11 });
+    expect(await db.getFirst('PRAGMA user_version')).toEqual({ user_version: 12 });
     expect(openExpoSqliteDatabase).toHaveBeenCalledTimes(1);
   });
 

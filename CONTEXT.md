@@ -112,6 +112,9 @@ What happened, in free text, plus the Success Criterion Fulfilment (met / partia
 ### Downside Check
 Comparison, derived at the reveal and never stored, between the Actual Loss and the size of the sealed L_max: held, exceeded or not comparable (no sealed size). An unrecoverable loss always exceeds; no loss always holds.
 
+### Process Reflection
+Optional note the user writes once, after revealing a Blind Review: how else it could plausibly have turned out (alternative histories), whether the outcome was mostly due to their decision or to chance (mostly decision / both / mostly chance / can't tell; never a figure) and what they would change next time. Immutable, kept on the device, never part of any metric.
+
 ### Overconfidence Index (I_s)
 Mean Initial Confidence minus the actual fulfilment rate across reviewed Decisions. Positive = overconfidence; negative = underconfidence. Shown overall and per class, Canica and Ventana, each with its own number of reviews; a Canica that fails often with its loss within L_max is not a defect.
 
@@ -122,7 +125,7 @@ Calibration counts, over revealed Reviews that recorded the Actual Loss, how man
 Net gains on hits versus losses on failed experiments. R_c > 1 indicates antifragile behaviour. Out of the MVP.
 
 ### Learning Velocity (V_a)
-Reduction of repeated errors after failures in Canicas. Out of the MVP.
+Reduction of repeated errors after failures in Canicas. Out of the MVP; the Process Reflection is its qualitative precursor; V_a itself is not computed.
 
 ### Crisis signal
 Mention in a Dilemma's text (text, Options or free-text Facts) of self-harm or suicide, violence suffered or against others, or a medical emergency, one's own or a third party's. It is not a Heuristic Signal: it interrupts the flow, the Dilemma is neither analysed nor evaluated and the Help resources are shown. It is detected by local ES/EN patterns and, as a second layer, by the LLM.

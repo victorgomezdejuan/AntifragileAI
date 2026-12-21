@@ -144,7 +144,7 @@ describe('Draft capture', () => {
     await openNewEditor();
     await createDraftThroughUi();
     await screen.findByText('2 Opciones + statu quo');
-    expect(info).toHaveBeenCalledWith('[db] schema v0 -> v11');
+    expect(info).toHaveBeenCalledWith('[db] schema v0 -> v12');
 
     const draftId = (await getDatabase().getFirst<{ id: number }>('SELECT id FROM dilemma'))!.id;
 
@@ -161,7 +161,7 @@ describe('Draft capture', () => {
     // After reopening, Intake lists the Draft.
     await restartApp('/');
     expect(await screen.findByRole('button', { name: 'Abrir borrador: ¿Acepto la oferta de Lisboa?' })).toBeTruthy();
-    expect(info).toHaveBeenCalledWith('[db] schema v11 -> v11');
+    expect(info).toHaveBeenCalledWith('[db] schema v12 -> v12');
     expect(screen.getByText('2 Opciones + statu quo')).toBeTruthy();
 
     // After reopening again, the Draft editor shows all its content. It is opened by URL: after

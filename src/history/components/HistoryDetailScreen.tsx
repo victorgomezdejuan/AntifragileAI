@@ -8,6 +8,7 @@ import { getDatabase } from '@/db';
 import { systemClock } from '@/lib/clock';
 import type { BlindReviewRevealView } from '@/review';
 import { BlindReviewReveal } from '@/review/components/BlindReviewReveal';
+import { ProcessReflectionPanel } from '@/review/components/ProcessReflectionPanel';
 import { colors, radii, spacing, typography } from '@/theme';
 
 import { archiveDecision } from '../archive';
@@ -183,7 +184,12 @@ export function HistoryDetailScreen({ decisionId }: Props) {
         {deleteSection}
       </View>
     );
-    return <BlindReviewReveal view={reveal} onBackToList={() => router.back()} footer={footer} />;
+    // `review-process-reflection` (D5/D7): remounted when archiving so an archived Decision without a
+    // reflection stops offering the form.
+    const reflection = (
+      <ProcessReflectionPanel key={view.isArchived ? 'archived' : 'current'} decisionId={reveal.decisionId} />
+    );
+    return <BlindReviewReveal view={reveal} onBackToList={() => router.back()} footer={footer} reflection={reflection} />;
   }
 
   return (

@@ -14,6 +14,8 @@ export type AssumptionChangeSource = 'checkin' | 'manual';
 export type Fulfillment = 'met' | 'partial' | 'not_met';
 /** Actual Loss recorded in the Blind Review (`review-exposure-outcome`, v11). */
 export type ActualLoss = 'none' | 'small' | 'medium' | 'large' | 'unrecoverable';
+/** Attribution of the outcome in a Process Reflection (`review-process-reflection`, v12). Never a figure. */
+export type Attribution = 'mostly_decision' | 'mixed' | 'mostly_chance' | 'unclear';
 
 export interface DilemmaRecord {
   id: number;
@@ -195,6 +197,22 @@ export interface BlindReviewRecording {
   actualLoss: ActualLoss;
   /** Whether an unexpected benefit appeared (`review-exposure-outcome`): mandatory. */
   unexpectedGain: boolean;
+}
+
+/** Process Reflection (`review-process-reflection`, v12): written once after the reveal, immutable. */
+export interface ProcessReflectionRecord {
+  decisionId: number;
+  alternatives: string | null;
+  attribution: Attribution | null;
+  nextTime: string | null;
+  createdAt: number;
+}
+
+/** Answers of a new Process Reflection, already validated and trimmed (`''` → `null`). */
+export interface NewProcessReflection {
+  alternatives: string | null;
+  attribution: Attribution | null;
+  nextTime: string | null;
 }
 
 /** Completed Check-in (`checkin`, v4): append-only, also with no changes (`changedCount = 0`). */

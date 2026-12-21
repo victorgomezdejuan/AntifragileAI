@@ -181,8 +181,34 @@ describe('deleteAllData', () => {
     expect(await nonEmptyTables(fresh)).toEqual([]);
     expect(await fresh.getFirst('SELECT COUNT(*) AS n FROM llm_crisis_flag')).toEqual({ n: 0 });
     await expect(createLlmCrisisFlagRepository(fresh).isFlagged(id, fingerprint)).resolves.toBe(false);
-    expect(LATEST_VERSION).toBe(11);
-    expect(await fresh.getFirst('PRAGMA user_version')).toEqual({ user_version: 11 });
+    expect(LATEST_VERSION).toBe(12);
+    expect(await fresh.getFirst('PRAGMA user_version')).toEqual({ user_version: 12 });
+  });
+
+  it('review-process-reflection: deletes the Process Reflections with the database (recreated at the latest version)', async () => {
+    const db = getDatabase();
+    const clock = createFixedClock(FIXED_NOW);
+    const repos = repositories(db, clock);
+    const { decision } = await committedDecision(repos);
+    await repos.reviews.create({ decisionId: decision.id, scheduledFor: 0 });
+    await db.run(
+      `UPDATE blind_review SET recorded_at = 1, actual_outcome = 'x', fulfillment = 'met', unforeseen_shocks_json = '[]',
+         actual_loss = 'none', unexpected_gain = 0 WHERE decision_id = ?`,
+      [decision.id],
+    );
+    await db.run("UPDATE decision SET status = 'reviewed' WHERE id = ?", [decision.id]);
+    await repos.reviews.markRevealed(decision.id, 2);
+    await expect(
+      repos.reflections.insert(decision.id, { alternatives: SEEDED_SECRET, attribution: 'mixed', nextTime: SEEDED_SECRET }, 3),
+    ).resolves.toBe(true);
+    expect(await nonEmptyTables(db)).toEqual(expect.arrayContaining(['process_reflection']));
+
+    await deleteAllData();
+
+    const fresh = getDatabase();
+    expect(await nonEmptyTables(fresh)).toEqual([]);
+    expect(await fresh.getFirst('SELECT COUNT(*) AS n FROM process_reflection')).toEqual({ n: 0 });
+    expect(await fresh.getFirst('PRAGMA user_version')).toEqual({ user_version: LATEST_VERSION });
   });
 
   it('retrying on already deleted data is idempotent', async () => {

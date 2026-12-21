@@ -61,6 +61,9 @@ const V11_TRIGGERS = [
   'blind_review_exposure_shape_insert',
   'blind_review_exposure_shape_update',
 ].sort();
+// v12 (`review-process-reflection`): Process Reflection table and its two triggers.
+const V12_TABLES = [...V6_TABLES, 'process_reflection'].sort();
+const V12_TRIGGERS = [...V11_TRIGGERS, 'process_reflection_after_reveal', 'process_reflection_immutable'].sort();
 const LATEST = MIGRATIONS.length;
 
 let db: SqlDatabase;
@@ -142,7 +145,7 @@ describe('runMigrations', () => {
     await expect(runMigrations(db)).resolves.toEqual({ from: LATEST, to: LATEST });
 
     expect(await db.getAll('SELECT text FROM dilemma')).toEqual([{ text: 'd' }]);
-    expect(await schemaObjects(db, 'table')).toEqual(V6_TABLES);
+    expect(await schemaObjects(db, 'table')).toEqual(V12_TABLES);
   });
 
   it('throws DatabaseVersionError on a database from a future version without touching it', async () => {
@@ -163,7 +166,7 @@ describe('runMigrations', () => {
     await expect(runMigrations(db, broken)).rejects.toThrow();
 
     expect(await userVersion(db)).toBe(LATEST);
-    expect(await schemaObjects(db, 'table')).toEqual(V6_TABLES);
+    expect(await schemaObjects(db, 'table')).toEqual(V12_TABLES);
   });
 
   it('applies a valid next version on top of the latest one in its own transaction', async () => {
@@ -683,9 +686,8 @@ describe('runMigrations', () => {
     ).rejects.toThrow('sealed_reasoning_immutable');
   });
 
-  it('migrates an empty database to the latest version (v11) with the two nullable exposure columns and the three exposure triggers', async () => {
-    expect(LATEST).toBe(11);
-    await expect(runMigrations(db)).resolves.toEqual({ from: 0, to: 11 });
+  it('migrates an empty database to v11 with the two nullable exposure columns and the three exposure triggers', async () => {
+    await expect(runMigrations(db, MIGRATIONS.slice(0, 11))).resolves.toEqual({ from: 0, to: 11 });
 
     expect(await userVersion(db)).toBe(11);
     expect(await schemaObjects(db, 'table')).toEqual(V6_TABLES);
@@ -715,7 +717,7 @@ describe('runMigrations', () => {
     );
     const before = await db.getAll('SELECT * FROM blind_review ORDER BY id');
 
-    await expect(runMigrations(db)).resolves.toEqual({ from: 10, to: 11 });
+    await expect(runMigrations(db, MIGRATIONS.slice(0, 11))).resolves.toEqual({ from: 10, to: 11 });
 
     expect(await db.getAll('SELECT * FROM blind_review ORDER BY id')).toEqual(
       before.map((row) => ({ ...(row as object), actual_loss: null, unexpected_gain: null })),
@@ -736,6 +738,52 @@ describe('runMigrations', () => {
         [scheduled.decision.id],
       ),
     ).rejects.toThrow('blind_review_exposure_invalid');
+  });
+
+  it('migrates an empty database to the latest version (v12) with the process_reflection table and its two triggers', async () => {
+    expect(LATEST).toBe(12);
+    await expect(runMigrations(db)).resolves.toEqual({ from: 0, to: 12 });
+
+    expect(await userVersion(db)).toBe(12);
+    expect(await schemaObjects(db, 'table')).toEqual(V12_TABLES);
+    expect(await schemaObjects(db, 'index')).toEqual(V5_INDEXES);
+    expect(await schemaObjects(db, 'trigger')).toEqual(V12_TRIGGERS);
+    const columns = await db.getAll<{ name: string; notnull: number; dflt_value: unknown; pk: number }>(
+      'SELECT name, "notnull", dflt_value, pk FROM pragma_table_info(?) ORDER BY cid',
+      ['process_reflection'],
+    );
+    expect(columns).toEqual([
+      { name: 'decision_id', notnull: 0, dflt_value: null, pk: 1 },
+      { name: 'alternatives', notnull: 0, dflt_value: null, pk: 0 },
+      { name: 'attribution', notnull: 0, dflt_value: null, pk: 0 },
+      { name: 'next_time', notnull: 0, dflt_value: null, pk: 0 },
+      { name: 'created_at', notnull: 1, dflt_value: null, pk: 0 },
+    ]);
+  });
+
+  it('migrates v11 -> v12 on a v11 database with a revealed Review: rows kept, no reflection, one can be written afterwards', async () => {
+    await runMigrations(db, MIGRATIONS.slice(0, 11));
+    const repos = repositories(db, createFixedClock(FIXED_NOW));
+    const { decision } = await committedDecision(repos);
+    await db.run('INSERT INTO blind_review (decision_id, scheduled_for) VALUES (?, ?)', [decision.id, 1000]);
+    await db.run(
+      `UPDATE blind_review SET recorded_at = 1500, actual_outcome = 'x', fulfillment = 'met', unforeseen_shocks_json = '[]',
+         actual_loss = 'small', unexpected_gain = 0 WHERE decision_id = ?`,
+      [decision.id],
+    );
+    await db.run('UPDATE blind_review SET revealed_at = 1600 WHERE decision_id = ?', [decision.id]);
+    await db.run("UPDATE decision SET status = 'reviewed' WHERE id = ?", [decision.id]);
+    const reviewsBefore = await db.getAll('SELECT * FROM blind_review ORDER BY id');
+    const decisionsBefore = await db.getAll('SELECT * FROM decision ORDER BY id');
+
+    await expect(runMigrations(db)).resolves.toEqual({ from: 11, to: 12 });
+
+    expect(await db.getAll('SELECT * FROM blind_review ORDER BY id')).toEqual(reviewsBefore);
+    expect(await db.getAll('SELECT * FROM decision ORDER BY id')).toEqual(decisionsBefore);
+    expect(await db.getAll('SELECT * FROM process_reflection')).toEqual([]);
+    await expect(
+      repos.reflections.insert(decision.id, { alternatives: null, attribution: 'unclear', nextTime: null }, 1700),
+    ).resolves.toBe(true);
   });
 
   describe('v6: llm_crisis_flag', () => {

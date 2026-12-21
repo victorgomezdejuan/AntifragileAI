@@ -7,6 +7,7 @@ import { createDecisionRepository } from '../decisionRepository';
 import { createDilemmaRepository } from '../dilemmaRepository';
 import { runMigrations } from '../migrations';
 import { createOptionRepository } from '../optionRepository';
+import { createProcessReflectionRepository } from '../processReflectionRepository';
 import type { NewDecision } from '../records';
 import type { SqlDatabase } from '../types';
 import { createNodeSqliteDatabase } from './nodeSqliteDatabase';
@@ -20,6 +21,7 @@ export function repositories(db: SqlDatabase, clock: FixedClock) {
     decisions: createDecisionRepository(db, clock),
     assumptions: createAssumptionRepository(db, clock),
     reviews: createBlindReviewRepository(db, clock),
+    reflections: createProcessReflectionRepository(db, clock),
   };
 }
 
