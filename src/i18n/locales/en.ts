@@ -406,7 +406,7 @@ export const en: Catalog = {
       label: 'INITIAL CONFIDENCE',
       hint: 'Your estimate, from 0 to 100, that the criterion will be met. You type it: the app does not calculate it.',
       a11y: 'Initial confidence, from 0 to 100',
-      suffix: '%',
+      suffix: 'out of 100',
     },
     assumptions: {
       label: 'Assumptions',

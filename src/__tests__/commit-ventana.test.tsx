@@ -403,12 +403,17 @@ describe('committing a Ventana', () => {
     expect(buttons.map((b) => b.text)).toEqual(['Cancel', 'Seal and commit']);
   });
 
-  it('scenario 9: no system probabilities; the only "%" is the Confidence suffix', async () => {
+  it('scenario 9: no system probabilities and no "%" on the commit screen; Confidence reads "de 100" / "out of 100"', async () => {
     await start();
     const { id, own } = await seedVentana();
     await openCommit(id);
     await fireEvent.press(screen.getByTestId(`commit-option-${own}`));
-    expect(allText().filter((text) => text.includes('%'))).toEqual(['%']);
+    expect(screen.getByTestId('commit-confidence-suffix').props.children).toBe('de 100');
+    expect(allText().filter((text) => text.includes('%'))).toEqual([]);
+
+    await act(async () => applyLanguagePreference('en'));
+    await waitFor(() => expect(screen.getByTestId('commit-confidence-suffix').props.children).toBe('out of 100'));
+    expect(allText().filter((text) => text.includes('%'))).toEqual([]);
   });
 
   it('scenario 9: the flow does not write content to console.*, AsyncStorage or the route, and does not use the network', async () => {

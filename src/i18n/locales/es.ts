@@ -409,7 +409,7 @@ export const es = {
       label: 'CONFIANZA INICIAL',
       hint: 'Tu estimación, de 0 a 100, de que se cumplirá el Criterio. La escribes tú: la app no la calcula.',
       a11y: 'Confianza Inicial, de 0 a 100',
-      suffix: '%',
+      suffix: 'de 100',
     },
     assumptions: {
       label: 'Supuestos',

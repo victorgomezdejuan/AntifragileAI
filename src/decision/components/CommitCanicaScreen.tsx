@@ -421,7 +421,9 @@ export function CommitCanicaScreen({ dilemmaId }: Props) {
                 testID="commit-confidence-input"
               />
             </View>
-            <Text style={styles.monoValue}>{t('commit.confidence.suffix')}</Text>
+            <Text style={styles.confidenceSuffix} testID="commit-confidence-suffix">
+              {t('commit.confidence.suffix')}
+            </Text>
           </View>
         </Card>
 
@@ -619,6 +621,12 @@ const styles = StyleSheet.create({
   },
   confidenceField: {
     width: MIN_TOUCH_TARGET * 2,
+  },
+  // Static "de 100" / "out of 100" unit (no `%`); shrinks instead of truncating at 360 px.
+  confidenceSuffix: {
+    ...typography.labelLg,
+    color: colors.onSurface,
+    flexShrink: 1,
   },
   assumption: {
     gap: spacing.sm,

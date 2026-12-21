@@ -140,6 +140,9 @@ describe('committing a Canica', () => {
     expect(screen.getByTestId('commit-confidence-input').props.value).toBe('');
     expect(screen.getByText('30 DÍAS')).toBeTruthy();
     expect(screen.getByText('CONFIANZA INICIAL')).toBeTruthy();
+    // Confidence reads "de 100", like the reveal and Calibration; no "%" anywhere on the screen.
+    expect(screen.getByTestId('commit-confidence-suffix').props.children).toBe('de 100');
+    expect(allText().filter((text) => text.includes('%'))).toEqual([]);
 
     await fillValidForm(own);
     await fireEvent.press(screen.getByRole('button', { name: 'Sellar y comprometer' }));
@@ -366,6 +369,8 @@ describe('committing a Canica', () => {
     expect(screen.getByRole('header', { name: 'Chosen Option' })).toBeTruthy();
     expect(screen.getByText('Success criterion')).toBeTruthy();
     expect(screen.getByText('INITIAL CONFIDENCE')).toBeTruthy();
+    expect(screen.getByTestId('commit-confidence-suffix').props.children).toBe('out of 100');
+    expect(allText().filter((text) => text.includes('%'))).toEqual([]);
     expect(screen.getByRole('header', { name: 'Assumptions' })).toBeTruthy();
     expect(screen.getAllByText('Key')).toHaveLength(2);
     expect(screen.getAllByText('Secondary')).toHaveLength(2);
@@ -389,6 +394,16 @@ describe('committing a Canica', () => {
     await screen.findByTestId('commit-done');
     expect(screen.getByRole('header', { name: 'Decision committed' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Back to Intake' })).toBeTruthy();
+    expect(allText().filter((text) => text.includes('%'))).toEqual([]);
+    // Only the unit shown changed: the stored figure is still the whole number typed.
+    expect(
+      (
+        await db().getFirst<{ initial_confidence: number }>(
+          'SELECT initial_confidence FROM decision WHERE dilemma_id = ?',
+          [id],
+        )
+      )?.initial_confidence,
+    ).toBe(70);
   });
 
   it('scenario 9: the flow does not write content to console.*, AsyncStorage or the route, and does not use the network', async () => {

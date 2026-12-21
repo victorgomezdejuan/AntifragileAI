@@ -398,13 +398,13 @@ describe('Barbell structure when committing', () => {
     expectShield();
   });
 
-  it('scenario 9: no system probabilities; the only "%" is the Confidence suffix', async () => {
+  it('scenario 9: no system probabilities and no "%" on the commit screen', async () => {
     await start();
     const { id, own } = await seed();
     await openCommit(id);
     await fireEvent.press(screen.getByTestId(`commit-option-${own}`));
     expect(screen.getByTestId('commit-barbell')).toBeTruthy();
-    expect(allText().filter((text) => text.includes('%'))).toEqual(['%']);
+    expect(allText().filter((text) => text.includes('%'))).toEqual([]);
   });
 
   it('scenario 9: the Barbell does not end up in console.*, AsyncStorage or the route, and does not use the network', async () => {

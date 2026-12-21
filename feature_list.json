@@ -907,8 +907,11 @@
       "./init.sh passes"
     ],
     "notes": "Phase 0 (Taleb alignment, review of 2026-12-19; before phase 1). Closes the open item in PROGRESS.md (commit screen, seen in session 047). Taleb's distrust of false precision: CONSTRAINTS.md asks for \"N out of 100\" so that no number looks like a computed probability.",
-    "status": "not_started",
-    "evidence": []
+    "status": "accepted",
+    "evidence": [
+      "2026-12-21 validator (independiente): accept. Re-ran focused jest (5 suites / 79 tests), catalog grep (no '%' value), negatives N2 and N3 (3 and 5 failed) and restored (git diff md5 identical), ./init.sh exit 0 (132 suites / 2728 tests, feature list, typed routes, typecheck, lint clean); reviewed both ES/EN screenshots ('70 de 100' / '70 out of 100', no '%', not truncated). Minimal code change (testID + confidenceSuffix style), no validation/storage/a11y change, four guard tests strengthened ['%'] -> [], CONSTRAINTS.md rule added. Not re-run: emulator, N1, N4. Canica path not walked on device (same component, covered by tests); iOS not verified. D1-D4 for human review in the PR."
+    ],
+    "evidence_file": "docs/evidence/commit-confidence-no-percent/evidence.md"
   },
   {
     "id": "device-verification-pass",

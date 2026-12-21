@@ -103,7 +103,7 @@ A strategist's notebook: calm, dense but readable, numbers in monospace. It conv
 ## Typography
 
 - **Inter** for UI and prose; headlines with negative tracking.
-- **JetBrains Mono** for quantitative labels and chips (`L_MAX: 12 MONTHS`, `CONFIDENCE 85%`, `BARBELL 90/10`), with `tabular-nums`.
+- **JetBrains Mono** for quantitative labels and chips (`L_MAX: 12 MONTHS`, `CONFIDENCE 85 OUT OF 100`, `BARBELL 90/10`), with `tabular-nums`.
 - Minimum size 11px (Stitch's 9px `label-sm` is dropped for legibility). Support Dynamic Type / system font scale.
 
 ## Layout

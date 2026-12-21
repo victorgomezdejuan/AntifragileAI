@@ -245,7 +245,8 @@ describe('Experiment framing when committing a Canica', () => {
     expect(screen.getByLabelText(ES.learning)).toBeTruthy();
     expect(screen.getByLabelText(ES.costCap)).toBeTruthy();
     expect(screen.getByLabelText(ES.stopRule)).toBeTruthy();
-    expect(allText().filter((text) => text.includes('%'))).toEqual(['%']);
+    // No "%" on the commit screen (the Confidence suffix reads "de 100").
+    expect(allText().filter((text) => text.includes('%'))).toEqual([]);
   });
 
   it('scenario 1: a Ventana Dilemma never shows the Experiment card', async () => {
