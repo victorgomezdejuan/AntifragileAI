@@ -115,6 +115,8 @@ describe('delete all data', () => {
     expect(screen.getByText('Your Dilemmas, Drafts, Facts, Decisions, Assumptions and Reviews.')).toBeTruthy();
     expect(screen.getByText('Your language preference, the acceptance of the notice and your choice about anonymous events.')).toBeTruthy();
     expect(screen.getByText('Scheduled reminders.')).toBeTruthy();
+    // local-data-export: the last export file in the app cache is deleted too.
+    expect(screen.getByText('The last export the app keeps temporarily (not copies you already saved elsewhere).')).toBeTruthy();
     expect(screen.getByText(/can't be undone/)).toBeTruthy();
     const confirm = screen.getByRole('button', { name: 'Delete everything' });
     expect(confirm.props.accessibilityHint).toBe('Permanently deletes all your data from this device');

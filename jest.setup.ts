@@ -35,3 +35,10 @@ jest.mock('@/notifications/expoNotificationScheduler', () => ({
   expoNotificationScheduler: jest.requireActual('@/notifications/scheduler').noopNotificationScheduler,
   toPermission: jest.fn(() => 'undetermined'),
 }));
+
+// Local export (`local-data-export`, D5): the real adapter (`expo-file-system` + `expo-sharing`) is not
+// loaded in Jest. The default sink is an in-memory fake; tests register their own with `setExportSink`.
+jest.mock('@/privacy/expoExportSink', () => ({
+  EXPORT_DIRECTORY_NAME: 'antifragile-export',
+  expoExportSink: jest.requireActual('@/privacy/testing/fakeExportSink').createFakeExportSink(),
+}));

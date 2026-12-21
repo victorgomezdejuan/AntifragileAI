@@ -8,7 +8,8 @@ None. The discovery is enough to derive the harness and the first features.
 
 - **Proxy platform**: any serverless with managed secrets; choose by cost and region (EU preferable for GDPR). Still open: `llm-proxy-extraction` leaves a platform-independent handler and defers the adapter and deployment.
 - **Check-in frequency**: initial position 14 days; validate in the beta whether it is annoying.
-- **Local export** (JSON) as a mitigation for data loss: decide whether it goes into the MVP.
+- **Local export** (JSON) as a mitigation for data loss: decided in `local-data-export` (D1–D6 of `docs/specs/local-data-export.md`): Settings → "Export my data" writes a versioned JSON (format v1) to the app cache and opens the system share sheet, no network; the Sealed Reasoning of Decisions not yet revealed is withheld (D1, flagged for human review), Assumptions and logs are included (D2), technical identifiers and derived caches are excluded (D4), the last export stays in the private cache until the next export or "Delete all my data" (D6).
+- **Import/restore of an export and opt-in export of unrevealed sealed reasoning** (follow-ups of `local-data-export`): there is no import yet, and the export is not a full backup for in-progress Decisions (their sealed reasoning is withheld to keep the Blind Review blind). Decide whether to add a restore flow and/or an explicit "include sealed reasoning (you will see it)" option.
 - **Fragility-test wording** (`engine-fragility-test`): whether users understand "If the setback were twice as bad, would the harm be more than twice as big?" and the gains-from-variability question without figures. Re-check in `facts-flow-user-validation`.
 - **Lock-in versus added commitments** (`engine-optionality-signal`): whether users distinguish "it ties you down" (R7 `locksIn`) from "it adds complexity, commitments or dependencies" (R4 `addsComplexity`), and understand "new possibilities with no obligation" without figures. Re-check in `facts-flow-user-validation`.
 
@@ -135,7 +136,7 @@ None. The discovery is enough to derive the harness and the first features.
 | Harm from poor guidance in serious decisions (health, finances, legal) | High | Framing, not prescription; disclaimer; crisis detection; never invented probabilities. |
 | Failure to detect crisis signals | High | Two layers (LLM flag + ES/EN pattern list); safety test cases. |
 | Privacy: sensitive text passes through the proxy and the LLM provider | High | Stateless proxy without content logs; verify the provider's retention/training; inform in onboarding. |
-| Loss of history when the phone is lost (local-first without backup) | Medium | Warn in settings; consider JSON export; encrypted backup as an evolution. |
+| Loss of history when the phone is lost (local-first without backup) | Medium | Local JSON export through the share sheet (`local-data-export`; unrevealed sealed reasoning withheld, no import yet); encrypted backup as an evolution. |
 | The beta does not reach the day-30 review (drop-out) | Medium | Local notifications; Check-ins as a value reminder; beta ≥ 6 weeks. |
 | The LLM leaves the schema or hallucinates Facts | Medium | Schema validation; mandatory user confirmation; fallback to the form. |
 | False precision inherited from the mockups | Medium | Explicit rule in `DESIGN.md` and `CONTEXT.md`. |

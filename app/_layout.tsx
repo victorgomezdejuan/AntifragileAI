@@ -113,6 +113,7 @@ export default function RootLayout() {
           <Stack.Screen name="blind-review/[id]" options={{ title: t('review.form.title') }} />
           <Stack.Screen name="history/index" options={{ title: t('history.title') }} />
           <Stack.Screen name="history/[id]" options={{ title: t('history.detail.title') }} />
+          <Stack.Screen name="export-data" options={{ title: t('exportData.title') }} />
           <Stack.Screen name="delete-data" options={{ title: t('deleteData.title') }} />
           <Stack.Screen name="help-resources" options={{ title: t('crisis.title') }} />
         </Stack.Protected>

@@ -23,7 +23,9 @@ import {
 } from '@/telemetry';
 import { maintainDecision, reopenDecision, syncCheckinReminders } from '@/tracking';
 
-import { APP_STORAGE_PREFIX, deleteAllData, DeleteAllDataError } from '..';
+import { APP_STORAGE_PREFIX, deleteAllData, DeleteAllDataError, setExportSink } from '..';
+import { expoExportSink } from '../expoExportSink';
+import { createFakeExportSink, type FakeExportSink } from '../testing/fakeExportSink';
 import { nonEmptyTables, SEEDED_SECRET, seedUserData } from '../testing/seedUserData';
 
 const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
@@ -31,6 +33,7 @@ const THIRD_PARTY_KEY = 'third.party';
 const SEEDED_TOKEN = 'install_token_SEEDED_0000000000_0001';
 
 let scheduler: FakeNotificationScheduler;
+let exportSink: FakeExportSink;
 const spies: jest.SpyInstance[] = [];
 
 beforeEach(async () => {
@@ -54,11 +57,16 @@ beforeEach(async () => {
   scheduler.schedule('checkin-14');
   scheduler.schedule('review-30');
   setNotificationScheduler(scheduler);
+  // A previous export left its file in the export directory (`local-data-export`, D6).
+  exportSink = createFakeExportSink();
+  await exportSink.share({ fileName: 'antifragileai-export-2026-11-20.json', contents: SEEDED_SECRET, mimeType: 'application/json', dialogTitle: 'x' });
+  setExportSink(exportSink);
 });
 
 afterEach(async () => {
   spies.splice(0).forEach((instance) => instance.mockRestore());
   setNotificationScheduler(noopNotificationScheduler);
+  setExportSink(expoExportSink);
   await getDatabase().close();
   resetDatabaseForTests();
   await i18n.changeLanguage('es');
@@ -211,6 +219,21 @@ describe('deleteAllData', () => {
     expect(await fresh.getFirst('PRAGMA user_version')).toEqual({ user_version: LATEST_VERSION });
   });
 
+  it('local-data-export (scenario 6): empties the export directory after the database and before the notifications', async () => {
+    const clear = jest.spyOn(exportSink, 'clear');
+    const cancelAll = jest.spyOn(scheduler, 'cancelAll');
+    spies.push(clear, cancelAll);
+    expect(exportSink.stored()).toHaveLength(1);
+
+    await deleteAllData();
+
+    expect(exportSink.stored()).toEqual([]);
+    expect(clear).toHaveBeenCalledTimes(1);
+    const databaseOrder = jest.mocked(deleteExpoSqliteDatabase).mock.invocationCallOrder.at(-1)!;
+    expect(clear.mock.invocationCallOrder[0]).toBeGreaterThan(databaseOrder);
+    expect(clear.mock.invocationCallOrder[0]).toBeLessThan(cancelAll.mock.invocationCallOrder[0]);
+  });
+
   it('retrying on already deleted data is idempotent', async () => {
     await deleteAllData();
     await expect(deleteAllData()).resolves.toBeUndefined();
@@ -232,6 +255,7 @@ describe('deleteAllData', () => {
   });
 
   it.each([
+    ['exports', () => jest.spyOn(exportSink, 'clear').mockRejectedValueOnce(new Error(`boom ${SEEDED_SECRET}`))],
     ['notifications', () => jest.spyOn(scheduler, 'cancelAll').mockRejectedValueOnce(new Error('boom'))],
     ['storage', () => jest.spyOn(AsyncStorage, 'multiRemove').mockRejectedValueOnce(new Error('boom'))],
   ] as const)('scenario 5: if %s fails, the acceptance remains and retrying completes the deletion', async (step, breakStep) => {
@@ -243,6 +267,7 @@ describe('deleteAllData', () => {
 
     await deleteAllData();
     expect(await nonEmptyTables(getDatabase())).toEqual([]);
+    expect(exportSink.stored()).toEqual([]);
     expect(scheduler.scheduled()).toEqual([]);
     expect(await appKeys()).toEqual([]);
     expect(await restoreDisclaimerAcceptance()).toBe(false);

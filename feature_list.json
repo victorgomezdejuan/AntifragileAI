@@ -1167,8 +1167,11 @@
       "./init.sh passes"
     ],
     "notes": "Phase 3 (product gaps; before the closed beta). Mitigation for data loss in a local-first app (implementation-time question in docs/risks-and-open-questions.md).",
-    "status": "not_started",
-    "evidence": []
+    "status": "accepted",
+    "evidence": [
+      "2026-12-21 validator (independiente): accept. Re-ran ./init.sh exit 0 on the first run (136 suites / 2758 tests, feature list, typed routes, typecheck, lint clean); app.json unchanged vs origin/main and release-config.test.ts green without the expo-sharing plugin; re-applied negatives N1, N3, N4, N6 (2, 2, 5, 4 failed) and restored (git diff + status md5 identical); code review: 13 sealed decision columns, option_facts and reevaluation.justification withheld for unrevealed Decisions, no network path, only expoExportSink imports expo-file-system/expo-sharing, errors carry only a code, installation token and beta id excluded, export dir cleared by deleteAllData, route inside Stack.Protected, ES/EN through t(); docs/progress/sessions-057.md matches the text removed from PROGRESS.md; 2 of 7 screenshots checked. Not re-run: expo-doctor, expo export, emulator, iOS. D1 (incl. reverted/archived-without-reveal Decisions stay withheld), D2, D6 for human review in the PR."
+    ],
+    "evidence_file": "docs/evidence/local-data-export/evidence.md"
   },
   {
     "id": "accessibility-pass",
