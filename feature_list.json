@@ -925,14 +925,14 @@
       "delete-all-data"
     ],
     "verification": [
-      "A development build of release-build-config (profiles development / development-device) installs on the Android emulator and on an iOS simulator or device, shows its own name, icon and splash (not Expo Go), opens and walks through the full cycle in ES and EN (Dilemma, Facts, Evaluation, commitment, Check-in, Blind Review, Calibration); human steps H1–H4 in docs/release-builds.md (moved from release-build-config, user decision 2026-12-17)",
-      "On a development build (Android and iOS), tapping a checkin-<id> notification opens /checkin/[id] and a review-<id> notification opens /blind-review/[id], from a closed and from a backgrounded app",
+      "A development build of release-build-config (profile development) installs on the Android emulator, shows its own name, icon and splash (not Expo Go), opens and walks through the full cycle in ES and EN (Dilemma, Facts, Evaluation, commitment, Check-in, Blind Review, Calibration); human steps H1, H2 and H4 in docs/release-builds.md (moved from release-build-config, user decision 2026-12-17)",
+      "On an Android development build, tapping a checkin-<id> notification opens /checkin/[id] and a review-<id> notification opens /blind-review/[id], from a closed and from a backgrounded app",
       "Cold start in airplane mode reaches the tabs without errors; no white flash on startup",
-      "Delete all data on the device removes antifragile.db (and its WAL files on iOS), the AsyncStorage keys and the scheduled notifications, and returns to onboarding",
+      "Delete all data on the device removes antifragile.db (and its WAL files), the AsyncStorage keys and the scheduled notifications, and returns to onboarding",
       "With font scale 1.3 Calibration and the tab labels are readable (no truncated Calibración/Calibration tab); fixes found here stay minimal or become their own feature",
       "Screenshots and results recorded in the evidence; ./init.sh passes"
     ],
-    "notes": "Phase 1 (shippable build). Closes the on-device open items in PROGRESS.md (notification tap closes Expo Go, offline cold start, delete-all-data on device, iOS unverified, large text). Since 2026-12-17 (user decision) it also holds the former verification item 3 of release-build-config: install the development build on the Android emulator and an iOS simulator/device and walk through the full cycle in ES and EN, following human steps H1–H4 in docs/release-builds.md (EAS account, eas init, device builds).",
+    "notes": "Phase 1 (shippable build). Closes the on-device open items in PROGRESS.md (notification tap closes Expo Go, offline cold start, delete-all-data on device, large text). Since 2026-12-17 (user decision) it also holds the former verification item 3 of release-build-config: install the development build on the Android emulator and walk through the full cycle in ES and EN, following human steps H1, H2 and H4 in docs/release-builds.md (EAS account, eas init, device builds). Android only since 2026-12-21 (user decision: the roadmap targets Android; iOS is out of scope).",
     "status": "not_started",
     "evidence": []
   },
@@ -1177,7 +1177,7 @@
     "id": "accessibility-pass",
     "area": "design",
     "title": "The full cycle is usable with a screen reader and large text",
-    "user_visible_behavior": "TalkBack/VoiceOver users hear localized tab labels and can complete the full cycle; with large text no label is truncated.",
+    "user_visible_behavior": "TalkBack users hear localized tab labels and can complete the full cycle; with large text no label is truncated.",
     "depends_on": [
       "release-build-config"
     ],
@@ -1326,7 +1326,7 @@
       "The new consent key is removed by deleteAllData (test) and the crisis gate still runs before any LLM call",
       "Emulator check of the consent screen and the Settings toggle in ES and EN; ./init.sh passes"
     ],
-    "notes": "Phase 2 (safety, privacy and legal; gate for the closed beta). Store requirements SR-14 and SR-15 in docs/risks-and-open-questions.md (Apple guideline 5.1.2(i) explicit permission before sharing personal data with third-party AI and 5.1.1(ii) withdrawal of consent; Google Play User Data policy consent and prominent disclosure). The wording is coordinated with privacy-policy-disclaimer (DISCLAIMER_VERSION) and needs human review.",
+    "notes": "Phase 2 (safety, privacy and legal; gate for the closed beta). Store requirements SR-14 and SR-15 in docs/risks-and-open-questions.md (Google Play User Data policy consent and prominent disclosure). The wording is coordinated with privacy-policy-disclaimer (DISCLAIMER_VERSION) and needs human review.",
     "status": "not_started",
     "evidence": []
   },
@@ -1342,26 +1342,25 @@
       "The proxy prompts are checked against generating Restricted Content (Google Play AI-Generated Content policy) and the result is recorded in the evidence",
       "A published contact address is reachable from Settings; emulator check in ES and EN; ./init.sh passes"
     ],
-    "notes": "Phase 2 (safety, privacy and legal; gate for the closed beta). Store requirements SR-17 and SR-18 in docs/risks-and-open-questions.md (Google Play AI-Generated Content policy: in-app reporting or flagging; Apple guideline 1.2 report mechanism and published contact information for AI content creation apps, conditional). The LLM still never classifies: reports only feed the human review of prompts.",
+    "notes": "Phase 2 (safety, privacy and legal; gate for the closed beta). Store requirements SR-17 and SR-18 in docs/risks-and-open-questions.md (Google Play AI-Generated Content policy: in-app reporting or flagging). The LLM still never classifies: reports only feed the human review of prompts.",
     "status": "not_started",
     "evidence": []
   },
   {
     "id": "store-submission-declarations",
     "area": "platform",
-    "title": "The App Store Connect and Play Console declarations are prepared and reviewed",
+    "title": "The Play Console declarations are prepared and reviewed",
     "user_visible_behavior": "No visible change: the answers for the store forms (age rating, App Privacy, Data safety, health declarations, export compliance, trader status, reviewer notes) are written down, match what the app really does and are ready to be entered at the first submission.",
     "depends_on": [
       "privacy-policy-disclaimer",
       "release-build-config"
     ],
     "verification": [
-      "docs/store/submission-declarations.md answers, for each store-requirement row whose Outcome is change: store-submission-declarations in docs/risks-and-open-questions.md, the questions of the App Store Connect age rating, App Privacy details, Regulated Medical Device and export compliance sections and of the Play Console content rating (IARC), Data safety, Health apps declaration and App access sections, with the SR id of each answer",
+      "docs/store/submission-declarations.md answers, for each store-requirement row whose Outcome is change: store-submission-declarations in docs/risks-and-open-questions.md, the questions of the Play Console content rating (IARC), Data safety, Health apps declaration and App access sections, with the SR id of each answer",
       "Every data flow in the App Privacy and Data safety answers matches the code and CONSTRAINTS.md (Dilemma text via the proxy to Anthropic with the retention verified in privacy-policy-disclaimer, installation token, beta events only with consent, no accounts, no tracking); no invented accuracy or probability claims in the listing text",
-      "The iOS build privacy manifest (PrivacyInfo.xcprivacy) and the Xcode privacy report are checked against the App Privacy answers and the required reason APIs used by the app and its SDKs",
-      "Human decisions recorded with name and date: individual or organization developer account (Apple 5.1.1(ix), Play identity verification and the 12 testers x 14 days rule), primary category, EU trader status; a human reviews the whole document"
+      "Human decisions recorded with name and date: individual or organization developer account (Play identity verification and the 12 testers x 14 days rule), primary category, EU trader status; a human reviews the whole document"
     ],
-    "notes": "Phase 2 (safety, privacy and legal; gate for the closed beta). Store requirements SR-01, SR-02, SR-04 to SR-06, SR-09 to SR-11, SR-23 to SR-25, SR-27 to SR-29, SR-31 and SR-32 in docs/risks-and-open-questions.md. Documentation plus human steps; entering the answers in App Store Connect and Play Console happens at submission (closed-beta).",
+    "notes": "Phase 2 (safety, privacy and legal; gate for the closed beta). Store requirements SR-01, SR-02, SR-04 to SR-06, SR-09 to SR-11, SR-23 to SR-25, SR-27 to SR-29, SR-31 and SR-32 in docs/risks-and-open-questions.md. Documentation plus human steps; entering the answers in Play Console happens at submission (closed-beta). Android only since 2026-12-21 (user decision): App Store rows are out of scope.",
     "status": "not_started",
     "evidence": []
   },
@@ -1401,7 +1400,7 @@
       "commit-confidence-no-percent"
     ],
     "verification": [
-      "Beta build distributed (TestFlight / Play internal testing) to 5–10 users for >= 6 weeks",
+      "Beta build distributed (Play internal or closed testing) to 5–10 users for >= 6 weeks",
       "Success criterion 2 (>= 3 Decisions per user) and 3 (>= 50% complete a first Blind Review) measured with the beta events, noting undercounting",
       "Answers recorded: is the 14-day Check-in too frequent, are by-doubt Signals too noisy, are Ventana/Canica and the Overconfidence Index understood",
       "Phase 5 features reprioritized in feature_list.json with the results"
@@ -1590,7 +1589,7 @@
       "Unit and flow tests in ES and EN; emulator or device walkthrough with screenshots",
       "./init.sh passes"
     ],
-    "notes": "Phase 5 (post-beta; prioritize with beta data). It is a non-goal or \"Later / Not MVP\" item of the MVP (docs/build-brief.md, docs/risks-and-open-questions.md): update those docs before planning it. ios.supportsTablet is true today with phone layouts.",
+    "notes": "Phase 5 (post-beta; prioritize with beta data). It is a non-goal or \"Later / Not MVP\" item of the MVP (docs/build-brief.md, docs/risks-and-open-questions.md): update those docs before planning it. Android only (user decision 2026-12-21).",
     "status": "not_started",
     "evidence": []
   },

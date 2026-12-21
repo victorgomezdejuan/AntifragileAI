@@ -72,6 +72,6 @@ These need accounts and tools the agents do not have (EAS CLI and account, `adb`
 
 1. **H1** Install and link EAS: `npm i -g eas-cli` (or use `npx eas-cli`), `eas login`, `eas init`. `eas init` writes `extra.eas.projectId` (and possibly `owner`) to `app.json`; commit that change (the guard test tolerates those keys).
 2. **H2** Android: `eas build --profile development --platform android`; install the APK on the emulator (`adb install <file>.apk` or the QR code from the EAS page); then `npx expo start` and open the development build.
-3. **H3** iOS: `eas build --profile development --platform ios` (simulator build; needs a Mac to run it) or `eas build --profile development-device --platform ios` (physical iPhone; Apple developer account, register the device with `eas device:create`).
+3. **H3** (out of scope since 2026-12-21: the app targets Android only) iOS: `eas build --profile development --platform ios` (simulator build; needs a Mac to run it) or `eas build --profile development-device --platform ios` (physical iPhone; Apple developer account, register the device with `eas device:create`).
 4. **H4** On each build check its own name, icon and splash (not Expo Go), then walk through the full cycle in ES and EN (Dilemma, Facts, Evaluation, commitment, Check-in, Blind Review, Calibration). Save screenshots to `docs/evidence/device-verification-pass/` and record them in that feature's evidence.
 5. **H5** (optional) `eas build --profile production --platform all` once, to confirm the remote `autoIncrement` and the Xcode 26 image in the build log.

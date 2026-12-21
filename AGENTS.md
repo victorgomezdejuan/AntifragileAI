@@ -1,6 +1,6 @@
 # Instructions for agents
 
-This repository contains **AntifragileAI**, a mobile app (React Native + Expo, iOS/Android, ES/EN) that helps reflective professionals assess dilemmas with Taleb's antifragile approach, commit decisions with explicit assumptions and review them blind to measure their overconfidence.
+This repository contains **AntifragileAI**, a mobile app (React Native + Expo, Android only since 2026-12-21, ES/EN) that helps reflective professionals assess dilemmas with Taleb's antifragile approach, commit decisions with explicit assumptions and review them blind to measure their overconfidence.
 
 ## Read first
 
