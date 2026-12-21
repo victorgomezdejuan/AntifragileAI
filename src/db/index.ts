@@ -24,6 +24,16 @@ export {
   type ProcessReflectionRepository,
 } from './processReflectionRepository';
 export {
+  countWithheldDecisions,
+  EXCLUDED_TABLES,
+  EXPORT_TABLES,
+  readExportSnapshot,
+  type ExportRow,
+  type ExportSnapshot,
+  type ExportTableName,
+  type ExportTableSpec,
+} from './exportRepository';
+export {
   createExplanationRepository,
   type EvaluationExplanationRecord,
   type ExplanationLanguageCode,

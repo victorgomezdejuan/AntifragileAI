@@ -9,7 +9,7 @@ import { colors, components, fontFamilies, MIN_TOUCH_TARGET, spacing, typography
 
 import { deleteAllData } from '../deleteAllData';
 
-const ITEMS = ['content', 'preferences', 'reminders'] as const;
+const ITEMS = ['content', 'preferences', 'reminders', 'exports'] as const;
 
 /**
  * Explicit confirmation of deleting all data (D5). It does not navigate when done: the disclaimer

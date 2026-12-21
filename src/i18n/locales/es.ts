@@ -1020,6 +1020,7 @@ export const es = {
     languageEs: 'Español',
     languageEn: 'English',
     disclaimerLink: 'Aviso y privacidad',
+    exportDataLink: 'Exportar mis datos',
     deleteDataLink: 'Borrar todos mis datos',
     // Eventos anónimos de la beta (`beta-anonymous-events`, D9). No es texto del aviso.
     betaEvents: {
@@ -1037,6 +1038,7 @@ export const es = {
       content: 'Tus Dilemas, Borradores, Hechos, Decisiones, Supuestos y Revisiones.',
       preferences: 'Tu preferencia de idioma, la aceptación del aviso y tu elección sobre los eventos anónimos.',
       reminders: 'Los recordatorios programados.',
+      exports: 'La última exportación que la app guarda temporalmente (no las copias que ya guardaste fuera).',
     },
     irreversible: 'No se puede deshacer: no hay ninguna copia en un servidor. La app volverá a la pantalla de bienvenida.',
     confirm: 'Borrar todo',
@@ -1044,6 +1046,27 @@ export const es = {
     deleting: 'Borrando…',
     cancel: 'Cancelar',
     error: 'No se pudieron borrar todos los datos. Inténtalo de nuevo.',
+  },
+  // Exportación local (`local-data-export`): archivo JSON que se entrega a la hoja de compartir del sistema.
+  exportData: {
+    title: 'Exportar mis datos',
+    intro: 'Se creará un archivo JSON con lo que AntifragileAI guarda en este dispositivo:',
+    items: {
+      content: 'Tus Dilemas, Opciones, Hechos, Decisiones, Supuestos y Revisiones.',
+      logs: 'Tus Check-ins, cambios de Supuestos y Reevaluaciones.',
+      preferences: 'Tu idioma, la aceptación del aviso y tu elección sobre los eventos anónimos.',
+    },
+    plainText: 'El archivo es texto legible y sin cifrar. La app no lo sube a ningún sitio: tú eliges dónde guardarlo o con quién compartirlo.',
+    withheld_one: '{{count}} Decisión aún no revelada: su razonamiento sellado no se incluye para no romper la Revisión a ciegas.',
+    withheld_other: '{{count}} Decisiones aún no reveladas: su razonamiento sellado no se incluye para no romper la Revisión a ciegas.',
+    confirm: 'Exportar',
+    confirmHint: 'Crea el archivo y abre el menú para compartir',
+    exporting: 'Exportando…',
+    done: 'Listo. Si lo guardaste, el archivo está donde elegiste.',
+    cancel: 'Cancelar',
+    shareDialogTitle: 'Exportar mis datos de AntifragileAI',
+    errorUnavailable: 'Compartir no está disponible en este dispositivo.',
+    error: 'No se pudo exportar. Inténtalo de nuevo.',
   },
   onboarding: {
     title: 'Antes de empezar',

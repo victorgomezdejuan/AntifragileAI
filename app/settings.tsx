@@ -19,6 +19,11 @@ export default function AjustesScreen() {
         testID="settings-disclaimer-link"
       />
       <SettingsLinkRow
+        label={t('settings.exportDataLink')}
+        onPress={() => router.push('/export-data')}
+        testID="settings-export-data-link"
+      />
+      <SettingsLinkRow
         label={t('settings.deleteDataLink')}
         onPress={() => router.push('/delete-data')}
         testID="settings-delete-data-link"
