@@ -147,6 +147,23 @@ describe('deleteDecision (D1/D3/D6)', () => {
     expect((await listDecisionHistory(db)).current.map((s) => s.decisionId)).toEqual([second]);
   });
 
+  it('review-process-reflection: deleting a revealed or archived Decision cascades to its Process Reflection (others kept)', async () => {
+    const keep = await seedHistoryDecision(db, { state: 'revealed', committedAt: T, dilemma: 'Keep' });
+    const revealed = await seedHistoryDecision(db, { state: 'revealed', committedAt: T + DAY_MS });
+    const archived = await seedHistoryDecision(db, { state: 'reverted_revealed', committedAt: T + 2 * DAY_MS });
+    for (const id of [keep, revealed, archived]) {
+      await expect(
+        repos.reflections.insert(id, { alternatives: 'Pudo salir peor', attribution: 'mixed', nextTime: null }, T + 40 * DAY_MS),
+      ).resolves.toBe(true);
+    }
+    await db.run("UPDATE decision SET status = 'archived' WHERE id = ?", [archived]);
+
+    await deleteDecision(db, clock, revealed, scheduler);
+    await deleteDecision(db, clock, archived, scheduler);
+
+    expect(await db.getAll('SELECT decision_id FROM process_reflection')).toEqual([{ decision_id: keep }]);
+  });
+
   it('a reminder-cancel failure does not fail the deletion (D6)', async () => {
     const id = await seedHistoryDecision(db, { state: 'active', committedAt: T });
     const cancel = jest.spyOn(scheduler, 'cancel').mockRejectedValue(new Error('boom'));

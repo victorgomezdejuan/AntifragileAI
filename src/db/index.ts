@@ -20,6 +20,10 @@ export { createCheckinRepository, type CheckinRepository } from './checkinReposi
 export { createReevaluationRepository, type ReevaluationRepository } from './reevaluationRepository';
 export { createLlmCrisisFlagRepository, type LlmCrisisFlagRepository } from './llmCrisisFlagRepository';
 export {
+  createProcessReflectionRepository,
+  type ProcessReflectionRepository,
+} from './processReflectionRepository';
+export {
   createExplanationRepository,
   type EvaluationExplanationRecord,
   type ExplanationLanguageCode,

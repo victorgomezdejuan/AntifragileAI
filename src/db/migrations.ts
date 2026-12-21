@@ -443,6 +443,40 @@ BEGIN
 END;
 `;
 
+/**
+ * v12 (`review-process-reflection`, D1): optional Process Reflection written once after the Blind
+ * Review reveal, in its own table (one row per Decision, cascade-deleted with it). Insert only with
+ * a revealed Review and the Decision `reviewed`/`reverted` (`process_reflection_after_reveal`);
+ * never updated (`process_reflection_immutable`). No DELETE trigger: it would block the
+ * `decision-delete` cascade. Not read by any metric.
+ */
+const V12 = `
+CREATE TABLE process_reflection (
+  decision_id INTEGER PRIMARY KEY REFERENCES decision (id) ON DELETE CASCADE,
+  alternatives TEXT CHECK (alternatives IS NULL OR trim(alternatives) <> ''),
+  attribution TEXT CHECK (attribution IN ('mostly_decision', 'mixed', 'mostly_chance', 'unclear')),
+  next_time TEXT CHECK (next_time IS NULL OR trim(next_time) <> ''),
+  created_at INTEGER NOT NULL,
+  CHECK (alternatives IS NOT NULL OR attribution IS NOT NULL OR next_time IS NOT NULL)
+);
+
+CREATE TRIGGER process_reflection_after_reveal
+BEFORE INSERT ON process_reflection
+WHEN NOT EXISTS (
+  SELECT 1 FROM blind_review b JOIN decision d ON d.id = b.decision_id
+  WHERE b.decision_id = NEW.decision_id AND b.revealed_at IS NOT NULL AND d.status IN ('reviewed', 'reverted')
+)
+BEGIN
+  SELECT RAISE(ABORT, 'process_reflection_not_revealed');
+END;
+
+CREATE TRIGGER process_reflection_immutable
+BEFORE UPDATE ON process_reflection
+BEGIN
+  SELECT RAISE(ABORT, 'process_reflection_immutable');
+END;
+`;
+
 /** Published migrations: never edited; a schema change is a new version. */
 export const MIGRATIONS: readonly Migration[] = [
   { version: 1, sql: V1 },
@@ -456,6 +490,7 @@ export const MIGRATIONS: readonly Migration[] = [
   { version: 9, sql: V9 },
   { version: 10, sql: V10 },
   { version: 11, sql: V11 },
+  { version: 12, sql: V12 },
 ];
 
 function assertContiguous(migrations: readonly Migration[]): void {

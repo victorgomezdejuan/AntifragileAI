@@ -1550,3 +1550,54 @@ describe('llmCrisisFlagRepository (persist-llm-crisis-flag, D1/D2)', () => {
     await expect(flags.isFlagged(a.id, 'fp1')).resolves.toBe(true);
   });
 });
+
+describe('processReflectionRepository (review-process-reflection, D1/D4)', () => {
+  const RECORDED_AT = NOW + 31 * DAY_MS;
+  const ANSWERS = { alternatives: 'Pudo salir peor', attribution: 'mostly_chance' as const, nextTime: null };
+
+  async function decisionWithReview({ revealed, status }: { revealed: boolean; status: 'reviewed' | 'reverted' | 'archived' | 'active' }) {
+    const dilemma = await repos.dilemmas.create({ text: '¿Mudanza?', language: 'es', status: 'committed' });
+    const option = await repos.options.create({ dilemmaId: dilemma.id, position: 0, description: 'Mudarme', isStatusQuo: false });
+    const decision = await repos.decisions.create(canicaDecision(dilemma.id, option.id));
+    await repos.reviews.create({ decisionId: decision.id, scheduledFor: NOW + 30 * DAY_MS });
+    if (status !== 'active') {
+      await db.run(
+        `UPDATE blind_review SET recorded_at = ?, actual_outcome = 'x', fulfillment = 'met', unforeseen_shocks_json = '[]',
+           actual_loss = 'none', unexpected_gain = 0 WHERE decision_id = ?`,
+        [RECORDED_AT, decision.id],
+      );
+      await db.run('UPDATE decision SET status = ? WHERE id = ?', [status === 'reverted' ? 'reverted' : 'reviewed', decision.id]);
+      if (revealed) await repos.reviews.markRevealed(decision.id, RECORDED_AT + 1);
+      if (status === 'archived') await db.run("UPDATE decision SET status = 'archived' WHERE id = ?", [decision.id]);
+    }
+    return decision.id;
+  }
+
+  it('writes once on a revealed reviewed/reverted Decision and reads back the same answers', async () => {
+    for (const status of ['reviewed', 'reverted'] as const) {
+      const id = await decisionWithReview({ revealed: true, status });
+      await expect(repos.reflections.insert(id, ANSWERS, RECORDED_AT + 5)).resolves.toBe(true);
+      expect(await repos.reflections.getByDecision(id)).toEqual({ decisionId: id, ...ANSWERS, createdAt: RECORDED_AT + 5 });
+      await expect(repos.reflections.insert(id, { ...ANSWERS, attribution: 'unclear' }, RECORDED_AT + 6)).resolves.toBe(false);
+      expect((await repos.reflections.getByDecision(id))?.attribution).toBe('mostly_chance');
+    }
+  });
+
+  it('returns false and writes nothing when not revealed, active, archived or missing', async () => {
+    const ids = [
+      await decisionWithReview({ revealed: false, status: 'reviewed' }),
+      await decisionWithReview({ revealed: false, status: 'active' }),
+      await decisionWithReview({ revealed: true, status: 'archived' }),
+      9999,
+    ];
+    for (const id of ids) {
+      await expect(repos.reflections.insert(id, ANSWERS, RECORDED_AT + 5)).resolves.toBe(false);
+      expect(await repos.reflections.getByDecision(id)).toBeNull();
+    }
+    expect(await count('process_reflection')).toBe(0);
+  });
+
+  it('exposes no update or delete function', () => {
+    expect(Object.keys(repos.reflections).sort()).toEqual(['getByDecision', 'insert']);
+  });
+});

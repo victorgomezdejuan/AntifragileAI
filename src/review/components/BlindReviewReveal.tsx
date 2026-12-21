@@ -24,6 +24,11 @@ type Props = {
   onBackToList: () => void;
   /** Optional block rendered before the back button (`decision-history`: archive action or chip). */
   footer?: ReactNode;
+  /**
+   * Optional Process Reflection block (`review-process-reflection`, D7), rendered after the outcome
+   * card and before the locked note. Only revealed comparisons receive it.
+   */
+  reflection?: ReactNode;
 };
 
 function Field({ label, testID, children }: { label: string; testID: string; children: string }) {
@@ -123,7 +128,7 @@ function Exposure({ exposure }: { exposure: BlindReviewRevealView['outcome']['ex
  * size, `review-exposure-outcome`), or justification. The
  * Initial Confidence is the user's number ("N of 100", no `%`); the Fulfillment, only its label.
  */
-export function BlindReviewReveal({ view, onBackToList, footer }: Props) {
+export function BlindReviewReveal({ view, onBackToList, footer, reflection }: Props) {
   const { t } = useTranslation();
   const { original, outcome } = view;
   return (
@@ -223,6 +228,7 @@ export function BlindReviewReveal({ view, onBackToList, footer }: Props) {
         </View>
       </Card>
 
+      {reflection}
       <View style={styles.locked} testID="blind-review-reveal-locked">
         <Text style={styles.note}>{t('review.reveal.locked')}</Text>
       </View>

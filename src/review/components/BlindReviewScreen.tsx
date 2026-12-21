@@ -27,6 +27,7 @@ import { BlindReviewReveal } from './BlindReviewReveal';
 import { FulfillmentSelector } from './FulfillmentSelector';
 import { GainSelector } from './GainSelector';
 import { LossSelector } from './LossSelector';
+import { ProcessReflectionPanel } from './ProcessReflectionPanel';
 
 type Props = {
   /** `null` = invalid id (not available). */
@@ -224,7 +225,13 @@ export function BlindReviewScreen({ decisionId }: Props) {
   }
 
   if (state.kind === 'revealed') {
-    return <BlindReviewReveal view={state.view} onBackToList={backToList} />;
+    return (
+      <BlindReviewReveal
+        view={state.view}
+        onBackToList={backToList}
+        reflection={<ProcessReflectionPanel decisionId={state.view.decisionId} />}
+      />
+    );
   }
 
   if (state.kind === 'alreadyRecorded') {

@@ -41,3 +41,40 @@ export class BlindReviewError extends Error {
     this.decisionId = decisionId;
   }
 }
+
+/**
+ * Errors of the Process Reflection (`review-process-reflection`, D2/D4). Only the code and numeric id
+ * of the Decision: never the reflection texts or any other user content.
+ *
+ * - `reflection_empty`: no answer at all (blank texts and no attribution).
+ * - `alternatives_too_long`: alternative histories longer than 500 characters after `trim`.
+ * - `invalid_attribution`: an attribution outside the four codes.
+ * - `next_time_too_long`: "next time" longer than 300 characters after `trim`.
+ * - `already_saved`: the Decision already has a reflection (once only).
+ * - `not_revealed`: no Blind Review, or not revealed yet.
+ * - `not_eligible`: the Decision is not `reviewed`/`reverted` (e.g. `archived`).
+ * - `not_found`: the Decision does not exist (or the id is not a safe integer).
+ * - `state_conflict`: the state changed between the read and the write.
+ */
+export type ProcessReflectionErrorCode =
+  | 'reflection_empty'
+  | 'alternatives_too_long'
+  | 'invalid_attribution'
+  | 'next_time_too_long'
+  | 'already_saved'
+  | 'not_revealed'
+  | 'not_eligible'
+  | 'not_found'
+  | 'state_conflict';
+
+export class ProcessReflectionError extends Error {
+  readonly code: ProcessReflectionErrorCode;
+  readonly decisionId: number;
+
+  constructor(code: ProcessReflectionErrorCode, decisionId: number) {
+    super(`process_reflection_failed: ${code} (${decisionId})`);
+    this.name = 'ProcessReflectionError';
+    this.code = code;
+    this.decisionId = decisionId;
+  }
+}
