@@ -186,8 +186,8 @@ describe.each([
     expect(await counts()).toEqual(NOTHING);
     expect(await dilemmaStatus(id)).toBe('evaluated');
 
-    // No system probability: the only "%" is the Confidence suffix.
-    expect(allText().filter((text) => text.includes('%'))).toEqual(['%']);
+    // No system probability and no "%" on the commit screen (the Confidence suffix reads "de 100").
+    expect(allText().filter((text) => text.includes('%'))).toEqual([]);
   });
 
   it('scenario 2: undeclared Ruin ("I don\'t know") shows the unknown text and blocks', async () => {
