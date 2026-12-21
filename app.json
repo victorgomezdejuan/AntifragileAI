@@ -67,6 +67,12 @@
     ],
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "43ae58de-b764-4988-a57e-2f83cd8b4ff8"
+      }
+    },
+    "owner": "victorgomezdejuan"
   }
 }
