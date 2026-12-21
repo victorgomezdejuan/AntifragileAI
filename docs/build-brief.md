@@ -32,7 +32,7 @@ Intuition, pros-and-cons lists, conversations with third parties (often without 
 
 ## MVP slice
 
-One complete end-to-end cycle, on iOS and Android, in Spanish and English:
+One complete end-to-end cycle, on Android, in Spanish and English (iOS is out of scope: user decision 2026-12-21; the accepted features were built cross-platform with Expo but are only verified and shipped on Android):
 
 1. **Pose** a Dilemma in free text (with optional archetype templates).
 2. **Extract**: the LLM proposes Extracted Facts and Options (including "do nothing"); the user confirms or corrects.

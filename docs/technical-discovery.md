@@ -4,7 +4,7 @@ Kept separate from the brief because the hybrid LLM + rules model, the local-fir
 
 ## Surface
 
-iOS + Android mobile app. No web, no back office. Bilingual ES/EN from the MVP. Dark theme only (see `DESIGN.md`).
+Android mobile app (iOS out of scope since 2026-12-21, user decision; the Expo code stays cross-platform but nothing targets or verifies iOS). No web, no back office. Bilingual ES/EN from the MVP. Dark theme only (see `DESIGN.md`).
 
 ## Candidate stack
 

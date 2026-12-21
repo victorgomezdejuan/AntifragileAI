@@ -1,0 +1,173 @@
+# device-verification-pass: command output excerpts (Android emulator Medium_Phone_API_36.1, emulator-5554, 2026-12-21)
+# Only file listings, key names, row counts and notification templates; no row contents.
+
+## Builds
+development: EAS 5b4b9555-bb41-43b3-ae55-257f33a82d50, dev.apk sha256 666d2920f8ed6260735067427ed12bec28bfd42a3725219b2c95065dc05596fd
+preview:     EAS d2fc46b7-b29a-4f0f-a388-2e756be10840, preview.apk sha256 db5dc068e6aa6b465aca586513251e5327d180c7cbd263e579b7227394794526
+
+## aapt2 dump badging preview.apk
+package: name='com.antifragileai.app' versionCode='1' versionName='1.0.0' platformBuildVersionName='17' platformBuildVersionCode='37' compileSdkVersion='37' compileSdkVersionCodename='17'
+application-label:'AntifragileAI'
+
+## aapt2 dump resources preview.apk (splash and window background)
+    resource 0x7f05001b color/activityBackground
+      () #ff10141a
+--
+    resource 0x7f0503b8 color/splashscreen_background
+      () #ff10141a
+--
+        0x01010054=@color/activityBackground
+        0x01010352=@drawable/rn_edit_text_material
+--
+        windowSplashScreenBackground(0x7f0305b4)=@color/splashscreen_background
+    resource 0x7f110262 style/Theme.AppCompat
+        0x01010054=@color/activityBackground
+        0x0101062c=?attr/windowSplashScreenBackground
+        windowSplashScreenBackground(0x7f0305b4)=?0x01010031
+        windowSplashScreenBackground(0x7f0305b4)=@color/splashscreen_background
+    resource 0x7f0305b4 attr/windowSplashScreenBackground
+
+## preview package flags (not debuggable)
+flags=[ HAS_CODE ALLOW_CLEAR_USER_DATA ALLOW_BACKUP KILL_AFTER_RESTORE ]  versionName=1.0.0
+
+## S2 alarms after committing A (16:08:34) and B (16:42:32), dumpsys alarm
+RTC_WAKEUP origWhen=2027-01-04 16:08:34.795 window=+1h (checkin A)
+RTC_WAKEUP origWhen=2027-01-04 16:42:32.303 window=+1h (checkin B)
+RTC_WAKEUP origWhen=2027-01-20 16:08:34.795 window=+1h (review A)
+
+## S2 clock jump: settings put global auto_time 0; cmd alarm set-time 1799084552303 -> Mon Jan  4 18:42:33 CET 2027
+## dumpsys notification --noredact (app records)
+tag=checkin-1 channel=checkin title='Assumption Check-in' text='14 days have passed: check whether your Assumptions still hold.'
+tag=checkin-2 channel=checkin title='Assumption Check-in' text='14 days have passed: check whether your Assumptions still hold.'
+channels: mId='checkin', mName=Recordatorios de Check-in | mId='review', mName=Recordatorios de Revisión (created while the app was in ES)
+background tap: pidof before=4393 after=4393 -> topResumedActivity com.antifragileai.app/.MainActivity, #checkin-screen Decision 1 (Canica)
+closed tap: HOME; am kill com.antifragileai.app; pidof -> [] ; tap -> new pid 22312, #checkin-screen Decision 2 (Window)
+
+## S3 clock jump: cmd alarm set-time 1800466952303 -> Wed Jan 20 18:42:47 CET 2027
+tag=review-1 / review-2 channel=review title='Blind Review' text='30 days have passed: record what happened before you see what you thought.'
+(tag=checkin-1 / checkin-2 also fired: second 14-day cycle, day 28)
+background tap: pidof before=22312 after=22312 -> #blind-review-screen Decision 2, only #blind-review-criterion shown (no L_max, Pre-mortem, Containment, Confidence nodes)
+closed tap: am kill (retried once: first kill ran while the shade was open and the process survived) ; pidof -> [] ; tap -> new pid 23967, #blind-review-screen Decision 1
+logcat -d: no FATAL EXCEPTION for the app during the taps
+
+## N1 routing breakage (openReminder returns immediately)
+npx jest src/__tests__/checkin-reminders.test.tsx src/__tests__/review-reminder.test.tsx -> Test Suites: 2 failed; Tests: 6 failed, 10 passed, 16 total
+device (Metro watch mode, app relaunched): tap checkin-2 with app in background -> stays on #intake-screen (n1-broken-tap-lands-on-tabs.png)
+reverted (git status: no src change); relaunched; tap checkin-1 -> /checkin/1 #checkin-unavailable (Decision already reviewed) (n1-reverted-tap-opens-checkin.png)
+
+## S4 offline cold start (preview APK installed with adb install -r over the dev build, data kept)
+cmd connectivity airplane-mode enable; settings get global airplane_mode_on -> 1
+ping -c 1 -W 2 8.8.8.8 -> connect: Network is unreachable (exit 2)
+am force-stop; logcat -c; screenrecord --time-limit 6; monkey -p com.antifragileai.app 1; 20 x screencap
+ActivityTaskManager: Displayed com.antifragileai.app/.MainActivity for user 0: +1s337ms
+frame check (scratchpad whitecheck.js; % pixels with luminance > 220, sampled every 7th pixel):
+f01.png white=1.42pct meanLum=24.3 midLeft=#10141a
+f02.png white=0.27pct meanLum=21.7 midLeft=#10141a
+f03.png white=0.27pct meanLum=21.7 midLeft=#10141a
+f04.png white=0.27pct meanLum=21.7 midLeft=#10141a
+f05.png white=0.27pct meanLum=21.9 midLeft=#10141a
+f06.png white=0.44pct meanLum=31.2 midLeft=#10141a
+f07.png white=0.44pct meanLum=31.2 midLeft=#10141a
+f08.png white=0.44pct meanLum=31.2 midLeft=#10141a
+f09.png white=0.44pct meanLum=31.2 midLeft=#10141a
+f10.png white=0.44pct meanLum=31.2 midLeft=#10141a
+f11.png white=0.44pct meanLum=31.2 midLeft=#10141a
+f12.png white=0.44pct meanLum=31.2 midLeft=#10141a
+f13.png white=0.44pct meanLum=31.2 midLeft=#10141a
+f14.png white=0.44pct meanLum=31.2 midLeft=#10141a
+f15.png white=0.44pct meanLum=31.2 midLeft=#10141a
+f16.png white=0.44pct meanLum=31.2 midLeft=#10141a
+f17.png white=0.44pct meanLum=31.2 midLeft=#10141a
+f18.png white=0.44pct meanLum=31.2 midLeft=#10141a
+f19.png white=0.44pct meanLum=31.2 midLeft=#10141a
+f20.png white=0.44pct meanLum=31.2 midLeft=#10141a
+Activas tab: #active-decision-3 present; no StartupErrorScreen; logcat --pid error lines: only 'E ashmem: Pinning is deprecated since Android Q'
+cmd connectivity airplane-mode disable -> airplane_mode_on 0
+
+## S5 delete all data (development APK; run-as)
+### before
+== files/SQLite
+drwx------ 2 u0_a227 u0_a227   4096 2026-12-21 15:47 .
+drwxrwx--x 3 u0_a227 u0_a227   4096 2027-01-20 19:05 ..
+-rw------- 1 u0_a227 u0_a227   4096 2026-12-21 15:47 antifragile.db
+-rw------- 1 u0_a227 u0_a227  32768 2027-01-20 19:05 antifragile.db-shm
+-rw------- 1 u0_a227 u0_a227 597432 2027-01-20 19:03 antifragile.db-wal
+== cache
+cache:
+drwxrws--x  5 u0_a227 u0_a227_cache   4096 2027-01-20 19:06 .
+drwx------ 11 u0_a227 u0_a227         4096 2026-12-21 15:47 ..
+drwx--S---  2 u0_a227 u0_a227_cache   4096 2027-01-20 19:06 antifragile-export
+drwx--S--- 2 u0_a227 u0_a227_cache 4096 2027-01-20 19:05 .
+drwxrws--x 5 u0_a227 u0_a227_cache 4096 2027-01-20 19:06 ..
+drwx--S--- 2 u0_a227 u0_a227_cache 4096 2027-01-20 19:05 .
+drwxrws--x 5 u0_a227 u0_a227_cache 4096 2027-01-20 19:06 ..
+cache/antifragile-export:
+drwx--S--- 2 u0_a227 u0_a227_cache  4096 2027-01-20 19:06 .
+drwxrws--x 5 u0_a227 u0_a227_cache  4096 2027-01-20 19:06 ..
+-rw------- 1 u0_a227 u0_a227_cache 18155 2027-01-20 19:06 antifragileai-export-2027-01-20.json
+== databases
+drwxrwx--x  2 u0_a227 u0_a227  4096 2026-12-21 15:47 .
+drwx------ 11 u0_a227 u0_a227  4096 2026-12-21 15:47 ..
+-rw-rw----  1 u0_a227 u0_a227 20480 2027-01-20 18:51 RKStorage
+-rw-rw----  1 u0_a227 u0_a227     0 2027-01-20 18:51 RKStorage-journal
+== alarms
+      tag=*walarm*:expo.modules.notifications.NOTIFICATION_EVENT
+      type=RTC_WAKEUP origWhen=2027-02-03 19:03:29.107 window=+1h0m0s0ms repeatInterval=0 count=0 flags=0x20
+      tag=*walarm*:expo.modules.notifications.NOTIFICATION_EVENT
+      type=RTC_WAKEUP origWhen=2027-02-19 19:03:29.107 window=+1h0m0s0ms repeatInterval=0 count=0 flags=0x20
+== notifications
+== RKStorage keys
+tables: android_metadata,catalystLocalStorage
+keys(2): antifragile.disclaimerAcceptance, antifragile.languagePreference
+== db counts
+user_version: 12
+assumption 6
+assumption_change 1
+blind_review 3
+checkin 2
+decision 3
+dilemma 3
+evaluation_explanation 0
+llm_crisis_flag 0
+option 6
+option_facts 6
+process_reflection 0
+reevaluation 0
+### after (Borrar todo confirmed; app shows #onboarding-screen)
+== files/SQLite
+drwx------ 2 u0_a227 u0_a227   4096 2027-01-20 19:07 .
+drwxrwx--x 3 u0_a227 u0_a227   4096 2027-01-20 19:05 ..
+-rw------- 1 u0_a227 u0_a227   4096 2027-01-20 19:07 antifragile.db
+-rw------- 1 u0_a227 u0_a227  32768 2027-01-20 19:07 antifragile.db-shm
+-rw------- 1 u0_a227 u0_a227 255472 2027-01-20 19:07 antifragile.db-wal
+== cache
+ls: cache/antifragile-export: No such file or directory
+drwxrws--x  4 u0_a227 u0_a227_cache   4096 2027-01-20 19:07 .
+drwx------ 11 u0_a227 u0_a227         4096 2026-12-21 15:47 ..
+== databases
+drwxrwx--x  2 u0_a227 u0_a227  4096 2026-12-21 15:47 .
+drwx------ 11 u0_a227 u0_a227  4096 2026-12-21 15:47 ..
+-rw-rw----  1 u0_a227 u0_a227 20480 2027-01-20 19:07 RKStorage
+-rw-rw----  1 u0_a227 u0_a227     0 2027-01-20 19:07 RKStorage-journal
+== alarms
+== notifications
+== RKStorage keys
+tables: android_metadata,catalystLocalStorage
+keys(0): 
+== db counts
+user_version: 12
+assumption 0
+assumption_change 0
+blind_review 0
+checkin 0
+decision 0
+dilemma 0
+evaluation_explanation 0
+llm_crisis_flag 0
+option 0
+option_facts 0
+process_reflection 0
+reevaluation 0
+
+## Emulator restored
+settings global auto_time -> 1 (date Mon Dec 21 17:10:35 CET 2026); system font_scale -> 1.0; global airplane_mode_on -> 0; adb reverse --remove tcp:8081
