@@ -32,7 +32,7 @@ export interface ExplanationHandlerDeps {
   /** Current epoch ms (the proxy does not read the clock directly). */
   readonly now: () => number;
   readonly logger?: ProxyLogger;
-  /** Defaults to its own in-memory limiters (not shared with extraction). */
+  /** Default to its own in-memory limiters; the adapter injects shared ones. Never shared with extraction. */
   readonly tokenLimiter?: RateLimiter;
   readonly ipLimiter?: RateLimiter;
   readonly timeoutMs?: number;
@@ -56,6 +56,7 @@ class HandlerError {
   constructor(
     readonly code: ProxyErrorCode,
     readonly headers: Readonly<Record<string, string>> = {},
+    readonly upstreamStatus?: number,
   ) {}
 }
 
@@ -88,6 +89,7 @@ export function createExplanationHandler(
     let errorCode: ProxyErrorCode | undefined;
     let inputTokens: number | undefined;
     let outputTokens: number | undefined;
+    let upstreamStatus: number | undefined;
 
     try {
       if (req.method.toUpperCase() !== 'POST') throw new HandlerError('method_not_allowed', { allow: 'POST' });
@@ -116,17 +118,18 @@ export function createExplanationHandler(
         }
       }
 
-      if (config.apiKey === undefined) throw new HandlerError('config_error');
+      if (config.upstream === undefined) throw new HandlerError('config_error');
       let text: string;
       try {
         text = await callAnthropic({
           fetchFn: deps.fetchFn,
-          apiKey: config.apiKey,
+          upstream: config.upstream,
           body: buildExplanationBody(config.explanationModel, request.value),
           timeoutMs,
         });
       } catch (error) {
-        throw new HandlerError(error instanceof UpstreamFailure ? error.code : 'upstream_error');
+        if (error instanceof UpstreamFailure) throw new HandlerError(error.code, {}, error.upstreamStatus);
+        throw new HandlerError('upstream_error');
       }
 
       let upstream: unknown;
@@ -148,6 +151,7 @@ export function createExplanationHandler(
     } catch (error) {
       const failure = error instanceof HandlerError ? error : new HandlerError('upstream_error');
       errorCode = failure.code;
+      upstreamStatus = failure.upstreamStatus;
       status = ERROR_STATUS[failure.code];
       return { status, headers: { ...BASE_HEADERS, ...failure.headers }, body: JSON.stringify({ error: failure.code }) };
     } finally {
@@ -160,6 +164,7 @@ export function createExplanationHandler(
           model: config.explanationModel,
           ...(inputTokens !== undefined ? { inputTokens } : {}),
           ...(outputTokens !== undefined ? { outputTokens } : {}),
+          ...(upstreamStatus !== undefined ? { upstreamStatus } : {}),
         });
       } catch {
         // A logger failure neither changes the response nor exposes content.

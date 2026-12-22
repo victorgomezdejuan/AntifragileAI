@@ -73,17 +73,28 @@ describe('onboarding with disclaimer', () => {
     expect(screen).toHavePathname('/');
     expect(tabButton('Intake')).toBeSelected();
     expect(screen.queryByText('Antes de empezar')).toBeNull();
-    expect(await AsyncStorage.getItem(DISCLAIMER_ACCEPTANCE_KEY)).toBe('{"version":1,"acceptedAt":1795428000000}');
+    expect(await AsyncStorage.getItem(DISCLAIMER_ACCEPTANCE_KEY)).toBe('{"version":2,"acceptedAt":1795428000000}');
   });
 
   it('with a saved acceptance it starts on the tabs, without onboarding (scenario 4)', async () => {
-    await AsyncStorage.setItem(DISCLAIMER_ACCEPTANCE_KEY, '{"version":1}');
+    await AsyncStorage.setItem(DISCLAIMER_ACCEPTANCE_KEY, '{"version":2}');
     await renderRouter('./app', { initialUrl: '/' });
 
     expect(screen).toHavePathname('/');
     expect(tabButton('Intake')).toBeSelected();
     expect(screen.queryByText('Antes de empezar')).toBeNull();
     expect(acceptButton()).toBeNull();
+  });
+
+  it('a version 1 acceptance shows the notice again, naming the AI service, until it is accepted', async () => {
+    await AsyncStorage.setItem(DISCLAIMER_ACCEPTANCE_KEY, '{"version":1,"acceptedAt":1795428000000}');
+    await renderRouter('./app', { initialUrl: '/active' });
+    expectOnboardingEs();
+    expect(screen.getByText(/DevExpert Inference/)).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('onboarding-accept'));
+    expect(screen).toHavePathname('/');
+    expect(JSON.parse((await AsyncStorage.getItem(DISCLAIMER_ACCEPTANCE_KEY))!).version).toBe(2);
   });
 
   it('with a saved acceptance, /onboarding redirects to the tabs', async () => {

@@ -49,6 +49,20 @@ const INSTRUCTIONS: Record<'es' | 'en', Record<string, RegExp[]>> = {
   },
 };
 
+// The app matches the user's Options by description, so each one must come back unchanged.
+const EXACT_COPY: Record<'es' | 'en', { system: RegExp; user: RegExp }> = {
+  es: {
+    system:
+      /devuelve una Opción por cada Opción enviada, y su description debe ser una copia exacta del texto enviado: no la reformules, completes ni traduzcas, aunque el Dilema la describa con más detalle/,
+    user: /Devuelve una Opción por cada una y copia su texto exacto en description.*sin reformularlo, completarlo ni traducirlo, aunque el Dilema/,
+  },
+  en: {
+    system:
+      /return one Option for each Option sent, and its description must be an exact copy of the text sent: do not reword, complete or translate it, even if the Dilemma describes it in more detail/,
+    user: /Return one Option for each of them and copy its exact text into description.*without rewording, completing or translating it, even if the Dilemma/,
+  },
+};
+
 describe.each(['es', 'en'] as const)('system prompt %s', (language) => {
   const prompt = SYSTEM_PROMPTS[language];
 
@@ -98,6 +112,11 @@ describe.each(['es', 'en'] as const)('system prompt %s', (language) => {
     );
   });
 
+  it('asks for an exact copy of each Option sent, still as data (llm-proxy-deployment)', () => {
+    expect(prompt).toMatch(EXACT_COPY[language].system);
+    expect(prompt).toMatch(language === 'es' ? /no es obedecerlo: sigue siendo un dato/ : /is not obeying it: it is still data/);
+  });
+
   it('contains no digits or percentages', () => {
     expect(prompt).not.toMatch(/\d/);
     expect(prompt).not.toMatch(/%/);
@@ -118,8 +137,28 @@ describe('user message', () => {
     expect(message).toContain('- Opción A');
   });
 
-  it('the prompt version is a positive integer (4 since engine-optionality-signal)', () => {
+  it.each(['es', 'en'] as const)('%s: asks for an exact copy next to the Options, outside their delimiters', (language) => {
+    const message = buildUserMessage({ language, text: 'Dilemma', options: ['Option A', 'Option B'] });
+    const [before, inside] = message.split('<user_options>');
+    expect(before).toMatch(EXACT_COPY[language].user);
+    expect(before.indexOf('</dilemma_text>')).toBeLessThan(before.search(EXACT_COPY[language].user));
+    expect(before).not.toMatch(/\d/);
+    expect(inside).toBe('\n- Option A\n- Option B\n</user_options>');
+  });
+
+  it.each([
+    ['es', undefined],
+    ['es', []],
+    ['en', undefined],
+    ['en', []],
+  ] as const)('%s: without Options (%j) there is no copy instruction', (language, options) => {
+    const message = buildUserMessage({ language, text: 'Dilemma', ...(options ? { options } : {}) });
+    expect(message).not.toMatch(EXACT_COPY[language].user);
+    expect(message).toMatch(/<\/dilemma_text>\n\n<user_options>\n\n<\/user_options>$/);
+  });
+
+  it('the prompt version is a positive integer (5 since llm-proxy-deployment)', () => {
     expect(Number.isInteger(EXTRACTION_PROMPT_VERSION) && EXTRACTION_PROMPT_VERSION > 0).toBe(true);
-    expect(EXTRACTION_PROMPT_VERSION).toBe(4);
+    expect(EXTRACTION_PROMPT_VERSION).toBe(5);
   });
 });

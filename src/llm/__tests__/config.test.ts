@@ -1,10 +1,44 @@
-import { getExplanationEndpoint, getExtractionEndpoint } from '@/llm';
+import type ExpoConstants from 'expo-constants';
+
+import {
+  createExplainEvaluation,
+  createExtractDilemma,
+  getExplanationEndpoint,
+  getExtractionEndpoint,
+  type ExplanationRequest,
+} from '@/llm';
+
+// llm-proxy-deployment, D9 (`jest.setup.ts`): even if the platform config carried the deployed URLs,
+// the default gateways of any test would not see them.
+describe('tests never reach the deployed proxy', () => {
+  it('with both URLs in the platform config, the default gateways stay not_configured without fetch', async () => {
+    const actual = jest.requireActual<{ default: typeof ExpoConstants }>('expo-constants').default;
+    const config = actual.expoConfig as { extra?: Record<string, unknown> };
+    const previous = config.extra;
+    config.extra = {
+      extractionEndpoint: 'https://proxy.example.test/v1/extract',
+      explanationEndpoint: 'https://proxy.example.test/v1/explain',
+      other: 'kept',
+    };
+    try {
+      const visible = jest.requireMock<{ default: typeof ExpoConstants }>('expo-constants').default;
+      expect(visible.expoConfig?.extra).toEqual({ other: 'kept' });
+      const fetchFn = jest.fn();
+      const text = 'Un Dilema';
+      await expect(createExtractDilemma({ fetchFn })({ language: 'es', text })).resolves.toEqual({
+        ok: false,
+        code: 'not_configured',
+      });
+      const request = { language: 'es', text, options: [], items: [] } as ExplanationRequest;
+      await expect(createExplainEvaluation({ fetchFn })(request)).resolves.toEqual({ ok: false, code: 'not_configured' });
+      expect(fetchFn).not.toHaveBeenCalled();
+    } finally {
+      config.extra = previous;
+    }
+  });
+});
 
 describe('getExtractionEndpoint (expo.extra.extractionEndpoint)', () => {
-  it('not configured in app.json today: null', () => {
-    expect(getExtractionEndpoint()).toBeNull();
-  });
-
   it('returns the trimmed URL if it is a non-empty string', () => {
     expect(getExtractionEndpoint({ extractionEndpoint: ' https://proxy.example.test/extract ' })).toBe(
       'https://proxy.example.test/extract',
@@ -20,10 +54,6 @@ describe('getExtractionEndpoint (expo.extra.extractionEndpoint)', () => {
 });
 
 describe('getExplanationEndpoint (expo.extra.explanationEndpoint)', () => {
-  it('not configured in app.json today: null', () => {
-    expect(getExplanationEndpoint()).toBeNull();
-  });
-
   it('returns the trimmed URL if it is a non-empty string; it is not derived from the extraction one', () => {
     expect(getExplanationEndpoint({ explanationEndpoint: ' https://proxy.example.test/explain ' })).toBe(
       'https://proxy.example.test/explain',

@@ -8,6 +8,10 @@ web-build/
 !.env.example
 .DS_Store
 
+# Cloudflare Workers (proxy/): local secrets and state
+.dev.vars*
+.wrangler/
+
 # Expo / React Native
 expo-env.d.ts
 .metro-health-check*

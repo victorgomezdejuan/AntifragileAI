@@ -13,8 +13,9 @@ Android mobile app (iOS out of scope since 2026-12-21, user decision; the Expo c
 - **Notifications**: scheduled local notifications (expo-notifications) for Check-ins (every 14 days) and Reviews (day 30). No remote push.
 - **i18n**: externalized strings (e.g. i18next) with ES/EN catalogs; LLM prompts per language.
 - **Heuristic Engine**: pure TypeScript package, with no UI or network dependencies, versioned (the `engine version` is stored in each Evaluation).
-- **Backend proxy**: stateless serverless function that holds the LLM API key and forwards requests. It does not persist or log Dilemma content.
-- **LLM**: Claude via the Anthropic API with structured output for Extracted Facts. Extraction decided in `llm-proxy-extraction`: forced tool use (single tool `record_extraction`, strict schema with no numeric fields), `claude-sonnet-5-5` by default (configurable with `ANTHROPIC_MODEL`), no SDK (injected `fetch`). Writing decided in `llm-explanations` (D9): same model as extraction (`ANTHROPIC_MODEL`), with an optional override `ANTHROPIC_EXPLANATION_MODEL`; forced tool use `record_explanations` with the requested `id`s as an `enum` and shared validation that discards any digit.
+- **Backend proxy**: Cloudflare Workers, free plan (user decision, 2026-12-22, `llm-proxy-deployment`): a Worker plus one Durable Object in the EU jurisdiction that holds the shared rate limits. It keeps the provider credential and forwards requests. It does not persist or log Dilemma content.
+- **LLM provider for development and the demo only**: DevExpert Inference (Messages API compatible, model alias `chat`; user decision, 2026-12-22), chosen by configuration (`proxy/config.ts`). It must be replaced before `closed-beta`. Live calls on 2026-12-22 show that it accepts forced `tool_choice` and `temperature: 0`.
+- **LLM** (final provider assumed by the design): Claude via the Anthropic API with structured output for Extracted Facts. Extraction decided in `llm-proxy-extraction`: forced tool use (single tool `record_extraction`, strict schema with no numeric fields), `claude-sonnet-5-5` by default (configurable with `ANTHROPIC_MODEL`), no SDK (injected `fetch`). Writing decided in `llm-explanations` (D9): same model as extraction (`ANTHROPIC_MODEL`), with an optional override `ANTHROPIC_EXPLANATION_MODEL`; forced tool use `record_explanations` with the requested `id`s as an `enum` and shared validation that discards any digit.
 
 ## LLM + rules flow
 
@@ -35,7 +36,7 @@ The LLM never decides classification or warnings. Offline, step 1 is replaced by
 
 ## Integrations
 
-Only the Anthropic API (via the proxy). Nothing else in the MVP.
+Only the LLM provider's Messages API (via the proxy): DevExpert Inference for the demo, Anthropic by default. Nothing else in the MVP.
 
 ## Authentication and authorization
 
@@ -44,7 +45,7 @@ No login. The proxy limits abuse with an anonymous per-installation token + rate
 ## Deployment and operations
 
 - Builds with EAS (profiles, identity, versioning and store-build settings in `docs/release-builds.md`); beta via TestFlight and Google Play Internal Testing.
-- Proxy on any serverless platform; secrets outside the repo.
+- Proxy on Cloudflare Workers with `wrangler` through `npx` (no dependency), secrets managed by the platform; guide, rotation and rollback in `proxy/README.md`.
 - Day-1 operator: the team/author themselves.
 
 ## Testing and verification
@@ -60,7 +61,7 @@ No login. The proxy limits abuse with an anonymous per-installation token + rate
 
 - No content telemetry.
 - Opt-in anonymous events during the beta to measure success criteria: `dilema_evaluado`, `decision_comprometida` (class), `checkin_completado`, `revision_revelada`. Implemented in `beta-anonymous-events` (`src/telemetry`): consent off by default, no queue or retry; the endpoint (`expo.extra.betaEventsEndpoint`) and the receiver are still unset, so nothing is sent today.
-- Proxy: latency, error and token-usage metrics, without request bodies.
+- Proxy: latency, error (with the provider's HTTP status) and token-usage metrics, without request bodies; the platform's invocation logs are off.
 - Crash reporting with scrubbing of user text.
 
 ## Constraints

@@ -69,6 +69,8 @@
       "typedRoutes": true
     },
     "extra": {
+      "extractionEndpoint": "https://antifragile-llm-proxy.victorgomezdejuan.workers.dev/v1/extract",
+      "explanationEndpoint": "https://antifragile-llm-proxy.victorgomezdejuan.workers.dev/v1/explain",
       "eas": {
         "projectId": "43ae58de-b764-4988-a57e-2f83cd8b4ff8"
       }

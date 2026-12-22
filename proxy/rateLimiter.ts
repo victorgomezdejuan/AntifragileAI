@@ -1,5 +1,6 @@
 /**
- * In-memory fixed-window rate limiting (per proxy instance). The time is injected (`now`): the
+ * Fixed-window rate limiting: contract, limits and the in-memory version (per process: tests and
+ * default). The deployment uses the shared store in `worker/sqlRateLimiter.ts`. The time is injected (`now`): the
  * proxy does not read the clock directly. The keys (token, IP) only live in memory for the
  * duration of the window and are never logged.
  */
