@@ -2,8 +2,8 @@
  * LLM proxy configuration in the app (D8 of `llm-facts-prefill`; `llm-explanations`). The proxy
  * URLs are not secrets: they go in `app.json` -> `expo.extra` (no `.env` or `EXPO_PUBLIC_*`).
  * Each proxy handler is exposed on its own route in the adapter (`proxy/README.md`), so each
- * endpoint has its own key: `extractionEndpoint` and `explanationEndpoint`. They are not set today
- * (no proxy is deployed): without a value, the request ends in `not_configured` without network.
+ * endpoint has its own key: `extractionEndpoint` and `explanationEndpoint`. Without a
+ * value (as in tests, see `jest.setup.ts`), the request ends in `not_configured` without network.
  */
 import Constants from 'expo-constants';
 

@@ -1081,7 +1081,7 @@ export const en: Catalog = {
     },
     data: {
       title: 'Your data',
-      body: 'There are no accounts: your Dilemmas and Decisions are stored only on this device. To analyse a Dilemma, its text travels encrypted to our intermediary server, which sends it to an AI provider (Anthropic) and returns the result. That server does not store or log the text.',
+      body: 'There are no accounts: your Dilemmas and Decisions are stored only on this device. To analyse a Dilemma, its text and Options travel encrypted to our intermediary server, which sends them to an AI service (DevExpert Inference, which uses third-party models) and returns the result. Our server does not store or log the text, but we cannot guarantee where that service processes it or how long it keeps it. This is a demo version: do not include personal data.',
       loss: 'There is no cloud copy: if you lose your phone or uninstall the app, your history is gone.',
     },
     crisis: {

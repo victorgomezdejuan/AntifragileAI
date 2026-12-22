@@ -11,6 +11,7 @@ import { DISCLAIMER_VERSION } from '../disclaimerStorage';
 // sha256 fingerprint of JSON.stringify({ es: es.disclaimer, en: en.disclaimer }) per version.
 const FINGERPRINTS: Record<number, string> = {
   1: '3d3bc028f83cbfe4157a321a69aafc901326096d54da9d4fd33777f637f66699',
+  2: '5d806512133e951633934e1434bcb95d586d2aeff7a6c49d184b4de490394d5e',
 };
 
 const leaves = (value: unknown): string[] =>
@@ -39,5 +40,8 @@ describe('disclaimer text', () => {
     expect(en.disclaimer.doesNot.body).toMatch(/medical.*legal.*financial.*investment/);
     expect(es.disclaimer.data.body).toMatch(/no guarda ni registra/);
     expect(en.disclaimer.data.body).toMatch(/does not store or log/);
+    // llm-proxy-deployment, D10: who receives the text and what is not guaranteed.
+    expect(es.disclaimer.data.body).toMatch(/DevExpert Inference.*no podemos garantizar.*no incluyas datos personales/);
+    expect(en.disclaimer.data.body).toMatch(/DevExpert Inference.*cannot guarantee.*do not include personal data/);
   });
 });

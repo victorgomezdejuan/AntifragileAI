@@ -1088,7 +1088,7 @@ export const es = {
     },
     data: {
       title: 'Tus datos',
-      body: 'No hay cuentas: tus Dilemas y Decisiones se guardan solo en este dispositivo. Para analizarlo, el texto de un Dilema viaja cifrado a nuestro servidor intermedio, que lo envía a un proveedor de IA (Anthropic) y te devuelve el resultado. Ese servidor no guarda ni registra el texto.',
+      body: 'No hay cuentas: tus Dilemas y Decisiones se guardan solo en este dispositivo. Para analizar un Dilema, su texto y sus Opciones viajan cifrados a nuestro servidor intermedio, que los envía a un servicio de IA (DevExpert Inference, que usa modelos de terceros) y te devuelve el resultado. Nuestro servidor no guarda ni registra el texto, pero no podemos garantizar dónde lo procesa ese servicio ni cuánto tiempo lo conserva. Esta es una versión de demostración: no incluyas datos personales.',
       loss: 'No hay copia en la nube: si pierdes el móvil o desinstalas la app, perderás tu historial.',
     },
     crisis: {

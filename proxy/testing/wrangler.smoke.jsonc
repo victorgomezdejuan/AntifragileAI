@@ -1,0 +1,21 @@
+// Local runtime check only (`wrangler dev`), with recorded fixtures. Never deploy it.
+{
+  "name": "antifragile-llm-proxy-smoke",
+  "main": "smoke-worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "send_metrics": false,
+  "durable_objects": {
+    "bindings": [{ "name": "LLM_PROXY", "class_name": "LlmProxyObject" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LlmProxyObject"] }],
+  "vars": {
+    // FAKE values: they protect nothing and are never sent anywhere.
+    "ANTHROPIC_BASE_URL": "https://provider.example.test",
+    "ANTHROPIC_MODEL": "fixture-model",
+    "ANTHROPIC_AUTH_TOKEN": "fake-provider-token",
+    "RATE_LIMIT_HMAC_KEY": "fake-hmac-key-for-the-local-smoke-only"
+  }
+}

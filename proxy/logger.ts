@@ -23,6 +23,8 @@ export interface ProxyLogEvent {
   readonly model: string;
   readonly inputTokens?: number;
   readonly outputTokens?: number;
+  /** HTTP status of a non-2xx provider response (e.g. 401 expired key, 429 quota). Never sent to the client. */
+  readonly upstreamStatus?: number;
 }
 
 export interface ProxyLogger {
@@ -37,6 +39,7 @@ export const PROXY_LOG_EVENT_KEYS = [
   'model',
   'inputTokens',
   'outputTokens',
+  'upstreamStatus',
 ] as const;
 
 /** Copies only the allowed keys (defense against casts that add fields). */

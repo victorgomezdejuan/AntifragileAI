@@ -949,14 +949,17 @@
       "llm-explanations"
     ],
     "verification": [
-      "Platform adapter for proxy/ deployed in an EU region with the Anthropic key in managed secrets; request bodies are never logged (checked in the platform logs after real calls)",
+      "Platform adapter for proxy/ deployed in an EU region with the LLM provider key in managed secrets; request bodies are never logged (checked in the platform logs after real calls)",
       "Rate limiting uses a store shared between instances (not in memory per instance); tests cover the limit",
       "expo.extra.extractionEndpoint and expo.extra.explanationEndpoint set to the https:// URLs; prefill and explanations succeed on a device in ES and EN, and the crisis flag still interrupts the flow",
       "proxy/README.md documents deployment, secrets rotation and rollback; ./init.sh passes"
     ],
     "notes": "Phase 1 (shippable build). Choosing the platform and creating the cloud account and secrets are human steps. Consider merging the duplicated upstream/client code (proxy/handler.ts + proxy/upstream.ts, src/llm/client.ts + src/llm/explanationClient.ts) here only if it is needed for the deployment.",
-    "status": "not_started",
-    "evidence": []
+    "status": "accepted",
+    "evidence": [
+      "2026-12-22 validator (independiente): accept, after one revise. ./init.sh exit 0 (147 suites / 3017 tests); local smoke 9 of 9; dry-run deploy builds; prompt and smoke mutations caught; no secrets found. Known limitation accepted by the user: occasional 502 invalid_upstream_response from the demo provider (16 of 17 EN and 7 of 7 ES calls usable since the redeploy, cause unknown). EU location of the object inferred, not observed; live rate limit and physical device not tested."
+    ],
+    "evidence_file": "docs/evidence/llm-proxy-deployment/evidence.md"
   },
   {
     "id": "proxy-abuse-hardening",

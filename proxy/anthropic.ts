@@ -1,5 +1,5 @@
 /**
- * Call to Anthropic's Messages API with forced tool use (`record_extraction` or
+ * Call to the Messages API (Anthropic or a compatible provider, `config.ts`) with forced tool use (`record_extraction` or
  * `record_explanations`), without the SDK:
  * builds the request for an injected `fetch` and extracts the `input` of the `tool_use` block.
  * Never returns or logs the response body: only the `input` and the token usage.
@@ -7,6 +7,7 @@
 import type { ExplanationRequest } from '../src/llm/explanation/contract';
 import type { ExtractionRequest } from '../src/llm/extraction/contract';
 
+import type { ProviderCredential } from './config';
 import { buildExplanationUserMessage, EXPLANATION_SYSTEM_PROMPTS } from './explanationPrompt';
 import { buildExplanationTool, EXPLANATION_TOOL_NAME } from './explanationToolSchema';
 import { buildUserMessage, SYSTEM_PROMPTS } from './prompt';
@@ -48,10 +49,10 @@ export function buildExplanationBody(model: string, request: ExplanationRequest)
   };
 }
 
-export function buildAnthropicHeaders(apiKey: string): Record<string, string> {
+export function buildAnthropicHeaders({ scheme, value }: ProviderCredential): Record<string, string> {
   return {
     'content-type': 'application/json',
-    'x-api-key': apiKey,
+    ...(scheme === 'api_key' ? { 'x-api-key': value } : { authorization: `Bearer ${value}` }),
     'anthropic-version': ANTHROPIC_VERSION,
   };
 }

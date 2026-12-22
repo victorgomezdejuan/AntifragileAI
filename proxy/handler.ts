@@ -1,12 +1,13 @@
 /**
  * Platform-independent LLM extraction proxy handler: `ProxyRequest` -> `ProxyResponse`. A
- * serverless adapter (out of scope) translates its request into these types and passes the
- * environment, `fetch` and the clock.
+ * platform adapter (`worker/`, Cloudflare Workers) translates its request into these types and passes
+ * the environment, `fetch`, the clock and the shared limiters.
  *
  * Order: method -> token -> size -> JSON/validation -> rate limit -> config -> upstream (timeout)
  * -> validation -> 200. Errors are content-free `{ "error": "<code>" }`; the upstream body is
  * never forwarded or logged. Each request emits exactly one `ProxyLogEvent`.
- * Nothing is persisted (no disk, no content cache).
+ * The handler persists nothing (no disk, no content cache); an injected limiter may store HMAC keys
+ * (`worker/sqlRateLimiter.ts`).
  */
 import { EXTRACTION_LIMITS, INSTALLATION_TOKEN_PATTERN, type ExtractionResult } from '../src/llm/extraction/contract';
 import { parseExtractionRequest, parseExtractionResult } from '../src/llm/extraction/validate';
@@ -29,7 +30,7 @@ export interface ProxyRequest {
   readonly headers: Readonly<Record<string, string | undefined>>;
   /** Raw body. */
   readonly body: string;
-  /** Client IP if the adapter knows it (only for in-memory rate limiting). */
+  /** Client IP if the adapter knows it (only for rate limiting). */
   readonly clientIp?: string;
 }
 
@@ -71,6 +72,7 @@ class HandlerError {
   constructor(
     readonly code: ProxyErrorCode,
     readonly headers: Readonly<Record<string, string>> = {},
+    readonly upstreamStatus?: number,
   ) {}
 }
 
@@ -101,6 +103,7 @@ export function createExtractionHandler(deps: ExtractionHandlerDeps): (req: Prox
     let errorCode: ProxyErrorCode | undefined;
     let inputTokens: number | undefined;
     let outputTokens: number | undefined;
+    let upstreamStatus: number | undefined;
 
     try {
       if (req.method.toUpperCase() !== 'POST') throw new HandlerError('method_not_allowed', { allow: 'POST' });
@@ -129,17 +132,18 @@ export function createExtractionHandler(deps: ExtractionHandlerDeps): (req: Prox
         }
       }
 
-      if (config.apiKey === undefined) throw new HandlerError('config_error');
+      if (config.upstream === undefined) throw new HandlerError('config_error');
       let text: string;
       try {
         text = await callAnthropic({
           fetchFn: deps.fetchFn,
-          apiKey: config.apiKey,
+          upstream: config.upstream,
           body: buildAnthropicBody(config.model, request.value),
           timeoutMs,
         });
       } catch (error) {
-        throw new HandlerError(error instanceof UpstreamFailure ? error.code : 'upstream_error');
+        if (error instanceof UpstreamFailure) throw new HandlerError(error.code, {}, error.upstreamStatus);
+        throw new HandlerError('upstream_error');
       }
 
       let upstream: unknown;
@@ -161,6 +165,7 @@ export function createExtractionHandler(deps: ExtractionHandlerDeps): (req: Prox
     } catch (error) {
       const failure = error instanceof HandlerError ? error : new HandlerError('upstream_error');
       errorCode = failure.code;
+      upstreamStatus = failure.upstreamStatus;
       status = ERROR_STATUS[failure.code];
       return { status, headers: { ...BASE_HEADERS, ...failure.headers }, body: JSON.stringify({ error: failure.code }) };
     } finally {
@@ -173,6 +178,7 @@ export function createExtractionHandler(deps: ExtractionHandlerDeps): (req: Prox
           model: config.model,
           ...(inputTokens !== undefined ? { inputTokens } : {}),
           ...(outputTokens !== undefined ? { outputTokens } : {}),
+          ...(upstreamStatus !== undefined ? { upstreamStatus } : {}),
         });
       } catch {
         // A logger failure neither changes the response nor exposes content.

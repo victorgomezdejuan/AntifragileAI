@@ -3,26 +3,30 @@
  * `explanationHandler.ts`). The body of an upstream error is never read, forwarded or logged:
  * only error, timeout or success are distinguished.
  */
-import { ANTHROPIC_MESSAGES_URL, buildAnthropicHeaders, type ProxyFetch } from './anthropic';
+import { buildAnthropicHeaders, type ProxyFetch } from './anthropic';
+import type { ProviderUpstream } from './config';
 
 export type UpstreamFailureCode = 'upstream_error' | 'upstream_timeout';
 
-/** Content-free upstream failure (only a code). */
+/** Content-free upstream failure: a code and, for a non-2xx response, its HTTP status (only for the log). */
 export class UpstreamFailure {
-  constructor(readonly code: UpstreamFailureCode) {}
+  constructor(
+    readonly code: UpstreamFailureCode,
+    readonly upstreamStatus?: number,
+  ) {}
 }
 
 const UPSTREAM_TIMEOUT = Symbol('upstream_timeout');
 
 export interface UpstreamCall {
   readonly fetchFn: ProxyFetch;
-  readonly apiKey: string;
+  readonly upstream: ProviderUpstream;
   readonly body: Record<string, unknown>;
   readonly timeoutMs: number;
 }
 
 /** Text of a 2xx upstream response. Throws `UpstreamFailure` in any other case. */
-export async function callAnthropic({ fetchFn, apiKey, body, timeoutMs }: UpstreamCall): Promise<string> {
+export async function callAnthropic({ fetchFn, upstream, body, timeoutMs }: UpstreamCall): Promise<string> {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<typeof UPSTREAM_TIMEOUT>((resolve) => {
@@ -32,13 +36,15 @@ export async function callAnthropic({ fetchFn, apiKey, body, timeoutMs }: Upstre
     }, timeoutMs);
   });
   const call = (async () => {
-    const response = await fetchFn(ANTHROPIC_MESSAGES_URL, {
+    const response = await fetchFn(upstream.messagesUrl, {
       method: 'POST',
-      headers: buildAnthropicHeaders(apiKey),
+      headers: buildAnthropicHeaders(upstream.credential),
       body: JSON.stringify(body),
       signal: controller.signal,
     });
-    if (response.status < 200 || response.status >= 300) throw new UpstreamFailure('upstream_error');
+    if (response.status < 200 || response.status >= 300) {
+      throw new UpstreamFailure('upstream_error', response.status);
+    }
     return response.text();
   })();
   // A late rejection (after the timeout) must not go uncaught.

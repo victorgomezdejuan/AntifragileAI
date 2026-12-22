@@ -1,0 +1,25 @@
+// Deployment of the LLM proxy (guide: proxy/README.md). No secret value belongs in this file.
+{
+  "name": "antifragile-llm-proxy",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "send_metrics": false,
+  "durable_objects": {
+    "bindings": [{ "name": "LLM_PROXY", "class_name": "LlmProxyObject" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LlmProxyObject"] }],
+  // Entered with `wrangler secret put`; the deployment checks that they exist.
+  "secrets": { "required": ["ANTHROPIC_AUTH_TOKEN", "RATE_LIMIT_HMAC_KEY"] },
+  "vars": {
+    "ANTHROPIC_BASE_URL": "https://inference.devexpert.io",
+    "ANTHROPIC_MODEL": "chat"
+  },
+  // Only the ProxyLogEvent lines: invocation logs would record request URLs and headers.
+  "observability": {
+    "logs": { "enabled": true, "invocation_logs": false },
+    "traces": { "enabled": false }
+  }
+}

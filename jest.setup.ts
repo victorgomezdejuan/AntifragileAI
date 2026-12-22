@@ -42,3 +42,22 @@ jest.mock('@/privacy/expoExportSink', () => ({
   EXPORT_DIRECTORY_NAME: 'antifragile-export',
   expoExportSink: jest.requireActual('@/privacy/testing/fakeExportSink').createFakeExportSink(),
 }));
+
+// LLM proxy (`llm-proxy-deployment`, D9): tests never reach the deployed proxy. Whatever `extra` the
+// platform serves, both endpoints are removed from it, so the default gateways stay `not_configured`.
+// `jest-expo` serves an empty config today; this keeps it true if it starts reading `app.json`.
+jest.mock('expo-constants', () => {
+  const actual = jest.requireActual('expo-constants');
+  const base = actual.default;
+  const constants = Object.create(base, {
+    expoConfig: {
+      get: () => {
+        const config = base.expoConfig;
+        if (!config?.extra) return config;
+        const { extractionEndpoint: _extraction, explanationEndpoint: _explanation, ...extra } = config.extra;
+        return { ...config, extra };
+      },
+    },
+  });
+  return { __esModule: true, ...actual, default: constants };
+});

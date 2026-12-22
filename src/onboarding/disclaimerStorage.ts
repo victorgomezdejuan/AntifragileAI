@@ -11,7 +11,7 @@ export const DISCLAIMER_ACCEPTANCE_KEY = 'antifragile.disclaimerAcceptance';
  * text MUST bump this number (re-requests acceptance) and update the fingerprint in
  * `__tests__/disclaimer-copy.test.ts`.
  */
-export const DISCLAIMER_VERSION = 1;
+export const DISCLAIMER_VERSION = 2;
 
 /** What is written on acceptance. */
 export type DisclaimerAcceptance = { version: number; acceptedAt: number };
