@@ -1,5 +1,5 @@
 /// <reference types="node" />
-// LLM extraction boundary guard (text-based, like `purity.test.ts`):
+// LLM extraction boundary guard (text-based):
 // - the app (`app/`, `src/`) contains neither the API key, the Anthropic host nor `x-api-key`, and
 //   does not import `proxy/`; `fetch(` can only appear in `src/llm/client.ts` (the only content exit);
 // - the proxy (`proxy/`) only uses `console` in `logger.ts`, does not read the clock

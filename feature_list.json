@@ -1232,8 +1232,11 @@
       "./init.sh passes"
     ],
     "notes": "Technical debt (any phase). Open item: the UI-literals guard works per line and the Engine purity guard works on text.",
-    "status": "not_started",
-    "evidence": []
+    "status": "accepted",
+    "evidence": [
+      "2026-12-22 validator (independiente): accept after one revise round (chained calls on a literal, ternary fallbacks of UI names and private names restored). Re-ran ./init.sh exit 0 (140 suites / 2880 tests); R1, R2, R3 and negatives 1-5 each exit 1 with the right file and line, all reverted; old vs new guards compared on about 95 snippets; the old UI regexes have 0 matches in the 201 production files, so no detection is lost in current code; no production file changed. One Low finding (D4 wording) fixed on acceptance."
+    ],
+    "evidence_file": "docs/evidence/heuristic-guards-ast/evidence.md"
   },
   {
     "id": "jest-stability",
