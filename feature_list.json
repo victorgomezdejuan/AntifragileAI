@@ -1212,8 +1212,11 @@
       "./init.sh passes"
     ],
     "notes": "Technical debt (any phase). Follow-up of llm-explanations. If llm-proxy-deployment already did it, mark as not needed.",
-    "status": "not_started",
-    "evidence": []
+    "status": "accepted",
+    "evidence": [
+      "2026-12-22 validator (independiente): accept, no findings. Re-ran ./init.sh exit 0 (140 suites / 2782 tests) and the focused jest run (24 suites / 463 tests); diffed requestFromProxy against both original clients and callUpstream against callAnthropic (same logic); proxy-client.test.ts green against the origin/main clients; negatives N1-N5 re-applied, failed as expected and reverted (md5 identical); llm-boundaries.test.ts additions only; product rules, security and docs checked."
+    ],
+    "evidence_file": "docs/evidence/llm-client-consolidation/evidence.md"
   },
   {
     "id": "heuristic-guards-ast",

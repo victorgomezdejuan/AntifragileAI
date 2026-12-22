@@ -1,0 +1,99 @@
+/**
+ * Shared HTTPS exchange with the LLM proxy (`llm-client-consolidation`), used by `client.ts`
+ * (extraction) and `explanationClient.ts` (explanations). It only calls `https://` endpoints,
+ * validates the input before sending and re-validates the response with the caller's parsers.
+ * It never throws, logs nothing and its errors are content-free codes.
+ *
+ * Internal: it can send any content, so only those two clients may import it (guarded by
+ * `llm-boundaries.test.ts`) and `index.ts` does not re-export it.
+ */
+export type ProxyClientErrorCode =
+  | 'invalid_input'
+  | 'insecure_endpoint'
+  | 'network'
+  | 'timeout'
+  | 'rate_limited'
+  | 'unauthorized'
+  | 'server_error'
+  | 'invalid_response';
+
+export type ProxyClientResult<T> = { ok: true; result: T } | { ok: false; code: ProxyClientErrorCode };
+
+/** Subset of `fetch` used by the clients (injected; in tests, a double). */
+export type ClientFetch = (
+  url: string,
+  init: { method: 'POST'; headers: Record<string, string>; body: string; signal: AbortSignal },
+) => Promise<{ status: number; text(): Promise<string> }>;
+
+export interface ProxyClientOptions {
+  endpoint: string;
+  installationToken: string;
+  fetchFn: ClientFetch;
+  timeoutMs: number;
+}
+
+/** What differs between endpoints: the request and result validators. */
+export interface ProxyExchange<Req, Res> {
+  parseRequest: (input: unknown) => { ok: true; value: Req } | { ok: false };
+  parseResult: (result: unknown, request: Req) => { ok: true; value: Res } | { ok: false };
+}
+
+const TIMEOUT = Symbol('timeout');
+
+const statusCode = (status: number): ProxyClientErrorCode => {
+  if (status === 429) return 'rate_limited';
+  if (status === 401) return 'unauthorized';
+  if (status === 400 || status === 413) return 'invalid_input';
+  return 'server_error';
+};
+
+export async function requestFromProxy<Req, Res>(
+  input: unknown,
+  { parseRequest, parseResult }: ProxyExchange<Req, Res>,
+  { endpoint, installationToken, fetchFn, timeoutMs }: ProxyClientOptions,
+): Promise<ProxyClientResult<Res>> {
+  if (typeof endpoint !== 'string' || !endpoint.startsWith('https://')) return { ok: false, code: 'insecure_endpoint' };
+  const request = parseRequest(input);
+  if (!request.ok) return { ok: false, code: 'invalid_input' };
+
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<typeof TIMEOUT>((resolve) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      resolve(TIMEOUT);
+    }, timeoutMs);
+  });
+
+  try {
+    const call = (async () => {
+      const response = await fetchFn(endpoint, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${installationToken}` },
+        body: JSON.stringify(request.value),
+        signal: controller.signal,
+      });
+      if (response.status !== 200) return { ok: false, code: statusCode(response.status) } as const;
+      let body: unknown;
+      try {
+        body = JSON.parse(await response.text());
+      } catch {
+        return { ok: false, code: 'invalid_response' } as const;
+      }
+      if (typeof body !== 'object' || body === null || Array.isArray(body) || Object.keys(body).join() !== 'result') {
+        return { ok: false, code: 'invalid_response' } as const;
+      }
+      const parsed = parseResult((body as { result: unknown }).result, request.value);
+      return parsed.ok ? ({ ok: true, result: parsed.value } as const) : ({ ok: false, code: 'invalid_response' } as const);
+    })();
+    // A late rejection (after the timeout) must not go uncaught.
+    call.catch(() => undefined);
+    const outcome = await Promise.race([call, timeout]);
+    if (outcome === TIMEOUT) return { ok: false, code: 'timeout' };
+    return outcome;
+  } catch {
+    return { ok: false, code: controller.signal.aborted ? 'timeout' : 'network' };
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}

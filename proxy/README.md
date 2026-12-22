@@ -34,7 +34,7 @@ In-memory fixed window per instance: 10 requests/hour per token and 30/hour per 
 
 ## Pending (outside this feature)
 
-Platform adapter and deployment (EU region recommended, managed secrets). Each handler is exposed on its own route; when deploying, set the public URLs (`https://`) in `app.json` → `expo.extra.extractionEndpoint` (extraction) and `expo.extra.explanationEndpoint` (explanations). They are read by `src/llm/config.ts` (`getExtractionEndpoint`, `getExplanationEndpoint`); without them the app responds `not_configured` without network access and the Evaluation shows templates. The installation token is already generated and stored by the app (`src/llm/installationToken.ts`, `expo-crypto` UUID in `antifragile.installationToken`) with the same `INSTALLATION_TOKEN_PATTERN` from the contract, and both gateways send it (`llm-facts-prefill`, `llm-explanations`). Pending maintenance: consolidate the upstream call in `handler.ts` with `upstream.ts`.
+Platform adapter and deployment (EU region recommended, managed secrets). Each handler is exposed on its own route; when deploying, set the public URLs (`https://`) in `app.json` → `expo.extra.extractionEndpoint` (extraction) and `expo.extra.explanationEndpoint` (explanations). They are read by `src/llm/config.ts` (`getExtractionEndpoint`, `getExplanationEndpoint`); without them the app responds `not_configured` without network access and the Evaluation shows templates. The installation token is already generated and stored by the app (`src/llm/installationToken.ts`, `expo-crypto` UUID in `antifragile.installationToken`) with the same `INSTALLATION_TOKEN_PATTERN` from the contract, and both gateways send it (`llm-facts-prefill`, `llm-explanations`).
 
 ## Tests
 

@@ -14,6 +14,8 @@ const PROXY_DIR = path.join(ROOT, 'proxy');
 const CONTRACT_DIR = path.join(ROOT, 'src', 'llm', 'extraction');
 const EXPLANATION_CONTRACT_DIR = path.join(ROOT, 'src', 'llm', 'explanation');
 const CLIENT_FILE = path.join(ROOT, 'src', 'llm', 'client.ts');
+const EXPLANATION_CLIENT_FILE = path.join(ROOT, 'src', 'llm', 'explanationClient.ts');
+const PROXY_CLIENT_MODULE = path.join(ROOT, 'src', 'llm', 'proxyClient');
 const PROXY_LOGGER = path.join(PROXY_DIR, 'logger.ts');
 // Proxy test doubles (Jest only): they may read fixtures with `fs`.
 const PROXY_TESTING_DIR = path.join(PROXY_DIR, 'testing');
@@ -67,6 +69,18 @@ describe('app boundaries with the LLM', () => {
       (file, name) => name === 'fetch(' && file === CLIENT_FILE,
     );
     expect(violations).toEqual([]);
+  });
+
+  it('only client.ts and explanationClient.ts import the shared proxyClient (the two content exits)', () => {
+    const importers = appFiles.filter((file) =>
+      [...fs.readFileSync(file, 'utf8').matchAll(IMPORT_SPECIFIER)].some(([, specifier]) => {
+        const resolved = specifier.startsWith('@/')
+          ? path.join(ROOT, 'src', specifier.slice(2))
+          : path.resolve(path.dirname(file), specifier);
+        return resolved === PROXY_CLIENT_MODULE;
+      }),
+    );
+    expect(importers.map(rel).sort()).toEqual([CLIENT_FILE, EXPLANATION_CLIENT_FILE].map(rel).sort());
   });
 
   it('does not import proxy/', () => {

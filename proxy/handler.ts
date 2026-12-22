@@ -11,7 +11,7 @@
 import { EXTRACTION_LIMITS, INSTALLATION_TOKEN_PATTERN, type ExtractionResult } from '../src/llm/extraction/contract';
 import { parseExtractionRequest, parseExtractionResult } from '../src/llm/extraction/validate';
 
-import { ANTHROPIC_MESSAGES_URL, buildAnthropicBody, buildAnthropicHeaders, readToolUse, type ProxyFetch } from './anthropic';
+import { buildAnthropicBody, readToolUse, type ProxyFetch } from './anthropic';
 import { DEFAULT_UPSTREAM_TIMEOUT_MS, readProxyConfig, type ProxyEnv } from './config';
 import { consoleLogger, type ProxyErrorCode, type ProxyLogger } from './logger';
 import {
@@ -21,6 +21,7 @@ import {
   HOUR_MS,
   type RateLimiter,
 } from './rateLimiter';
+import { callAnthropic, UpstreamFailure } from './upstream';
 
 export interface ProxyRequest {
   readonly method: string;
@@ -66,8 +67,6 @@ const ERROR_STATUS: Readonly<Record<ProxyErrorCode, number>> = {
   upstream_timeout: 504,
 };
 
-const UPSTREAM_TIMEOUT = Symbol('upstream_timeout');
-
 class HandlerError {
   constructor(
     readonly code: ProxyErrorCode,
@@ -94,39 +93,6 @@ export function createExtractionHandler(deps: ExtractionHandlerDeps): (req: Prox
     deps.tokenLimiter ?? createFixedWindowRateLimiter({ limit: DEFAULT_TOKEN_LIMIT, windowMs: HOUR_MS, now: deps.now });
   const ipLimiter =
     deps.ipLimiter ?? createFixedWindowRateLimiter({ limit: DEFAULT_IP_LIMIT, windowMs: HOUR_MS, now: deps.now });
-
-  async function callUpstream(apiKey: string, body: Record<string, unknown>) {
-    const controller = new AbortController();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const timeout = new Promise<typeof UPSTREAM_TIMEOUT>((resolve) => {
-      timer = setTimeout(() => {
-        controller.abort();
-        resolve(UPSTREAM_TIMEOUT);
-      }, timeoutMs);
-    });
-    const call = (async () => {
-      const response = await deps.fetchFn(ANTHROPIC_MESSAGES_URL, {
-        method: 'POST',
-        headers: buildAnthropicHeaders(apiKey),
-        body: JSON.stringify(body),
-        signal: controller.signal,
-      });
-      // The body of an upstream error is never read, forwarded or logged.
-      if (response.status < 200 || response.status >= 300) throw new HandlerError('upstream_error');
-      return response.text();
-    })();
-    call.catch(() => undefined);
-    try {
-      const outcome = await Promise.race([call, timeout]);
-      if (outcome === UPSTREAM_TIMEOUT) throw new HandlerError('upstream_timeout');
-      return outcome;
-    } catch (error) {
-      if (error instanceof HandlerError) throw error;
-      throw new HandlerError(controller.signal.aborted ? 'upstream_timeout' : 'upstream_error');
-    } finally {
-      if (timer !== undefined) clearTimeout(timer);
-    }
-  }
 
   return async function handleExtraction(req: ProxyRequest): Promise<ProxyResponse> {
     const startedAt = deps.now();
@@ -164,7 +130,17 @@ export function createExtractionHandler(deps: ExtractionHandlerDeps): (req: Prox
       }
 
       if (config.apiKey === undefined) throw new HandlerError('config_error');
-      const text = await callUpstream(config.apiKey, buildAnthropicBody(config.model, request.value));
+      let text: string;
+      try {
+        text = await callAnthropic({
+          fetchFn: deps.fetchFn,
+          apiKey: config.apiKey,
+          body: buildAnthropicBody(config.model, request.value),
+          timeoutMs,
+        });
+      } catch (error) {
+        throw new HandlerError(error instanceof UpstreamFailure ? error.code : 'upstream_error');
+      }
 
       let upstream: unknown;
       try {
