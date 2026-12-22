@@ -53,6 +53,7 @@ typography:
   body-sm:      { fontFamily: Inter, fontSize: 12px, fontWeight: 400, lineHeight: 16px }
   label-lg:     { fontFamily: JetBrains Mono, fontSize: 13px, fontWeight: 500, lineHeight: 16px, letterSpacing: 0.02em }
   label-md:     { fontFamily: JetBrains Mono, fontSize: 11px, fontWeight: 500, lineHeight: 14px, letterSpacing: 0.04em }
+  tab-label:    { fontFamily: Inter, fontSize: 13px, fontWeight: 500, lineHeight: 16px }
 rounded:
   sm: 4px
   DEFAULT: 8px
@@ -105,6 +106,7 @@ A strategist's notebook: calm, dense but readable, numbers in monospace. It conv
 - **Inter** for UI and prose; headlines with negative tracking.
 - **JetBrains Mono** for quantitative labels and chips (`L_MAX: 12 MONTHS`, `CONFIDENCE 85 OUT OF 100`, `BARBELL 90/10`), with `tabular-nums`.
 - Minimum size 11px (Stitch's 9px `label-sm` is dropped for legibility). Support Dynamic Type / system font scale.
+- **Tab labels** use Inter `tab-label` (13/16, medium; navigation words, not quantitative labels, so not mono). One line that grows with the system font scale and, only if it still does not fit, shrinks to fit down to 0.85 (≈ 11px); never ellipsized (`TabLabel`, `accessibility-pass`).
 
 ## Layout
 
@@ -141,13 +143,14 @@ Buttons and inputs 8px; cards 16px; pill-shaped chips and badges; flat progress 
 
 ## Responsive Baseline
 
-Optimized for 360–430 px width. ES texts are usually ~20–30% longer than EN ones: no component may depend on a fixed length (avoid truncation like that in the mockups).
+Optimized for 360–430 px width. ES texts are usually ~20–30% longer than EN ones: no component may depend on a fixed length (avoid truncation like that in the mockups). UI copy wraps; the only clamped text is user content previews (a Dilemma excerpt in two lines on cards and headers) and the auto-fitting tab label (guarded by `src/theme/__tests__/no-fixed-truncation.test.ts`).
 
 ## Accessibility Baseline
 
 - WCAG AA contrast for text on all surfaces.
 - Touch targets ≥ 44×44 pt.
 - Accessibility labels in both languages; states communicated without relying on colour.
+- Bottom tabs expose the localized accessible name "<Title>, N de M" / "<Title>, N of M" (`tabs.a11yLabel`) with no role word: Android adds "Tab" and the selected state itself, in the **device** language (known limitation when the app language differs from the device's; the same applies to the native "Navigate up" back button).
 - Respect "reduce motion" (no animated glows) and the system font scale.
 - The Ventana button's long press has an accessible alternative (explicit confirmation in a dialog).
 

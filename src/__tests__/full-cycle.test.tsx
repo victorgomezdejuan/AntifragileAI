@@ -14,6 +14,8 @@ import { createFixedClock, DAY_MS, systemClock } from '@/lib/clock';
 import { noopNotificationScheduler, setNotificationScheduler } from '@/notifications';
 import { createFakeNotificationScheduler, type FakeNotificationScheduler } from '@/notifications/testing/fakeNotificationScheduler';
 import { saveDisclaimerAcceptance } from '@/onboarding';
+import { expectAccessibleControls } from '@/components/testing/accessibilityAudit';
+import { tabButton } from '@/navigation/testing/tabs';
 
 /** Deliberately far from the real date: the result does not depend on the day it runs. */
 const T0 = Date.parse('2030-01-15T09:00:00.000Z');
@@ -202,7 +204,6 @@ const textOf = (testID: string) => {
     .join('\n');
 };
 const chipText = (testID: string) => flatten(within(screen.getByTestId(testID)).getByText(/.+/).props.children);
-const tabButton = (title: string) => screen.getByRole('button', { name: new RegExp(`^${title}, tab,`) });
 
 async function openTab(title: string, path: string, testID: string) {
   await fireEvent.press(tabButton(title));
@@ -229,6 +230,7 @@ function expectNothingSealed(L: Lang, { allowCriterion = false } = {}) {
 async function createDilemmaAndEvaluate(L: Lang) {
   await fireEvent.press(screen.getByRole('button', { name: L.newDilemma }));
   await waitFor(() => expect(screen).toHavePathname('/dilemma/new'));
+  expectAccessibleControls();
   await fireEvent.changeText(screen.getByLabelText(L.dilemmaLabel), L.user.dilemma);
   await fireEvent.changeText(screen.getByLabelText(L.optionLabel), L.user.option);
   await fireEvent.press(screen.getByRole('button', { name: L.removeOption2 }));
@@ -237,11 +239,13 @@ async function createDilemmaAndEvaluate(L: Lang) {
 
   await fireEvent.press(await screen.findByRole('button', { name: `${L.openDraft}${L.user.dilemma}` }));
   await screen.findByTestId('draft-editor');
+  expectAccessibleControls();
   const dilemma = (await db().getFirst<{ id: number; language: string; status: string }>('SELECT id, language, status FROM dilemma'))!;
   expect(dilemma).toMatchObject({ language: L.lang, status: 'draft' });
   await fireEvent.press(screen.getByRole('button', { name: L.completeFacts }));
   await waitFor(() => expect(screen).toHavePathname(`/facts/${dilemma.id}`));
   await screen.findByTestId('facts-form');
+  expectAccessibleControls();
 
   const options = await db().getAll<{ id: number; is_status_quo: number }>(
     'SELECT id, is_status_quo FROM option WHERE dilemma_id = ? ORDER BY position',
@@ -293,6 +297,7 @@ async function createDilemmaAndEvaluate(L: Lang) {
   await screen.findByTestId('evaluation-screen');
   expect(chipText('evaluation-class-chip')).toBe(L.ventanaChip);
   expect(screen.getByRole('button', { name: L.commitVentana })).toBeTruthy();
+  expectAccessibleControls();
   expect((await db().getFirst<{ status: string }>('SELECT status FROM dilemma WHERE id = ?', [dilemma.id]))?.status).toBe('evaluated');
   return { dilemmaId: dilemma.id, own };
 }
@@ -310,11 +315,13 @@ async function commitVentana(L: Lang, dilemmaId: number, own: number) {
   await fireEvent.changeText(screen.getByTestId('commit-confidence-input'), '70');
   await fireEvent.changeText(screen.getByTestId('commit-assumption-0-text'), L.user.keyAssumption);
   await fireEvent.press(screen.getByTestId('commit-assumption-0-key'));
+  expectAccessibleControls();
   await fireEvent.changeText(screen.getByTestId('commit-assumption-1-text'), L.user.secondaryAssumption);
   await fireEvent(screen.getByTestId('commit-ventana-submit'), 'longPress');
 
   await screen.findByTestId('commit-done');
   expect(screen.getByRole('header', { name: L.committedTitle })).toBeTruthy();
+  expectAccessibleControls();
   const decision = await decisionRow();
   expect(decision).toMatchObject({ status: 'active', reversibility_class: 'ventana', committed_at: T0 });
   expect((await reviewRow()).scheduled_for).toBe(T0 + 30 * DAY_MS);
@@ -347,26 +354,31 @@ async function checkinToStale(L: Lang, decisionId: number) {
   await openTab(L.tabs.intake, '/', 'draft-list');
   await openTab(L.tabs.active, '/active', 'active-decisions-screen');
   await waitFor(() => expect(chipText(`active-decision-checkin-due-${decisionId}`)).toBe(L.checkinDue));
+  expectAccessibleControls();
 
   await fireEvent.press(screen.getByRole('button', { name: `${L.openCheckin}${L.user.option}` }));
   await waitFor(() => expect(screen).toHavePathname(`/checkin/${decisionId}`));
   await screen.findByTestId('checkin-screen');
+  expectAccessibleControls();
   const key = (await db().getFirst<{ id: number }>("SELECT id FROM assumption WHERE decision_id = ? AND weight = 'key'", [decisionId]))!;
   await fireEvent.press(screen.getByTestId(`checkin-assumption-${key.id}-broken`));
   await fireEvent.press(screen.getByRole('button', { name: L.saveCheckin }));
   await screen.findByTestId('checkin-saved');
   expect(screen.getByTestId('checkin-stale-note')).toBeTruthy();
+  expectAccessibleControls();
 
   await fireEvent.press(screen.getByRole('button', { name: L.backToActive }));
   await waitFor(() => expect(screen).toHavePathname('/active'));
   await waitFor(() => expect(chipText(`active-decision-validity-${decisionId}`)).toBe('STALE'));
   expect(within(screen.getByTestId(`active-decision-reevaluation-${decisionId}`)).getByText(L.reevaluationAlert)).toBeTruthy();
+  expectAccessibleControls();
   expect((await decisionRow()).status).toBe('active');
 
   await openTab(L.tabs.review, '/review', 'review-screen');
   const scheduled = await screen.findByTestId('review-section-scheduled');
   expect(within(scheduled).getByTestId(`review-item-${decisionId}`)).toBeTruthy();
   expect(flatten(screen.getByTestId(`review-item-days-${decisionId}`).props.children)).toBe(L.availableIn16);
+  expectAccessibleControls();
 }
 
 /** Scenario 4: the Review opens on exactly day 30 and is recorded with partial Fulfillment. */
@@ -392,11 +404,13 @@ async function recordReview(L: Lang, decisionId: number) {
   expect(chipText('blind-review-day')).toBe(L.day30);
   expect(within(screen.getByTestId('blind-review-criterion')).getByText(L.user.criterion)).toBeTruthy();
   expectNothingSealed(L, { allowCriterion: true });
+  expectAccessibleControls();
 
   await fireEvent.changeText(screen.getByTestId('blind-review-outcome'), L.user.outcome);
   await fireEvent.press(screen.getByTestId('blind-review-fulfillment-partial'));
   await fireEvent.press(screen.getByTestId('blind-review-loss-small'));
   await fireEvent.press(screen.getByTestId('blind-review-gain-no'));
+  expectAccessibleControls();
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
   spies.push(alert);
   await fireEvent.press(screen.getByTestId('blind-review-submit'));
@@ -407,6 +421,7 @@ async function recordReview(L: Lang, decisionId: number) {
   await act(async () => buttons[1].onPress?.());
 
   await screen.findByTestId('blind-review-recorded');
+  expectAccessibleControls();
   expect((await decisionRow()).status).toBe('reviewed');
   expect(await reviewRow()).toMatchObject({ recorded_at: T0 + 30 * DAY_MS, fulfillment: 'partial', revealed_at: null });
   await waitFor(() => expect(fake.scheduled()).not.toContain(`review-${decisionId}`));
@@ -426,6 +441,7 @@ async function revealAndCalibrate(L: Lang) {
   expect(textOf('blind-review-reveal-outcome')).toContain(L.outcomeTitle);
   expect(textOf('blind-review-reveal-outcome-text')).toContain(L.user.outcome);
   expect(textOf('blind-review-reveal-fulfillment')).toContain(L.partial);
+  expectAccessibleControls();
   expect(allText().filter((text) => text.includes('%'))).toEqual([]);
   expect((await reviewRow()).revealed_at).toBe(T0 + 30 * DAY_MS);
 
@@ -438,6 +454,7 @@ async function revealAndCalibrate(L: Lang) {
   expect(textOf('calibration-fulfillment')).toBe(L.calibrationFulfillment);
   expect(textOf('calibration-count')).toBe(L.calibrationCount);
   expect(textOf('calibration-provisional')).toBe('PROVISIONAL');
+  expectAccessibleControls();
   expect(allText().filter((text) => text.includes('%'))).toEqual([]);
 }
 
@@ -448,6 +465,7 @@ describe.each(LANGS)('full cycle with simulated clock ($lang)', (L) => {
       await renderRouter('./app', { initialUrl: '/' });
       await screen.findByTestId('drafts-empty');
       if (L.lang === 'en') await act(async () => applyLanguagePreference('en'));
+      expectAccessibleControls();
 
       const { dilemmaId, own } = await createDilemmaAndEvaluate(L);
       const decisionId = await commitVentana(L, dilemmaId, own);

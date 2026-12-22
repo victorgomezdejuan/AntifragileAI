@@ -3,10 +3,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getLocales } from 'expo-localization';
 import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 
+import { expectAccessibleControls } from '@/components/testing/accessibilityAudit';
 import { i18n } from '@/i18n';
 import { LANGUAGE_PREFERENCE_KEY } from '@/i18n/preferenceStorage';
 import { systemClock } from '@/lib/clock';
 import { DISCLAIMER_ACCEPTANCE_KEY, saveDisclaimerAcceptance } from '@/onboarding';
+import { anyTab, tabButton } from '@/navigation/testing/tabs';
 
 type Locales = ReturnType<typeof getLocales>;
 const systemLocale = (languageTag: string) =>
@@ -15,9 +17,7 @@ const systemLocale = (languageTag: string) =>
 const ES_SECTIONS = ['Qué hace', 'Qué no hace', 'Tus datos', 'Si estás en crisis'];
 const EN_SECTIONS = ['What it does', "What it doesn't do", 'Your data', 'If you are in crisis'];
 
-const anyTab = () => screen.queryByRole('button', { name: /, tab,/ });
 const acceptButton = () => screen.queryByRole('button', { name: 'Entiendo y acepto' });
-const tabButton = (title: string) => screen.getByRole('button', { name: new RegExp(`^${title}, tab,`) });
 
 function expectOnboardingEs() {
   expect(screen).toHavePathname('/onboarding');
@@ -29,6 +29,7 @@ function expectOnboardingEs() {
   expect(anyTab()).toBeNull();
   expect(screen.queryByRole('button', { name: 'Ajustes' })).toBeNull();
   expect(screen.queryByTestId('disclaimer-screen')).toBeNull();
+  expectAccessibleControls();
 }
 
 // The official AsyncStorage mock already defines `getItem`/`setItem` as `jest.fn`: `jest.spyOn` reuses

@@ -1,0 +1,227 @@
+onboarding-es | Button, Guarda tu aceptación y abre la app
+onboarding-es | Antes de empezar|Heading
+onboarding-es | AntifragileAI te ayuda a pensar tus decisiones. Léelo una vez.
+onboarding-es | Idioma|Heading
+onboarding-es | not checked, |Idioma del sistema|Radio button
+onboarding-es | checked, |Español|Radio button
+onboarding-es | Press Alt + ENTER to toggle|not checked, |English
+onboarding-es | Qué hace|Heading
+onboarding-es | Estructura tus Dilemas con las heurísticas de Taleb: distingue decisiones reversibles (Canicas) de irreversibles (Ventanas), te pide acotar la pérdida máxima y revisa tus Decisiones a ciegas para medir tu calibración. La clasificación la hacen reglas fijas, no la IA. La decisión siempre es tuya.
+onboarding-es | Qué no hace|Heading
+onboarding-es | No da consejo médico, legal, financiero ni de inversión, y no sustituye a un profesional. No te dice qué elegir ni calcula probabilidades de éxito o de ruina.
+onboarding-es | Tus datos|Heading
+onboarding-es | No hay cuentas: tus Dilemas y Decisiones se guardan solo en este dispositivo. Para analizarlo, el texto de un Dilema viaja cifrado a nuestro servidor intermedio, que lo envía a un proveedor de IA (Anthropic) y te devuelve el resultado. Ese servidor no guarda ni registra el texto.
+onboarding-es | No hay copia en la nube: si pierdes el móvil o desinstalas la app, perderás tu historial.
+onboarding-es | Si estás en crisis|Heading
+onboarding-es | AntifragileAI no es un servicio de emergencias. Si piensas en hacerte daño o alguien corre peligro, llama ahora a tu número local de emergencias (por ejemplo, 112 en España y la UE).
+onboarding-es | Entiendo y acepto|Button, Guarda tu aceptación y abre la app
+onboarding-es | [activate] Antes de empezar, AntifragileAI te ayuda a pensar tus decisiones. Léelo una vez. Idioma|Borradores|Plantear un Dilema|Borradores|Plantear un Dilema|Button|Press Alt + ENTER to activate
+intake-es | Borradores|Heading
+intake-es | Aún no tienes borradores. Plantea tu primer Dilema.
+intake-es | selected, |Intake, 1 de 4|12-21 19:48:21.499  1501  1501 V talkback: SpeechControllerImpl: Speaking fragment text=null, utteranceId=talkback_50, TtsSpan=null, locale=null, event=type:EVENT_TYPE_ACCESSIBILITY subtype:TYPE_VIEW_ACCESSIBILITY_FOCUSED displayId:0 time:15901091|Tab
+intake-es | Activas, 2 de 4|12-21 19:48:23.939  1501  1501 V talkback: SpeechControllerImpl: Speaking fragment text=null, utteranceId=talkback_51, TtsSpan=null, locale=null, event=type:EVENT_TYPE_ACCESSIBILITY subtype:TYPE_VIEW_ACCESSIBILITY_FOCUSED displayId:0 time:15904506|Tab
+intake-es | Press Alt + ENTER to activate|Revisión, 3 de 4|12-21 19:48:27.594  1501  1501 V talkback: SpeechControllerImpl: Speaking fragment text=null, utteranceId=talkback_53, TtsSpan=null, locale=null, event=type:EVENT_TYPE_ACCESSIBILITY subtype:TYPE_VIEW_ACCESSIBILITY_FOCUSED displayId:0 time:15907879|Tab
+intake-es | Press Alt + ENTER to activate|Calibración, 4 de 4|12-21 19:48:31.004  1501  1501 V talkback: SpeechControllerImpl: Speaking fragment text=null, utteranceId=talkback_55, TtsSpan=null, locale=null, event=type:EVENT_TYPE_ACCESSIBILITY subtype:TYPE_VIEW_ACCESSIBILITY_FOCUSED displayId:0 time:15911234|Tab
+intake-es | Press Alt + ENTER to activate
+intake-es | Intake|Heading
+intake-es | Ajustes|Button|Press Alt + ENTER to activate
+intake-es | Intake|Heading
+intake-es | Escribe la decisión que te ronda y tus alternativas. Se guarda solo en este dispositivo.
+intake-es | Plantear un Dilema|Button
+intake-es | [activate] Tu Dilema|Nuevo Dilema|Editing, ¿
+dilemma-new-es | 0/2000
+dilemma-new-es | Arquetipo (opcional)
+dilemma-new-es | Arquetipo (opcional)|Radio Group
+dilemma-new-es | not checked, |Carrera|Radio button
+dilemma-new-es | not checked, |Dinero|Radio button
+dilemma-new-es | Press Alt + ENTER to toggle|not checked, |Vivienda|Radio button
+dilemma-new-es | not checked, |Relaciones|Radio button
+dilemma-new-es | Opciones|Heading
+dilemma-new-es | Escribe una alternativa|Edit box
+dilemma-new-es | Press Alt + ENTER to edit text, Press Alt + Shift + ENTER to long press|Quitar Opción 1|Button|Press Alt + ENTER to activate
+dilemma-new-es | Escribe una alternativa|Edit box
+dilemma-new-es | Press Alt + ENTER to edit text, Press Alt + Shift + ENTER to long press|Quitar Opción 2|Button
+dilemma-new-es | 0/2000
+dilemma-new-es | Arquetipo (opcional)
+dilemma-new-es | Arquetipo (opcional)|Radio Group
+dilemma-new-es | not checked, |Carrera|Radio button|Press Alt + ENTER to toggle
+dilemma-new-es | not checked, |Dinero|Radio button|Press Alt + ENTER to toggle
+dilemma-new-es | not checked, |Vivienda|Radio button|Press Alt + ENTER to toggle
+dilemma-new-es | not checked, |Relaciones|Radio button|Press Alt + ENTER to toggle
+dilemma-new-es | Opciones|Heading
+dilemma-new-es | Escribe una alternativa|Edit box|Press Alt + ENTER to edit text, Press Alt + Shift + ENTER to long press
+dilemma-new-es | Quitar Opción 1|Button|Press Alt + ENTER to activate
+dilemma-new-es | Escribe una alternativa|Edit box|Press Alt + ENTER to edit text, Press Alt + Shift + ENTER to long press
+dilemma-new-es | [prev] Quitar Opción 1|Button|Press Alt + ENTER to activate
+dilemma-new-es | [prev] Escribe una alternativa|Edit box
+dilemma-new-es | [prev] Opciones|Heading
+dilemma-new-es | [prev] not checked, |Relaciones|Radio button
+dilemma-new-es | [prev] Press Alt + ENTER to toggle|not checked, |Vivienda|Radio button
+dilemma-new-es | [prev] Press Alt + ENTER to toggle|not checked, |Dinero|Radio button
+dilemma-new-es | [prev] not checked, |Carrera|Radio button
+dilemma-new-es | [prev] Arquetipo (opcional)|Radio Group
+dilemma-new-es | [prev] Arquetipo (opcional)
+dilemma-new-es | [prev] 0/2000
+dilemma-new-es | [prev] Editing, ¿|Qué decisión tienes delante? Cuéntala con tus palabras.
+dilemma-new-es | [activate] Edit box
+dilemma-new-es | AntifragileAI|keyboard hidden|32/2000
+dilemma-new-es | Arquetipo (opcional)
+dilemma-new-es | Arquetipo (opcional)|Radio Group
+dilemma-new-es | not checked, |Carrera|Radio button
+dilemma-new-es | Press Alt + ENTER to toggle|not checked, |Dinero|Radio button
+dilemma-new-es | Press Alt + ENTER to toggle|not checked, |Vivienda|Radio button
+dilemma-new-es | Press Alt + ENTER to toggle|not checked, |Relaciones|Radio button
+dilemma-new-es | Press Alt + ENTER to toggle|Opciones|Heading
+dilemma-new-es | Escribe una alternativa|Edit box
+dilemma-new-es | [activate] Press Alt + ENTER to edit text, Press Alt + Shift + ENTER to long press|Opción 1
+dilemma-new-es | Quitar Opción 1|Button
+dilemma-new-es | Escribe una alternativa|Edit box
+dilemma-new-es | Press Alt + ENTER to edit text, Press Alt + Shift + ENTER to long press|Quitar Opción 2|Button
+dilemma-new-es | [activate] Navigate up|Button
+dilemma-new-es | Press Alt + ENTER to activate|Nuevo Dilema
+dilemma-new-es | Tu Dilema|Heading
+dilemma-new-es | Cambiar de trabajo a una startup|Edit box, ¿Qué decisión tienes delante? Cuéntala con tus palabras.
+dilemma-new-es | 32/2000
+dilemma-new-es | Nuevo Dilema
+dilemma-new-es | Tu Dilema|Heading
+dilemma-new-es | Cambiar de trabajo a una startup|Edit box, ¿Qué decisión tienes delante? Cuéntala con tus palabras.
+dilemma-new-es | 32/2000
+dilemma-new-es | Arquetipo (opcional)
+dilemma-new-es | Arquetipo (opcional)|Radio Group
+dilemma-new-es | not checked, |Carrera|Radio button
+dilemma-new-es | Press Alt + ENTER to toggle|not checked, |Dinero|Radio button
+dilemma-new-es | Press Alt + ENTER to toggle|not checked, |Vivienda|Radio button
+dilemma-new-es | Press Alt + ENTER to toggle|not checked, |Relaciones|Radio button
+dilemma-new-es | Press Alt + ENTER to toggle|Opciones|Heading
+dilemma-new-es | Unirme a la startup|Edit box, Escribe una alternativa
+dilemma-new-es | Quitar Opción 1|Button
+dilemma-new-es | No actuar / mantener la situación actual
+dilemma-new-es | STATU QUO
+dilemma-new-es | Añadir Opción|Button
+dilemma-new-es | Guardar borrador
+dilemma-new-es | [activate] 
+intake-es | 
+intake-es | Button
+intake-es | Open features menu|Guardando…
+intake-es | Heading|Ajustes
+intake-es | Ajustes|Button|Press Alt + ENTER to activate
+intake-es | Intake|Heading
+intake-es | Escribe la decisión que te ronda y tus alternativas. Se guarda solo en este dispositivo.
+intake-es | Plantear un Dilema|Button
+intake-es | Press Alt + ENTER to activate|Borradores|Heading
+intake-es | Abrir borrador: Cambiar de trabajo a una startup
+intake-es | [activate] Borrador|Navigate up
+draft-editor-es | Borrador
+draft-editor-es | Tu Dilema|Heading
+draft-editor-es | Cambiar de trabajo a una startup
+draft-editor-es | 32/2000
+draft-editor-es | Arquetipo (opcional)
+draft-editor-es | Arquetipo (opcional)|Radio Group
+draft-editor-es | not checked, |Carrera|Radio button
+draft-editor-es | not checked, |Dinero
+draft-editor-es | Radio button|not checked, |Vivienda
+draft-editor-es | Radio button|not checked, |Relaciones
+draft-editor-es | Radio button|Opciones
+draft-editor-es | Unirme a la startup|Edit box, Escribe una alternativa
+draft-editor-es | Quitar Opción 1
+draft-editor-es | No actuar / mantener la situación actual
+draft-editor-es | STATU QUO
+draft-editor-es | Añadir Opción|Button
+draft-editor-es | Hechos|Heading
+draft-editor-es | Pendientes de confirmar
+draft-editor-es | Completar Hechos|Button
+draft-editor-es | [activate] Hechos|Navigate up|Button
+facts-es | Hechos
+facts-es | Responde por cada Opción, también por no actuar. Con estas respuestas las reglas evaluarán tu Dilema. Todo se guarda solo en este dispositivo.
+facts-es | Si no lo sabes, elige "No lo sé": se trata con prudencia, nunca como un sí o un no.
+facts-es | Análisis de tu texto|Heading
+facts-es | La IA puede proponer respuestas a partir de tu texto. Tu texto se envía al servidor de análisis solo al pulsar el botón, y nada se evalúa hasta que confirmes.
+facts-es | Pedir análisis|Button
+facts-es | Unirme a la startup|Heading
+facts-es | ¿Se puede deshacer si sale mal?
+facts-es | Volver a la situación anterior, aunque cueste.
+facts-es | not checked, |Sí|Radio button
+facts-es | not checked, |En parte|Radio button
+facts-es | Press Alt + ENTER to toggle|not checked, 
+facts-es | Radio button|not checked, 
+facts-es | No lo sé|¿Puede llevarte a ti, o a quienes dependen de ti, a una pérdida de la que no os recuperéis?
+facts-es | [last] Confirmar Hechos|Button
+facts-es | [prev] 24/24 respuestas
+facts-es | [prev] not checked, |No lo sé|Radio button
+facts-es | [prev] checked, |No|Radio button
+facts-es | [activate] disabled|Confirmando…|Evaluación
+evaluation-es | Navigate up|Evaluación
+evaluation-es | Cambiar de trabajo a una startup
+evaluation-es | El Motor Heurístico ha aplicado reglas fijas a los Hechos que confirmaste. No es una predicción ni una recomendación: la decisión es tuya.
+evaluation-es | Tipo de decisión
+evaluation-es | VENTANA
+evaluation-es | Es una Ventana: al menos una Opción no se puede deshacer, puede llevarte a la Ruina o deshacerla costaría mucho. Merece deliberación y, antes de comprometerte, un Pre-mortem y un Plan de Contención.
+evaluation-es | La clase la calcula el Motor con tus Hechos. Para cambiarla, corrige los Hechos.
+evaluation-es | Unirme a la startup|Heading
+evaluation-es | Tipo de decisión
+evaluation-es | VENTANA
+evaluation-es | • No se puede deshacer.
+evaluation-es | Perfil de Asimetría
+evaluation-es | LINEAL
+evaluation-es | • Sin riesgo de Ruina.
+evaluation-es | • La pérdida máxima está acotada.
+evaluation-es | • El daño no crece más deprisa que el tamaño del revés.
+evaluation-es | • La pérdida máxima es grande, aunque recuperable.
+evaluation-es | • La ganancia posible está limitada.
+evaluation-es | Señales Heurísticas
+evaluation-es | BARBELL
+evaluation-es | Es un término medio: la pérdida está acotada pero no es pequeña y la ganancia es limitada. Valora partirla en un núcleo muy seguro y una apuesta pequeña con ganancia abierta (~90/10).
+evaluation-es | No actuar / mantener la situación actual
+evaluation-es | Heading|STATU QUO
+evaluation-es | Tipo de decisión
+evaluation-es | CANICA
+evaluation-es | • Se puede deshacer.
+evaluation-es | • Deshacerla costaría poco.
+evaluation-es | • Sin riesgo de Ruina.
+evaluation-es | Perfil de Asimetría
+evaluation-es | LINEAL
+evaluation-es | • Sin riesgo de Ruina.
+evaluation-es | • La pérdida máxima está acotada.
+evaluation-es | • El daño no crece más deprisa que el tamaño del revés.
+evaluation-es | • La pérdida máxima es pequeña para ti.
+evaluation-es | • La ganancia posible está limitada.
+evaluation-es | • La ganancia posible no es mucho mayor que la pérdida máxima.
+evaluation-es | Editar Dilema|Button, Abre el texto y las Opciones de este Dilema; al guardar cambios vuelve a Borrador
+evaluation-es | Descartar Dilema|Button
+evaluation-es | Comprometer Ventana|Button, Antes de sellar te pedirá la pérdida máxima acotada, un Pre-mortem y un Plan de Contención
+evaluation-es | Corregir Hechos|Button, Abre los Hechos de este Dilema; al confirmarlos se vuelve a evaluar
+evaluation-es | 
+evaluation-es | Navigate up|Button|Press Alt + ENTER to activate
+evaluation-es | [prev] Comprometer Ventana|Button, Antes de sellar te pedirá la pérdida máxima acotada, un Pre-mortem y un Plan de Contención
+evaluation-es | [activate] Comprometer Decisión|Navigate up
+commit-ventana-es | Button|Press Alt + ENTER to activate|Comprometer Decisión
+commit-ventana-es | VENTANA
+commit-ventana-es | Cambiar de trabajo a una startup
+commit-ventana-es | Deja escrito qué vas a hacer y qué esperas. Al sellar, tu razonamiento se guarda tal cual: no podrás editarlo y no lo verás hasta registrar el Resultado Real en la Revisión a Ciegas.
+commit-ventana-es | Es una Ventana: una puerta que quizá no puedas volver a cruzar. Antes de sellar, acota lo peor que puedes perder, imagina que ha salido mal y decide cómo lo contendrías.
+commit-ventana-es | Opción elegida|Heading
+commit-ventana-es | not checked, |Unirme a la startup
+commit-ventana-es | Radio button|not checked, 
+commit-ventana-es | No actuar / mantener la situación actual, STATU QUO|Pérdida máxima (L_max)
+commit-ventana-es | Heading|VENTANA
+commit-ventana-es | Elige primero la Opción para ver su pérdida máxima.
+commit-ventana-es | Pre-mortem|Heading
+commit-ventana-es | [prev] Elige primero la Opción para ver su pérdida máxima.
+commit-ventana-es | [prev] VENTANA
+commit-ventana-es | [prev] Pérdida máxima (L_max)|Heading
+commit-ventana-es | [prev] not checked, |No actuar / mantener la situación actual, STATU QUO
+commit-ventana-es | [prev] not checked, |Unirme a la startup|Radio button
+commit-ventana-es | [activate] checked
+commit-ventana-es | not checked, |No actuar / mantener la situación actual, STATU QUO
+commit-ventana-es | Pérdida máxima (L_max)|Heading
+commit-ventana-es | VENTANA
+commit-ventana-es | Lo peor que puedes perder con la Opción elegida, en palabras concretas. Viene de tus Hechos; puedes precisarla.
+commit-ventana-es | Pérdida máxima de la Opción elegida
+commit-ventana-es | Pre-mortem|Heading
+commit-ventana-es | Escribe la causa más probable del fracaso, como si ya hubiera ocurrido.
+commit-ventana-es | Imagina que dentro de un tiempo ha salido mal. ¿Qué ha pasado?
+commit-ventana-es | Plan de Contención|Heading
+commit-ventana-es | Qué señal te avisará y qué harás entonces para que la pérdida no pase de lo acotado.
+commit-ventana-es | [prev] AntifragileAI|Navigate up
+commit-ventana-es | [prev] Confirmar con un diálogo|Button, Abre una confirmación para sellar la Decisión sin mantener pulsado
+commit-ventana-es | [prev] Mantén pulsado para sellar|Button, Mantén pulsado para guardar la Decisión con su razonamiento sellado; después no se puede editar

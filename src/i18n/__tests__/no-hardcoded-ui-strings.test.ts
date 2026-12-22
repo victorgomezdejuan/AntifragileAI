@@ -6,7 +6,7 @@
 //   (a) JSX text between tags on the same line with at least one letter: `<Text>Hello</Text>`;
 //   (b) string literals with letters assigned to known UI props/options
 //       (`title`, `label`, `headerTitle`, `tabBarLabel`, `accessibilityLabel`,
-//       `accessibilityHint`, `placeholder`): `title: 'Active'`, `label="Hello"`.
+//       `accessibilityHint`, `tabBarAccessibilityLabel`, `placeholder`): `title: 'Active'`, `label="Hello"`.
 // Known limits: it does not see JSX text split across several lines, strings passed to props with
 // other names, or templates built in variables. `//` and ` * ` comments are ignored.
 import fs from 'fs';
@@ -20,7 +20,7 @@ const EXCLUDED = [path.join(ROOT, 'src', 'i18n')];
 const JSX_TEXT = /(?<![=-])>[^<>{}]*\p{L}[^<>{}]*</u;
 // (b) UI prop/option with a string literal that contains letters.
 const UI_PROP_LITERAL =
-  /\b(title|label|headerTitle|tabBarLabel|accessibilityLabel|accessibilityHint|placeholder)\s*[:=]\s*\{?\s*['"`][^'"`]*\p{L}/u;
+  /\b(title|label|headerTitle|tabBarLabel|accessibilityLabel|accessibilityHint|tabBarAccessibilityLabel|placeholder)\s*[:=]\s*\{?\s*['"`][^'"`]*\p{L}/u;
 const COMMENT_LINE = /^\s*(\/\/|\*|\/\*)/;
 
 function sourceFiles(dir: string): string[] {
@@ -59,6 +59,8 @@ describe('literal UI text', () => {
     ["title: 'Active',", true],
     ['<PrimaryButton label="Pose" />', true],
     ["accessibilityLabel={'Close'}", true],
+    ["tabBarAccessibilityLabel: 'Calibration, tab',", true],
+    ["tabBarAccessibilityLabel: t('tabs.a11yLabel', { title, position: i + 1, total }),", false],
     ["<Text>{t('placeholder.body')}</Text>", false],
     ["options={{ title: t('settings.title') }}", false],
     ['const noIcon = () => <View />;', false],

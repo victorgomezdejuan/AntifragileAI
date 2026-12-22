@@ -15,6 +15,7 @@ import { noopNotificationScheduler, setNotificationScheduler } from '@/notificat
 import { createFakeNotificationScheduler, type FakeNotificationScheduler } from '@/notifications/testing/fakeNotificationScheduler';
 import { saveDisclaimerAcceptance } from '@/onboarding';
 import { semantic } from '@/theme';
+import { tabButton } from '@/navigation/testing/tabs';
 
 const SQ_ES = 'No actuar / mantener la situación actual';
 const DILEMMA = '¿Me mudo a Lisboa con mi pareja?';
@@ -45,7 +46,6 @@ const db = () => getDatabase();
 const flatten = (children: unknown): string =>
   Array.isArray(children) ? children.map(flatten).join('') : typeof children === 'string' || typeof children === 'number' ? String(children) : '';
 const chipText = (testID: string) => flatten(within(screen.getByTestId(testID)).getByText(/.+/).props.children);
-const tabButton = (title: string) => screen.getByRole('button', { name: new RegExp(`^${title}, tab,`) });
 const reminderFor = (decisionId: number) => fake.requests().find((request) => request.id === `checkin-${decisionId}`);
 
 /** `active` Decision committed at `committedAt` (system epoch ms, as the screens use). */

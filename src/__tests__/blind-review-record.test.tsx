@@ -16,6 +16,7 @@ import { noopNotificationScheduler, setNotificationScheduler } from '@/notificat
 import { createFakeNotificationScheduler, type FakeNotificationScheduler } from '@/notifications/testing/fakeNotificationScheduler';
 import { saveDisclaimerAcceptance } from '@/onboarding';
 import { semantic } from '@/theme';
+import { tabButton } from '@/navigation/testing/tabs';
 
 const DILEMMA = '¿Me mudo a Lisboa con mi pareja?';
 const CRITERION = 'Seguir en Lisboa dentro de un año con trabajo';
@@ -61,7 +62,6 @@ const flatten = (children: unknown): string =>
   Array.isArray(children) ? children.map(flatten).join('') : typeof children === 'string' || typeof children === 'number' ? String(children) : '';
 const allText = () =>
   screen.container.queryAll((node) => node.type === 'Text').map((node) => flatten(node.props.children));
-const tabButton = (title: string) => screen.getByRole('button', { name: new RegExp(`^${title}, tab,`) });
 
 type SeedOptions = { daysAgo: number; status?: DecisionStatus; option?: string; recorded?: boolean; statusQuo?: boolean };
 

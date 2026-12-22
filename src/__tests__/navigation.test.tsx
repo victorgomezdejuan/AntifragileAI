@@ -1,15 +1,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getLocales } from 'expo-localization';
-import { fireEvent, renderRouter, screen } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 import { StyleSheet } from 'react-native';
 
 import { i18n } from '@/i18n';
 import { TAB_ORDER, TAB_TITLE_KEYS } from '@/navigation/tabs';
 import { saveDisclaimerAcceptance } from '@/onboarding';
 import { colors } from '@/theme';
+import { tabButton } from '@/navigation/testing/tabs';
 
-// The bottom bar buttons expose the accessible label "<Title>, tab, N of 4".
-const tabButton = (title: string) => screen.getByRole('button', { name: new RegExp(`^${title}, tab,`) });
 
 // Simulated system locales (only the fields used by language resolution).
 const systemLocales = (...tags: string[]) =>
@@ -35,7 +34,7 @@ describe('tab navigation', () => {
     await renderRouter('./app', { initialUrl: '/' });
 
     ES_TITLES.forEach((title, i) => {
-      expect(screen.getByRole('button', { name: `${title}, tab, ${i + 1} of 4` })).toBeTruthy();
+      expect(screen.getByRole('button', { name: `${title}, ${i + 1} de 4` })).toBeTruthy();
     });
 
     expect(screen).toHavePathname('/');
@@ -52,7 +51,7 @@ describe('tab navigation', () => {
     await renderRouter('./app', { initialUrl: '/' });
 
     EN_TITLES.forEach((title, i) => {
-      expect(screen.getByRole('button', { name: `${title}, tab, ${i + 1} of 4` })).toBeTruthy();
+      expect(screen.getByRole('button', { name: `${title}, ${i + 1} of 4` })).toBeTruthy();
     });
     expect(screen.getByRole('button', { name: 'Raise a Dilemma' })).toBeTruthy();
     expect(screen.getByRole('header', { name: 'Drafts' })).toBeTruthy();
@@ -114,6 +113,23 @@ describe('tab navigation', () => {
     expect(screen).toHavePathname(pathname);
     expect(tabButton(title)).toBeSelected();
     expect(screen.getByRole('header', { name: title })).toBeTruthy();
+  });
+
+  // accessibility-pass (D1): localized accessible names, without the English role word, updated on a language change.
+  it('tab accessible names follow the app language without a restart', async () => {
+    await renderRouter('./app', { initialUrl: '/calibration' });
+
+    expect(screen.getByRole('button', { name: 'Calibración, 4 de 4' })).toBeSelected();
+    expect(screen.getByRole('button', { name: 'Intake, 1 de 4' })).not.toBeSelected();
+    expect(screen.queryAllByRole('button', { name: /tab/i })).toHaveLength(0);
+
+    await act(() => i18n.changeLanguage('en'));
+
+    EN_TITLES.forEach((title, i) => {
+      expect(screen.getByRole('button', { name: `${title}, ${i + 1} of 4` })).toBeTruthy();
+    });
+    expect(screen.getByRole('button', { name: 'Calibration, 4 of 4' })).toBeSelected();
+    expect(screen.queryByRole('button', { name: 'Calibración, 4 de 4' })).toBeNull();
   });
 });
 

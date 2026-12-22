@@ -82,6 +82,8 @@ export const typography = {
     letterSpacing: 0.44,
     fontVariant: tabularNums,
   },
+  /** Bottom tab names: navigation words, not quantitative labels, so Inter (accessibility-pass D2). */
+  tabLabel: { fontFamily: fontFamilies.inter.medium, fontSize: 13, lineHeight: 16, letterSpacing: 0 },
 } as const;
 
 export type TypographyStyle = keyof typeof typography;

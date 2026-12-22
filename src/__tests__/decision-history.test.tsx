@@ -9,6 +9,7 @@ import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-rout
 import { router } from 'expo-router';
 import { Alert, StyleSheet, type AlertButton } from 'react-native';
 
+import { expectAccessibleControls } from '@/components/testing/accessibilityAudit';
 import { getDatabase, resetDatabaseForTests } from '@/db';
 import { repositories } from '@/db/testing/fixtures';
 import { evaluate, type OptionFacts } from '@/engine';
@@ -25,6 +26,7 @@ import { noopNotificationScheduler, setNotificationScheduler } from '@/notificat
 import { createFakeNotificationScheduler } from '@/notifications/testing/fakeNotificationScheduler';
 import { saveDisclaimerAcceptance } from '@/onboarding';
 import { semantic } from '@/theme';
+import { tabButton } from '@/navigation/testing/tabs';
 
 const realFetch = global.fetch;
 let fetchMock: jest.Mock;
@@ -65,7 +67,6 @@ const textOf = (testID: string) => {
     .map((node) => flatten(node.props.children))
     .join('\n');
 };
-const tabButton = (title: string) => screen.getByRole('button', { name: new RegExp(`^${title}, tab,`) });
 const noEditableFields = (testID: string) =>
   expect(screen.getByTestId(testID).queryAll((node) => node.type === 'TextInput')).toHaveLength(0);
 
@@ -242,10 +243,12 @@ describe('Decision history (decision-history)', () => {
     expect(chipColor(`history-item-class-${ids.revealed}`, 'CANICA')).not.toBe(semantic.ruin);
     expectNothingSealed('history-screen');
 
+    expectAccessibleControls();
     // Opens the detail with only the numeric id in the route.
     await fireEvent.press(card);
     await waitFor(() => expect(screen).toHavePathname(`/history/${ids.reviewed}`));
     await screen.findByTestId('history-detail-sealed');
+    expectAccessibleControls();
   });
 
   it('scenario 2: unrevealed details (in progress, reverted, reviewed) show only the header and the shield note', async () => {

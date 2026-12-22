@@ -5,6 +5,7 @@ export const es = {
     active: 'Activas',
     review: 'Revisión',
     calibration: 'Calibración',
+    a11yLabel: '{{title}}, {{position}} de {{total}}',
   },
   intake: {
     intro: 'Escribe la decisión que te ronda y tus alternativas. Se guarda solo en este dispositivo.',

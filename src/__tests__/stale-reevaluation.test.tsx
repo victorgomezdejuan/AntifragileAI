@@ -22,6 +22,7 @@ import { noopNotificationScheduler, setNotificationScheduler } from '@/notificat
 import { createFakeNotificationScheduler, type FakeNotificationScheduler } from '@/notifications/testing/fakeNotificationScheduler';
 import { saveDisclaimerAcceptance } from '@/onboarding';
 import { colors, semantic } from '@/theme';
+import { tabButton } from '@/navigation/testing/tabs';
 
 const SQ_ES = 'No actuar / mantener la situación actual';
 const DILEMMA = '¿Me mudo a Lisboa con mi pareja?';
@@ -64,7 +65,6 @@ const flatten = (children: unknown): string =>
 const allText = () =>
   screen.container.queryAll((node) => node.type === 'Text').map((node) => flatten(node.props.children));
 const chipText = (testID: string) => flatten(within(screen.getByTestId(testID)).getByText(/.+/).props.children);
-const tabButton = (title: string) => screen.getByRole('button', { name: new RegExp(`^${title}, tab,`) });
 const reevaluationRows = (decisionId: number) =>
   createReevaluationRepository(db(), createFixedClock(new Date(0))).listByDecision(decisionId);
 

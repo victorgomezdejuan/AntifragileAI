@@ -20,6 +20,7 @@ import { applyLanguagePreference, i18n } from '@/i18n';
 import { createFixedClock, DAY_MS } from '@/lib/clock';
 import { saveDisclaimerAcceptance } from '@/onboarding';
 import { semantic } from '@/theme';
+import { tabButton } from '@/navigation/testing/tabs';
 
 const SQ_ES = 'No actuar / mantener la situación actual';
 const SEALED_SENTINELS = [
@@ -53,7 +54,6 @@ const flatten = (children: unknown): string =>
   Array.isArray(children) ? children.map(flatten).join('') : typeof children === 'string' || typeof children === 'number' ? String(children) : '';
 const allText = () =>
   screen.container.queryAll((node) => node.type === 'Text').map((node) => flatten(node.props.children));
-const tabButton = (title: string) => screen.getByRole('button', { name: new RegExp(`^${title}, tab,`) });
 const chipText = (testID: string) => flatten(within(screen.getByTestId(testID)).getByText(/.+/).props.children);
 const radio = (id: number, state: AssumptionState) => screen.getByTestId(`checkin-assumption-${id}-${state}`);
 
