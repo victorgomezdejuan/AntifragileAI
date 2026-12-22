@@ -15,6 +15,7 @@ import { noopNotificationScheduler, setNotificationScheduler } from '@/notificat
 import { createFakeNotificationScheduler, type FakeNotificationScheduler } from '@/notifications/testing/fakeNotificationScheduler';
 import { saveDisclaimerAcceptance } from '@/onboarding';
 import { semantic } from '@/theme';
+import '@/navigation/testing/preloadRoutes';
 import { tabButton } from '@/navigation/testing/tabs';
 
 const SQ_ES = 'No actuar / mantener la situación actual';

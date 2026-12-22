@@ -19,6 +19,7 @@ import { createFixedClock } from '@/lib/clock';
 import { setExtractDilemma, type ExtractDilemma, type ExtractionResult } from '@/llm';
 import { saveDisclaimerAcceptance } from '@/onboarding';
 import { crisisFingerprint } from '@/safety';
+import '@/navigation/testing/preloadRoutes';
 
 const PAST = createFixedClock(new Date('2026-01-01T00:00:00.000Z'));
 /** A valid extraction whose only relevant field is the LLM crisis signal. */

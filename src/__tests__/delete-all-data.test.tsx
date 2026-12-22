@@ -22,6 +22,7 @@ import { createFakeNotificationScheduler, type FakeNotificationScheduler } from 
 import { DISCLAIMER_ACCEPTANCE_KEY, saveDisclaimerAcceptance } from '@/onboarding';
 import { APP_STORAGE_PREFIX } from '@/privacy';
 import { nonEmptyTables, SEEDED_SECRET, seedUserData } from '@/privacy/testing/seedUserData';
+import '@/navigation/testing/preloadRoutes';
 
 type Locales = ReturnType<typeof getLocales>;
 const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

@@ -21,6 +21,7 @@ import {
 } from '@/intake';
 import { createFixedClock, DAY_MS } from '@/lib/clock';
 import { saveDisclaimerAcceptance } from '@/onboarding';
+import '@/navigation/testing/preloadRoutes';
 
 const SQ_ES = 'No actuar / mantener la situación actual';
 const PAST = createFixedClock(new Date('2026-01-01T00:00:00.000Z'));

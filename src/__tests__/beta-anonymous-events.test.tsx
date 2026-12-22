@@ -26,6 +26,7 @@ import {
   type BetaEvent,
   type BetaEventResult,
 } from '@/telemetry';
+import '@/navigation/testing/preloadRoutes';
 
 const ENDPOINT = 'https://events.test/beta';
 const SQ_ES = 'No actuar / mantener la situación actual';

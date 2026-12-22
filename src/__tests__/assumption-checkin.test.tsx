@@ -20,6 +20,7 @@ import { applyLanguagePreference, i18n } from '@/i18n';
 import { createFixedClock, DAY_MS } from '@/lib/clock';
 import { saveDisclaimerAcceptance } from '@/onboarding';
 import { semantic } from '@/theme';
+import '@/navigation/testing/preloadRoutes';
 import { tabButton } from '@/navigation/testing/tabs';
 
 const SQ_ES = 'No actuar / mantener la situación actual';

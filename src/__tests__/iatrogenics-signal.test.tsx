@@ -17,6 +17,7 @@ import { setExplainEvaluation, type ExplainEvaluation, type ExplanationRequest }
 import { noopNotificationScheduler, setNotificationScheduler } from '@/notifications';
 import { createFakeNotificationScheduler } from '@/notifications/testing/fakeNotificationScheduler';
 import { saveDisclaimerAcceptance } from '@/onboarding';
+import '@/navigation/testing/preloadRoutes';
 
 const SQ_ES = 'No actuar / mantener la situación actual';
 const OWN = 'Contratar una agencia para rehacer la web';

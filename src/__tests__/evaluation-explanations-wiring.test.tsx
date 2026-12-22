@@ -18,6 +18,7 @@ import {
   setExplainEvaluation,
 } from '@/llm';
 import { saveDisclaimerAcceptance } from '@/onboarding';
+import '@/navigation/testing/preloadRoutes';
 
 const SQ_ES = 'No actuar / mantener la situación actual';
 const TEXT = '¿Dejo la consultora para abrir una cafetería con Marta?';

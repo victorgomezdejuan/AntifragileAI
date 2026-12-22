@@ -16,6 +16,7 @@ import { createFixedClock, DAY_MS } from '@/lib/clock';
 import { noopNotificationScheduler, setNotificationScheduler } from '@/notifications';
 import { createFakeNotificationScheduler } from '@/notifications/testing/fakeNotificationScheduler';
 import { saveDisclaimerAcceptance } from '@/onboarding';
+import '@/navigation/testing/preloadRoutes';
 
 const DILEMMA = '¿Me mudo a Lisboa con mi pareja?';
 const OPTION = 'Aceptar la oferta de Lisboa';
