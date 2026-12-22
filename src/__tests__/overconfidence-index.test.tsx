@@ -16,6 +16,7 @@ import { noopNotificationScheduler, setNotificationScheduler } from '@/notificat
 import { createFakeNotificationScheduler } from '@/notifications/testing/fakeNotificationScheduler';
 import { saveDisclaimerAcceptance } from '@/onboarding';
 import { colors, semantic } from '@/theme';
+import '@/navigation/testing/preloadRoutes';
 import { tabButton } from '@/navigation/testing/tabs';
 
 const DILEMMA = 'SENTINEL-DILEMMA ¿Me mudo a Lisboa?';

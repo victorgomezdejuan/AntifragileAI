@@ -7,6 +7,7 @@ import { expectAccessibleControls } from '@/components/testing/accessibilityAudi
 import { i18n } from '@/i18n';
 import { LANGUAGE_PREFERENCE_KEY } from '@/i18n/preferenceStorage';
 import { saveDisclaimerAcceptance } from '@/onboarding';
+import '@/navigation/testing/preloadRoutes';
 import { tabButton } from '@/navigation/testing/tabs';
 
 type Locales = ReturnType<typeof getLocales>;

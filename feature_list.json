@@ -1253,8 +1253,11 @@
       "./init.sh passes"
     ],
     "notes": "Technical debt (any phase). Open items on Jest in PROGRESS.md.",
-    "status": "not_started",
-    "evidence": []
+    "status": "accepted",
+    "evidence": [
+      "2026-12-22 validator (independiente): accept. Own runs on the current tree: one cold run exit 0 (141 suites / 2890 tests, Jest 119.0 s, evaluation-screen first test 1.40 s, slowest default-timeout test 3.51 s), ./init.sh exit 0 (Jest 50.9 s), --detectOpenHandles exit 0 with no open handle, negatives 1-6 as expected and reverted (N3 with a variant: one route skipped); the implementer's five-run series and simultaneous pair were checked from their raw outputs, not repeated. V1 caveat: diagnosis limited to a clean --detectOpenHandles and a reproduced mechanism; the cause of the past warnings is unproven, so the fix is a mitigation, not a demonstrated fix. Low findings: L1 (CONSTRAINTS.md overstated the guard) wording fixed on acceptance; L2 (the guard checks the route list, not that the helper requires each route) left as is; L3 CI time pending until the PR runs."
+    ],
+    "evidence_file": "docs/evidence/jest-stability/evidence.md"
   },
   {
     "id": "e2e-tool-adoption",

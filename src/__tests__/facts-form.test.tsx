@@ -10,6 +10,7 @@ import { applyLanguagePreference, i18n } from '@/i18n';
 import { confirmFacts, createDraft, emptyAnswers, loadConfirmedFacts, loadDraft, type OptionFactsAnswers } from '@/intake';
 import { createFixedClock } from '@/lib/clock';
 import { saveDisclaimerAcceptance } from '@/onboarding';
+import '@/navigation/testing/preloadRoutes';
 
 const SQ_ES = 'No actuar / mantener la situación actual';
 const PAST = createFixedClock(new Date('2026-01-01T00:00:00.000Z'));

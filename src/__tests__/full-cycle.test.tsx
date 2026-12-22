@@ -15,6 +15,7 @@ import { noopNotificationScheduler, setNotificationScheduler } from '@/notificat
 import { createFakeNotificationScheduler, type FakeNotificationScheduler } from '@/notifications/testing/fakeNotificationScheduler';
 import { saveDisclaimerAcceptance } from '@/onboarding';
 import { expectAccessibleControls } from '@/components/testing/accessibilityAudit';
+import '@/navigation/testing/preloadRoutes';
 import { tabButton } from '@/navigation/testing/tabs';
 
 /** Deliberately far from the real date: the result does not depend on the day it runs. */

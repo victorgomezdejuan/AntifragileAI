@@ -7,6 +7,7 @@ import { i18n } from '@/i18n';
 import { TAB_ORDER, TAB_TITLE_KEYS } from '@/navigation/tabs';
 import { saveDisclaimerAcceptance } from '@/onboarding';
 import { colors } from '@/theme';
+import '@/navigation/testing/preloadRoutes';
 import { tabButton } from '@/navigation/testing/tabs';
 
 

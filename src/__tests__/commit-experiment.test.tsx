@@ -15,6 +15,7 @@ import { createFixedClock, DAY_MS, systemClock } from '@/lib/clock';
 import { noopNotificationScheduler, setNotificationScheduler } from '@/notifications';
 import { createFakeNotificationScheduler } from '@/notifications/testing/fakeNotificationScheduler';
 import { saveDisclaimerAcceptance } from '@/onboarding';
+import '@/navigation/testing/preloadRoutes';
 
 const T0 = Date.parse('2030-03-10T09:00:00.000Z');
 const SQ_ES = 'No actuar / mantener la situación actual';

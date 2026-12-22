@@ -8,6 +8,7 @@ import { i18n } from '@/i18n';
 import { LANGUAGE_PREFERENCE_KEY } from '@/i18n/preferenceStorage';
 import { systemClock } from '@/lib/clock';
 import { DISCLAIMER_ACCEPTANCE_KEY, saveDisclaimerAcceptance } from '@/onboarding';
+import '@/navigation/testing/preloadRoutes';
 import { anyTab, tabButton } from '@/navigation/testing/tabs';
 
 type Locales = ReturnType<typeof getLocales>;

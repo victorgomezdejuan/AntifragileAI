@@ -21,6 +21,7 @@ import {
   type ExtractionResult,
 } from '@/llm';
 import { saveDisclaimerAcceptance } from '@/onboarding';
+import '@/navigation/testing/preloadRoutes';
 
 const FIXTURES = path.resolve(__dirname, '../../proxy/__tests__/fixtures');
 const fixtureText = (name: string) => fs.readFileSync(path.join(FIXTURES, name), 'utf8');

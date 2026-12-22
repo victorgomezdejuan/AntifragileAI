@@ -18,6 +18,7 @@ import {
 } from '@/intake';
 import { createFixedClock } from '@/lib/clock';
 import { saveDisclaimerAcceptance } from '@/onboarding';
+import '@/navigation/testing/preloadRoutes';
 
 const SQ_ES = 'No actuar / mantener la situación actual';
 const SQ_EN = 'Do nothing / keep things as they are';

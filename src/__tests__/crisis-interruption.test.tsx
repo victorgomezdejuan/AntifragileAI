@@ -23,6 +23,7 @@ import {
   type ExtractionResult,
 } from '@/llm';
 import { saveDisclaimerAcceptance } from '@/onboarding';
+import '@/navigation/testing/preloadRoutes';
 
 const FIXTURES = path.resolve(__dirname, '../../proxy/__tests__/fixtures');
 const fixture = (name: string): ExtractionResult => {

@@ -21,6 +21,7 @@ import { saveDisclaimerAcceptance } from '@/onboarding';
 import type { BlindReviewRevealView } from '@/review';
 import { BlindReviewReveal } from '@/review/components/BlindReviewReveal';
 import { semantic } from '@/theme';
+import '@/navigation/testing/preloadRoutes';
 
 const DILEMMA = '¿Me mudo a Lisboa con mi pareja?';
 const CRITERION = 'Seguir en Lisboa dentro de un año con trabajo';

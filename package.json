@@ -60,6 +60,7 @@
     "setupFiles": [
       "<rootDir>/jest.setup.ts"
     ],
-    "testTimeout": 20000
+    "testTimeout": 20000,
+    "maxWorkers": "50%"
   }
 }

@@ -15,6 +15,7 @@ import { setExportSink, WITHHELD_MARKER, type ExportDocumentV1 } from '@/privacy
 import { expoExportSink } from '@/privacy/expoExportSink';
 import { createFakeExportSink, type FakeExportSink } from '@/privacy/testing/fakeExportSink';
 import { EXPORT_TEXT, seedExportData, UNREVEALED_SEALED } from '@/privacy/testing/seedExportData';
+import '@/navigation/testing/preloadRoutes';
 
 const SEED_START = new Date('2029-12-01T09:00:00.000Z');
 const NOW = new Date('2030-01-15T10:00:00.000Z');
