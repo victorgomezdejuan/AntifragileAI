@@ -3,15 +3,16 @@ import { getLocales } from 'expo-localization';
 import { router } from 'expo-router';
 import { act, fireEvent, renderRouter, screen } from 'expo-router/testing-library';
 
+import { expectAccessibleControls } from '@/components/testing/accessibilityAudit';
 import { i18n } from '@/i18n';
 import { LANGUAGE_PREFERENCE_KEY } from '@/i18n/preferenceStorage';
 import { saveDisclaimerAcceptance } from '@/onboarding';
+import { tabButton } from '@/navigation/testing/tabs';
 
 type Locales = ReturnType<typeof getLocales>;
 const systemLocale = (languageTag: string) =>
   [{ languageTag, languageCode: languageTag.split('-')[0] }] as unknown as Locales;
 
-const tabButton = (title: string) => screen.getByRole('button', { name: new RegExp(`^${title}, tab,`) });
 const option = (name: string) => screen.getByRole('radio', { name });
 // The native Stack header (react-native-screens) does not render a <Text>: titles go as the `title`
 // prop of the Stack screens in the rendered tree.
@@ -29,6 +30,9 @@ beforeEach(async () => {
 describe('Settings: language', () => {
   it('switches to English without restarting and persists it (scenario 3)', async () => {
     await renderRouter('./app', { initialUrl: '/' });
+    ['Intake', 'Activas', 'Revisión', 'Calibración'].forEach((title, i) => {
+      expect(screen.getByRole('button', { name: `${title}, ${i + 1} de 4` })).toBeTruthy();
+    });
     expect(tabButton('Activas')).toBeTruthy();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Ajustes' }));
@@ -36,6 +40,7 @@ describe('Settings: language', () => {
     expect(stackTitles()).toContain('Ajustes');
     expect(screen.getByText('Idioma')).toBeTruthy();
     expect(option('Idioma del sistema')).toBeChecked();
+    expectAccessibleControls();
 
     await fireEvent.press(option('English'));
 
@@ -51,7 +56,7 @@ describe('Settings: language', () => {
     await act(() => router.back());
     expect(screen).toHavePathname('/');
     ['Intake', 'Active', 'Review', 'Calibration'].forEach((title, i) => {
-      expect(screen.getByRole('button', { name: `${title}, tab, ${i + 1} of 4` })).toBeTruthy();
+      expect(screen.getByRole('button', { name: `${title}, ${i + 1} of 4` })).toBeTruthy();
     });
     // dilemma-draft-capture: Intake is no longer a placeholder; its own card is shown in English.
     expect(screen.getByRole('button', { name: 'Raise a Dilemma' })).toBeTruthy();

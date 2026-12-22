@@ -9,12 +9,12 @@ import { createNodeSqliteDatabase } from '@/db/testing/nodeSqliteDatabase';
 import { i18n } from '@/i18n';
 import { LANGUAGE_PREFERENCE_KEY } from '@/i18n/preferenceStorage';
 import { saveDisclaimerAcceptance } from '@/onboarding';
+import { allTabs } from '@/navigation/testing/tabs';
 
 type Locales = ReturnType<typeof getLocales>;
 const systemLocale = (languageTag: string) =>
   [{ languageTag, languageCode: languageTag.split('-')[0] }] as unknown as Locales;
 
-const tabs = () => screen.queryAllByRole('button', { name: /, tab, \d of 4$/ });
 
 beforeEach(async () => {
   resetDatabaseForTests();
@@ -35,13 +35,13 @@ describe('startup with local database', () => {
     jest.mocked(openExpoSqliteDatabase).mockReturnValueOnce(pending);
 
     await renderRouter('./app', { initialUrl: '/' });
-    expect(tabs()).toHaveLength(0);
+    expect(allTabs()).toHaveLength(0);
     expect(screen.queryByTestId('startup-error-screen')).toBeNull();
 
     const db = await createNodeSqliteDatabase(':memory:');
     await act(async () => release(db));
 
-    await waitFor(() => expect(tabs()).toHaveLength(4));
+    await waitFor(() => expect(allTabs()).toHaveLength(4));
     expect(await db.getFirst('PRAGMA user_version')).toEqual({ user_version: 12 });
     expect(openExpoSqliteDatabase).toHaveBeenCalledTimes(1);
   });
@@ -54,7 +54,7 @@ describe('startup with local database', () => {
 
     expect(await screen.findByText('No se pudieron abrir tus datos')).toBeTruthy();
     expect(screen.getByTestId('startup-error-screen')).toBeTruthy();
-    expect(tabs()).toHaveLength(0);
+    expect(allTabs()).toHaveLength(0);
     warn.mockRestore();
   });
 
@@ -67,7 +67,7 @@ describe('startup with local database', () => {
 
     expect(await screen.findByText('Your data could not be opened')).toBeTruthy();
     expect(screen.queryByText('No se pudieron abrir tus datos')).toBeNull();
-    expect(tabs()).toHaveLength(0);
+    expect(allTabs()).toHaveLength(0);
     warn.mockRestore();
   });
 
@@ -80,7 +80,7 @@ describe('startup with local database', () => {
     await renderRouter('./app', { initialUrl: '/' });
 
     expect(await screen.findByText('No se pudieron abrir tus datos')).toBeTruthy();
-    expect(tabs()).toHaveLength(0);
+    expect(allTabs()).toHaveLength(0);
     warn.mockRestore();
   });
 });

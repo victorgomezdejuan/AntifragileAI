@@ -1,0 +1,286 @@
+commit-ventana-es | [last] Confirmar con un diálogo|Button, Abre una confirmación para sellar la Decisión sin mantener pulsado
+commit-ventana-es | [prev] Mantén pulsado el botón para sellar, o confirma con un diálogo.
+commit-ventana-es | [prev] Mantén pulsado para sellar|Button, Mantén pulsado para guardar la Decisión con su razonamiento sellado; después no se puede editar
+commit-ventana-es | [prev] ¿Qué conservas intacto?|Edit box
+commit-ventana-es | Apuesta convexa
+commit-ventana-es | [activate] 
+commit-ventana-es | [touch ^commit-ventana-submit$] TalkBack on|AntifragileAI|Mantén pulsado para sellar|Button, Mantén pulsado para guardar la Decisión con su razonamiento sellado; después no se puede editar
+commit-ventana-es | [activate] Mantén pulsado el botón para sellar, o confirma con un diálogo.
+commit-ventana-es | [touch ^commit-ventana-submit$] Editing, |La startup tiene caja para un ano
+commit-ventana-es | [activate] Edit box, Supuesto 2|Double-tap and hold to long press
+commit-ventana-es | [touch ^commit-ventana-submit$] Mantén pulsado para sellar|Button, Mantén pulsado para guardar la Decisión con su razonamiento sellado; después no se puede editar
+commit-ventana-es | [activate] 
+commit-dialog-es | [touch ^SELLAR Y COMPROMETER$] SELLAR Y COMPROMETER
+commit-dialog-es | [activate] Button|Texto del Supuesto 2|Allow AntifragileAI to send you notifications?|Allow
+commit-done-es | Press Alt + ENTER to activate|Don’t allow|Button
+commit-done-es | 
+commit-done-es | Allow AntifragileAI to send you notifications?
+commit-done-es | Heading|Allow|Button|Press Alt + ENTER to activate
+commit-done-es | Don’t allow|Button|Press Alt + ENTER to activate
+commit-done-es | [touch ^Allow$] Allow|Button|Double-tap to activate
+commit-done-es | [activate] AntifragileAI|Navigate up|Button
+commit-done-es | Comprometer Decisión
+commit-done-es | Decisión comprometida|Heading
+commit-done-es | Tu razonamiento ha quedado sellado: no se puede editar y no lo verás hasta que registres el Resultado Real en la Revisión a Ciegas, dentro de 30 días. Así podrás comparar lo que pensabas con lo que pasó sin reescribirlo.
+commit-done-es | Volver a Intake|Button
+commit-done-es | 
+commit-done-es | Navigate up|Button|Press Alt + ENTER to activate
+commit-done-es | [touch ^Volver a Intake$] Volver a Intake|Button
+commit-done-es | [activate] Button|Press Alt + ENTER to activate|Intake
+active-es | [touch ^Activas, 2 de 4$] Activas, 2 de 4|Tab
+active-es | [activate] Double-tap to activate|Activas|Activas, 2 de 4|selected
+active-es | Revisión, 3 de 4|Tab
+active-es | Press Alt + ENTER to activate|Calibración, 4 de 4|Tab
+active-es | Press Alt + ENTER to activate
+active-es | Activas|Heading
+active-es | Ajustes|Button|Press Alt + ENTER to activate
+active-es | Activas|Heading
+active-es | Filtrar por Validez
+active-es | selected, |Todas (1)|Button
+active-es | Fresh (1)|Button|Press Alt + ENTER to activate
+active-es | Aging (0)|Button|Press Alt + ENTER to activate
+active-es | Stale (0)|Button|Press Alt + ENTER to activate
+active-es | Abrir el Check-in de Supuestos de Unirme a la startup
+active-es | Button|Intake, 1 de 4|Tab
+active-es | Press Alt + ENTER to activate|selected, |Activas, 2 de 4|Tab
+checkin-es | [touch ^Abrir el Check-in] Abrir el Check-in de Supuestos de Unirme a la startup
+checkin-es | [activate] Button|Check-in de Supuestos|Navigate up|Button
+checkin-es | Check-in de Supuestos
+checkin-es | VENTANA
+checkin-es | Unirme a la startup|Heading
+checkin-es | Cambiar de trabajo a una startup
+checkin-es | VALIDEZ TRAS EL CHECK-IN
+checkin-es | FRESH
+checkin-es | Marca cómo está hoy cada Supuesto. La Validez se recalcula sola: no se puede editar.
+checkin-es | Tus Supuestos
+checkin-es | Clave
+checkin-es | Mi pareja apoya El cambio
+checkin-es | Estado del Supuesto 1|Radio Group
+checkin-es | checked, |Intacto|Radio button
+checkin-es | not checked, |Debilitado|Radio button
+checkin-es | Press Alt + ENTER to toggle|not checked, |Roto|Radio button
+checkin-es | [activate] checked
+checkin-es | Roto es definitivo: después no podrás volver a marcarlo Intacto ni Debilitado.
+checkin-es | Secundario
+checkin-es | La startup tiene caja para un ano
+checkin-es | [touch ^checkin-save$] Guardar Check-in|Button|Double-tap to activate
+checkin-es | [activate] disabled|Check-in guardado.
+checkin-es | Todo sigue igual|Button
+checkin-es | Volver a Activas|Button
+checkin-es | 
+checkin-es | Navigate up|Button|Press Alt + ENTER to activate
+review-es | [touch ^Volver a Activas$] Navigate up|Volver a Activas|Button
+review-es | [activate] Button|Press Alt + ENTER to activate
+review-es | [touch ^Revisión, 3 de 4$] Revisión, 3 de 4|Tab
+review-es | [activate] Double-tap to activate|Revisión|Revisión, 3 de 4|selected
+review-es | Calibración, 4 de 4|Tab
+review-es | Press Alt + ENTER to activate
+review-es | Revisión|Heading
+review-es | Ajustes|Button|Press Alt + ENTER to activate
+review-es | Revisión|Heading
+review-es | Al día 30 registras lo que ocurrió antes de ver tu razonamiento original.
+review-es | Disponibles|Heading
+review-es | Revisar la Decisión Unirme a la startup|Button
+blind-review-es | [touch ^Revisar la Decisión] Revisar la Decisión Unirme a la startup|Button
+blind-review-es | [activate] Revisión a Ciegas|Navigate up|Button|Press Alt + ENTER to activate
+blind-review-es | Revisión a Ciegas
+blind-review-es | VENTANA
+blind-review-es | Día 31
+blind-review-es | Unirme a la startup|Heading
+blind-review-es | Cambiar de trabajo a una startup
+blind-review-es | Escudo anti-retrospectiva
+blind-review-es | Tu razonamiento original está oculto hasta que registres lo que ocurrió.
+blind-review-es | TU CRITERIO DE ÉXITO
+blind-review-es | Cobrar y aprender en seis meses
+blind-review-es | 01 · Resultado Real
+blind-review-es | ¿Qué ocurrió de verdad? Descríbelo con tus palabras.
+blind-review-es | Lo que pasó fue…|Edit box
+blind-review-es | Press Alt + ENTER to edit text, Press Alt + Shift + ENTER to long press, Proofreading is available. 1 misspelled words. Alt + Shift + Ctrl + Arrow Up and use "Proofread" to view, Actions available, use Alt + SPACE to view|0/1000
+blind-review-es | 02 · ¿Cumpliste tu Criterio de Éxito?
+blind-review-es | 02 · ¿Cumpliste tu Criterio de Éxito?|Radio Group
+blind-review-es | not checked, |Cumplido|Radio button
+blind-review-es | AntifragileAI|31/1000
+blind-review-es | 02 · ¿Cumpliste tu Criterio de Éxito?
+blind-review-es | 02 · ¿Cumpliste tu Criterio de Éxito?
+blind-review-es | [touch ^blind-review-submit$] Editing, |Registrar Resultado Real|Button
+blind-review-es | [activate] Double-tap to activate|Registrar es definitivo|No podrás cambiar después el Resultado Real, el Cumplimiento, la pérdida real, el beneficio inesperado ni los shocks.
+blind-review-recorded-es | [touch ^REGISTRAR$] REGISTRAR|Button|Double-tap to activate
+blind-review-recorded-es | [activate] 01 · Resultado Real|Resultado Real registrado; ya puedes compararlo con tu razonamiento original.
+blind-review-recorded-es | AntifragileAI
+blind-review-recorded-es | Revisión a Ciegas|Resultado Real registrado; ya puedes compararlo con tu razonamiento original.
+blind-review-recorded-es | El Resultado Real queda fijado: no podrás cambiarlo.
+blind-review-recorded-es | Revelar mi razonamiento original|Button
+blind-review-recorded-es | Volver a Revisión|Button
+blind-review-recorded-es | 
+blind-review-recorded-es | Navigate up|Button|Press Alt + ENTER to activate
+blind-review-recorded-es | Revisión a Ciegas
+reveal-es | [touch ^Revelar mi razonamiento original$] TalkBack on|AntifragileAI|Revelar mi razonamiento original|Button
+reveal-es | [activate] disabled|Resultado Real registrado; ya puedes compararlo con tu razonamiento original.
+reveal-es | Navigate up|Revisión a Ciegas
+reveal-es | VENTANA
+reveal-es | Unirme a la startup|Heading
+reveal-es | Cambiar de trabajo a una startup
+reveal-es | Lo que pensabas · Día 0|Heading
+reveal-es | TU CRITERIO DE ÉXITO
+reveal-es | Cobrar y aprender en seis meses
+reveal-es | Tu Confianza Inicial (la escribiste tú)
+reveal-es | 70 de 100
+reveal-es | TU PRE-MORTEM
+reveal-es | La startup cierra en un ano
+reveal-es | TU PLAN DE CONTENCIÓN
+reveal-es | Si no cobro en tres meses vuelvo a buscar empleo
+reveal-es | TU L_MAX (PÉRDIDA MÁXIMA)
+reveal-es | Perder seis meses de ahorro
+reveal-es | TAMAÑO DE TU L_MAX
+reveal-es | Grande
+reveal-es | LO QUE DIJO LA EVALUACIÓN
+reveal-es | VENTANA
+reveal-es | LINEAL
+reveal-es | BARBELL
+reveal-es | Lo que ocurrió · Día 31|Heading
+reveal-es | RESULTADO REAL
+reveal-es | Cobrar a medias y aprendi mucho
+reveal-es | CUMPLIMIENTO DEL CRITERIO
+reveal-es | Parcial
+reveal-es | PÉRDIDA REAL
+reveal-es | Pequeña
+reveal-es | BENEFICIO INESPERADO
+reveal-es | No apareció
+reveal-es | TU PÉRDIDA FRENTE A TU L_MAX
+reveal-es | DENTRO DE TU L_MAX
+reveal-es | Tu pérdida real no superó el tamaño de la pérdida máxima que sellaste.
+reveal-es | SHOCKS IMPREVISTOS
+reveal-es | Sin shocks imprevistos.
+reveal-es | Reflexiona sobre el proceso|Heading
+reveal-es | Opcional, una sola vez: ¿de qué otras formas pudo salir y cuánto fue tu decisión frente al azar?
+reveal-es | Reflexionar sobre el proceso|Button
+reveal-es | [touch ^blind-review-back-to-list$] TalkBack on|AntifragileAI|Volver a Revisión|Button
+reveal-es | [activate] Button|Revisión|Heading
+calibration-es | [touch ^Calibración, 4 de 4$] Calibración, 4 de 4|Tab
+calibration-es | [activate] Double-tap to activate|Calibración|Calibración, 4 de 4|selected
+calibration-es | 
+calibration-es | Calibración|Heading
+calibration-es | Ajustes|Button|Press Alt + ENTER to activate
+calibration-es | Calibración|Heading
+calibration-es | El Índice de Sobreconfianza compara tu Confianza Inicial media con tu Cumplimiento medio en las Revisiones a Ciegas reveladas. Positivo: confiabas más de lo que cumpliste. Negativo: menos.
+calibration-es | EXPOSICIÓN
+calibration-es | Lo que cuenta es cuánto pierdes, no cuántas veces aciertas.
+calibration-es | Pérdida dentro de tu L_max: 1 de 1
+calibration-es | Pérdida por encima de tu L_max: 0 de 1
+calibration-es | Sin tamaño de L_max para comparar: 0 de 1
+calibration-es | Con un beneficio inesperado: 0 de 1
+calibration-es | Basado en 1 revisión con la pérdida registrada
+calibration-es | PROVISIONAL
+calibration-es | Con menos de 5 revisiones con la pérdida registrada estos recuentos son orientativos.
+calibration-es | Índice de Sobreconfianza: +20 puntos, Sobreconfianza
+calibration-es | Confianza media: 70 de 100
+calibration-es | Cumplimiento medio: 50 de 100
+calibration-es | Basado en 1 revisión revelada
+calibration-es | PROVISIONAL
+calibration-es | Con menos de 5 revisiones el índice es orientativo.
+calibration-es | POR TIPO DE DECISIÓN
+calibration-es | CANICA
+calibration-es | Aún no has revelado ninguna Canica
+calibration-es | VENTANA: Índice de Sobreconfianza +20 puntos, Sobreconfianza
+calibration-es | Sobreconfianza
+calibration-es | Confianza 70 de 100 · Cumplimiento 50 de 100
+calibration-es | 1 revisión revelada
+calibration-es | PROVISIONAL
+calibration-es | En una Canica es normal fallar a menudo: es una apuesta pequeña con la pérdida acotada. Fallar muchas Canicas no es un defecto si la pérdida queda dentro de tu L_max.
+calibration-es | Historial de decisiones|Link
+calibration-es | Press Alt + ENTER to activate|Intake, 1 de 4|Tab
+calibration-es | Press Alt + ENTER to activate|Activas, 2 de 4|Tab
+history-es | [touch ^calibration-history-link$] Calibración|Historial de decisiones|Link
+history-es | [activate] Double-tap to activate
+history-es | 
+history-es | Wait|Button, Window AntifragileAI isn't responding
+history-es | AntifragileAI isn't responding
+history-es | AntifragileAI isn't responding
+history-es | Close app|Button|Press Alt + ENTER to activate
+history-es | Wait|Button|Press Alt + ENTER to activate
+history-es | [activate] AntifragileAI isn't responding|Close app|Home
+history-detail-es | Play Store|Press Alt + ENTER to activate, Press Alt + Shift + ENTER to long press, Actions available, use Alt + SPACE to view
+history-detail-es | Gmail|Press Alt + ENTER to activate, Press Alt + Shift + ENTER to long press, Actions available, Alt + Shift + Arrow Down and double-tap to activate, 
+history-detail-es | Photos|Press Alt + ENTER to activate, Press Alt + Shift + ENTER to long press, Actions available, Alt + Shift + Arrow Down and double-tap to activate, 
+history-detail-es | YouTube|Press Alt + ENTER to activate, Press Alt + Shift + ENTER to long press, Actions available, Alt + Shift + Arrow Down and double-tap to activate, 
+history-detail-es | Phone
+history-detail-es | Messages|Press Alt + ENTER to activate, Press Alt + Shift + ENTER to long press, Actions available, Alt + Shift + Arrow Down and double-tap to activate, 
+history-detail-es | Chrome|Press Alt + ENTER to activate, Press Alt + Shift + ENTER to long press, Actions available, Alt + Shift + Arrow Down and double-tap to activate, 
+history-detail-es | Predicted app: Expo Go
+history-es | Button|Historial de decisiones
+history-es | Todas tus Decisiones comprometidas. Tu razonamiento original sigue oculto hasta que reveles su Revisión a Ciegas.
+history-es | Decisiones|Heading
+history-es | Abrir la Decisión Unirme a la startup|Button
+history-es | 
+history-es | Navigate up|Button|Press Alt + ENTER to activate
+history-detail-es | [touch ^history-item-1$] AntifragileAI|Navigate up|Abrir la Decisión Unirme a la startup
+history-detail-es | [activate] Button|Abrir la Decisión Unirme a la startup|Decisión|Reflexionar sobre el proceso, Opcional, una sola vez: ¿de qué otras formas pudo salir y cuánto fue tu decisión frente al azar? Reflexiona sobre el proceso, VENTANA, Unirme a la startup, Cambiar de trabajo a una startup, Lo que pensabas · Día 0, TU CRITERIO DE ÉXITO, Cobrar y aprender en seis meses, Tu Confianza Inicial (la escribiste tú) 70 de 100, TU PRE-MORTEM, La startup cierra en un ano, TU PLAN DE CONTENCIÓN, Si no cobro en tres meses vuelvo a buscar empleo, TU L_MAX (PÉRDIDA MÁXIMA) Perder seis meses de ahorro, TAMAÑO DE TU L_MAX, Grande, LO QUE DIJO LA EVALUACIÓN, VENTANA, LINEAL, BARBELL, Lo que ocurrió · Día 31, RESULTADO REAL, Cobrar a medias y aprendi mucho, CUMPLIMIENTO DEL CRITERIO, Parcial, PÉRDIDA REAL, Pequeña, BENEFICIO INESPERADO, No apareció, TU PÉRDIDA FRENTE A TU L_MAX, DENTRO DE TU L_MAX, Tu pérdida real no superó el tamaño de la pérdida máxima que sellaste. SHOCKS IMPREVISTOS, Sin shocks imprevistos. El Resultado Real es definitivo y ya no se puede editar. Archivar la saca de la pestaña Revisión; sigue en el historial y cuenta en tu calibración. Archivar Decisión, Borrarla elimina de este dispositivo la Decisión y su Dilema, con sus Supuestos, Check-ins y Revisión a Ciegas. Deja de contar en tu calibración. Borrar Decisión, Volver a Revisión
+history-detail-es | Decisión
+history-detail-es | VENTANA
+history-detail-es | Unirme a la startup|Heading
+history-detail-es | Cambiar de trabajo a una startup
+history-detail-es | Lo que pensabas · Día 0|Heading
+history-detail-es | TU CRITERIO DE ÉXITO
+history-detail-es | Cobrar y aprender en seis meses
+history-detail-es | Tu Confianza Inicial (la escribiste tú)
+history-detail-es | 70 de 100
+history-detail-es | TU PRE-MORTEM
+settings-es | [touch ^Navigate up$] Navigate up|Button|Double-tap to activate
+settings-es | [activate] Historial de decisiones|Navigate up
+settings-es | [activate] TalkBack on|AntifragileAI|Navigate up|Button
+settings-es | Historial de decisiones
+settings-es | Todas tus Decisiones comprometidas. Tu razonamiento original sigue oculto hasta que reveles su Revisión a Ciegas.
+settings-es | Decisiones|Heading
+settings-es | Abrir la Decisión Unirme a la startup|Button
+settings-es | 
+settings-es | Navigate up|Button|Press Alt + ENTER to activate
+settings-es | Historial de decisiones
+settings-es | Todas tus Decisiones comprometidas. Tu razonamiento original sigue oculto hasta que reveles su Revisión a Ciegas.
+settings-es | Decisiones|Heading
+settings-es | Abrir la Decisión Unirme a la startup|Button
+settings-es | [touch ^Navigate up$] Navigate up|Button, Window AntifragileAI
+settings-es | [activate] AntifragileAI|Calibración|Heading
+settings-es | [touch ^settings-header-button$] TalkBack on|AntifragileAI|Ajustes
+settings-es | [activate] Button|Ajustes|Navigate up
+settings-es | Ajustes
+settings-es | Idioma|Heading
+settings-es | not checked, |Idioma del sistema|Radio button
+settings-es | checked, |Español|Radio button
+settings-es | not checked, |English|Radio button
+settings-es | Eventos anónimos de la beta|Heading
+settings-es | OFF|Enviar eventos anónimos de la beta
+settings-es | Switch|Si lo activas, la app envía cuatro hechos de uso (Dilema evaluado, Decisión comprometida, Check-in completado y Revisión revelada) y la clase de la Decisión. Nunca envía texto tuyo, Dilemas, Supuestos, fechas ni cifras.
+settings-es | Esta versión no tiene servidor de eventos: aunque lo actives, no se envía nada.
+settings-es | Aviso y privacidad|Link
+settings-es | Press Alt + ENTER to activate|Exportar mis datos|Link
+settings-es | Press Alt + ENTER to activate|Borrar todos mis datos|Link
+commit-canica-es | Tu estimación, de 0 a 100, de que se cumplirá el Criterio. La escribes tú: la app no la calcula.
+commit-canica-es | 60|Edit box
+commit-canica-es | Press Alt + ENTER to edit text, Press Alt + Shift + ENTER to long press|de 100
+commit-canica-es | Supuestos|Heading
+commit-canica-es | Entre 2 y 4 cosas que tienen que seguir siendo ciertas para que funcione. Marca al menos una como Clave.
+commit-canica-es | Tengo tiempo los martes|Edit box, Supuesto 1
+commit-canica-es | checked, |Clave|Radio button
+commit-canica-es | not checked, |Secundario|Radio button
+commit-canica-es | Quitar el Supuesto 1|Button, disabled
+commit-canica-es | El curso empieza en marzo
+commit-canica-es | [touch ^commit-submit$] TalkBack on|Showing English (US) (QWERTY)
+commit-canica-es | [activate] AntifragileAI|Navigate up|Evaluación|Navigate up
+commit-canica-es | Button|keyboard hidden|AntifragileAI
+commit-canica-es | Evaluación|Probar un curso de cocina
+commit-canica-es | El Motor Heurístico ha aplicado reglas fijas a los Hechos que confirmaste. No es una predicción ni una recomendación: la decisión es tuya.
+commit-canica-es | [touch ^commit-submit$] TalkBack on|AntifragileAI|Editing, 
+commit-canica-es | [activate] Edit box, Supuesto 2|marzo |marzo 
+commit-canica-es | not checked, |Clave
+commit-canica-es | Radio button|checked, |Secundario
+commit-canica-es | Radio button
+commit-canica-es | [touch ^commit-submit$] TalkBack on
+commit-canica-es | [activate] El curso empieza en marzo |Space|Space|El curso empieza en marzo    replaced El curso empieza en marzo   , El curso empieza en marzo   
+commit-canica-es | not checked, |Clave|Radio button
+commit-canica-es | checked, |Secundario|Radio button
+commit-canica-es | Quitar el Supuesto 2|Button, disabled
+commit-canica-es | [touch ^commit-submit$] Sellar y comprometer|Button, Guarda la Decisión con su razonamiento sellado; después no se puede editar
+commit-canica-es | [activate] disabled|Navigate up|Button|Press Alt + ENTER to activate
+commit-canica-es | Comprometer Decisión
+commit-canica-es | Decisión comprometida|Heading
+commit-canica-es | Tu razonamiento ha quedado sellado: no se puede editar y no lo verás hasta que registres el Resultado Real en la Revisión a Ciegas, dentro de 30 días. Así podrás comparar lo que pensabas con lo que pasó sin reescribirlo.

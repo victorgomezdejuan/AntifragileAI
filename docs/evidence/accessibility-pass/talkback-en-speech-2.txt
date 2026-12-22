@@ -1,0 +1,69 @@
+evaluation-en | Facts
+evaluation-en | Does it depend on something new with no track record?
+evaluation-en | A tool, method, provider or idea that has not proven it lasts.
+evaluation-en | not checked. |Yes|Radio button
+evaluation-en | Press Alt + ENTER to toggle|checked. |No|Radio button
+evaluation-en | Press Alt + ENTER to toggle|not checked. |I don't know|Radio button
+evaluation-en | Do the consequences fall on other people without you bearing them equally?
+evaluation-en | You decide for others or recommend without risking anything.
+evaluation-en | not checked. |Yes|Radio button
+evaluation-en | Press Alt + ENTER to toggle|checked. |No|Radio button
+evaluation-en | Press Alt + ENTER to toggle|not checked. |I don't know|Radio button
+evaluation-en | Press Alt + ENTER to toggle|Are you relying on advice from someone who loses nothing if it goes wrong?
+evaluation-en | [activate] disabled|Confirming…|Evaluation|Navigate up|Button|Press Alt + ENTER to activate
+evaluation-en | Evaluation
+evaluation-en | Try a pottery class
+evaluation-en | The Heuristic Engine applied fixed rules to the Facts you confirmed. It is not a prediction or a recommendation: the decision is yours.
+evaluation-en | Type of decision|Heading
+evaluation-en | MARBLE
+evaluation-en | This is a Marble: every Option can be undone at a bearable cost and none carries a risk of Ruin. Decide without overthinking it and learn from the outcome.
+evaluation-en | The Engine computes the class from your Facts. To change it, correct the Facts.
+evaluation-en | Book one class|Heading
+evaluation-en | Type of decision|Heading
+evaluation-en | MARBLE
+evaluation-en | • It can be undone.
+evaluation-en | • Undoing it would cost little.
+evaluation-en | • No risk of Ruin.
+evaluation-en | Asymmetry Profile|Heading
+evaluation-en | LINEAR
+evaluation-en | • No risk of Ruin.
+evaluation-en | • The maximum loss is capped.
+evaluation-en | • The harm does not grow faster than the size of the setback.
+evaluation-en | • The maximum loss is small for you.
+evaluation-en | • The possible gain is limited.
+evaluation-en | • The possible gain is not far larger than the maximum loss.
+evaluation-en | Do nothing / keep things as they are|Heading
+evaluation-en | [prev] Commit decision|Button. Choose an Option, your success criterion, your initial confidence and your assumptions, and seal them
+evaluation-en | [prev] Discard Dilemma|Button|Press Alt + ENTER to activate
+evaluation-en | Commit decision|Button. Choose an Option, your success criterion, your initial confidence and your assumptions, and seal them
+evaluation-en | [activate] Commit decision|Navigate up
+commit-canica-en | Button|Commit decision
+commit-canica-en | MARBLE
+commit-canica-en | Try a pottery class
+commit-canica-en | Write down what you will do and what you expect. When you seal it, your reasoning is stored as is: you won't be able to edit it and you won't see it until you record the Actual Outcome in the Blind Review.
+commit-canica-en | Chosen Option|Heading
+commit-canica-en | not checked. |Book one class|Radio button
+commit-canica-en | not checked. |Do nothing / keep things as they are, STATUS QUO
+commit-canica-en | Experiment|Heading
+commit-canica-en | EXPERIMENT
+commit-canica-en | OPTIONAL
+commit-canica-en | [prev] EXPERIMENT
+commit-canica-en | [prev] Experiment|Heading
+commit-canica-en | [prev] not checked. |Do nothing / keep things as they are, STATUS QUO
+commit-canica-en | [prev] Radio button|not checked. |Book one class|Radio button
+commit-canica-en | [activate] checked
+commit-canica-en | not checked. |Do nothing / keep things as they are, STATUS QUO
+commit-canica-en | Experiment|Heading
+commit-canica-en | [prev] The Blind Review will be in 30 days. Until then you won't see this reasoning.
+commit-canica-en | [prev] 30 DAYS
+commit-canica-en | [prev] HORIZON
+commit-canica-en | [prev] Add assumption|Button|Press Alt + ENTER to activate
+commit-canica-en | HORIZON
+commit-canica-en | 30 DAYS
+commit-canica-en | The Blind Review will be in 30 days. Until then you won't see this reasoning.
+commit-canica-en | Seal and commit|Button. Saves the Decision with its reasoning sealed; it cannot be edited afterwards
+commit-canica-en | [activate] Navigate up|Button|Press Alt + ENTER to activate
+commit-canica-en | Commit decision
+commit-canica-en | Decision committed|Heading
+commit-canica-en | Your reasoning is sealed: it cannot be edited and you won't see it until you record the Actual Outcome in the Blind Review, in 30 days. That way you can compare what you thought with what happened without rewriting it.
+commit-canica-en | Back to Intake|Button|Press Alt + ENTER to activate

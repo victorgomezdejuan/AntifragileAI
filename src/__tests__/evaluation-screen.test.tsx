@@ -287,6 +287,10 @@ describe('Evaluation screen', () => {
     );
     expect(within(`evaluation-option-${own[0]}-class`)).toContain('• No has declarado si se puede deshacer.');
     expect(screen.getByText('Señales Heurísticas')).toBeTruthy();
+    // accessibility-pass F3: section labels are headings for TalkBack navigation, in the app language.
+    expect(screen.getAllByRole('header', { name: 'Tipo de decisión' }).length).toBe(3);
+    expect(screen.getAllByRole('header', { name: 'Perfil de Asimetría' }).length).toBe(2);
+    expect(screen.getByRole('header', { name: 'Señales Heurísticas' })).toBeTruthy();
 
     // Scenario 6: no screen text (except user content) contains "%".
     expect(allText().filter((text) => text.includes('%'))).toEqual([]);
@@ -386,6 +390,9 @@ describe('Evaluation screen', () => {
     expect(screen.getByTestId('evaluation-dilemma').props.children).toBe('¿Dejo mi empleo?');
     expect(screen.getByRole('header', { name: 'Emprender' })).toBeTruthy();
     expect(screen.getByRole('header', { name: SQ_ES })).toBeTruthy();
+    expect(screen.getAllByRole('header', { name: 'Type of decision' }).length).toBe(3);
+    expect(screen.getAllByRole('header', { name: 'Asymmetry Profile' }).length).toBe(2);
+    expect(screen.getAllByRole('header', { name: 'Heuristic Signals' }).length).toBeGreaterThan(0);
     expect(screen.queryByText('VENTANA')).toBeNull();
     expect(screen.queryByText('Corregir Hechos')).toBeNull();
     expect(allText().filter((text) => text.includes('%'))).toEqual([]);

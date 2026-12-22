@@ -16,6 +16,7 @@ import { noopNotificationScheduler, setNotificationScheduler } from '@/notificat
 import { createFakeNotificationScheduler } from '@/notifications/testing/fakeNotificationScheduler';
 import { saveDisclaimerAcceptance } from '@/onboarding';
 import { colors, semantic } from '@/theme';
+import { tabButton } from '@/navigation/testing/tabs';
 
 const DILEMMA = 'SENTINEL-DILEMMA ¿Me mudo a Lisboa?';
 const SENTINELS = [
@@ -65,7 +66,6 @@ const textOf = (testID: string) => {
     .map((node) => flatten(node.props.children))
     .join('\n');
 };
-const tabButton = (title: string) => screen.getByRole('button', { name: new RegExp(`^${title}, tab,`) });
 
 type Seed = { confidence: number; status?: DecisionStatus; recorded?: Fulfillment; revealed?: boolean; daysAgo?: number };
 

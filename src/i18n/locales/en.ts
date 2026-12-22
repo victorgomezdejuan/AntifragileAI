@@ -6,6 +6,7 @@ export const en: Catalog = {
     active: 'Active',
     review: 'Review',
     calibration: 'Calibration',
+    a11yLabel: '{{title}}, {{position}} of {{total}}',
   },
   intake: {
     intro: 'Write down the decision on your mind and your alternatives. It is stored only on this device.',

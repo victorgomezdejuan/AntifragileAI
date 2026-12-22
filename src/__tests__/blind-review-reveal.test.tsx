@@ -17,6 +17,7 @@ import { noopNotificationScheduler, setNotificationScheduler } from '@/notificat
 import { createFakeNotificationScheduler } from '@/notifications/testing/fakeNotificationScheduler';
 import { saveDisclaimerAcceptance } from '@/onboarding';
 import { semantic } from '@/theme';
+import { tabButton } from '@/navigation/testing/tabs';
 
 const DILEMMA = '¿Me mudo a Lisboa con mi pareja?';
 const CRITERION = 'Seguir en Lisboa dentro de un año con trabajo';
@@ -69,7 +70,6 @@ const textOf = (testID: string) =>
     .queryAll((node) => node.type === 'Text')
     .map((node) => flatten(node.props.children))
     .join('\n');
-const tabButton = (title: string) => screen.getByRole('button', { name: new RegExp(`^${title}, tab,`) });
 
 const facts = (optionId: number): OptionFacts => ({
   optionId,

@@ -17,6 +17,7 @@ import { noopNotificationScheduler, setNotificationScheduler } from '@/notificat
 import { createFakeNotificationScheduler } from '@/notifications/testing/fakeNotificationScheduler';
 import { saveDisclaimerAcceptance } from '@/onboarding';
 import { semantic } from '@/theme';
+import { tabButton } from '@/navigation/testing/tabs';
 
 const SENTINELS = [
   'SENTINEL-DILEMMA',
@@ -65,7 +66,6 @@ const textOf = (testID: string) => {
     .map((node) => flatten(node.props.children))
     .join('\n');
 };
-const tabButton = (title: string) => screen.getByRole('button', { name: new RegExp(`^${title}, tab,`) });
 
 type Seed = {
   confidence: number;

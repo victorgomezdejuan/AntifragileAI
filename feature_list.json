@@ -1191,8 +1191,11 @@
       "./init.sh passes"
     ],
     "notes": "Phase 3 (product gaps; before the closed beta). Open items on accessibility in PROGRESS.md.",
-    "status": "not_started",
-    "evidence": []
+    "status": "accepted",
+    "evidence": [
+      "2026-12-22 validator (independiente): accept after one revise round (docs/evidence only: speech logs renamed .log->.txt so they are committed, V3 wording corrected to the measured ~15% tab-label growth vs ~35% body text, D1/D2 listed as pending human review). Re-ran ./init.sh exit 0 (139 suites / 2778 tests); negatives N1, N4, N7 re-applied, failed as expected and reverted (tree hash identical); guards only extended (no-hardcoded-ui-strings) or new (no-fixed-truncation, allowlist = 11 previews + TabLabel); read all 4 speech logs (every walkthrough screen in ES and EN, localized tab names spoken, 0 %), screenshots of the Ventana dialog, F3 headings and font_scale 1.3 tabs/Calibration checked; product rules gate and security checklist passed; only code fix outside the plan is F3 (accessibilityRole header, ES/EN asserted). D1 and D2 flagged for human review in the PR."
+    ],
+    "evidence_file": "docs/evidence/accessibility-pass/evidence.md"
   },
   {
     "id": "llm-client-consolidation",

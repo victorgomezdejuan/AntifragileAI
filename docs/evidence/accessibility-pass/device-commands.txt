@@ -1,0 +1,68 @@
+accessibility-pass - device commands (2026-12-21, session 064)
+Emulator: Medium_Phone_API_36.1 (emulator 36.3.10.0, 1080x2400 @ 420 dpi = 411 dp wide, 2 GB RAM in run 1, 4 GB in runs 2-3),
+system locale en-US, TalkBack 16.0.0.777931756, development build com.antifragileai.app.
+Git Bash, MSYS_NO_PATHCONV=1, ADB="$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe".
+
+# Metro + development build
+npx expo start --dev-client --localhost            (background; stopped at the end of the session)
+$ADB reverse tcp:8081 tcp:8081
+$ADB shell am start -a android.intent.action.VIEW -d "antifragileai://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081" com.antifragileai.app
+
+# Baseline state read before starting
+$ADB shell settings get system font_scale                    -> 1.0
+$ADB shell settings get secure enabled_accessibility_services -> null
+$ADB shell settings get global auto_time                     -> 1
+
+# TalkBack speech capture (TalkBack settings UI, driven with adb input taps while TalkBack was off)
+TalkBack settings > Advanced settings > Developer settings > Display speech output = ON
+TalkBack settings > Advanced settings > Developer settings > Log output level = VERBOSE
+$ADB logcat -c ; <step> ; $ADB logcat -d | grep 'Speaking fragment text="'
+
+# TalkBack on
+$ADB shell settings put secure enabled_accessibility_services com.google.android.marvin.talkback/com.google.android.marvin.talkback.TalkBackService
+$ADB shell settings put secure accessibility_enabled 1
+
+# Driving TalkBack (what did NOT work)
+$ADB shell input keycombination KEYCODE_ALT_LEFT KEYCODE_DPAD_RIGHT   -> ignored by TalkBack (injected events bypass the accessibility filter)
+$ADB shell input swipe ... / input tap ...                            -> bypass TalkBack (a tap activates the control directly)
+$ADB emu event send EV_KEY:KEY_LEFTALT:1 ...                          -> never reaches the guest (getevent shows nothing)
+# What worked: emulator gRPC (localhost:8554, token from %LOCALAPPDATA%/Temp/avd/running/pid_<pid>.ini),
+# EmulatorController.sendKey {codeType: Evdev}: Alt(56)+Right(106) = next item, Alt+Left(105) = previous,
+# Alt+Enter(28) = activate (double-tap equivalent), Alt+Ctrl(29)+Right = last item.
+# Client: Node + @grpc/grpc-js + @grpc/proto-loader in a scratch folder outside the repo.
+# Text typed with: $ADB shell input text "<text with %s for spaces>" after activating the field.
+# Long Facts / commitment forms were filled with direct adb taps (not TalkBack) to save time; recorded in the table.
+
+# Run 1 blocker (2 GB emulator)
+After ~40 minutes of TalkBack driving the 2 GB emulator froze completely (qemu idle, adb offline).
+The user cold-booted it with 4 GB RAM (no snapshot); runs 2 and 3 used that configuration.
+
+# Explore-by-touch (run 2): EmulatorController.sendTouch at a node's centre focuses it under TalkBack
+# (coordinates taken from a uiautomator dump made with TalkBack OFF: a dump with TalkBack on can stall it).
+# Touches at y >= ~2290 (gesture bar zone) are ignored; use the upper part of a bottom button.
+
+# Clock jumps (run 2)
+$ADB shell settings put global auto_time 0
+$ADB shell cmd alarm set-time 1800562812000      (+31 d, ES Ventana Review)
+$ADB shell cmd alarm set-time 1803246358000      (another +31 d, EN Ventana Review)
+
+# Large text (run 2)
+$ADB shell settings put system font_scale 1.3 ; screenshots ; $ADB shell settings put system font_scale 1.0
+(the activity recreates after the change: wait ~10 s before the screenshot)
+
+# Run 2 interrupted (computer shutdown) while resetting TalkBack developer settings; the orchestrator restored
+# TalkBack off, font_scale 1.0, auto_time 1, adb reverse removed, and shut the emulator down.
+
+# Run 3 (2026-12-22): EN Evaluation headings (F3 re-verification) + EN Canica commitment
+"$LOCALAPPDATA/Android/Sdk/emulator/emulator.exe" -avd Medium_Phone_API_36.1 -memory 4096 -no-snapshot-save   (background)
+npx expo start --dev-client --localhost ; $ADB reverse tcp:8081 tcp:8081 ; launch dev client
+
+# Final restore (run 3, verified)
+$ADB shell settings delete secure enabled_accessibility_services ; $ADB shell settings put secure accessibility_enabled 0
+  -> enabled_accessibility_services null, accessibility_enabled 0
+TalkBack settings > Advanced settings > Developer settings: Display speech output OFF, Log output level ERROR
+  (talkback-devsettings-restored.png)
+font_scale -> 1.0 ; auto_time -> 1 (restored by the orchestrator after run 2, re-read in run 3)
+$ADB reverse --remove tcp:8081 ; Metro stopped (taskkill of the node process on :8081) ; $ADB emu kill (emulator OFF)
+App data left on the emulator: EN UI; two revealed Ventanas and two committed Canicas from the walkthrough
+(test content only); the crisis test Draft was discarded and deleted.

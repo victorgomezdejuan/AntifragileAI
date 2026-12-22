@@ -16,6 +16,7 @@ import { createFixedClock, DAY_MS } from '@/lib/clock';
 import { noopNotificationScheduler, setNotificationScheduler } from '@/notifications';
 import { createFakeNotificationScheduler, type FakeNotificationScheduler } from '@/notifications/testing/fakeNotificationScheduler';
 import { saveDisclaimerAcceptance } from '@/onboarding';
+import { tabButton } from '@/navigation/testing/tabs';
 
 const SQ_ES = 'No actuar / mantener la situación actual';
 const SQ_EN = 'Do nothing / keep things as they are';
@@ -47,7 +48,6 @@ afterEach(async () => {
 });
 
 const db = () => getDatabase();
-const tabButton = (title: string) => screen.getByRole('button', { name: new RegExp(`^${title}, tab,`) });
 const reviewReminder = (decisionId: number) => fake.requests().find((request) => request.id === `review-${decisionId}`);
 
 /** Decision committed `daysAgo` days ago (real time), with its Review at 30 days. */

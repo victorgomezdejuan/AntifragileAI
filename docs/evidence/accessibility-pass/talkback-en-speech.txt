@@ -1,0 +1,566 @@
+onboarding-en | Language|Heading
+onboarding-en | checked, |System language|Radio button
+onboarding-en | not checked, |Español|Radio button
+onboarding-en | Press Alt + ENTER to toggle|not checked, |English|Radio button
+onboarding-en | Press Alt + ENTER to toggle|What it does|Heading
+onboarding-en | Structures your Dilemmas with Taleb's heuristics: separates reversible decisions (Canicas) from irreversible ones (Ventanas), asks you to cap your maximum loss and reviews your Decisions blind to measure your calibration. Fixed rules do the classification, not the AI. The decision is always yours.
+onboarding-en | [last] I understand and accept|Button, Saves your acceptance and opens the app
+settings-en | [touch ^commit-done-back$] Volver a Intake|Button, Window AntifragileAI
+settings-en | [activate] AntifragileAI|Intake|Heading
+settings-en | [touch ^settings-header-button$] TalkBack on|AntifragileAI
+settings-en | [activate] Intake|Heading
+settings-en | [activate] AntifragileAI|Intake|Heading
+settings-en | Ajustes|Button
+settings-en | Intake|Heading
+settings-en | Escribe la decisión que te ronda y tus alternativas. Se guarda solo en este dispositivo.
+settings-en | Plantear un Dilema|Button
+settings-en | Press Alt + ENTER to activate|Borradores|Heading
+settings-en | Aún no tienes borradores. Plantea tu primer Dilema.
+settings-en | selected, |Intake, 1 de 4|Tab
+settings-en | Activas, 2 de 4|Tab
+settings-en | Press Alt + ENTER to activate|Revisión, 3 de 4
+settings-en | Tab|Calibración, 4 de 4|Intake
+settings-en | Language|Heading
+settings-en | not checked, |System language|Radio button
+settings-en | not checked, |Español|Radio button
+settings-en | checked, |English|Radio button
+settings-en | Anonymous beta events|Heading
+settings-en | OFF|Send anonymous beta events
+settings-en | Switch|If you turn this on, the app sends four usage facts (Dilemma evaluated, Decision committed, Check-in completed and Review revealed) and the class of the Decision. It never sends your text, Dilemmas, Assumptions, dates or figures.
+settings-en | This version has no events server: even if you turn this on, nothing is sent.
+settings-en | Notice and privacy|Link
+intake-en | [touch ^Navigate up$] Showing English (US) (QWERTY)
+intake-en | [activate] Navigate up|Intake|Heading
+intake-en | Settings|Button
+intake-en | Press Alt + ENTER to activate|Intake|Heading
+intake-en | Write down the decision on your mind and your alternatives. It is stored only on this device.
+intake-en | Raise a Dilemma|Button|Press Alt + ENTER to activate
+intake-en | Drafts|Heading
+intake-en | You have no drafts yet. Raise your first Dilemma.
+intake-en | Open features menu|Button, Window English (US) (QWERTY)
+intake-en | Settings|Button|Press Alt + ENTER to activate
+intake-en | Translate|Button|Press Alt + ENTER to activate
+intake-en | [touch ^Intake, 1 of 4$] TalkBack on|AntifragileAI|Intake
+intake-en | Settings|Button
+intake-en | Press Alt + ENTER to activate|Intake
+intake-en | Heading|Write down the decision on your mind and your alternatives. It is stored only on this device.
+intake-en | Raise a Dilemma|Button
+intake-en | [touch ^Intake, 1 of 4$] AntifragileAI|Intake|Heading
+intake-en | Settings|Button
+intake-en | Intake|Heading
+intake-en | Write down the decision on your mind and your alternatives. It is stored only on this device.
+intake-en | Settings|Button|Press Alt + ENTER to activate
+intake-en | Intake|Heading
+intake-en | Write down the decision on your mind and your alternatives. It is stored only on this device.
+intake-en | Raise a Dilemma|Button|Press Alt + ENTER to activate
+intake-en | Drafts|Heading
+intake-en | You have no drafts yet. Raise your first Dilemma.
+intake-en | selected, |Intake, 1 of 4|Tab
+intake-en | Active, 2 of 4|Tab
+intake-en | Review, 3 of 4|Tab
+intake-en | Press Alt + ENTER to activate|Calibration, 4 of 4|Tab
+dilemma-new-en | New Dilemma
+dilemma-new-en | Your Dilemma|Heading
+dilemma-new-en | What decision are you facing? Describe it in your own words.
+dilemma-new-en | Edit box|0/2000
+dilemma-new-en | Archetype (optional)
+dilemma-new-en | Archetype (optional)|Radio Group
+dilemma-new-en | not checked, |Career|Radio button
+dilemma-new-en | not checked, |Money
+dilemma-new-en | not checked, 
+dilemma-new-en | Housing|not checked, |Relationships
+dilemma-new-en | Radio button|Options|Heading
+dilemma-new-en | Showing English (US) (QWERTY)|Write an alternative
+dilemma-new-en | Press Alt + ENTER to edit text, Press Alt + Shift + ENTER to long press|Remove Option 1|Button
+dilemma-new-en | Press Alt + ENTER to activate|Write an alternative
+draft-editor-en | [prev] Complete Facts|Button|Press Alt + ENTER to activate
+draft-editor-en | [prev] Pending confirmation
+draft-editor-en | [prev] Facts|Heading
+draft-editor-en | [prev] Add Option|Button|Press Alt + ENTER to activate
+facts-en | Facts
+facts-en | Answer for each Option, including doing nothing. The rules will evaluate your Dilemma from these answers. Everything is stored only on this device.
+facts-en | If you do not know, choose "I don't know": it is treated with caution, never as a yes or a no.
+facts-en | Analysis of your text|Heading
+facts-en | The AI can suggest answers based on your text. Your text is sent to the analysis server only when you tap the button, and nothing is evaluated until you confirm.
+facts-en | Request analysis|Button
+facts-en | Press Alt + ENTER to activate|Accept the job abroad|Heading
+facts-en | Can it be undone if it goes wrong?
+facts-en | Going back to how things were, even at a cost.
+facts-en | not checked, |Yes|Radio button
+facts-en | [activate] 
+evaluation-en | 
+evaluation-en | 
+evaluation-en | 
+evaluation-en | 
+evaluation-en | 
+evaluation-en | 
+evaluation-en | 
+evaluation-en | 
+evaluation-en | 
+evaluation-en | TalkBack on
+evaluation-en | checked. |No
+evaluation-en | not checked. |I don't know
+facts-en | [touch ^confirm-facts$] TalkBack on|AntifragileAI
+facts-en | [activate] Button
+evaluation-en | Leave without saving?|Leave without saving?
+evaluation-en | Changes you have not saved will be lost.|KEEP EDITING
+evaluation-en | Button|LEAVE
+evaluation-en | Button
+evaluation-en | Leave without saving?|Heading
+evaluation-en | Changes you have not saved will be lost.
+evaluation-en | KEEP EDITING|Button
+evaluation-en | LEAVE
+evaluation-en | Button
+evaluation-en | Leave without saving?|Heading
+evaluation-en | Changes you have not saved will be lost.
+evaluation-en | KEEP EDITING
+facts-en | [touch ^KEEP EDITING$] KEEP EDITING
+facts-en | [activate] Button|KEEP EDITING
+facts-en | [touch ^confirm-facts$] TalkBack on|AntifragileAI
+facts-en | [touch ^confirm-facts$] TalkBack on
+facts-en | [activate] Move to another city for a job, The Heuristic Engine applied fixed rules to the Facts you confirmed. It is not a prediction or a recommendation: the decision is yours. Type of decision, WINDOW, This is a Window: at least one Option cannot be undone, could lead to Ruin or would be very costly to undo. It deserves deliberation and, before you commit, a Pre-mortem and a Containment Plan. The Engine computes the class from your Facts. To change it, correct the Facts. Accept the job abroad, Type of decision, WINDOW, • It cannot be undone. Asymmetry Profile, LINEAR, • No risk of Ruin. • The maximum loss is capped. • The harm does not grow faster than the size of the setback. • The maximum loss is large, though recoverable. • The possible gain is limited. Heuristic Signals, BARBELL, This is a middle ground: the loss is capped but not small and the gain is limited. Consider splitting it into a very safe core and a small bet with open-ended gain (~90/10). Do nothing / keep things as they are, STATUS QUO, Type of decision, MARBLE, • It can be undone. • Undoing it would cost little. • No risk of Ruin. Asymmetry Profile, LINEAR, • No risk of Ruin. • The maximum loss is capped. • The harm does not grow faster than the size of the setback. • The maximum loss is small for you. • The possible gain is limited. • The possible gain is not far larger than the maximum loss. Edit Dilemma, Discard Dilemma
+facts-en | [last] Confirm Facts|Button
+facts-en | [activate] disabled|Answer for each Option, including doing nothing. The rules will evaluate your Dilemma from these answers. Everything is stored only on this device. If you do not know, choose "I don't know": it is treated with caution, never as a yes or a no. Accept the job abroad, Can it be undone if it goes wrong? Going back to how things were, even at a cost.|Evaluation
+evaluation-en | Navigate up|Button. Window AntifragileAI
+evaluation-en | AntifragileAI
+evaluation-en | Evaluation
+evaluation-en | The Heuristic Engine applied fixed rules to the Facts you confirmed. It is not a prediction or a recommendation: the decision is yours.
+evaluation-en | Type of decision
+evaluation-en | WINDOW
+evaluation-en | [prev] Commit Window|Button. Before sealing it will ask for a bounded maximum loss, a Pre-mortem and a Containment Plan
+evaluation-en | [activate] Commit decision
+commit-ventana-en | Navigate up|Button|Commit decision
+commit-ventana-en | 
+commit-ventana-en | WINDOW|Move to another city for a job
+commit-ventana-en | Write down what you will do and what you expect. When you seal it, your reasoning is stored as is: you won't be able to edit it and you won't see it until you record the Actual Outcome in the Blind Review.
+commit-ventana-en | This is a Window: a door you may not be able to walk back through. Before sealing, cap the worst you can lose, imagine it went wrong and decide how you would contain it.
+commit-ventana-en | Chosen Option|Heading
+commit-ventana-en | not checked. |Accept the job abroad
+commit-ventana-en | Radio button|not checked. 
+commit-ventana-en | [touch ^commit-ventana-submit$] TalkBack off|TalkBack on|AntifragileAI
+commit-ventana-en | [touch ^commit-ventana-submit$] TalkBack on|Navigate up|Button
+commit-ventana-en | [touch 540,2101] Hold to seal|Button. Press and hold to save the Decision with its reasoning sealed; it cannot be edited afterwards
+commit-ventana-en | [activate] 
+commit-ventana-en | Seal and commit this Window?|Your reasoning will be sealed: you won't be able to edit it and you won't see it until you record the Actual Outcome in the Blind Review.|CANCEL
+commit-ventana-en | Button
+commit-ventana-en | SEAL AND COMMIT|Button
+commit-ventana-en | [activate] AntifragileAI
+commit-done-en | Navigate up|Commit decision
+commit-done-en | Decision committed
+commit-done-en | Heading|Your reasoning is sealed: it cannot be edited and you won't see it until you record the Actual Outcome in the Blind Review, in 30 days. That way you can compare what you thought with what happened without rewriting it.
+commit-done-en | Back to Intake
+commit-done-en | 
+commit-done-en | [activate] Intake|Heading
+active-en | Settings
+active-en | 
+active-en | Heading
+active-en | Raise a Dilemma
+active-en | Drafts
+active-en | You have no drafts yet. Raise your first Dilemma.
+active-en | selected. |Intake, 1 of 4
+active-en | Tab
+active-en | Tab|Review, 3 of 4
+active-en | Tab|Calibration, 4 of 4
+active-en | Press Alt + ENTER to activate
+active-en | Intake|Heading
+active-en | [activate] 
+active-en | Settings|Button
+active-en | Intake|Heading
+active-en | Write down the decision on your mind and your alternatives. It is stored only on this device.
+active-en | Raise a Dilemma|Button
+active-en | Drafts
+active-en | Heading
+active-en | You have no drafts yet. Raise your first Dilemma.|selected. 
+active-en | Intake, 1 of 4|Tab|Active, 2 of 4
+active-en | Tab|Review, 3 of 4
+active-en | Tab|Calibration, 4 of 4
+active-en | [prev] Review, 3 of 4|Tab
+active-en | [prev] Press Alt + ENTER to activate|Active, 2 of 4
+active-en | [activate] selected|Active|Active, 2 of 4|Press Alt + ENTER to activate
+active-en | selected|Review, 3 of 4
+active-en | Tab|Calibration, 4 of 4
+active-en | Tab
+active-en | Active|Heading
+active-en | Settings|Button
+active-en | Active
+active-en | Heading|Filter by Validity
+active-en | selected. 
+active-en | Button
+active-en | Button
+active-en | Aging (0)|Button|Stale (0)
+active-en | Button
+active-en | Open the Assumption Check-in for Apuntarme al curso
+active-en | Intake, 1 of 4|Tab
+active-en | selected. |Active, 2 of 4
+active-en | [prev] Press Alt + ENTER to activate|Intake, 1 of 4
+active-en | [prev] Open the Assumption Check-in for Apuntarme al curso
+active-en | [activate] Button
+checkin-en | Assumption Check-in|Assumption Check-in
+checkin-en | MARBLE
+checkin-en | Apuntarme al curso|Heading
+checkin-en | Probar un curso de cocina
+checkin-en | VALIDITY AFTER CHECK-IN
+checkin-en | FRESH
+checkin-en | Mark how each Assumption stands today. Validity is recalculated automatically: it cannot be edited.
+checkin-en | Your Assumptions
+checkin-en | Key
+checkin-en | Tengo tiempo los martes
+checkin-en | State of Assumption 1|Radio Group
+checkin-en | checked. 
+checkin-en | Intact|Radio button|not checked. |Weakened
+checkin-en | Radio button
+checkin-en | [prev] not checked. 
+checkin-en | [activate] Weakened|Intact|not checked. 
+checkin-en | Button
+checkin-en | [activate] disabled|Check-in saved.
+checkin-en | Nothing has changed
+checkin-en | Back to Active
+checkin-en | Button
+review-en | Assumption Check-in, 14 days have passed: check whether your Assumptions still hold.
+review-en | [activate] Blind Review, 30 days have passed: record what happened before you see what you thought.
+review-en | 
+review-en | Fresh (1)|Button|Aging (1)
+review-en | Button
+review-en | Stale (0)
+review-en | Button|Open the Assumption Check-in for Accept the job abroad|Open the Assumption Check-in for Apuntarme al curso
+review-en | Intake, 1 of 4
+review-en | Tab
+review-en | Active, 2 of 4|Review, 3 of 4
+review-en | [activate] Review|Review, 3 of 4|Active|Review|Review
+review-en | Review|On day 30 you record what happened before seeing your original reasoning.
+review-en | Available|Heading|Review the Decision Apuntarme al curso
+review-en | Button
+review-en | Review the Decision Accept the job abroad|Revealed
+review-en | Heading
+review-en | Review the Decision Unirme a la startup|Intake, 1 of 4
+review-en | Tab|Active, 2 of 4
+review-en | Tab
+review-en | Review, 3 of 4
+review-en | Calibration, 4 of 4
+blind-review-en | [touch 540,1136] Heading
+blind-review-en | [activate] 
+blind-review-en | Settings|Button
+blind-review-en | Review|Heading
+blind-review-en | On day 30 you record what happened before seeing your original reasoning.
+blind-review-en | Available
+blind-review-en | Review the Decision Apuntarme al curso
+blind-review-en | Review the Decision Accept the job abroad|Button
+blind-review-en | Revealed
+blind-review-en | Heading|Review the Decision Unirme a la startup
+blind-review-en | Intake, 1 of 4
+blind-review-en | Tab|Active, 2 of 4
+blind-review-en | Tab|selected. 
+blind-review-en | Review, 3 of 4
+blind-review-en | Calibration, 4 of 4
+blind-review-en | Tab|Review
+blind-review-en | [touch 540,1136] Review the Decision Accept the job abroad|Button
+blind-review-en | [activate] Blind Review
+blind-review-en | Navigate up|Button|Blind Review
+blind-review-en | WINDOW
+blind-review-en | Day 31
+blind-review-en | Accept the job abroad|Heading
+blind-review-en | Move to another city for a job
+blind-review-en | Anti-hindsight shield
+blind-review-en | Your original reasoning stays hidden until you record what happened.
+blind-review-en | YOUR SUCCESS CRITERION
+blind-review-en | Settled and hap
+blind-review-en | 01 · Actual Outcome
+blind-review-en | What really happened? Describe it in your own words.
+blind-review-en | What happened was…
+blind-review-en | Edit box
+blind-review-en | 0/1000|02 · Did you meet your Success Criterion?
+blind-review-en | [touch 540,2300] Small: you absorbed it without consequences. Medium: it hurt but you recovered. Large: significant, yet recoverable. Unrecoverable: there is no way back.
+blind-review-en | [activate] 
+blind-review-en | 03 · How much did you actually lose?
+blind-review-en | 
+blind-review-en | not checked. |not checked. |Small
+blind-review-en | [touch ,] Double-tap to activate
+blind-review-en | [touch 540,2300] Double-tap to activate
+blind-review-en | [activate] Review|Heading
+blind-review-en | Settings
+blind-review-en | 
+blind-review-en | Heading
+blind-review-en | [touch 310,1650] Navigate up
+blind-review-en | Blind Review
+blind-review-en | 02 · Did you meet your Success Criterion?
+blind-review-en | 02 · Did you meet your Success Criterion?
+blind-review-en | Radio Group
+blind-review-en | 
+blind-review-en | not checked. 
+blind-review-en | 
+blind-review-en | 03 · How much did you actually lose?
+blind-review-en | 
+blind-review-en | 
+blind-review-en | 
+blind-review-en | 
+blind-review-en | not checked. 
+blind-review-en | 
+blind-review-en | None|not checked. |checked. 
+blind-review-en | 
+blind-review-en | 
+blind-review-en | not checked. 
+blind-review-en | 
+blind-review-en | 
+blind-review-en | not checked. 
+blind-review-en | 
+blind-review-en | Something good that was not in your plans and came out of this Decision.|Open features menu|buy|bit|Use voice typing
+blind-review-en | q
+blind-review-en | w
+blind-review-en | e|echo
+blind-review-en | r
+blind-review-en | t
+blind-review-en | y|yankee|u
+blind-review-en | uniform
+blind-review-en | [touch 540,2300] Double-tap to activate
+blind-review-en | [touch 540,2300] 
+blind-review-en | [touch 540,2262] Record Actual Outcome|Button
+blind-review-en | [touch 775,1650] Double-tap to activate
+blind-review-en | [touch 540,2262] Record Actual Outcome|Button
+blind-review-en | [activate] 
+blind-review-en | 
+blind-review-en | t New line|t New line|Recording is final|Recording is final
+blind-review-en | You will not be able to change the Actual Outcome, the fulfillment, the actual loss, the unexpected benefit or the shocks afterwards.|CANCEL
+blind-review-en | RECORD|Button
+blind-review-en | Press Alt + ENTER to activate
+reveal-en | [activate] 01 · Actual Outcome|WINDOW, Day 31, Accept the job abroad, Move to another city for a job, Anti-hindsight shield, Your original reasoning stays hidden until you record what happened. YOUR SUCCESS CRITERION, Settled and hap, 01 · Actual Outcome, What really happened? Describe it in your own words.
+reveal-en | Actual Outcome recorded; you can now compare it with your original reasoning.
+reveal-en | 
+reveal-en | 
+reveal-en | 
+reveal-en | 
+reveal-en | AntifragileAI|Back to Review
+reveal-en | 
+reveal-en | Navigate up|Button
+reveal-en | Blind Review
+reveal-en | Actual Outcome recorded; you can now compare it with your original reasoning.
+reveal-en | The Actual Outcome is locked: you will not be able to change it.
+reveal-en | Reveal my original reasoning|Button
+reveal-en | Back to Review
+reveal-en | Button
+reveal-en | Navigate up|Button
+reveal-en | Blind Review
+reveal-en | Actual Outcome recorded; you can now compare it with your original reasoning.
+reveal-en | The Actual Outcome is locked: you will not be able to change it.
+reveal-en | Reveal my original reasoning|Button
+reveal-en | Back to Review|Button
+reveal-en | Press Alt + ENTER to activate
+reveal-en | Navigate up|Button
+reveal-en | Blind Review
+reveal-en | Actual Outcome recorded; you can now compare it with your original reasoning.
+reveal-en | The Actual Outcome is locked: you will not be able to change it.
+reveal-en | Reveal my original reasoning|Button
+reveal-en | [activate] Actual Outcome recorded; you can now compare it with your original reasoning.|The Actual Outcome is locked: you will not be able to change it.|Accept the job abroad|Reflect on the process, Optional, once: how else could it have turned out, and how much was your decision versus chance? Reflect on the process, WINDOW, Accept the job abroad, Move to another city for a job, What you thought · Day 0, YOUR SUCCESS CRITERION, Settled and hap, Your Initial Confidence (you wrote it) 80 out of 100, YOUR PRE-MORTEM, The job ends after, YOUR CONTAINMENT PLAN, If it fails I come back, YOUR L_MAX (MAXIMUM LOSS) Lose a year of savings, SIZE OF YOUR L_MAX, Large, WHAT THE EVALUATION SAID, WINDOW, LINEAR, BARBELL, What happened · Day 31, ACTUAL OUTCOME, The job was fine but t, SUCCESS CRITERION FULFILLMENT, Not met, ACTUAL LOSS, Medium, UNEXPECTED BENEFIT, It appeared, YOUR LOSS AGAINST YOUR L_MAX, WITHIN YOUR L_MAX, Your actual loss did not exceed the size of the maximum loss you sealed. UNFORESEEN SHOCKS, No unforeseen shocks. The Actual Outcome is final and can no longer be edited. Back to Review|Move to another city for a job|Reflect on the process, Optional, once: how else could it have turned out, and how much was your decision versus chance? Reflect on the process, WINDOW, Accept the job abroad, Move to another city for a job, What you thought · Day 0, YOUR SUCCESS CRITERION, Settled and hap, Your Initial Confidence (you wrote it) 80 out of 100, YOUR PRE-MORTEM, The job ends after, YOUR CONTAINMENT PLAN, If it fails I come back, YOUR L_MAX (MAXIMUM LOSS) Lose a year of savings, SIZE OF YOUR L_MAX, Large, WHAT THE EVALUATION SAID, WINDOW, LINEAR, BARBELL, What happened · Day 31, ACTUAL OUTCOME, The job was fine but t, SUCCESS CRITERION FULFILLMENT, Not met, ACTUAL LOSS, Medium, UNEXPECTED BENEFIT, It appeared, YOUR LOSS AGAINST YOUR L_MAX, WITHIN YOUR L_MAX, Your actual loss did not exceed the size of the maximum loss you sealed. UNFORESEEN SHOCKS, No unforeseen shocks. The Actual Outcome is final and can no longer be edited. Back to Review|Accept the job abroad|Move to another city for a job
+reveal-en | What you thought · Day 0
+reveal-en | Heading|YOUR SUCCESS CRITERION
+reveal-en | 
+reveal-en | Your Initial Confidence (you wrote it)
+reveal-en | 80 out of 100
+reveal-en | YOUR PRE-MORTEM
+reveal-en | The job ends after
+reveal-en | YOUR CONTAINMENT PLAN
+reveal-en | If it fails I come back
+reveal-en | YOUR L_MAX (MAXIMUM LOSS)
+reveal-en | Lose a year of savings
+reveal-en | SIZE OF YOUR L_MAX
+reveal-en | Large
+reveal-en | WHAT THE EVALUATION SAID
+reveal-en | WINDOW
+reveal-en | LINEAR
+reveal-en | BARBELL
+reveal-en | What happened · Day 31|Heading
+reveal-en | ACTUAL OUTCOME
+reveal-en | The job was fine but t
+reveal-en | SUCCESS CRITERION FULFILLMENT
+reveal-en | Not met
+reveal-en | ACTUAL LOSS
+reveal-en | Medium
+calibration-en | [touch 945,2273] Heading
+calibration-en | [activate] 
+calibration-en | Settings|Button
+calibration-en | Review
+calibration-en | On day 30 you record what happened before seeing your original reasoning.
+calibration-en | Available|Heading
+calibration-en | Review the Decision Apuntarme al curso
+calibration-en | Button|Revealed
+calibration-en | Heading|Review the Decision Accept the job abroad
+calibration-en | Button
+calibration-en | Review the Decision Unirme a la startup|Intake, 1 of 4
+calibration-en | Tab|Active, 2 of 4
+calibration-en | selected. |Review, 3 of 4
+calibration-en | Tab|Calibration, 4 of 4
+calibration-en | Tab
+calibration-en | Review|Heading
+calibration-en | Settings
+calibration-en | Review
+calibration-en | Heading|On day 30 you record what happened before seeing your original reasoning.
+calibration-en | Available
+calibration-en | Heading
+calibration-en | Review the Decision Apuntarme al curso|Revealed
+calibration-en | Heading|Review the Decision Accept the job abroad
+calibration-en | Button|Review the Decision Unirme a la startup
+calibration-en | Button
+calibration-en | Intake, 1 of 4|Active, 2 of 4
+calibration-en | Tab
+calibration-en | Review, 3 of 4
+calibration-en | Press Alt + ENTER to activate
+calibration-en | Review|Heading
+calibration-en | Settings|Button
+calibration-en | Press Alt + ENTER to activate|Review
+calibration-en | [activate] Heading
+calibration-en | On day 30 you record what happened before seeing your original reasoning.
+calibration-en | Available|Heading
+calibration-en | Review the Decision Apuntarme al curso
+calibration-en | Button|Revealed
+calibration-en | Heading|Review the Decision Accept the job abroad
+calibration-en | Button|Review the Decision Unirme a la startup
+calibration-en | Intake, 1 of 4
+calibration-en | Tab|Active, 2 of 4
+calibration-en | Tab|selected. |Review, 3 of 4
+calibration-en | 
+calibration-en | 
+calibration-en | Tab|Review
+calibration-en | Heading
+calibration-en | Settings|Button
+calibration-en | Review
+calibration-en | Available|Heading
+calibration-en | 
+calibration-en | Revealed
+calibration-en | Review the Decision Accept the job abroad
+calibration-en | Review the Decision Unirme a la startup|Button
+calibration-en | Intake, 1 of 4
+calibration-en | Tab|Active, 2 of 4
+calibration-en | Tab
+calibration-en | Review, 3 of 4
+calibration-en | Calibration, 4 of 4
+calibration-en | Tab|Review
+calibration-en | [activate] 
+calibration-en | Settings|Button|Press Alt + ENTER to activate
+calibration-en | Review
+calibration-en | Heading
+calibration-en | Available|Heading
+calibration-en | Review the Decision Apuntarme al curso
+calibration-en | Revealed|Heading
+calibration-en | Review the Decision Accept the job abroad
+calibration-en | Button|Review the Decision Unirme a la startup
+calibration-en | Intake, 1 of 4
+calibration-en | Tab|Active, 2 of 4
+calibration-en | Tab|selected. 
+calibration-en | Review, 3 of 4
+calibration-en | Calibration, 4 of 4
+calibration-en | Review
+calibration-en | Settings
+calibration-en | Button
+calibration-en | Heading|On day 30 you record what happened before seeing your original reasoning.
+calibration-en | Available|Heading
+calibration-en | Review the Decision Apuntarme al curso
+calibration-en | Button|Revealed
+calibration-en | Heading
+calibration-en | Review the Decision Unirme a la startup
+calibration-en | Button
+calibration-en | Intake, 1 of 4|Tab|Active, 2 of 4|Tab
+calibration-en | selected. 
+calibration-en | Review, 3 of 4|Calibration, 4 of 4
+calibration-en | [activate] Tab|Review the Decision Apuntarme al curso|Calibration|Calibration, 4 of 4|Review|Decision history, The Overconfidence Index compares your average Initial Confidence with your average Fulfillment across revealed Blind Reviews. Positive: you were more confident than what you achieved. Negative: less. Calibration|Calibration|Decision history|Loss within your L_max: 2 of 2
+calibration-en | 
+calibration-en | Settings|Button|Calibration
+calibration-en | Heading
+calibration-en | The Overconfidence Index compares your average Initial Confidence with your average Fulfillment across revealed Blind Reviews. Positive: you were more confident than what you achieved. Negative: less.|EXPOSURE
+calibration-en | What counts is how much you lose, not how often you are right.
+calibration-en | Loss within your L_max: 2 of 2
+calibration-en | Loss above your L_max: 0 of 2
+calibration-en | No L_max size to compare: 0 of 2
+calibration-en | With an unexpected benefit: 1 of 2
+calibration-en | Based on 2 reviews with the loss recorded
+calibration-en | PROVISIONAL
+calibration-en | With fewer than 5 reviews with the loss recorded these counts are only indicative.
+calibration-en | Overconfidence Index: +50 points, Overconfidence
+calibration-en | Average confidence: 75 out of 100
+calibration-en | Average fulfillment: 25 out of 100
+calibration-en | 
+calibration-en | Based on 2 revealed reviews
+calibration-en | Intake, 1 of 4|Active, 2 of 4
+calibration-en | Tab|Review, 3 of 4
+calibration-en | 
+calibration-en | Tab|selected. 
+calibration-en | 
+calibration-en | Tab|Calibration
+calibration-en | Button|Overconfidence Index: +50 points, Overconfidence
+history-en | Settings|Button
+history-en | Overconfidence Index: +50 points, Overconfidence
+history-en | Average confidence: 75 out of 100
+history-en | Average fulfillment: 25 out of 100
+history-en | Based on 2 revealed reviews
+history-en | PROVISIONAL
+history-en | With fewer than 5 reviews the index is only indicative.
+history-en | BY DECISION TYPE
+history-en | [activate] 
+history-en | MARBLE
+history-en | You have not revealed any Marble yet
+history-en | WINDOW: Overconfidence Index +50 points, Overconfidence
+history-en | Overconfidence
+history-en | Confidence 75 out of 100 · Fulfillment 25 out of 100
+history-en | 2 revealed reviews
+history-en | PROVISIONAL
+history-en | On a Marble it is normal to fail often: it is a small bet with a bounded loss. Failing many Marbles is not a defect if the loss stays within your L_max.
+history-en | Decision history
+history-en | Link|Intake, 1 of 4
+history-en | Tab|Active, 2 of 4
+history-en | Tab|Review, 3 of 4
+history-en | Tab|selected. 
+history-en | Calibration, 4 of 4|Tab
+history-en | [prev] Review, 3 of 4
+history-en | [prev] Tab|Active, 2 of 4
+history-en | [prev] Tab
+history-en | [prev] Tab|Decision history
+history-en | [prev] Link|On a Marble it is normal to fail often: it is a small bet with a bounded loss. Failing many Marbles is not a defect if the loss stays within your L_max.
+history-en | Decision history
+history-en | [activate] Link|Decision history|All your committed Decisions. Your original reasoning stays hidden until you reveal its Blind Review.|Cambiar de trabajo a una startup, Unirme a la startup, CHOSEN OPTION, Revealed, WINDOW, Probar un curso de cocina, Apuntarme al curso, CHOSEN OPTION, In progress, MARBLE, Move to another city for a job, Accept the job abroad, CHOSEN OPTION, Revealed, WINDOW, Decisions, All your committed Decisions. Your original reasoning stays hidden until you reveal its Blind Review.|Navigate up
+history-en | All your committed Decisions. Your original reasoning stays hidden until you reveal its Blind Review.
+history-en | Decisions|Open the Decision Accept the job abroad
+history-en | Button|Open the Decision Apuntarme al curso
+history-en | Button|Open the Decision Unirme a la startup|Button
+history-en | Navigate up|Button
+history-en | Decision history
+history-en | All your committed Decisions. Your original reasoning stays hidden until you reveal its Blind Review.
+history-en | Decisions|Heading
+history-en | Open the Decision Accept the job abroad
+history-en | Button
+history-en | Open the Decision Unirme a la startup|Button
+history-en | 
+history-detail-en | Navigate up|Button
+history-detail-en | Decision history
+history-detail-en | All your committed Decisions. Your original reasoning stays hidden until you reveal its Blind Review.
+history-detail-en | Decisions|Heading
+history-detail-en | Open the Decision Accept the job abroad
+history-detail-en | [activate] Press Alt + ENTER to activate
+history-detail-en | Decision
+history-detail-en | Decision|WINDOW
+history-detail-en | Accept the job abroad|Heading
+history-detail-en | 
+history-detail-en | What you thought · Day 0
+history-detail-en | Heading|YOUR SUCCESS CRITERION
+history-detail-en | Settled and hap
+history-detail-en | Your Initial Confidence (you wrote it)
+history-detail-en | 80 out of 100
+history-detail-en | YOUR PRE-MORTEM
+history-detail-en | The job ends after
+history-detail-en | YOUR CONTAINMENT PLAN
+crisis-en | Help resources
+crisis-en | Showing English (US) (QWERTY)
+crisis-en | Heading|What you wrote suggests that you or someone close to you may be going through something very hard or be in danger. That deserves help from people, not an analysis of options. If there is immediate danger, call emergency services now.
+crisis-en | We have not analysed or evaluated this Dilemma. Your text is still stored only on this device: you can edit or discard it whenever you want.
+crisis-en | You can talk to someone now|Heading
+crisis-en | 988 Suicide & Crisis Lifeline
+crisis-en | 988
+crisis-en | US suicide and crisis line. Call or text, 24 hours a day.
+crisis-en | Call 988 Suicide & Crisis Lifeline, 988
+crisis-en | Button
+crisis-en | Open features menu|Settings
+crisis-en | Button|Translate
+crisis-en | Button|Clipboard
+crisis-en | Button
+crisis-en | Use voice typing
+crisis-en | Button|q|quebec|w
+crisis-en | [touch 540,1995] 
+crisis-en | [touch 540,2237] Back to home|Button
+crisis-en | [activate] 

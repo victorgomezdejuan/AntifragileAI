@@ -21,6 +21,7 @@ import { confirmFacts, createDraft, emptyAnswers, loadDraft, type OptionFactsAns
 import { createFixedClock, DAY_MS } from '@/lib/clock';
 import { saveDisclaimerAcceptance } from '@/onboarding';
 import { semantic } from '@/theme';
+import { tabButton } from '@/navigation/testing/tabs';
 
 const SQ_ES = 'No actuar / mantener la situación actual';
 const SENTINELS = [
@@ -55,7 +56,6 @@ const flatten = (children: unknown): string =>
   Array.isArray(children) ? children.map(flatten).join('') : typeof children === 'string' || typeof children === 'number' ? String(children) : '';
 const allText = () =>
   screen.container.queryAll((node) => node.type === 'Text').map((node) => flatten(node.props.children));
-const tabButton = (title: string) => screen.getByRole('button', { name: new RegExp(`^${title}, tab,`) });
 const cardIds = () =>
   screen
     .queryAllByTestId(/^active-decision-\d+$/)

@@ -150,7 +150,7 @@ export function EvaluationScreen({ dilemmaId }: Props) {
       </View>
 
       <View style={styles.block} testID={`evaluation-option-${option.optionId}-class`}>
-        <Text style={styles.label}>{t('evaluation.classLabel')}</Text>
+        <Text style={styles.label} accessibilityRole="header">{t('evaluation.classLabel')}</Text>
         <View style={styles.chips}>
           <Chip label={t(`evaluation.class.${option.class}.chip`)} tone={CLASS_TONE[option.class]} />
           {option.classByDoubt ? doubtChip() : null}
@@ -163,7 +163,7 @@ export function EvaluationScreen({ dilemmaId }: Props) {
       </View>
 
       <View style={styles.block} testID={`evaluation-option-${option.optionId}-profile`}>
-        <Text style={styles.label}>{t('evaluation.profileLabel')}</Text>
+        <Text style={styles.label} accessibilityRole="header">{t('evaluation.profileLabel')}</Text>
         <View style={styles.chips}>
           <Chip label={t(`evaluation.profile.${option.profile}`)} tone={PROFILE_TONE[option.profile]} />
           {option.profileByDoubt ? doubtChip() : null}
@@ -177,7 +177,7 @@ export function EvaluationScreen({ dilemmaId }: Props) {
 
       {option.signals.length > 0 ? (
         <View style={styles.block} testID={`evaluation-option-${option.optionId}-signals`}>
-          <Text style={styles.label}>{t('evaluation.signalsLabel')}</Text>
+          <Text style={styles.label} accessibilityRole="header">{t('evaluation.signalsLabel')}</Text>
           {option.signals.map((signal) => (
             <View
               key={signal.code}
@@ -216,7 +216,7 @@ export function EvaluationScreen({ dilemmaId }: Props) {
         ) : null}
 
         <Card style={styles.card} testID="evaluation-class">
-          <Text style={styles.label}>{t('evaluation.classLabel')}</Text>
+          <Text style={styles.label} accessibilityRole="header">{t('evaluation.classLabel')}</Text>
           <View style={styles.chips}>
             <Chip
               label={t(`evaluation.class.${view.dilemmaClass}.chip`)}

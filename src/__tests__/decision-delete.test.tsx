@@ -24,6 +24,7 @@ import { noopNotificationScheduler, setNotificationScheduler } from '@/notificat
 import { createFakeNotificationScheduler, type FakeNotificationScheduler } from '@/notifications/testing/fakeNotificationScheduler';
 import { saveDisclaimerAcceptance } from '@/onboarding';
 import { semantic } from '@/theme';
+import { tabButton } from '@/navigation/testing/tabs';
 
 const realFetch = global.fetch;
 let fetchMock: jest.Mock;
@@ -62,7 +63,6 @@ const textOf = (testID: string) => {
   if (element.type === 'Text') return flatten(element.props.children);
   return textsWithin(testID).join('\n');
 };
-const tabButton = (title: string) => screen.getByRole('button', { name: new RegExp(`^${title}, tab,`) });
 
 async function seed(state: HistorySeedState, daysAgo: number, fulfillment?: 'met' | 'partial' | 'not_met') {
   return seedHistoryDecision(db(), {

@@ -11,6 +11,7 @@ import path from 'path';
 import { Linking } from 'react-native';
 
 import { getDatabase, resetDatabaseForTests } from '@/db';
+import { expectAccessibleControls } from '@/components/testing/accessibilityAudit';
 import { i18n } from '@/i18n';
 import { createDraft, FACT_FIELDS, loadDraft } from '@/intake';
 import { createFixedClock } from '@/lib/clock';
@@ -130,6 +131,8 @@ const confirmButton = () => screen.getByRole('button', { name: 'Confirmar Hechos
 async function expectResourcesScreen() {
   await screen.findByTestId('crisis-resources');
   expect(screen).toHavePathname('/help-resources');
+  // accessibility-pass (Scenario 4): every help resource is reachable with a screen reader.
+  expectAccessibleControls();
 }
 
 describe('crisis signal interruption', () => {
