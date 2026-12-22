@@ -1,9 +1,7 @@
 /**
- * Generic Messages API call with a timeout (`llm-explanations`). The body of an upstream error is
- * never read, forwarded or logged: only error, timeout or success are distinguished.
- *
- * `handler.ts` (extraction) keeps its own copy: consolidating it into this module is a pending
- * maintenance item (`PROGRESS.md`), outside the `llm-facts-prefill` integration.
+ * Messages API call with a timeout, shared by both handlers (`handler.ts` and
+ * `explanationHandler.ts`). The body of an upstream error is never read, forwarded or logged:
+ * only error, timeout or success are distinguished.
  */
 import { ANTHROPIC_MESSAGES_URL, buildAnthropicHeaders, type ProxyFetch } from './anthropic';
 

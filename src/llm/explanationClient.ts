@@ -1,30 +1,17 @@
 /**
  * LLM explanations proxy client (`llm-explanations`): the second allowed way for Dilemma content
- * (text and Options) to leave the device, alongside `client.ts`. It only calls `https://`
- * endpoints, validates the request before sending and re-validates the response against the
- * requested slots with the same validator as the proxy. It uses the injected `fetchFn`.
- * It never throws, logs nothing and its errors are content-free codes.
- *
- * Same behavior as `requestExtraction`; consolidating both clients is a pending maintenance item
- * (`PROGRESS.md`). Only the `explanationGateway.ts` gateway calls it.
+ * (text and Options) to leave the device, alongside `client.ts`. It delegates to
+ * `requestFromProxy` (`proxyClient.ts`: `https://` only, never throws, content-free codes) and
+ * re-validates the response against the requested slots with the same validator as the proxy.
+ * Only the `explanationGateway.ts` gateway calls it.
  */
-import type { ClientFetch } from './client';
 import type { ExplanationResult } from './explanation/contract';
 import { parseExplanationRequest, parseExplanationResult } from './explanation/validate';
+import { requestFromProxy, type ClientFetch, type ProxyClientErrorCode, type ProxyClientResult } from './proxyClient';
 
-export type ExplanationClientErrorCode =
-  | 'invalid_input'
-  | 'insecure_endpoint'
-  | 'network'
-  | 'timeout'
-  | 'rate_limited'
-  | 'unauthorized'
-  | 'server_error'
-  | 'invalid_response';
+export type ExplanationClientErrorCode = ProxyClientErrorCode;
 
-export type ExplanationClientResult =
-  | { ok: true; result: ExplanationResult }
-  | { ok: false; code: ExplanationClientErrorCode };
+export type ExplanationClientResult = ProxyClientResult<ExplanationResult>;
 
 export interface ExplanationClientOptions {
   endpoint: string;
@@ -36,61 +23,13 @@ export interface ExplanationClientOptions {
 
 export const DEFAULT_EXPLANATION_TIMEOUT_MS = 35_000;
 
-const TIMEOUT = Symbol('timeout');
-
-const statusCode = (status: number): ExplanationClientErrorCode => {
-  if (status === 429) return 'rate_limited';
-  if (status === 401) return 'unauthorized';
-  if (status === 400 || status === 413) return 'invalid_input';
-  return 'server_error';
-};
-
 export async function requestExplanations(
   input: unknown,
   { endpoint, installationToken, fetchFn, timeoutMs = DEFAULT_EXPLANATION_TIMEOUT_MS }: ExplanationClientOptions,
 ): Promise<ExplanationClientResult> {
-  if (typeof endpoint !== 'string' || !endpoint.startsWith('https://')) return { ok: false, code: 'insecure_endpoint' };
-  const request = parseExplanationRequest(input);
-  if (!request.ok) return { ok: false, code: 'invalid_input' };
-
-  const controller = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<typeof TIMEOUT>((resolve) => {
-    timer = setTimeout(() => {
-      controller.abort();
-      resolve(TIMEOUT);
-    }, timeoutMs);
-  });
-
-  try {
-    const call = (async () => {
-      const response = await fetchFn(endpoint, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${installationToken}` },
-        body: JSON.stringify(request.value),
-        signal: controller.signal,
-      });
-      if (response.status !== 200) return { ok: false, code: statusCode(response.status) } as const;
-      let body: unknown;
-      try {
-        body = JSON.parse(await response.text());
-      } catch {
-        return { ok: false, code: 'invalid_response' } as const;
-      }
-      if (typeof body !== 'object' || body === null || Array.isArray(body) || Object.keys(body).join() !== 'result') {
-        return { ok: false, code: 'invalid_response' } as const;
-      }
-      const parsed = parseExplanationResult((body as { result: unknown }).result, request.value);
-      return parsed.ok ? ({ ok: true, result: parsed.value } as const) : ({ ok: false, code: 'invalid_response' } as const);
-    })();
-    // A late rejection (after the timeout) must not go uncaught.
-    call.catch(() => undefined);
-    const outcome = await Promise.race([call, timeout]);
-    if (outcome === TIMEOUT) return { ok: false, code: 'timeout' };
-    return outcome;
-  } catch {
-    return { ok: false, code: controller.signal.aborted ? 'timeout' : 'network' };
-  } finally {
-    if (timer !== undefined) clearTimeout(timer);
-  }
+  return requestFromProxy(
+    input,
+    { parseRequest: parseExplanationRequest, parseResult: parseExplanationResult },
+    { endpoint, installationToken, fetchFn, timeoutMs },
+  );
 }
