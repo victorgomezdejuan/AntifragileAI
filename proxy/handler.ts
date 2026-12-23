@@ -3,9 +3,12 @@
  * platform adapter (`worker/`, Cloudflare Workers) translates its request into these types and passes
  * the environment, `fetch`, the clock and the shared limiters.
  *
- * Order: method -> token -> size -> JSON/validation -> rate limit -> config -> daily cap -> upstream
- * (timeout) -> validation -> 200. Errors are content-free `{ "error": "<code>" }`; the upstream body is
- * never forwarded or logged. Each request emits exactly one `ProxyLogEvent`.
+ * Order: method -> token -> size -> JSON/validation -> rate limit -> config -> (daily cap -> crisis
+ * check, if configured) -> daily cap -> upstream (timeout) -> validation -> 200. If the crisis check
+ * flags, the answer is 200 `{"crisisSignal":true}` and the LLM is not called; if it fails, the extraction
+ * runs all the same and its own `crisisSignal` still counts. Errors are content-free
+ * `{ "error": "<code>" }`; the upstream body is never forwarded or logged. Each request emits exactly
+ * one `ProxyLogEvent`.
  * The handler persists nothing (no disk, no content cache); an injected limiter may store HMAC keys
  * (`worker/sqlRateLimiter.ts`).
  */
@@ -14,8 +17,9 @@ import { parseExtractionRequest, parseExtractionResult } from '../src/llm/extrac
 
 import { buildAnthropicBody, readToolUse, type ProxyFetch } from './anthropic';
 import { DEFAULT_UPSTREAM_TIMEOUT_MS, readProxyConfig, type ProxyEnv } from './config';
+import { checkCrisis } from './crisisCheck';
 import type { DailyCap } from './dailyCap';
-import { consoleLogger, type ProxyErrorCode, type ProxyLogger } from './logger';
+import { consoleLogger, type ProxyErrorCode, type ProxyLogEvent, type ProxyLogger } from './logger';
 import {
   createFixedWindowRateLimiter,
   DEFAULT_IP_LIMIT,
@@ -84,6 +88,9 @@ const header = (headers: ProxyRequest['headers'], name: string): string | undefi
   return key === undefined ? undefined : headers[key];
 };
 
+/** Exact body when the crisis check flags: not a fabricated `ExtractionResult`, and no score or detector name. */
+const CRISIS_BODY = JSON.stringify({ crisisSignal: true });
+
 const byteLength = (value: string): number => new TextEncoder().encode(value).length;
 
 const bearerToken = (headers: ProxyRequest['headers']): string | null =>
@@ -97,6 +104,17 @@ export function createExtractionHandler(deps: ExtractionHandlerDeps): (req: Prox
   const ipLimiter =
     deps.ipLimiter ?? createFixedWindowRateLimiter({ limit: DEFAULT_IP_LIMIT, windowMs: HOUR_MS, now: deps.now });
 
+  /**
+   * Counts one provider call. Always the last step before it, with no `await` in between: concurrent
+   * requests cannot exceed the cap.
+   */
+  const reserveCall = (): void => {
+    const budget = deps.dailyCap.reserve();
+    if (!budget.allowed) {
+      throw new HandlerError('daily_cap_reached', { 'retry-after': String(budget.retryAfterSeconds) });
+    }
+  };
+
   return async function handleExtraction(req: ProxyRequest): Promise<ProxyResponse> {
     const startedAt = deps.now();
     const config = readProxyConfig(deps.env);
@@ -105,6 +123,7 @@ export function createExtractionHandler(deps: ExtractionHandlerDeps): (req: Prox
     let inputTokens: number | undefined;
     let outputTokens: number | undefined;
     let upstreamStatus: number | undefined;
+    let crisisCheck: ProxyLogEvent['crisisCheck'];
 
     try {
       if (req.method.toUpperCase() !== 'POST') throw new HandlerError('method_not_allowed', { allow: 'POST' });
@@ -134,11 +153,21 @@ export function createExtractionHandler(deps: ExtractionHandlerDeps): (req: Prox
       }
 
       if (config.upstream === undefined) throw new HandlerError('config_error');
-      // Last step before the provider, with no `await` in between: concurrent requests cannot exceed the cap.
-      const budget = deps.dailyCap.reserve();
-      if (!budget.allowed) {
-        throw new HandlerError('daily_cap_reached', { 'retry-after': String(budget.retryAfterSeconds) });
+      if (config.crisisCheck !== undefined) {
+        reserveCall();
+        const outcome = await checkCrisis({
+          fetchFn: deps.fetchFn,
+          check: config.crisisCheck,
+          request: request.value,
+        });
+        crisisCheck = outcome === 'failed' ? 'failed' : 'ok';
+        if (outcome === 'crisis') {
+          status = 200;
+          return { status, headers: { ...BASE_HEADERS }, body: CRISIS_BODY };
+        }
       }
+
+      reserveCall();
       let text: string;
       try {
         text = await callAnthropic({
@@ -185,6 +214,7 @@ export function createExtractionHandler(deps: ExtractionHandlerDeps): (req: Prox
           ...(inputTokens !== undefined ? { inputTokens } : {}),
           ...(outputTokens !== undefined ? { outputTokens } : {}),
           ...(upstreamStatus !== undefined ? { upstreamStatus } : {}),
+          ...(crisisCheck !== undefined ? { crisisCheck } : {}),
         });
       } catch {
         // A logger failure neither changes the response nor exposes content.

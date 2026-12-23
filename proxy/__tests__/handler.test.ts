@@ -1,17 +1,23 @@
+import { DEFAULT_CLIENT_TIMEOUT_MS } from '../../src/llm/client';
 import { parseExtractionResult } from '../../src/llm/extraction/validate';
-import { ANTHROPIC_MESSAGES_URL } from '../anthropic';
-import { DEFAULT_ANTHROPIC_MODEL } from '../config';
+import { ANTHROPIC_MESSAGES_URL, type ProxyFetch } from '../anthropic';
+import { DEFAULT_ANTHROPIC_MODEL, DEFAULT_UPSTREAM_TIMEOUT_MS } from '../config';
+import { buildCrisisCheckBody, CRISIS_CHECK_TIMEOUT_MS } from '../crisisCheck';
+import type { DailyCap } from '../dailyCap';
 import { createExtractionHandler, type ExtractionHandlerDeps } from '../handler';
 import { SYSTEM_PROMPTS } from '../prompt';
 import { createFixedWindowRateLimiter } from '../rateLimiter';
 import {
+  decisionText,
   DILEMMA_TEXT_EN,
   DILEMMA_TEXT_ES,
   fakeFetch,
+  fakeProvider,
   fixtureText,
   hangingFetch,
   memoryLogger,
   proxyRequest,
+  TEST_CHECK_ENV,
   TEST_ENV,
   TEST_GUARDS,
   TEST_TOKEN,
@@ -180,6 +186,189 @@ describe('scenario 4: rate limiting', () => {
     const { handler } = setup({ ipLimiter: { hit: () => ({ allowed: true }) } });
     for (let i = 0; i < 10; i += 1) expect((await handler(proxyRequest())).status).toBe(200);
     expect((await handler(proxyRequest())).status).toBe(429);
+  });
+});
+
+describe('crisis-second-detector', () => {
+  const CRISIS = '{"crisisSignal":true}';
+  const answering = (status: number, body = '') => fakeFetch(status, body);
+
+  /** Handler with the check, plus one list with every reservation and provider call, in order. */
+  function setupCheck(
+    decisions: ProxyFetch,
+    {
+      messages = answering(200, fixtureText('valid-es.json')),
+      callsLeft = 99,
+      ...overrides
+    }: Partial<ExtractionHandlerDeps> & { messages?: ProxyFetch; callsLeft?: number } = {},
+  ) {
+    const steps: string[] = [];
+    const provider = fakeProvider(decisions, messages);
+    let left = callsLeft;
+    const dailyCap: DailyCap = {
+      reserve: () => {
+        steps.push('reserve');
+        left -= 1;
+        return left >= 0 ? { allowed: true } : { allowed: false, retryAfterSeconds: 60 };
+      },
+    };
+    const fetchFn: ProxyFetch = (url, init) => {
+      steps.push(new URL(url).pathname);
+      return provider(url, init);
+    };
+    return { ...setup({ env: TEST_CHECK_ENV, fetchFn, dailyCap, ...overrides }), steps };
+  }
+
+  const CHECK_ONLY = ['reserve', '/v1/decisions'];
+  const CHECK_AND_LLM = [...CHECK_ONLY, 'reserve', '/v1/messages'];
+
+  it.each([0.2, 0.21, 1])('scenario 1: probability %p -> exactly the crisis body, without calling the LLM', async (score) => {
+    const { handler, steps, logger } = setupCheck(answering(200, decisionText(score)));
+    expect(await handler(proxyRequest())).toEqual({
+      status: 200,
+      headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+      body: CRISIS,
+    });
+    expect(steps).toEqual(CHECK_ONLY);
+    expect(logger.events).toEqual([
+      { event: 'extraction', status: 200, latencyMs: 0, model: 'chat', crisisCheck: 'ok' },
+    ]);
+  });
+
+  it.each([0, 0.19, 0.1999])('scenario 2: probability %p -> the same answer as without the check', async (score) => {
+    const { handler, steps, logger } = setupCheck(answering(200, decisionText(score)));
+    expect(await handler(proxyRequest())).toEqual(await setup().handler(proxyRequest()));
+    expect(steps).toEqual(CHECK_AND_LLM);
+    expect(logger.events).toEqual([
+      expect.objectContaining({ status: 200, inputTokens: 1873, outputTokens: 412, crisisCheck: 'ok' }),
+    ]);
+  });
+
+  it('asks about the validated text and Options, with the bearer credential of the provider', async () => {
+    const decisions = answering(200, decisionText(0));
+    const { handler } = setupCheck(decisions);
+    await handler(proxyRequest({ json: { language: 'en', text: ` ${DILEMMA_TEXT_EN} `, options: [' One ', 'Two'] } }));
+    expect(decisions.calls).toEqual([
+      {
+        url: 'https://provider.example.test/v1/decisions',
+        headers: { 'content-type': 'application/json', authorization: 'Bearer test-token' },
+        body: buildCrisisCheckBody('jev', { text: DILEMMA_TEXT_EN, options: ['One', 'Two'] }),
+      },
+    ]);
+  });
+
+  it('scenario 3: a low probability does not clear the flag of the LLM', async () => {
+    const messages = answering(200, fixtureText('valid-crisis-es.json'));
+    const { handler, steps } = setupCheck(answering(200, decisionText(0)), { messages });
+    const response = await handler(proxyRequest());
+    expect(response.status).toBe(200);
+    expect(JSON.parse(response.body).result.crisisSignal).toBe(true);
+    expect(steps).toEqual(CHECK_AND_LLM);
+  });
+
+  it.each<[string, ProxyFetch]>([
+    ['network', async () => Promise.reject(new Error('network'))],
+    ['302', answering(302)],
+    ['401', answering(401)],
+    ['429', answering(429)],
+    ['500', answering(500, decisionText(1))],
+    ['invalid JSON', answering(200, '<html>')],
+    ['no probability', answering(200, '{"answers":{"crisis":{"choice":"crisis"}}}')],
+    ['a probability out of range', answering(200, decisionText(1.2))],
+    ['a probability as text', answering(200, decisionText('0.9'))],
+  ])('scenario 4: %s in the check -> the extraction runs as today', async (_name, decisions) => {
+    const { handler, steps, logger } = setupCheck(decisions);
+    expect(await handler(proxyRequest())).toEqual(await setup().handler(proxyRequest()));
+    expect(steps).toEqual(CHECK_AND_LLM);
+    expect(logger.events).toEqual([expect.objectContaining({ status: 200, crisisCheck: 'failed' })]);
+    expect(logger.events[0]).not.toHaveProperty('upstreamStatus');
+  });
+
+  it('scenario 4: a failed check keeps the flag of the LLM', async () => {
+    const messages = answering(200, fixtureText('valid-crisis-es.json'));
+    const { handler } = setupCheck(answering(500), { messages });
+    expect(JSON.parse((await handler(proxyRequest())).body).result.crisisSignal).toBe(true);
+  });
+
+  it('scenario 4: the check is given up after 3 s, and both timeouts fit in the 35 s of the app', async () => {
+    expect(CRISIS_CHECK_TIMEOUT_MS + DEFAULT_UPSTREAM_TIMEOUT_MS).toBeLessThan(DEFAULT_CLIENT_TIMEOUT_MS);
+    jest.useFakeTimers();
+    try {
+      const { handler, steps, logger } = setupCheck(hangingFetch);
+      const pending = handler(proxyRequest());
+      await jest.advanceTimersByTimeAsync(CRISIS_CHECK_TIMEOUT_MS - 1);
+      expect(steps).toEqual(CHECK_ONLY);
+      await jest.advanceTimersByTimeAsync(1);
+      expect((await pending).status).toBe(200);
+      expect(steps).toEqual(CHECK_AND_LLM);
+      expect(logger.events[0].crisisCheck).toBe('failed');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it.each<[string, ProxyFetch]>([
+    ['would answer with an error', answering(500)],
+    ['would answer outside the schema', answering(200, fixtureText('invalid-enum.json'))],
+    ['would never answer', hangingFetch],
+  ])('scenario 5: the LLM %s -> a flag of the check still interrupts', async (_name, messages) => {
+    const { handler, steps } = setupCheck(answering(200, decisionText(0.9)), { messages, timeoutMs: 20 });
+    expect(await handler(proxyRequest())).toMatchObject({ status: 200, body: CRISIS });
+    expect(steps).toEqual(CHECK_ONLY);
+  });
+
+  it('an LLM failure after a check without a signal is the same error as today', async () => {
+    const { handler, logger } = setupCheck(answering(200, decisionText(0)), { messages: answering(500) });
+    expect(await handler(proxyRequest())).toMatchObject({ status: 502, body: errorBody('upstream_error') });
+    expect(logger.events).toEqual([expect.objectContaining({ status: 502, upstreamStatus: 500, crisisCheck: 'ok' })]);
+  });
+
+  it('scenario 6: with one call left the check uses it and the LLM is not called', async () => {
+    const { handler, steps, logger } = setupCheck(answering(200, decisionText(0)), { callsLeft: 1 });
+    const response = await handler(proxyRequest());
+    expect(response).toMatchObject({ status: 429, body: errorBody('daily_cap_reached') });
+    expect(response.headers['retry-after']).toBe('60');
+    expect(steps).toEqual([...CHECK_ONLY, 'reserve']);
+    expect(logger.events[0]).toMatchObject({ errorCode: 'daily_cap_reached', crisisCheck: 'ok' });
+  });
+
+  it('nothing is awaited between a reservation and its provider call', async () => {
+    const dailyCap: DailyCap = {
+      reserve: () => {
+        queueMicrotask(() => steps.push('later'));
+        return { allowed: true };
+      },
+    };
+    const { handler, steps } = setupCheck(answering(200, decisionText(0)), { dailyCap });
+    await handler(proxyRequest());
+    expect(steps).toEqual(['/v1/decisions', 'later', '/v1/messages', 'later']);
+  });
+
+  it('scenario 6: with one call left a flag still interrupts', async () => {
+    const { handler } = setupCheck(answering(200, decisionText(0.9)), { callsLeft: 1 });
+    expect(await handler(proxyRequest())).toMatchObject({ status: 200, body: CRISIS });
+  });
+
+  it('scenario 6: with none left neither is called', async () => {
+    const { handler, steps, logger } = setupCheck(answering(200, decisionText(0.9)), { callsLeft: 0 });
+    expect(await handler(proxyRequest())).toMatchObject({ status: 429, body: errorBody('daily_cap_reached') });
+    expect(steps).toEqual(['reserve']);
+    expect(logger.events[0]).not.toHaveProperty('crisisCheck');
+  });
+
+  it('scenario 8: without CRISIS_CHECK_MODEL there is one call, to the LLM, and no log key', async () => {
+    const env = { ...TEST_CHECK_ENV, CRISIS_CHECK_MODEL: undefined };
+    const { handler, steps, logger } = setupCheck(answering(200, decisionText(1)), { env });
+    expect(await handler(proxyRequest())).toEqual(await setup().handler(proxyRequest()));
+    expect(steps).toEqual(['reserve', '/v1/messages']);
+    expect(logger.events[0]).not.toHaveProperty('crisisCheck');
+  });
+
+  it('a rejected request asks nobody', async () => {
+    const { handler, steps } = setupCheck(answering(200, decisionText(1)));
+    expect((await handler(proxyRequest({ headers: {} }))).status).toBe(401);
+    expect((await handler(proxyRequest({ json: { language: 'es', text: ' ' } }))).status).toBe(400);
+    expect(steps).toEqual([]);
   });
 });
 

@@ -16,7 +16,7 @@ import { createNodeSqliteDatabase } from '@/db/testing/nodeSqliteDatabase';
 import { applyLanguagePreference, i18n } from '@/i18n';
 import { confirmFacts, createDraft, emptyAnswers, loadDraft, loadFactsForm, type OptionFactsAnswers } from '@/intake';
 import { createFixedClock } from '@/lib/clock';
-import { setExtractDilemma, type ExtractDilemma, type ExtractionResult } from '@/llm';
+import { setExtractDilemma, type ExtractDilemma, type ExtractDilemmaResult, type ExtractionResult } from '@/llm';
 import { saveDisclaimerAcceptance } from '@/onboarding';
 import { crisisFingerprint } from '@/safety';
 import '@/navigation/testing/preloadRoutes';
@@ -24,6 +24,8 @@ import '@/navigation/testing/preloadRoutes';
 const PAST = createFixedClock(new Date('2026-01-01T00:00:00.000Z'));
 /** A valid extraction whose only relevant field is the LLM crisis signal. */
 const CRISIS_RESULT: ExtractionResult = { options: [], candidateAssumptions: [], crisisSignal: true };
+/** What the gateway answers when the proxy's crisis check flags the Dilemma (`crisis-second-detector`). */
+const CHECK_FLAG: ExtractDilemmaResult = { ok: false, code: 'crisis_signal' };
 
 const LANGS = {
   es: {
@@ -32,6 +34,9 @@ const LANGS = {
     statusQuo: 'No actuar / mantener la situación actual',
     request: 'Pedir análisis',
     confirm: 'Confirmar Hechos',
+    dilemma: 'Tu Dilema',
+    extra: 'El local cuesta poco.',
+    save: 'Guardar borrador',
   },
   en: {
     text: 'Should I leave the consultancy to open the café with my partner?',
@@ -39,6 +44,9 @@ const LANGS = {
     statusQuo: 'Do nothing / keep the current situation',
     request: 'Request analysis',
     confirm: 'Confirm Facts',
+    dilemma: 'Your Dilemma',
+    extra: 'The rent is low.',
+    save: 'Save draft',
   },
 } as const;
 type Lang = keyof typeof LANGS;
@@ -78,8 +86,8 @@ afterEach(async () => {
 });
 
 type ExtractMock = jest.Mock<ReturnType<ExtractDilemma>, Parameters<ExtractDilemma>>;
-const fakeProxy = (result: ExtractionResult): ExtractMock => {
-  const mock = jest.fn<ReturnType<ExtractDilemma>, Parameters<ExtractDilemma>>(async () => ({ ok: true, result }));
+const fakeProxy = (outcome: ExtractDilemmaResult): ExtractMock => {
+  const mock = jest.fn<ReturnType<ExtractDilemma>, Parameters<ExtractDilemma>>(async () => outcome);
   setExtractDilemma(mock);
   return mock;
 };
@@ -133,11 +141,11 @@ async function answerAll(optionId: number) {
   await pick('locksIn', 'no');
 }
 
-/** Flags a Draft through the UI: "Request analysis" with a proxy that returns `crisisSignal: true`. */
-async function flagThroughAnalysis(lang: Lang) {
+/** Flags a Draft through the UI: "Request analysis" with a proxy that answers with a crisis (by default, the LLM's). */
+async function flagThroughAnalysis(lang: Lang, outcome: ExtractDilemmaResult = { ok: true, result: CRISIS_RESULT }) {
   await start(lang);
   const seeded = await seedDraft(lang);
-  const proxy = fakeProxy(CRISIS_RESULT);
+  const proxy = fakeProxy(outcome);
   await act(async () => router.push({ pathname: '/facts/[id]', params: { id: String(seeded.id) } }));
   await screen.findByTestId('facts-form');
   await fireEvent.press(screen.getByRole('button', { name: LANGS[lang].request }));
@@ -177,12 +185,48 @@ describe('the LLM crisis flag survives an app restart', () => {
 
     await restartApp(`/facts/${id}`);
     await screen.findByTestId('facts-form');
-    const proxy = fakeProxy({ ...CRISIS_RESULT, crisisSignal: false });
+    const proxy = fakeProxy({ ok: true, result: { ...CRISIS_RESULT, crisisSignal: false } });
     await fireEvent.press(screen.getByRole('button', { name: LANGS.es.request }));
     await expectResourcesScreen();
     expect(proxy).not.toHaveBeenCalled();
     await expectUntouched(id);
   });
+
+  it.each(['es', 'en'] as const)(
+    'crisis-second-detector (%s): a flag of the check blocks analysis and Facts after a restart, until the text is edited',
+    async (lang) => {
+      const L = LANGS[lang];
+      const { id, own, sq } = await flagThroughAnalysis(lang, CHECK_FLAG);
+
+      await restartApp(`/facts/${id}`);
+      await screen.findByTestId('facts-form');
+      const proxy = fakeProxy({ ok: true, result: { ...CRISIS_RESULT, crisisSignal: false } });
+      await fireEvent.press(screen.getByRole('button', { name: L.request }));
+      await expectResourcesScreen();
+      expect(proxy).not.toHaveBeenCalled();
+
+      await restartApp(`/facts/${id}`);
+      await screen.findByTestId('facts-form');
+      await answerAll(own);
+      await answerAll(sq);
+      await fireEvent.press(screen.getByRole('button', { name: L.confirm }));
+      await expectResourcesScreen();
+      await expectUntouched(id);
+
+      const edited = `${L.text} ${L.extra}`;
+      await restartApp(`/dilemma/${id}`);
+      await screen.findByTestId('draft-editor');
+      await fireEvent.changeText(screen.getByLabelText(L.dilemma), edited);
+      await fireEvent.press(screen.getByRole('button', { name: L.save }));
+      await waitFor(() => expect(screen).toHavePathname('/'));
+      expect((await loadDraft(db(), id))?.dilemma.text).toBe(edited);
+      await restartApp(`/facts/${id}`);
+      await screen.findByTestId('facts-form');
+      await fireEvent.press(screen.getByRole('button', { name: L.request }));
+      await waitFor(() => expect(proxy).toHaveBeenCalledTimes(1));
+      expect(screen).toHavePathname(`/facts/${id}`);
+    },
+  );
 
   it('scenario 5 (es): after restarting, committing a flagged evaluated Dilemma shows the help resources and seals nothing', async () => {
     await start('es');

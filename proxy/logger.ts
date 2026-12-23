@@ -27,6 +27,11 @@ export interface ProxyLogEvent {
   readonly outputTokens?: number;
   /** HTTP status of a non-2xx provider response (e.g. 401 expired key, 429 quota). Never sent to the client. */
   readonly upstreamStatus?: number;
+  /**
+   * `extraction` events with a configured crisis check: whether the detector **answered**, never what
+   * it answered (`crisisCheck.ts`). Do not add a more explicit field.
+   */
+  readonly crisisCheck?: 'ok' | 'failed';
 }
 
 export interface ProxyLogger {
@@ -42,6 +47,7 @@ export const PROXY_LOG_EVENT_KEYS = [
   'inputTokens',
   'outputTokens',
   'upstreamStatus',
+  'crisisCheck',
 ] as const;
 
 /** Copies only the allowed keys (defense against casts that add fields). */

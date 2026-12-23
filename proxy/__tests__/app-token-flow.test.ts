@@ -10,7 +10,15 @@ import {
   type ExplanationRequest,
 } from '../../src/llm';
 import { createFakeObjectStorage, type FakeObjectStorage } from '../testing/fakeObjectStorage';
-import { DILEMMA_TEXT_ES, explanationRequestJson, fakeFetch, fixtureText, TEST_SIGNING_KEY } from '../testing/fakes';
+import {
+  decisionText,
+  DILEMMA_TEXT_ES,
+  explanationRequestJson,
+  fakeFetch,
+  fixtureText,
+  TEST_CHECK_ENV,
+  TEST_SIGNING_KEY,
+} from '../testing/fakes';
 import type { ObjectNamespace, WorkerEnv } from '../worker/platform';
 import { ProxyObject } from '../worker/proxyObject';
 import { createWorkerFetch, euObject } from '../worker/router';
@@ -26,7 +34,7 @@ describe('installation token between the app and the proxy', () => {
   let clock: number;
   let env: Record<string, string>;
   let sent: { path: string; authorization: string | null; status: number }[];
-  const extractionProvider = fakeFetch(200, fixtureText('valid-es.json'));
+  let extractionProvider = fakeFetch(200, fixtureText('valid-es.json'));
   const explanationProvider = fakeFetch(200, fixtureText('explanation-valid-es.json'));
 
   const fetchFn: ClientFetch = async (url, init) => {
@@ -61,7 +69,7 @@ describe('installation token between the app and the proxy', () => {
       TOKEN_SIGNING_KEY: TEST_SIGNING_KEY,
       DAILY_CALL_CAP: '200',
     };
-    extractionProvider.calls.length = 0;
+    extractionProvider = fakeFetch(200, fixtureText('valid-es.json'));
     explanationProvider.calls.length = 0;
   });
 
@@ -106,6 +114,16 @@ describe('installation token between the app and the proxy', () => {
     await expect(extract(EXTRACTION)).resolves.toEqual({ ok: false, code: 'daily_cap_reached' });
     expect(extractionProvider.calls.length + explanationProvider.calls.length).toBe(1);
     expect(trace().filter((line) => line.startsWith('/v1/token'))).toHaveLength(1);
+  });
+
+  it('crisis-second-detector: a flag of the check reaches the app as crisis_signal; the explanations do not ask', async () => {
+    const { ANTHROPIC_API_KEY: _unused, ...rest } = env;
+    env = { ...rest, ...TEST_CHECK_ENV };
+    extractionProvider = fakeFetch(200, decisionText(0.9));
+    await expect(extract(EXTRACTION)).resolves.toEqual({ ok: false, code: 'crisis_signal' });
+    expect(extractionProvider.calls.map(({ url }) => url)).toEqual(['https://provider.example.test/v1/decisions']);
+    expect((await explain(EXPLANATION)).ok).toBe(true);
+    expect(explanationProvider.calls.map(({ url }) => url)).toEqual(['https://provider.example.test/v1/messages']);
   });
 
   it('a misconfigured proxy issues nothing: token_unavailable, and the content is not sent', async () => {

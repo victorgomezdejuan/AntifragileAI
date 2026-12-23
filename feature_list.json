@@ -1044,8 +1044,11 @@
       "Deployed: live smoke and emulator check in ES and EN with an indirect crisis without local patterns; ./init.sh passes"
     ],
     "notes": "Phase 2 (safety, privacy and legal; gate for the closed beta). Spec: docs/specs/crisis-second-detector.md. Measured with scripts/crisis-eval.mjs on 2026-12-23. Only the extraction call; the explanations call (users who fill in the Facts by hand) is a separate feature. Human steps: label review, live run and deployment. The final provider must also offer jev.",
-    "status": "not_started",
-    "evidence": []
+    "status": "accepted",
+    "evidence": [
+      "2026-12-23 validator (independiente), whole feature: accept. ./init.sh exit 0 (156 suites / 3265 tests); holdout criteria recomputed from the saved scores (0 of 10, 1 of 20, 0 of 30); same-tick negative check; six screenshots reviewed. Label review and clean logs are owner statements; live smoke, deployment and emulator were not run by the validator."
+    ],
+    "evidence_file": "docs/evidence/crisis-second-detector/evidence.md"
   },
   {
     "id": "persist-llm-crisis-flag",

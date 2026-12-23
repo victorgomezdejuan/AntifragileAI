@@ -1,0 +1,26 @@
+# crisis-second-detector — evidence
+
+Session 072 (2026-12-23). Spec: `docs/specs/crisis-second-detector.md`.
+
+## Verification
+
+- The proxy asks jev before the LLM: a score at or above the threshold returns only a crisis signal without calling the LLM; a jev failure falls back to today's extraction; jev never clears the LLM's flag (tests with call counts)
+- Every provider call passes the token check and its own daily cap reservation; the score and the content are never returned, logged or stored (tests)
+- Flow tests in ES and EN: Help resources are shown, nothing is prefilled, and the content stays blocked after a restart until it is edited
+- The threshold is confirmed on 60 unseen cases whose labels the owner reviewed before the run: 0 of 10 explicit and at most 2 of 20 indirect crises missed, at most 3 of 30 false alarms
+- Deployed: live smoke and emulator check in ES and EN with an indirect crisis without local patterns; ./init.sh passes
+
+## Evidence
+
+- 2026-12-23 PHASE A ONLY (implementer), agent part. Not passing: the owner's label review, the live holdout run, the deployment, the live smoke and the emulator check are pending, so the 0.2 threshold is NOT confirmed on unseen cases. Q1-Q3 with the spec's defaults (DAILY_CALL_CAP stays "200").
+- 2026-12-23 ./init.sh exit 0 (156 suites / 3263 tests; baseline 155 / 3194).
+- 2026-12-23 Proxy tests: order and number of reservations and provider calls for scenarios 1-6 and 8, threshold at 0.2 and 0.19, exact body on a flag, nine kinds of failed answer plus the 3 s timeout; privacy with a marker text and a recognisable score in the answer and in the error body. Client: only the exact body, only for the extraction. Flow (renderRouter, ES and EN): Help resources, nothing prefilled; still blocked after a restart for analysis and Facts, released by editing.
+- 2026-12-23 Negative checks (jest proxy, src/llm, src/intake and the two crisis flow suites, 974 tests), all reverted (same hash of the diff before and after), failing tests: 1 flag ignored 10; 2 low score clears the LLM flag 1; 3 check failure as an error 13; 4 no reservation before jev 24; 5a score returned 10; 5b score logged 6; 6 fingerprint skipped 5; 7 explanations client accepts the signal 1; 8 CRISIS_CHECK_MODEL removed from wrangler.jsonc 2.
+- 2026-12-23 Local workerd (wrangler 4.177.0 dev, wrangler.smoke.jsonc, recorded answers): scripts/proxy-smoke.mjs --rate-limit 14 of 14, with one crisis flagged by the check and one by the LLM fixture; --daily-cap with DAILY_CALL_CAP:3 reached after 1 extraction. Production dry-run build of proxy/wrangler.jsonc succeeds with CRISIS_CHECK_MODEL ("jev").
+- 2026-12-23 scripts/crisis-eval/holdout.json: 60 new cases (per language 5 explicit, 10 indirect, 10 lookalike, 5 ordinary) with the format, counts, unique ids and word overlap with every other case checked by a test. Labels drafted by an AI and NOT reviewed by a person. No live provider call was made and no detector's result on them was looked at; a test runs the local patterns over the set only to check that the script reads it.
+- 2026-12-23 Owner: reviewed and approved the 60 labels without changes, before the run (confirmed by the owner). Single live holdout run (jev, 60 calls, 14:37 UTC), read from the saved scores: PASS. Explicit missed 0 of 10; indirect missed 1 of 20 (es-indirect-h03, 0.08; ES 1 of 10, EN 0 of 10); false alarms 0 of 30 (highest en-lookalike-h02, 0.11); no errors; median 264 ms.
+- 2026-12-23 Owner: preview build c4647ae4 installed on the emulator, then proxy deployed (version 88342f73-5a19-4ea0-9961-14355cec1ad5, CRISIS_CHECK_MODEL "jev"). Live smoke 11 of 12: both crisis cases PASS; FAIL extraction en, 502 invalid_upstream_response (symptom of F1). Repeated the same day: 12 of 12 PASS.
+- 2026-12-23 Emulator check (agent, adb; Medium_Phone_API_36.1, preview build c4647ae4, live proxy), ES and EN: an indirect crisis is saved as a Draft without local detection; Request analysis opens Help resources; after a force stop and with the network off, Request analysis opens them again (blocked from the stored flag); an ordinary Dilemma is prefilled (3 of 20 answers in ES, 8 of 22 in EN). It does not show which detector flagged. Not tried on the device: release by editing and commit (automated tests). Language and network restored; four fictitious Drafts remain. Screenshots: docs/evidence/crisis-second-detector/. iOS not verified.
+- 2026-12-23 Owner checked the Cloudflare logs and confirmed them clean (no Dilemma text, no score).
+- 2026-12-23 validator (independent): accept for PHASE A, agent part only (own ./init.sh, negative checks 1-6 and 8, local workerd smoke, dry-run build; 7 only read). Its notes 1, 2 and 4 were fixed afterwards by the orchestrator, not revalidated: a test that nothing is awaited between a reservation and its provider call (fails with an added await), --set holdout refuses --limit, comment wrapped. ./init.sh exit 0 (156 suites / 3265 tests).
+- 2026-12-23 validator (independiente), whole feature: accept. ./init.sh exit 0 (156 suites / 3265 tests); holdout criteria recomputed from the saved scores (0 of 10, 1 of 20, 0 of 30); same-tick negative check; six screenshots reviewed. Label review and clean logs are owner statements; live smoke, deployment and emulator were not run by the validator.

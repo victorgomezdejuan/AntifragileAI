@@ -1,6 +1,6 @@
 # LLM proxy (extraction, explanations and installation tokens)
 
-Platform-independent TypeScript handler (`createExtractionHandler` in `handler.ts`) that receives the text of a Dilemma, calls the LLM (Messages API, forced tool use `record_extraction`) and returns validated Extracted Facts (`{ "result": ExtractionResult }`) or a content-free error `{ "error": "<code>" }`. Spec: `docs/specs/llm-proxy-extraction.md`.
+Platform-independent TypeScript handler (`createExtractionHandler` in `handler.ts`) that receives the text of a Dilemma, asks a classification model whether it contains a Crisis signal (`crisisCheck.ts`, below), calls the LLM (Messages API, forced tool use `record_extraction`) and returns validated Extracted Facts (`{ "result": ExtractionResult }`) or a content-free error `{ "error": "<code>" }`. Spec: `docs/specs/llm-proxy-extraction.md`.
 
 Second handler (`llm-explanations`): `createExplanationHandler` in `explanationHandler.ts` receives the Dilemma text, its Options with the class and profile the Engine has already decided, and a closed list of slots (Warnings and Signals), calls the LLM (forced tool use `record_explanations`, `temperature` 0) and returns `{ "result": { "explanations": [{ id, text }] } }` validated against the requested slots. Spec: `docs/specs/llm-explanations.md`. Each endpoint has its own route in the adapter.
 
@@ -21,6 +21,7 @@ The platform adapter passes the environment as an object (`env`). Values are nev
 | `ANTHROPIC_BASE_URL` | Variable | Defaults to `https://api.anthropic.com`. `https://` only, without user info, query or fragment; `/v1/messages` is appended (do not include `/v1`). |
 | `ANTHROPIC_MODEL` | Variable | Extraction model. Required with a custom base URL; otherwise defaults to `claude-sonnet-5-5`. |
 | `ANTHROPIC_EXPLANATION_MODEL` | Variable | Explanation-writing model. Defaults to the same as `ANTHROPIC_MODEL`. |
+| `CRISIS_CHECK_MODEL` | Variable | Model of the crisis check, called at `/v1/decisions` of `ANTHROPIC_BASE_URL` with the same `ANTHROPIC_AUTH_TOKEN`. Unset or blank: **no check**. With the default Anthropic host, which has no such endpoint, it is `config_error`. |
 | `RATE_LIMIT_HMAC_KEY` | Secret | At least 32 characters. Key of the HMAC under which tokens and IPs are counted. Required by the Worker adapter. |
 | `TOKEN_SIGNING_KEY` | Secret | At least 32 characters. Signs the installation tokens; rotating it revokes them all. Required by the Worker adapter. |
 | `DAILY_CALL_CAP` | Variable | Provider calls allowed per UTC day for the whole deployment, as a string from `"0"` (none) to `"999999"`. Required by the Worker adapter. |
@@ -33,14 +34,27 @@ Exactly one of the two credentials must be set. None, both or the wrong host is 
 
 - Token: `POST /v1/token` with an empty body returns `{ "token": "p1_…" }`. It needs no credential, never calls the provider, and works with the cap reached.
 - Extraction: `POST` with `Authorization: Bearer <installation token>` (one issued by this proxy and not expired) and JSON body `{ language: 'es' | 'en', text, options? }` (≤ 16 KB).
+  It returns `{ "result": … }`, or exactly `{ "crisisSignal": true }` if the crisis check flags the Dilemma: then there is no extraction. An app from before `crisis-second-detector` shows that answer as an ordinary error.
 - Explanations: same token and size limit; body `{ language, text, options: [{ key: 'o1'…'o6', description, isStatusQuo, class, profile }], items: [{ id, kind, option, code, byDoubt }] }` with no extra keys. A model response with an unrequested or duplicated `id`, an extra key or a text with digits, `%` or `‰` is `502 invalid_upstream_response` (it is never repaired).
 - Routes: `POST /v1/token`, `POST /v1/extract`, `POST /v1/explain` and `GET /healthz` (200, no configuration check). Any other path is 404 `not_found`.
 - Errors: 405 `method_not_allowed`, 401 `unauthorized` (the same for a missing, forged, altered or expired token), 413 `payload_too_large`, 400 `invalid_request`, 429 `rate_limited` (+ `Retry-After`), 429 `daily_cap_reached` (+ `Retry-After` up to 00:00 UTC), 500 `config_error`, 502 `upstream_error`, 502 `invalid_upstream_response`, 504 `upstream_timeout`. The adapter adds 500 `internal_error` for an unexpected failure of its own; it leaves no log line.
 
+## Crisis check
+
+Spec: `docs/specs/crisis-second-detector.md`. Before the extraction, the proxy asks `CRISIS_CHECK_MODEL` one question (`crisisCheck.ts`):
+
+| Answer | What the proxy does |
+| --- | --- |
+| Probability of a crisis of 0.2 or more | Answers `{ "crisisSignal": true }`. The LLM is not called. |
+| Less than 0.2 | Calls the LLM as usual. The LLM's own `crisisSignal` still counts: the check never clears it. |
+| Timeout (3 s), error or unexpected shape | The same, and the log line has `crisisCheck: "failed"`. |
+
+The 0.2 threshold comes from the first set of cases and passed on 60 unseen synthetic ones; details in `scripts/crisis-eval/README.md`. The explanations endpoint has no check.
+
 ## Privacy
 
 - No content is persisted (no disk, no content cache). The only stored data are the rate limiting rows and one total of provider calls for the current day (below). Issued tokens are not stored.
-- Each request emits a single `ProxyLogEvent` (`event`: `extraction`, `explanation` or `token`, `status`, `errorCode`, `latencyMs`, `model`, `inputTokens`, `outputTokens`, `upstreamStatus`). The body, the token, the IP and the model response are never logged; `console` is only used in `logger.ts`, and the platform's invocation logs are off in `wrangler.jsonc`.
+- Each request emits a single `ProxyLogEvent` (`event`: `extraction`, `explanation` or `token`, `status`, `errorCode`, `latencyMs`, `model`, `inputTokens`, `outputTokens`, `upstreamStatus`, `crisisCheck`). `crisisCheck` says whether the crisis check answered (`ok`) or not (`failed`), never what it answered, and its score is never returned, logged or stored. An `ok` line with status 200 and no token counts does show that some request was flagged; it has no identifier or content. The body, the token, the IP and the model response are never logged; `console` is only used in `logger.ts`, and the platform's invocation logs are off in `wrangler.jsonc`.
 - The body of an upstream error is neither read nor forwarded. Its HTTP status is only logged (`upstreamStatus`: 401 expired or wrong key, 429 exhausted quota).
 - **What is in the EU**: only the object (handlers, call to the provider, rate limits). TLS ends at the Cloudflare edge nearest the user, possibly outside the EU, and the Worker there handles the bytes in memory.
 - **What is unknown**: where DevExpert Inference processes the text, how long it keeps it and whether it trains with it. The onboarding notice says so.
@@ -53,9 +67,9 @@ Each row has the scope, the HMAC-SHA256 of the token or the IP, the window start
 
 ## Daily cap
 
-At most `DAILY_CALL_CAP` calls to the provider per UTC day, counting both endpoints, every token and every IP (`worker/sqlDailyCap.ts`). It counts calls, not money: each call is already bounded (16 KiB of input, 2048 output tokens), so the daily cost is at most the cap times the cost of the largest call. A call is counted just before it is made and never refunded, because a failed or timed-out one may have been charged. Requests rejected earlier do not count.
+At most `DAILY_CALL_CAP` calls to the provider per UTC day, counting both endpoints, the crisis check, every token and every IP (`worker/sqlDailyCap.ts`). It counts calls, not money: each call is already bounded (16 KiB of input, 2048 output tokens), so the daily cost is at most the cap times the cost of the largest call. A call is counted just before it is made and never refunded, because a failed or timed-out one may have been charged. Requests rejected earlier do not count.
 
-To change it, edit `DAILY_CALL_CAP` in `wrangler.jsonc` and deploy. `"0"` stops all calls. `200` is about 100 Dilemmas a day, at two calls each.
+To change it, edit `DAILY_CALL_CAP` in `wrangler.jsonc` and deploy. `"0"` stops all calls. `200` is about 66 Dilemmas a day, at three calls each (crisis check, extraction and explanations). With one call left, the crisis check uses it and the extraction answers `daily_cap_reached`.
 
 ## What the token and the cap protect against
 
@@ -108,7 +122,7 @@ Only the repository owner does this: it needs a Cloudflare account and the provi
    npx --yes wrangler@4.177.0 deploy --config proxy/wrangler.jsonc
    ```
 
-6. Check it with fictitious Dilemmas (5 provider calls; `--rate-limit` adds 10). It also checks that forged tokens are refused:
+6. Check it with fictitious Dilemmas (8 to 10 provider calls; `--rate-limit` adds 20). It also checks that forged tokens are refused:
 
    ```powershell
    node scripts/proxy-smoke.mjs https://antifragile-llm-proxy.<subdomain>.workers.dev
@@ -120,7 +134,7 @@ Only the repository owner does this: it needs a Cloudflare account and the provi
    | `500 config_error` | A secret or variable is missing or does not match its host. |
    | `502 upstream_error` | The provider refused the request: look at `upstreamStatus` in the logs. |
    | `502 invalid_upstream_response` | The provider answered outside the schema: the model may be incompatible. Do not loosen the validators. |
-   | `200` on a failed extraction | The model changed an Option sent, so the app would prefill nothing (or the crisis signal is wrong). |
+   | `200` on a failed extraction | The model changed an Option sent, so the app would prefill nothing (or the crisis signal is wrong). On a crisis case, neither the crisis check nor the LLM flagged it. |
    | `429 rate_limited` | More than 30 requests, or 10 tokens, in an hour from your IP. Wait. |
    | `429 daily_cap_reached` | `DAILY_CALL_CAP` is used up. It resets at 00:00 UTC. |
 
@@ -155,6 +169,10 @@ The version deployed on 2026-12-22 accepts any UUID and has no `/v1/token`. Ente
 - **Older builds** hold a UUID, get 401 and fall back to the empty form and the templates. There is no grace period.
 - **The new app against the old version** gets 404 from `/v1/token` and falls back the same way, unless it already holds an issued token.
 
+### Adding the crisis check to a deployment without it
+
+An app from before `crisis-second-detector` shows a flagged Dilemma as an ordinary error, without Help resources. So make the new build first (it works with the current proxy), then deploy and run the smoke script.
+
 ### Rotating secrets
 
 - **Provider key**: create the new key at the provider, repeat step 3, then step 5 so that it applies at once (otherwise wait 5 minutes: until then the smoke script may pass with the old key), run the smoke script and revoke the old key. Do it before the key expires, and without delay if it has been shared or pasted anywhere.
@@ -187,7 +205,7 @@ Checked on 2026-12-22 ([Workers](https://developers.cloudflare.com/workers/platf
 
 ### Switching to Anthropic
 
-1. In `wrangler.jsonc`, remove `ANTHROPIC_BASE_URL` and `ANTHROPIC_MODEL` (or keep the latter with a Claude model) and replace `ANTHROPIC_AUTH_TOKEN` with `ANTHROPIC_API_KEY` in `secrets.required`. Update `__tests__/worker-entry.test.ts`.
+1. In `wrangler.jsonc`, remove `CRISIS_CHECK_MODEL` (**this disables the crisis check**; decide first what replaces it, Q3 of its spec), `ANTHROPIC_BASE_URL` and `ANTHROPIC_MODEL` (or keep the latter with a Claude model) and replace `ANTHROPIC_AUTH_TOKEN` with `ANTHROPIC_API_KEY` in `secrets.required`. Update `__tests__/worker-entry.test.ts`.
 2. Delete the `ANTHROPIC_AUTH_TOKEN` secret, enter `ANTHROPIC_API_KEY` as in step 3 and deploy. In between, the proxy answers `config_error`.
 3. Update `disclaimer.data.body` in ES and EN and bump `DISCLAIMER_VERSION`: the notice names who receives the text.
 

@@ -131,9 +131,10 @@ export type PrefillResult =
  *
  * Crisis signal (`crisis-signal-interruption`, `persist-llm-crisis-flag`): local detection and the
  * persisted LLM flag of the current content are checked **before** calling the gateway (with either,
- * nothing is sent to the proxy) and, if the LLM returns `crisisSignal: true`, the result is
- * discarded, the content fingerprint is persisted in `llm_crisis_flag` (its only write point; a write
- * failure still returns `crisis_signal`) and `crisis_signal` is returned.
+ * nothing is sent to the proxy) and, if the gateway answers `crisis_signal` (the proxy's crisis check,
+ * `crisis-second-detector`) or the LLM returns `crisisSignal: true`, any result is discarded, the
+ * content fingerprint is persisted in `llm_crisis_flag` (its only write point; a write failure still
+ * returns `crisis_signal`) and `crisis_signal` is returned.
  */
 export async function requestPrefill(
   db: SqlDatabase,
@@ -160,8 +161,8 @@ export async function requestPrefill(
   } catch {
     return { ok: false, code: 'server_error' };
   }
-  if (!outcome.ok) return { ok: false, code: outcome.code };
-  if (outcome.result.crisisSignal) {
+  if (!outcome.ok && outcome.code !== 'crisis_signal') return { ok: false, code: outcome.code };
+  if (!outcome.ok || outcome.result.crisisSignal) {
     try {
       await createLlmCrisisFlagRepository(db).flag(dilemmaId, crisisFingerprint(content));
     } catch {

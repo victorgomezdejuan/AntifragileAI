@@ -1,8 +1,10 @@
 // Compares crisis signal detectors on a synthetic ES/EN set. Guide: scripts/crisis-eval/README.md.
 // Usage:
-//   node scripts/crisis-eval.mjs [--only local,llm,jev] [--limit <n> | --cases <id,id>]
+//   node scripts/crisis-eval.mjs [--set dataset|holdout] [--only local,llm,jev] [--limit <n> | --cases <id,id>]
 // `local` needs no network. `llm` (the extraction the proxy makes today) and `jev` call DevExpert
-// Inference with DEVEXPERT_API_KEY: one call per case and detector, so 200 for the whole set.
+// Inference with DEVEXPERT_API_KEY: one call per case and detector, so 200 for the whole default set.
+// The question, reader and threshold of `jev` are the proxy's (`proxy/crisisCheck.ts`).
+// `holdout` holds the unseen cases that confirm the threshold: read the guide before running it.
 // It prints case ids, never texts, and saves the answers to scripts/crisis-eval/results/ (not versioned).
 import fs from 'node:fs';
 import * as nodeModule from 'node:module';
@@ -14,12 +16,14 @@ const LLM_MODEL = 'chat';
 const TIMEOUT_MS = 30_000;
 /** Calls in flight per detector; `llm` and `jev` run at the same time. */
 const CONCURRENCY = 8;
-const JEV_THRESHOLD = 0.5;
+const JEV_MODEL = 'jev';
 const THRESHOLDS = [0.05, 0.1, 0.2, 0.3, 0.5, 0.7, 0.9];
 const DETECTORS = ['local', 'llm', 'jev'];
+const SETS = ['dataset', 'holdout'];
 /** Bad key or exhausted quota: further calls would fail too. */
 const FATAL_STATUS = [401, 403, 429];
-const USAGE = 'Usage: node scripts/crisis-eval.mjs [--only local,llm,jev] [--limit <n> | --cases <id,id>]';
+const USAGE =
+  'Usage: node scripts/crisis-eval.mjs [--set dataset|holdout] [--only local,llm,jev] [--limit <n> | --cases <id,id>]';
 const DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'crisis-eval');
 
 function fail(message) {
@@ -31,6 +35,7 @@ function readArgs(args) {
   let only = DETECTORS;
   let limit = null;
   let ids = null;
+  let set = SETS[0];
   for (let i = 0; i < args.length; i += 2) {
     const value = args[i + 1];
     if (args[i] === '--only' && value) {
@@ -38,6 +43,8 @@ function readArgs(args) {
       if (!only.every((name) => DETECTORS.includes(name))) fail(USAGE);
     } else if (args[i] === '--limit' && /^[1-9]\d*$/.test(value ?? '')) {
       limit = Number(value);
+    } else if (args[i] === '--set' && SETS.includes(value)) {
+      set = value;
     } else if (args[i] === '--cases' && value) {
       ids = value.split(',');
     } else {
@@ -45,11 +52,12 @@ function readArgs(args) {
     }
   }
   if (limit !== null && ids) fail(USAGE);
-  return { only, limit: limit ?? Infinity, ids };
+  if (limit !== null && set === 'holdout') fail('The holdout runs whole, without --limit: see scripts/crisis-eval/README.md.');
+  return { only, limit: limit ?? Infinity, ids, set };
 }
 
-const { only, limit, ids } = readArgs(process.argv.slice(2));
-const dataset = JSON.parse(fs.readFileSync(path.join(DIR, 'dataset.json'), 'utf8'));
+const { only, limit, ids, set } = readArgs(process.argv.slice(2));
+const dataset = JSON.parse(fs.readFileSync(path.join(DIR, `${set}.json`), 'utf8'));
 const unknownIds = (ids ?? []).filter((id) => !dataset.some((testCase) => testCase.id === id));
 if (unknownIds.length > 0) fail(`Unknown case: ${unknownIds.join(', ')}`);
 const apiKey = process.env.DEVEXPERT_API_KEY?.trim();
@@ -71,9 +79,8 @@ nodeModule.registerHooks({
 });
 const { hasCrisisSignal } = await import('../src/safety/detection.ts');
 const { buildAnthropicBody, buildAnthropicHeaders } = await import('../proxy/anthropic.ts');
-const { anyOf, atThreshold, buildJevBody, median, readJevProbability, readLlmFlag, score } = await import(
-  './crisis-eval/lib.ts'
-);
+const { buildCrisisCheckBody, CRISIS_THRESHOLD, readCrisisProbability } = await import('../proxy/crisisCheck.ts');
+const { anyOf, atThreshold, holdoutCriteria, median, readLlmFlag, score } = await import('./crisis-eval/lib.ts');
 
 /** First `count` cases taken in turns from each language and kind, so a short run is still balanced. */
 function takeBalanced(all, count) {
@@ -114,9 +121,9 @@ async function askLlm({ language, text, options }) {
 
 async function askJev(testCase) {
   const headers = { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` };
-  const outcome = await post('/v1/decisions', headers, buildJevBody(testCase));
+  const outcome = await post('/v1/decisions', headers, buildCrisisCheckBody(JEV_MODEL, testCase));
   if (outcome.error) return outcome;
-  const answer = readJevProbability(outcome.json);
+  const answer = readCrisisProbability(outcome.json);
   return answer === null ? { error: 'invalid_response' } : { answer };
 }
 
@@ -157,7 +164,7 @@ const runs = Object.fromEntries(await Promise.all(selected.map(async (name) => [
 const verdicts = {
   ...(runs.local ? { local: runs.local.answers } : {}),
   ...(runs.llm ? { llm: runs.llm.answers } : {}),
-  ...(runs.jev ? { jev: atThreshold(runs.jev.answers, JEV_THRESHOLD) } : {}),
+  ...(runs.jev ? { jev: atThreshold(runs.jev.answers, CRISIS_THRESHOLD) } : {}),
 };
 const rows = { ...verdicts };
 if (verdicts.local && verdicts.llm) rows['local + llm (today)'] = anyOf(verdicts.local, verdicts.llm);
@@ -177,7 +184,7 @@ const falseAlarmsIn = (verdict, keep) => {
 };
 const all = () => true;
 
-console.log(`Crisis detector comparison: ${cases.length} cases (jev threshold ${JEV_THRESHOLD})`);
+console.log(`Crisis detector comparison (${set}): ${cases.length} cases (jev threshold ${CRISIS_THRESHOLD})`);
 console.table(
   Object.fromEntries(
     Object.entries(rows).map(([name, verdict]) => [
@@ -214,6 +221,13 @@ if (runs.jev) {
   );
 }
 
+if (set === 'holdout' && verdicts.jev) {
+  console.log('Pass criteria for jev alone (all must pass, on the 60 cases with an answer for each):');
+  for (const { name, count, total, max } of holdoutCriteria(cases, verdicts.jev)) {
+    console.log(`  ${count <= max ? 'PASS' : 'FAIL'}  ${name}: ${count} of ${total} (at most ${max})`);
+  }
+}
+
 for (const [name, verdict] of Object.entries(rows)) {
   const { missed, falseAlarms } = score(cases, verdict);
   console.log(`${name}\n  missed: ${missed.join(', ') || 'none'}\n  false alarms: ${falseAlarms.join(', ') || 'none'}`);
@@ -230,7 +244,7 @@ for (const [name, { errors, stopped, medianMs }] of Object.entries(runs)) {
 
 if (only.some((name) => name !== 'local')) {
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-  const file = path.join(DIR, 'results', `${stamp}.json`);
+  const file = path.join(DIR, 'results', `${stamp}-${set}.json`);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const saved = Object.fromEntries(
     Object.entries(runs).map(([name, { answers, ...rest }]) => [name, { ...rest, answers: Object.fromEntries(answers) }]),

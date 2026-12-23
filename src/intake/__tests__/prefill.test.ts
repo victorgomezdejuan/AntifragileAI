@@ -264,6 +264,22 @@ describe('requestPrefill', () => {
     expect(await snapshot()).toEqual(before);
   });
 
+  it('gateway crisis_signal (crisis-second-detector): same as the LLM flag, without an extraction', async () => {
+    const { id, form } = await seed([CAFE]);
+    const before = await snapshot();
+    const extract = jest.fn<ReturnType<ExtractDilemma>, Parameters<ExtractDilemma>>(async () => ({ ok: false, code: 'crisis_signal' }));
+    await expect(requestPrefill(db, id, extract)).resolves.toEqual({ ok: false, code: 'crisis_signal' });
+    expect(await snapshot()).toEqual(before);
+    const fingerprint = crisisFingerprint([form.dilemma.text, ...form.options.map(({ option }) => option.description)]);
+    expect(await db.getAll('SELECT * FROM llm_crisis_flag')).toEqual([{ dilemma_id: id, fingerprint }]);
+
+    await expect(requestPrefill(db, id, extract)).resolves.toEqual({ ok: false, code: 'crisis_signal' });
+    expect(extract).toHaveBeenCalledTimes(1);
+    const answers = Object.fromEntries(form.options.map(({ option }) => [option.id, completeAnswers()]));
+    await expect(confirmFacts(db, clock, id, answers)).rejects.toMatchObject({ code: 'crisis_signal', source: 'llm' });
+    expect(await snapshot()).toEqual(before);
+  });
+
   it('persisted LLM flag: a second request on the same content returns crisis_signal without calling the gateway (D4)', async () => {
     const { id } = await seed([CAFE]);
     await requestPrefill(db, id, async () => ({ ok: true, result: { ...VALID_ES, crisisSignal: true } }));

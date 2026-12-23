@@ -20,7 +20,9 @@ export type ProxyClientErrorCode =
   | 'server_error'
   | 'invalid_response';
 
-export type ProxyClientResult<T> = { ok: true; result: T } | { ok: false; code: ProxyClientErrorCode };
+export type ProxyClientResult<T, Code extends string = ProxyClientErrorCode> =
+  | { ok: true; result: T }
+  | { ok: false; code: Code };
 
 /** Subset of `fetch` used by the clients (injected; in tests, a double). */
 export type ClientFetch = (
@@ -39,7 +41,14 @@ export interface ProxyClientOptions {
 export interface ProxyExchange<Req, Res> {
   parseRequest: (input: unknown) => { ok: true; value: Req } | { ok: false };
   parseResult: (result: unknown, request: Req) => { ok: true; value: Res } | { ok: false };
+  /**
+   * Extraction only (`crisis-second-detector`): a 200 whose body is exactly `{"crisisSignal":true}` is
+   * `crisis_signal`. Without it, that body is `invalid_response`.
+   */
+  acceptsCrisisSignal?: boolean;
 }
+
+export type ProxyCrisisCode = 'crisis_signal';
 
 const TIMEOUT = Symbol('timeout');
 
@@ -52,17 +61,29 @@ async function isDailyCap(response: { text(): Promise<string> }): Promise<boolea
   }
 }
 
+const isCrisisSignal = (body: unknown): boolean => JSON.stringify(body) === '{"crisisSignal":true}';
+
 const statusCode = (status: number): ProxyClientErrorCode => {
   if (status === 401) return 'unauthorized';
   if (status === 400 || status === 413) return 'invalid_input';
   return 'server_error';
 };
 
+export function requestFromProxy<Req, Res>(
+  input: unknown,
+  exchange: ProxyExchange<Req, Res> & { acceptsCrisisSignal: true },
+  options: ProxyClientOptions,
+): Promise<ProxyClientResult<Res, ProxyClientErrorCode | ProxyCrisisCode>>;
+export function requestFromProxy<Req, Res>(
+  input: unknown,
+  exchange: ProxyExchange<Req, Res> & { acceptsCrisisSignal?: false },
+  options: ProxyClientOptions,
+): Promise<ProxyClientResult<Res>>;
 export async function requestFromProxy<Req, Res>(
   input: unknown,
-  { parseRequest, parseResult }: ProxyExchange<Req, Res>,
+  { parseRequest, parseResult, acceptsCrisisSignal = false }: ProxyExchange<Req, Res>,
   { endpoint, installationToken, fetchFn, timeoutMs }: ProxyClientOptions,
-): Promise<ProxyClientResult<Res>> {
+): Promise<ProxyClientResult<Res, ProxyClientErrorCode | ProxyCrisisCode>> {
   if (!isSecureEndpoint(endpoint)) return { ok: false, code: 'insecure_endpoint' };
   const request = parseRequest(input);
   if (!request.ok) return { ok: false, code: 'invalid_input' };
@@ -96,6 +117,7 @@ export async function requestFromProxy<Req, Res>(
       } catch {
         return { ok: false, code: 'invalid_response' } as const;
       }
+      if (acceptsCrisisSignal && isCrisisSignal(body)) return { ok: false, code: 'crisis_signal' } as const;
       if (typeof body !== 'object' || body === null || Array.isArray(body) || Object.keys(body).join() !== 'result') {
         return { ok: false, code: 'invalid_response' } as const;
       }
