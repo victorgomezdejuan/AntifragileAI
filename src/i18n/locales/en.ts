@@ -1125,13 +1125,37 @@ export const en: Catalog = {
         name: 'Emergency 999',
         description: 'If you or someone else is in immediate danger.',
       },
+      mxLineaDeLaVida: {
+        name: 'Línea de la Vida',
+        description: 'Public helpline in Mexico. Free, confidential and available 24 hours a day.',
+      },
+      mx911: {
+        name: 'Emergency 911',
+        description: 'If you or someone else is in immediate danger.',
+      },
+      arSaludMental: {
+        name: 'Mental health urgent line',
+        description: 'National line in Argentina. Free, confidential and available 24 hours a day.',
+      },
+      ar911: {
+        name: 'Emergency 911',
+        description: 'If you or someone else is in immediate danger. Some provinces use a different emergency number.',
+      },
+      co192: {
+        name: 'Line 192, option 4',
+        description: 'When you call, choose option 4 for mental health. Colombian Health Ministry line, free and available 24 hours a day.',
+      },
+      co123: {
+        name: 'Emergency 123',
+        description: 'If you or someone else is in immediate danger.',
+      },
       localEmergency: {
         name: 'Local emergency number',
         description: 'If there is immediate danger, call your local emergency number (112 in the EU).',
       },
       findAHelpline: {
         name: 'Find A Helpline',
-        description: 'International directory of free, confidential helplines by country.',
+        description: 'International directory of helplines by country.',
       },
     },
   },

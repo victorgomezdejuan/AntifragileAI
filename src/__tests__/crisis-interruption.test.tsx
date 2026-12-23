@@ -4,7 +4,7 @@
 // fails and the proxy is a test double (`setExtractDilemma`).
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getLocales } from 'expo-localization';
-import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 import { router } from 'expo-router';
 import fs from 'fs';
 import path from 'path';
@@ -198,6 +198,59 @@ describe('crisis signal interruption', () => {
     expect(openURL).toHaveBeenCalledWith('tel:116123');
     expect(screen.getByRole('button', { name: 'Call Emergency 999, 999' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Back to home' })).toBeTruthy();
+  });
+
+  describe.each([
+    {
+      region: 'MX',
+      own: [['mxLineaDeLaVida', '800 911 2000', 'tel:8009112000'], ['mx911', '911', 'tel:911']],
+      es: ['Línea de la Vida', /Línea pública de ayuda en México/, 'Emergencias 911', /peligro inmediato para ti o para otra persona\.$/],
+      en: ['Línea de la Vida', /Public helpline in Mexico/, 'Emergency 911', /someone else is in immediate danger\.$/],
+    },
+    {
+      region: 'AR',
+      own: [['arSaludMental', '0800 999 0091', 'tel:08009990091'], ['ar911', '911', 'tel:911']],
+      es: ['Urgencias de salud mental', /Línea nacional de Argentina/, 'Emergencias 911', /En algunas provincias/],
+      en: ['Mental health urgent line', /National line in Argentina/, 'Emergency 911', /Some provinces/],
+    },
+    {
+      region: 'CO',
+      own: [['co192', '192', 'tel:192'], ['co123', '123', 'tel:123']],
+      es: ['Línea 192, opción 4', /elige la opción 4/, 'Emergencias 123', /peligro inmediato para ti o para otra persona\.$/],
+      en: ['Line 192, option 4', /choose option 4/, 'Emergency 123', /someone else is in immediate danger\.$/],
+    },
+  ] as const)('help-resources-review: region $region', ({ region, own, es, en }) => {
+    it.each([
+      ['es', ES_LABELS, CRISIS_ES, es, 'Llamar a', 'Abrir'],
+      ['en', EN_LABELS, CRISIS_EN, en, 'Call', 'Open'],
+    ] as const)('UI in %s: saving a Draft with a signal shows its own resources, in order', async (language, labels, text, copy, call, openWord) => {
+      setRegion(`${language}-${region}`, language, region);
+      await i18n.changeLanguage(language);
+      await start();
+      await writeNewDilemma(labels, text, 'Option A');
+      await expectResourcesScreen();
+
+      // Only the resources of the region, in order: helpline, emergency number, directory.
+      const cards = screen.getAllByTestId(/^crisis-resource-/);
+      expect(cards.map((card) => card.props.testID)).toEqual([
+        ...own.map(([id]) => `crisis-resource-${id}`),
+        'crisis-resource-findAHelpline',
+      ]);
+      const [helplineName, helplineText, emergencyName, emergencyText] = copy;
+      for (const [index, name, description] of [
+        [0, helplineName, helplineText],
+        [1, emergencyName, emergencyText],
+      ] as const) {
+        const [, number, tel] = own[index];
+        expect(within(cards[index]).getByText(name)).toBeTruthy();
+        expect(within(cards[index]).getByText(description)).toBeTruthy();
+        expect(within(cards[index]).getByText(number)).toBeTruthy();
+        await fireEvent.press(screen.getByRole('button', { name: `${call} ${name}, ${number}` }));
+        expect(openURL).toHaveBeenLastCalledWith(tel);
+      }
+      await fireEvent.press(screen.getByRole('button', { name: `${openWord} Find A Helpline` }));
+      expect(openURL).toHaveBeenLastCalledWith('https://findahelpline.com');
+    });
   });
 
   it.each([
