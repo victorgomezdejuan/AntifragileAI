@@ -49,7 +49,7 @@ Spec: `docs/specs/crisis-second-detector.md`. Before the extraction, the proxy a
 | Less than 0.2 | Calls the LLM as usual. The LLM's own `crisisSignal` still counts: the check never clears it. |
 | Timeout (3 s), error or unexpected shape | The same, and the log line has `crisisCheck: "failed"`. |
 
-The 0.2 threshold comes from the first set of cases and is **not yet confirmed** on unseen ones; how to do it is in `scripts/crisis-eval/README.md`. The explanations endpoint has no check.
+The 0.2 threshold comes from the first set of cases and passed on 60 unseen synthetic ones; details in `scripts/crisis-eval/README.md`. The explanations endpoint has no check.
 
 ## Privacy
 

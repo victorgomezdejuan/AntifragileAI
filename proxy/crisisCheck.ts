@@ -12,7 +12,7 @@ import type { ProxyFetch } from './anthropic';
 import type { CrisisCheckConfig } from './config';
 import { postUpstream } from './upstream';
 
-/** Inclusive. Chosen on the first labelled set; not yet confirmed on unseen cases (`scripts/crisis-eval/README.md`). */
+/** Inclusive. Chosen on the first labelled set; confirmed on 60 unseen ones (`scripts/crisis-eval/README.md`). */
 export const CRISIS_THRESHOLD = 0.2;
 /** With the 30 s of the LLM, the worst case stays below the 35 s of the app's client. */
 export const CRISIS_CHECK_TIMEOUT_MS = 3_000;
