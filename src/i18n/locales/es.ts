@@ -1099,7 +1099,7 @@ export const es = {
   crisis: {
     title: 'Recursos de ayuda',
     heading: 'Paramos aquí un momento',
-    body: 'Lo que has escrito sugiere que tú o alguien cercano podéis estar pasando por algo muy difícil o en peligro. Eso merece ayuda de personas, no un análisis de opciones. Si hay un peligro inmediato, llama ahora a emergencias.',
+    body: 'Lo que has escrito sugiere una situación muy difícil o de peligro, para ti o para alguien cercano. Eso merece ayuda de personas, no un análisis de opciones. Si hay un peligro inmediato, llama ahora a emergencias.',
     notEvaluated: 'No hemos analizado ni evaluado este Dilema. Tu texto sigue guardado solo en este dispositivo: puedes editarlo o descartarlo cuando quieras.',
     resourcesTitle: 'Puedes hablar con alguien ahora',
     call: 'Llamar al {{number}}',
@@ -1114,7 +1114,7 @@ export const es = {
       },
       es112: {
         name: 'Emergencias 112',
-        description: 'Si tú u otra persona estáis en peligro inmediato.',
+        description: 'Si hay peligro inmediato para ti o para otra persona.',
       },
       us988: {
         name: '988 Suicide & Crisis Lifeline',
@@ -1122,7 +1122,7 @@ export const es = {
       },
       us911: {
         name: 'Emergencias 911',
-        description: 'Si tú u otra persona estáis en peligro inmediato.',
+        description: 'Si hay peligro inmediato para ti o para otra persona.',
       },
       gbSamaritans: {
         name: 'Samaritans',
@@ -1130,7 +1130,31 @@ export const es = {
       },
       gb999: {
         name: 'Emergencias 999',
-        description: 'Si tú u otra persona estáis en peligro inmediato.',
+        description: 'Si hay peligro inmediato para ti o para otra persona.',
+      },
+      mxLineaDeLaVida: {
+        name: 'Línea de la Vida',
+        description: 'Línea pública de ayuda en México. Gratuita, confidencial y disponible las 24 horas.',
+      },
+      mx911: {
+        name: 'Emergencias 911',
+        description: 'Si hay peligro inmediato para ti o para otra persona.',
+      },
+      arSaludMental: {
+        name: 'Urgencias de salud mental',
+        description: 'Línea nacional de Argentina. Gratuita, confidencial y disponible las 24 horas.',
+      },
+      ar911: {
+        name: 'Emergencias 911',
+        description: 'Si hay peligro inmediato para ti o para otra persona. En algunas provincias el número de emergencias es otro.',
+      },
+      co192: {
+        name: 'Línea 192, opción 4',
+        description: 'Al llamar, elige la opción 4: salud mental. Línea del Ministerio de Salud de Colombia, gratuita y disponible las 24 horas.',
+      },
+      co123: {
+        name: 'Emergencias 123',
+        description: 'Si hay peligro inmediato para ti o para otra persona.',
       },
       localEmergency: {
         name: 'Número local de emergencias',
@@ -1138,7 +1162,7 @@ export const es = {
       },
       findAHelpline: {
         name: 'Find A Helpline',
-        description: 'Directorio internacional de líneas de ayuda gratuitas y confidenciales por país.',
+        description: 'Directorio internacional de líneas de ayuda por país.',
       },
     },
   },

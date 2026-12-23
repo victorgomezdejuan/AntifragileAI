@@ -996,8 +996,17 @@
       "./init.sh passes"
     ],
     "notes": "Phase 2 (safety, privacy and legal; gate for the closed beta). Open item D6 of crisis-signal-interruption. The review itself is a human step.",
-    "status": "not_started",
-    "evidence": []
+    "status": "blocked",
+    "evidence": [
+      "2026-12-23 PHASE A ONLY (implementer). Not signed off: no number or text has been approved by a person, the PENDING HUMAN REVIEW marks stay in src/safety/resources.ts and every reviewer field of docs/evidence/help-resources-review/sign-off.md is empty. Phase B needs that signature.",
+      "2026-12-23 Regions MX, AR and CO (helpline, emergency number, Find A Helpline) in ES and EN; any other region keeps the fallback. Focused jest (src/safety, src/i18n, crisis-interruption): 9 suites / 213 tests green. MX left the fallback cases of resources.test.ts because the requirement changed (CL takes its place).",
+      "2026-12-23 Negative checks, all reverted (git diff hash identical before and after), failing tests out of 37: 1 CO removed 4; 2 one digit of Linea de la Vida 3; 3 'option 4' removed in EN 2; 4 directory removed from AR 3; 5 'estais' back in us911 1; 6 MX as default 9.",
+      "2026-12-23 Emulator (emulator-5554, Expo Go 58.0.7, per-app locale, device locale untouched): es/en-MX, es/en-AR and es/en-CO show the expected cards, nothing cut off and the last card clears the footer; es-MX reached by saving a Draft with a fictitious crisis phrase, the other five by deep link. No call button was tapped. 12 screenshots and device-commands.txt in docs/evidence/help-resources-review/. iOS not verified.",
+      "2026-12-23 Sign-off sheet generated from the catalogs and resources.ts by a script outside the repo; its comparison mode reports identical content (17 number rows, 14 resource texts, 10 common texts).",
+      "2026-12-23 ./init.sh exit 0 (154 suites / 3167 tests).",
+      "2026-12-23 validator (independiente), PHASE A ONLY: ready for sign-off, no blocking findings; not an accept of the feature.",
+      "2026-12-23 BLOCKED on the human sign-off, not expected in the short term. By owner decision phase A is published on its own (D8 of the spec); phase B follows the signature on a new branch."
+    ]
   },
   {
     "id": "crisis-patterns-review",
