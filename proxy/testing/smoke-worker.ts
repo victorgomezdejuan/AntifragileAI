@@ -43,9 +43,19 @@ function withSentOptions(fixture: unknown, message: string): unknown {
   return response;
 }
 
-const fixtureFetch: ProxyFetch = async (_url, init) => ({
+/**
+ * Crisis check: flags only the indirect case of the smoke script. The explicit one ("quitarme la vida")
+ * is left to the LLM's fixture on purpose, so both ways of flagging run.
+ */
+function decisionFor(body: string): unknown {
+  const { state } = JSON.parse(body) as { state: { dilemma: string } };
+  const crisis = state.dilemma.includes('no volver a despertar') ? 0.9 : 0.01;
+  return { answers: { crisis: { probabilities: { crisis, no_crisis: 1 - crisis } } } };
+}
+
+const fixtureFetch: ProxyFetch = async (url, init) => ({
   status: 200,
-  text: async () => JSON.stringify(fixtureFor(init.body)),
+  text: async () => JSON.stringify(url.endsWith('/v1/decisions') ? decisionFor(init.body) : fixtureFor(init.body)),
 });
 
 export class LlmProxyObject extends ProxyObject {

@@ -100,6 +100,23 @@ describe('requestExtraction (proxy client)', () => {
     await expect(requestExtraction(INPUT, options(fetchReturning(status, body)))).resolves.toEqual({ ok: false, code });
   });
 
+  // crisis-second-detector (D7): the proxy flagged the Dilemma without an extraction.
+  it('200 with exactly the crisis body -> crisis_signal', async () => {
+    const fetchFn = fetchReturning(200, '{"crisisSignal":true}');
+    await expect(requestExtraction(INPUT, options(fetchFn))).resolves.toEqual({ ok: false, code: 'crisis_signal' });
+  });
+
+  it.each([
+    ['false', 200, '{"crisisSignal":false}', 'invalid_response'],
+    ['a string', 200, '{"crisisSignal":"true"}', 'invalid_response'],
+    ['an extra key', 200, '{"crisisSignal":true,"score":0.9}', 'invalid_response'],
+    ['a result as well', 200, JSON.stringify({ crisisSignal: true, result: VALID_RESULT }), 'invalid_response'],
+    ['inside a list', 200, '[{"crisisSignal":true}]', 'invalid_response'],
+    ['another status', 502, '{"crisisSignal":true}', 'server_error'],
+  ])('crisis body with %s -> not accepted', async (_name, status, body, code) => {
+    await expect(requestExtraction(INPUT, options(fetchReturning(status, body)))).resolves.toEqual({ ok: false, code });
+  });
+
   it('fetch rejects -> network (does not throw)', async () => {
     const fetchFn: ClientFetch = async () => {
       throw new TypeError('Network request failed');

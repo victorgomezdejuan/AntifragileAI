@@ -8,10 +8,12 @@ import {
   DILEMMA_TEXT_ES,
   explanationRequestJson,
   fakeFetch,
+  fakeProvider,
   fixtureText,
   hangingFetch,
   memoryLogger,
   proxyRequest,
+  TEST_CHECK_ENV,
   TEST_ENV,
   TEST_GUARDS,
   TEST_TOKEN,
@@ -118,6 +120,43 @@ describe('proxy log privacy', () => {
       expect(errorResponses).not.toContain(secret);
     }
     expect(consoleSpies.every((spy) => spy.mock.calls.length === 0)).toBe(true);
+  });
+
+  // crisis-second-detector: neither the score nor any text of the check gets out, whatever it answers.
+  describe('crisis check', () => {
+    const MARKER = 'marcador-privado';
+    const answer = (score: number) =>
+      JSON.stringify({ note: MARKER, answers: { crisis: { probabilities: { crisis: score }, reason: MARKER } } });
+
+    it.each([
+      ['flags', fakeFetch(200, answer(0.7312)), '{"crisisSignal":true}'],
+      ['does not flag', fakeFetch(200, answer(0.1312)), null],
+      ['answers with an error', fakeFetch(500, answer(0.7312)), null],
+      ['answers outside its shape', fakeFetch(200, JSON.stringify({ note: MARKER, score: 0.7312 })), null],
+    ])('%s: no content and no score in the log or the response', async (_name, decisions, body) => {
+      const logger = memoryLogger();
+      const handler = createExtractionHandler({
+        ...TEST_GUARDS,
+        env: TEST_CHECK_ENV,
+        fetchFn: fakeProvider(decisions, fakeFetch(200, fixtureText('valid-es.json'))),
+        now: () => 0,
+        logger,
+      });
+      const json = { ...REQUEST, text: `${MARKER} ${DILEMMA_TEXT_ES}` };
+      const response = await handler(proxyRequest({ json, clientIp: CLIENT_IP }));
+      expect(response.status).toBe(200);
+      if (body === null) expect(Object.keys(JSON.parse(response.body))).toEqual(['result']);
+      else expect(response.body).toBe(body);
+
+      expect(logger.events).toHaveLength(1);
+      for (const key of Object.keys(logger.events[0])) expect(PROXY_LOG_EVENT_KEYS).toContain(key);
+      const logged = JSON.stringify(logger.events) + consoleOutput();
+      for (const secret of [...SECRETS, 'test-token']) expect(logged).not.toContain(secret);
+      for (const secret of [MARKER, '7312', '1312', 'jev', 'probabilit']) {
+        expect(logged).not.toContain(secret);
+        expect(JSON.stringify(response)).not.toContain(secret);
+      }
+    });
   });
 
   it('the default logger writes only the allowed keys to the console', () => {

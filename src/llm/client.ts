@@ -6,13 +6,20 @@
  */
 import type { ExtractionResult } from './extraction/contract';
 import { parseExtractionRequest, parseExtractionResult } from './extraction/validate';
-import { requestFromProxy, type ClientFetch, type ProxyClientErrorCode, type ProxyClientResult } from './proxyClient';
+import {
+  requestFromProxy,
+  type ClientFetch,
+  type ProxyClientErrorCode,
+  type ProxyClientResult,
+  type ProxyCrisisCode,
+} from './proxyClient';
 
 export type { ClientFetch } from './proxyClient';
 
-export type ExtractionClientErrorCode = ProxyClientErrorCode;
+/** `crisis_signal`: the proxy's crisis check flagged the Dilemma and there is no extraction. */
+export type ExtractionClientErrorCode = ProxyClientErrorCode | ProxyCrisisCode;
 
-export type ExtractionClientResult = ProxyClientResult<ExtractionResult>;
+export type ExtractionClientResult = ProxyClientResult<ExtractionResult, ExtractionClientErrorCode>;
 
 /** Platform (React Native) `fetch` shaped as `ClientFetch`: the app's only `fetch(`. */
 export const platformFetch: ClientFetch = (url, init) => fetch(url, init);
@@ -33,7 +40,11 @@ export async function requestExtraction(
 ): Promise<ExtractionClientResult> {
   return requestFromProxy(
     input,
-    { parseRequest: parseExtractionRequest, parseResult: (result) => parseExtractionResult(result) },
+    {
+      parseRequest: parseExtractionRequest,
+      parseResult: (result) => parseExtractionResult(result),
+      acceptsCrisisSignal: true,
+    },
     { endpoint, installationToken, fetchFn, timeoutMs },
   );
 }

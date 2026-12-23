@@ -77,6 +77,7 @@ const INVALID: [string, ProxyEnv][] = [
   ['token without a base URL', { ...CUSTOM, ANTHROPIC_BASE_URL: undefined }],
   ['token with the default host', { ...CUSTOM, ANTHROPIC_BASE_URL: 'https://api.anthropic.com' }],
   ['custom host without a model', { ...CUSTOM, ANTHROPIC_MODEL: '  ' }],
+  ['crisis check on the default host', { ANTHROPIC_API_KEY: 'test-key', CRISIS_CHECK_MODEL: 'jev' }],
   ...[
     'http://provider.example.test',
     'provider.example.test',
@@ -87,6 +88,31 @@ const INVALID: [string, ProxyEnv][] = [
     'https://',
   ].map((baseUrl): [string, ProxyEnv] => [`base URL ${baseUrl}`, { ...CUSTOM, ANTHROPIC_BASE_URL: baseUrl }]),
 ];
+
+describe('crisis check (crisis-second-detector, D5)', () => {
+  it.each([undefined, '', '  '])('CRISIS_CHECK_MODEL %p: no check', (value) => {
+    expect(readProxyConfig({ ...CUSTOM, CRISIS_CHECK_MODEL: value })).not.toHaveProperty('crisisCheck');
+  });
+
+  it('same base URL and credential as the Messages API', () => {
+    const env = { ...CUSTOM, ANTHROPIC_BASE_URL: 'https://provider.example.test/a/', CRISIS_CHECK_MODEL: ' jev ' };
+    expect(readProxyConfig(env)).toMatchObject({
+      upstream: { messagesUrl: 'https://provider.example.test/a/v1/messages' },
+      crisisCheck: {
+        decisionsUrl: 'https://provider.example.test/a/v1/decisions',
+        model: 'jev',
+        bearerToken: 'test-token',
+      },
+    });
+  });
+
+  it.each([undefined, 'https://api.anthropic.com'])('on the default host (%p) the provider is invalid', (baseUrl) => {
+    const env = { ANTHROPIC_API_KEY: 'test-key', ANTHROPIC_BASE_URL: baseUrl, CRISIS_CHECK_MODEL: 'jev' };
+    const config = readProxyConfig(env);
+    expect(config.upstream).toBeUndefined();
+    expect(config).not.toHaveProperty('crisisCheck');
+  });
+});
 
 describe.each(HANDLERS)('%s handler with each provider', (_name, create, fixture, json) => {
   it.each(INVALID)('%s: 500 config_error without calling the upstream', async (_case, env) => {

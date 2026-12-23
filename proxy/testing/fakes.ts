@@ -41,6 +41,21 @@ export function fakeFetch(status: number, body: string): ProxyFetch & { calls: F
   return fn;
 }
 
+/** Response of the crisis check (`/v1/decisions`) with this probability of a crisis. */
+export const decisionText = (crisis: unknown): string =>
+  JSON.stringify({ answers: { crisis: { probabilities: { crisis } } } });
+
+/** One `fetch` per provider endpoint, and the paths called in order. */
+export function fakeProvider(decisions: ProxyFetch, messages: ProxyFetch): ProxyFetch & { paths: string[] } {
+  const paths: string[] = [];
+  const fn = ((url, init) => {
+    paths.push(new URL(url).pathname);
+    return (url.endsWith('/v1/decisions') ? decisions : messages)(url, init);
+  }) as ProxyFetch & { paths: string[] };
+  fn.paths = paths;
+  return fn;
+}
+
 /** `fetch` that never resolves (for the timeout). */
 export const hangingFetch: ProxyFetch = () => new Promise(() => undefined);
 
@@ -60,6 +75,13 @@ export const TEST_GUARDS = {
   dailyCap: { reserve: () => ({ allowed: true }) } as DailyCap,
 };
 export const TEST_ENV = { ANTHROPIC_API_KEY: 'test-key' } as const;
+/** Custom provider with the crisis check configured. */
+export const TEST_CHECK_ENV = {
+  ANTHROPIC_BASE_URL: 'https://provider.example.test',
+  ANTHROPIC_AUTH_TOKEN: 'test-token',
+  ANTHROPIC_MODEL: 'chat',
+  CRISIS_CHECK_MODEL: 'jev',
+} as const;
 export const DILEMMA_TEXT_ES =
   'Llevo ocho años en la consultora y quiero dejarlo para abrir una cafetería con mi socia Marta en Lavapiés.';
 export const DILEMMA_TEXT_EN = 'We are thinking of moving the family from Manchester to Lisbon for a remote job.';

@@ -5,12 +5,15 @@ import { PROXY_LOG_EVENT_KEYS } from '../logger';
 import { DEFAULT_IP_LIMIT, DEFAULT_ISSUANCE_LIMIT, DEFAULT_TOKEN_LIMIT, HOUR_MS } from '../rateLimiter';
 import { createFakeObjectStorage, type FakeObjectStorage } from '../testing/fakeObjectStorage';
 import {
+  decisionText,
   DILEMMA_TEXT_ES,
   explanationRequestJson,
   fakeFetch,
+  fakeProvider,
   fixtureText,
   hangingFetch,
   issueTestToken,
+  TEST_CHECK_ENV,
   TEST_SIGNING_KEY,
   TEST_TOKEN,
 } from '../testing/fakes';
@@ -313,6 +316,30 @@ describe('proxy object', () => {
       clock = 19_676 * DAY_MS;
       expect((await send(second, explainCall())).status).toBe(200);
       expectPrivate(6);
+    });
+
+    // crisis-second-detector: the check is one more call of the same cap.
+    it('the crisis check counts as a call: with a cap of 3, one Dilemma and the check of the next', async () => {
+      const provider = fakeProvider(fakeFetch(200, decisionText(0)), fakeFetch(200, fixtureText('valid-es.json')));
+      const object = createObject(provider, { ...env(3), ...TEST_CHECK_ENV, ANTHROPIC_API_KEY: undefined });
+      expect((await send(object)).status).toBe(200);
+      for (let i = 0; i < 2; i += 1) {
+        expect(await (await send(object)).json()).toEqual({ error: 'daily_cap_reached' });
+      }
+      expect(provider.paths).toEqual(['/v1/decisions', '/v1/messages', '/v1/decisions']);
+      expectPrivate(3);
+    });
+
+    it('a flag of the crisis check: only the signal, one call and nothing about it stored', async () => {
+      const provider = fakeProvider(fakeFetch(200, decisionText(0.7312)), fakeFetch(500, ''));
+      const object = createObject(provider, { ...env(9), ...TEST_CHECK_ENV, ANTHROPIC_API_KEY: undefined });
+      const text = await (await send(object)).text();
+      expect(text).toBe('{"crisisSignal":true}');
+      expect(provider.paths).toEqual(['/v1/decisions']);
+      // Token, IP and the total of the day, as in any other request.
+      expect(storage.rowCount()).toBe(3);
+      expect(storage.dump()).not.toMatch(/7312|crisis/i);
+      expectPrivate(1, text);
     });
 
     it('two concurrent requests with one call left make exactly one provider call', async () => {

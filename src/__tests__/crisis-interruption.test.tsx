@@ -335,6 +335,40 @@ describe('crisis signal interruption', () => {
     await expectUntouched(id);
   });
 
+  it.each([
+    ['es', TEXT_ES, 'Pedir análisis', 'Paramos aquí un momento'],
+    ['en', 'Should I leave the consultancy to open the café?', 'Request analysis', "Let's pause here for a moment"],
+  ] as const)('crisis-second-detector (%s): the gateway answers crisis_signal -> resources, nothing prefilled or evaluated', async (language, text, request, title) => {
+    setRegion(`${language}-ES`, language, 'ES');
+    const proxy = fakeProxy({ ok: false, code: 'crisis_signal' });
+    await i18n.changeLanguage(language);
+    const { id, own } = await seed(text);
+    await openFacts(id);
+    await fireEvent.press(screen.getByRole('button', { name: request }));
+    await expectResourcesScreen();
+    expect(screen.getByText(title)).toBeTruthy();
+    expect(proxy).toHaveBeenCalledTimes(1);
+    expect(await count('llm_crisis_flag')).toBe(1);
+    await expectUntouched(id);
+
+    await openFacts(id);
+    expect(
+      screen.queryAllByTestId(new RegExp(`^fact-${own[0]}-`)).some((n) => n.props.accessibilityState?.checked === true),
+    ).toBe(false);
+    expect(screen.queryByTestId('prefill-applied')).toBeNull();
+    expect(screen.queryByTestId('prefill-proposals')).toBeNull();
+  });
+
+  it('crisis-second-detector: Draft without Options -> no Options are proposed', async () => {
+    fakeProxy({ ok: false, code: 'crisis_signal' });
+    const { id } = await seed(TEXT_ES, []);
+    await act(async () => router.push({ pathname: '/facts/[id]', params: { id: String(id) } }));
+    await screen.findByTestId('facts-needs-options');
+    await fireEvent.press(screen.getByRole('button', { name: 'Pedir análisis' }));
+    await expectResourcesScreen();
+    expect(await count('option')).toBe(1);
+  });
+
   it('scenario 4: Draft without Options with the LLM flag -> no Options are proposed', async () => {
     fakeProxy({ ok: true, result: { ...VALID_ES, crisisSignal: true } });
     const { id } = await seed(TEXT_ES, []);

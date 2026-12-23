@@ -79,6 +79,7 @@ describe('requestExplanations (proxy client)', () => {
   it.each([
     ['broken JSON', '{'],
     ['no result', JSON.stringify({ data: VALID_RESULT })],
+    ['the crisis body, only valid for the extraction', '{"crisisSignal":true}'],
     ['extra key next to result', JSON.stringify({ result: VALID_RESULT, class: 'canica' })],
     ['unrequested id', JSON.stringify({ result: { explanations: [{ id: 'warning:o2', text: 'x' }] } })],
     ['text with a number', JSON.stringify({ result: { explanations: [{ id: 'warning:o1', text: 'Un 70% falla.' }] } })],

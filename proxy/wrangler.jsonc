@@ -19,6 +19,8 @@
   "vars": {
     "ANTHROPIC_BASE_URL": "https://inference.devexpert.io",
     "ANTHROPIC_MODEL": "chat",
+    // Crisis check before the extraction (`crisisCheck.ts`). Without it there is no check.
+    "CRISIS_CHECK_MODEL": "jev",
     // Provider calls per UTC day for the whole deployment (a string; "0" stops them all).
     "DAILY_CALL_CAP": "200"
   },

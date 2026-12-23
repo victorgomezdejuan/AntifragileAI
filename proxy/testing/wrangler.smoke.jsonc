@@ -15,6 +15,7 @@
     // FAKE values: they protect nothing and are never sent anywhere.
     "ANTHROPIC_BASE_URL": "https://provider.example.test",
     "ANTHROPIC_MODEL": "fixture-model",
+    "CRISIS_CHECK_MODEL": "fixture-crisis-model",
     "ANTHROPIC_AUTH_TOKEN": "fake-provider-token",
     "RATE_LIMIT_HMAC_KEY": "fake-hmac-key-for-the-local-smoke-only",
     "TOKEN_SIGNING_KEY": "fake-signing-key-for-the-local-smoke-only",

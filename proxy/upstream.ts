@@ -1,22 +1,37 @@
 /**
- * Messages API call with a timeout, shared by both handlers (`handler.ts` and
- * `explanationHandler.ts`). The body of an upstream error is never read, forwarded or logged:
- * only error, timeout or success are distinguished.
+ * Provider calls with a timeout: the Messages API (`callAnthropic`, shared by `handler.ts` and
+ * `explanationHandler.ts`) and any other endpoint of the provider (`postUpstream`, `crisisCheck.ts`).
+ * The body of an upstream error is never read, forwarded or logged: only error, timeout or success are
+ * distinguished.
  */
 import { buildAnthropicHeaders, type ProxyFetch } from './anthropic';
 import type { ProviderUpstream } from './config';
 
 export type UpstreamFailureCode = 'upstream_error' | 'upstream_timeout';
 
-/** Content-free upstream failure: a code and, for a non-2xx response, its HTTP status (only for the log). */
+/**
+ * Content-free upstream failure: a code and, for a non-2xx response, its HTTP status (only for the log).
+ * No parameter properties: `scripts/crisis-eval.mjs` loads this file with Node's type stripping.
+ */
 export class UpstreamFailure {
-  constructor(
-    readonly code: UpstreamFailureCode,
-    readonly upstreamStatus?: number,
-  ) {}
+  readonly code: UpstreamFailureCode;
+  readonly upstreamStatus?: number;
+
+  constructor(code: UpstreamFailureCode, upstreamStatus?: number) {
+    this.code = code;
+    this.upstreamStatus = upstreamStatus;
+  }
 }
 
 const UPSTREAM_TIMEOUT = Symbol('upstream_timeout');
+
+export interface UpstreamPost {
+  readonly fetchFn: ProxyFetch;
+  readonly url: string;
+  readonly headers: Record<string, string>;
+  readonly body: Record<string, unknown>;
+  readonly timeoutMs: number;
+}
 
 export interface UpstreamCall {
   readonly fetchFn: ProxyFetch;
@@ -25,8 +40,14 @@ export interface UpstreamCall {
   readonly timeoutMs: number;
 }
 
+/** Messages API call: text of a 2xx response. Throws `UpstreamFailure` in any other case. */
+export function callAnthropic({ fetchFn, upstream, body, timeoutMs }: UpstreamCall): Promise<string> {
+  const headers = buildAnthropicHeaders(upstream.credential);
+  return postUpstream({ fetchFn, url: upstream.messagesUrl, headers, body, timeoutMs });
+}
+
 /** Text of a 2xx upstream response. Throws `UpstreamFailure` in any other case. */
-export async function callAnthropic({ fetchFn, upstream, body, timeoutMs }: UpstreamCall): Promise<string> {
+export async function postUpstream({ fetchFn, url, headers, body, timeoutMs }: UpstreamPost): Promise<string> {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<typeof UPSTREAM_TIMEOUT>((resolve) => {
@@ -36,9 +57,9 @@ export async function callAnthropic({ fetchFn, upstream, body, timeoutMs }: Upst
     }, timeoutMs);
   });
   const call = (async () => {
-    const response = await fetchFn(upstream.messagesUrl, {
+    const response = await fetchFn(url, {
       method: 'POST',
-      headers: buildAnthropicHeaders(upstream.credential),
+      headers,
       body: JSON.stringify(body),
       signal: controller.signal,
     });
