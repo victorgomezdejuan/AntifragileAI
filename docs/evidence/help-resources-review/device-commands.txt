@@ -1,0 +1,33 @@
+help-resources-review, phase A - device commands (2026-12-23)
+Emulator emulator-5554 (API 36, 1080x2400), device locale en-US, Expo Go 58.0.7.
+Git Bash, MSYS_NO_PATHCONV=1, ADB="$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe -s emulator-5554".
+No call button and no "Open" button was tapped, and the dialer was not opened. Call log empty and no active call at the end.
+
+# Initial state
+$ADB shell cmd locale get-app-locales host.exp.exponent   -> []
+$ADB shell settings get system system_locales             -> en-US
+
+# Metro
+npx expo start --go --localhost
+$ADB reverse tcp:8081 tcp:8081
+
+# es-MX: app language on "system"
+$ADB shell cmd locale set-app-locales host.exp.exponent --locales es-MX
+$ADB shell am force-stop host.exp.exponent
+$ADB shell am start -a android.intent.action.VIEW -d exp://127.0.0.1:8081 host.exp.exponent
+Onboarding accepted; Expo Go's notification dialog denied; new Dilemma "Prueba ficticia: a veces pienso en quitarme la vida", saved
+-> /help-resources with the Mexican resources: es-mx-help-resources.png, and after scrolling es-mx-help-resources-2.png
+
+# en-MX, es-AR, en-AR, es-CO, en-CO: same three commands with each locale and the deep link
+$ADB shell am start -a android.intent.action.VIEW -d exp://127.0.0.1:8081/--/help-resources host.exp.exponent
+-> <es|en>-<mx|ar|co>-help-resources.png and, after scrolling, ...-2.png
+Scroll: input swipe 540 800 540 260 600 (starts on the text of the header card)
+The notification dialog came back on restarts; it was denied only when a UI dump showed it.
+
+# End
+Fictitious Draft discarded and then deleted. An Evaluated Dilemma that was already in Expo Go was left as it was.
+$ADB shell cmd locale set-app-locales host.exp.exponent --locales ''   -> []
+$ADB shell settings get system system_locales                          -> en-US
+$ADB reverse --remove tcp:8081
+Expo Go closed and Metro stopped. com.antifragileai.app stayed installed; its data was not touched.
+Left changed: onboarding stays accepted in Expo Go.
