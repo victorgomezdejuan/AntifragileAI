@@ -55,4 +55,15 @@ describe('default timeout of the proxy clients', () => {
     expect(settled).toHaveBeenCalledWith({ ok: false, code: 'timeout' });
     expect(fetchFn.mock.calls[0][1].signal.aborted).toBe(true);
   });
+
+  it('a 429 whose body never ends is rate_limited, not timeout: the LLM did not run', async () => {
+    const settled = jest.fn();
+    void requestExplanations(EXPLANATION_INPUT, {
+      endpoint: 'https://proxy.example.test/llm',
+      installationToken: 'token',
+      fetchFn: async () => ({ status: 429, text: () => new Promise<string>(() => undefined) }),
+    }).then(settled);
+    await jest.advanceTimersByTimeAsync(DEFAULT_EXPLANATION_TIMEOUT_MS);
+    expect(settled).toHaveBeenCalledWith({ ok: false, code: 'rate_limited' });
+  });
 });

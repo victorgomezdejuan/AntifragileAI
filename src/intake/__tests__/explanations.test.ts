@@ -218,7 +218,7 @@ describe('loadExplanations: valid response and budget (scenarios 1 and 2)', () =
 });
 
 describe('loadExplanations: template fallback (scenario 3)', () => {
-  const NO_CALL = ['not_configured', 'token_unavailable', 'insecure_endpoint', 'invalid_input', 'network', 'rate_limited', 'unauthorized'] as const;
+  const NO_CALL = ['not_configured', 'token_unavailable', 'insecure_endpoint', 'invalid_input', 'network', 'rate_limited', 'daily_cap_reached', 'unauthorized'] as const;
   const MAY_HAVE_CALLED = ['timeout', 'server_error', 'invalid_response'] as const;
 
   it('the no-LLM-call codes are exactly those of D4', () => {

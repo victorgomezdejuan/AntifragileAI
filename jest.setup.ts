@@ -21,7 +21,7 @@ jest.mock('@/db/expoSqliteDatabase', () => ({
 }));
 
 // `expo-crypto`: jest-expo leaves the native module unimplemented (`randomUUID()` -> undefined);
-// Node's cryptographic UUID is used instead, with the same shape (anonymous install token).
+// Node's cryptographic UUID is used instead, with the same shape (`src/telemetry/`).
 jest.mock('expo-crypto', () => ({
   ...jest.requireActual('expo-crypto'),
   randomUUID: jest.fn(() => jest.requireActual<typeof import('crypto')>('crypto').randomUUID()),
@@ -44,7 +44,7 @@ jest.mock('@/privacy/expoExportSink', () => ({
 }));
 
 // LLM proxy (`llm-proxy-deployment`, D9): tests never reach the deployed proxy. Whatever `extra` the
-// platform serves, both endpoints are removed from it, so the default gateways stay `not_configured`.
+// platform serves, the three endpoints are removed from it, so the default gateways stay `not_configured`.
 // `jest-expo` serves an empty config today; this keeps it true if it starts reading `app.json`.
 jest.mock('expo-constants', () => {
   const actual = jest.requireActual('expo-constants');
@@ -54,7 +54,12 @@ jest.mock('expo-constants', () => {
       get: () => {
         const config = base.expoConfig;
         if (!config?.extra) return config;
-        const { extractionEndpoint: _extraction, explanationEndpoint: _explanation, ...extra } = config.extra;
+        const {
+          extractionEndpoint: _extraction,
+          explanationEndpoint: _explanation,
+          tokenEndpoint: _token,
+          ...extra
+        } = config.extra;
         return { ...config, extra };
       },
     },

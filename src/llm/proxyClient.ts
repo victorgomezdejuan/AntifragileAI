@@ -7,12 +7,15 @@
  * Internal: it can send any content, so only those two clients may import it (guarded by
  * `llm-boundaries.test.ts`) and `index.ts` does not re-export it.
  */
+import { isSecureEndpoint } from './config';
+
 export type ProxyClientErrorCode =
   | 'invalid_input'
   | 'insecure_endpoint'
   | 'network'
   | 'timeout'
   | 'rate_limited'
+  | 'daily_cap_reached'
   | 'unauthorized'
   | 'server_error'
   | 'invalid_response';
@@ -40,8 +43,16 @@ export interface ProxyExchange<Req, Res> {
 
 const TIMEOUT = Symbol('timeout');
 
+/** Whether a 429 is the proxy's global daily cap; anything else is the caller's own rate limit. */
+async function isDailyCap(response: { text(): Promise<string> }): Promise<boolean> {
+  try {
+    return JSON.stringify(JSON.parse(await response.text())) === '{"error":"daily_cap_reached"}';
+  } catch {
+    return false;
+  }
+}
+
 const statusCode = (status: number): ProxyClientErrorCode => {
-  if (status === 429) return 'rate_limited';
   if (status === 401) return 'unauthorized';
   if (status === 400 || status === 413) return 'invalid_input';
   return 'server_error';
@@ -52,12 +63,13 @@ export async function requestFromProxy<Req, Res>(
   { parseRequest, parseResult }: ProxyExchange<Req, Res>,
   { endpoint, installationToken, fetchFn, timeoutMs }: ProxyClientOptions,
 ): Promise<ProxyClientResult<Res>> {
-  if (typeof endpoint !== 'string' || !endpoint.startsWith('https://')) return { ok: false, code: 'insecure_endpoint' };
+  if (!isSecureEndpoint(endpoint)) return { ok: false, code: 'insecure_endpoint' };
   const request = parseRequest(input);
   if (!request.ok) return { ok: false, code: 'invalid_input' };
 
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let limited = false;
   const timeout = new Promise<typeof TIMEOUT>((resolve) => {
     timer = setTimeout(() => {
       controller.abort();
@@ -73,6 +85,10 @@ export async function requestFromProxy<Req, Res>(
         body: JSON.stringify(request.value),
         signal: controller.signal,
       });
+      if (response.status === 429) {
+        limited = true;
+        return { ok: false, code: (await isDailyCap(response)) ? 'daily_cap_reached' : 'rate_limited' } as const;
+      }
       if (response.status !== 200) return { ok: false, code: statusCode(response.status) } as const;
       let body: unknown;
       try {
@@ -89,7 +105,8 @@ export async function requestFromProxy<Req, Res>(
     // A late rejection (after the timeout) must not go uncaught.
     call.catch(() => undefined);
     const outcome = await Promise.race([call, timeout]);
-    if (outcome === TIMEOUT) return { ok: false, code: 'timeout' };
+    // A 429 whose body never ends still means that the LLM did not run.
+    if (outcome === TIMEOUT) return { ok: false, code: limited ? 'rate_limited' : 'timeout' };
     return outcome;
   } catch {
     return { ok: false, code: controller.signal.aborted ? 'timeout' : 'network' };

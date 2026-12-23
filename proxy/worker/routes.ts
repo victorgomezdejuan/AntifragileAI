@@ -12,6 +12,7 @@ export interface ProxyRoute {
 const ROUTES: Readonly<Record<string, ProxyRoute>> = {
   '/v1/extract': { event: 'extraction', bodyMaxBytes: EXTRACTION_LIMITS.bodyMaxBytes },
   '/v1/explain': { event: 'explanation', bodyMaxBytes: EXPLANATION_LIMITS.bodyMaxBytes },
+  '/v1/token': { event: 'token', bodyMaxBytes: 0 },
 };
 
 export const findRoute = (path: string): ProxyRoute | undefined =>

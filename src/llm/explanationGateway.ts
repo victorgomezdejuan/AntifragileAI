@@ -3,15 +3,15 @@
  * the same pattern as `getExtractDilemma` (`gateway.ts`): the Evaluation screen only requests
  * explanations through `loadExplanations` -> `getExplainEvaluation()`; tests register a double
  * with `setExplainEvaluation()`. The default value (created when the module loads, like the
- * extraction one) composes the `app.json` URL (`expo.extra.explanationEndpoint`), the anonymous
- * installation token shared with extraction, `platformFetch` and `requestExplanations`. It never
- * throws or logs anything: errors are codes.
+ * extraction one) composes the `app.json` URLs (`expo.extra.explanationEndpoint`, `tokenEndpoint`), the
+ * installation token issued by the proxy and shared with extraction (`withInstallationToken`),
+ * `platformFetch` and `requestExplanations`. It never throws or logs anything: errors are codes.
  */
 import { platformFetch, type ClientFetch } from './client';
-import { getExplanationEndpoint } from './config';
+import { getExplanationEndpoint, getTokenEndpoint, isSecureEndpoint } from './config';
 import type { ExplanationRequest, ExplanationResult } from './explanation/contract';
 import { requestExplanations, type ExplanationClientErrorCode } from './explanationClient';
-import { getOrCreateInstallationToken, randomInstallationToken } from './installationToken';
+import { withInstallationToken } from './installationToken';
 
 export type ExplainEvaluationErrorCode = ExplanationClientErrorCode | 'not_configured' | 'token_unavailable';
 
@@ -28,36 +28,37 @@ export const notConfiguredExplainEvaluation: ExplainEvaluation = async () => ({ 
 export interface ExplainEvaluationDeps {
   /** `https://` URL of the explanation endpoint, or `null` if not configured. */
   getEndpoint?: () => string | null;
-  generateToken?: () => string;
+  /** `https://` URL that issues installation tokens, or `null` if not configured. */
+  getIssuanceEndpoint?: () => string | null;
   fetchFn?: ClientFetch;
   timeoutMs?: number;
 }
 
 /**
- * Composes config + token + `fetch` + client. Without an endpoint it neither generates a token nor
- * calls `fetch` (`not_configured`); if the token is unavailable, `token_unavailable` without network.
+ * Composes config + token + `fetch` + client. Without both URLs it neither requests a token nor calls
+ * `fetch` (`not_configured`); without a token, the explanation request is not sent.
  */
 export function createExplainEvaluation({
   getEndpoint = () => getExplanationEndpoint(),
-  generateToken = randomInstallationToken,
+  getIssuanceEndpoint = () => getTokenEndpoint(),
   fetchFn = platformFetch,
   timeoutMs,
 }: ExplainEvaluationDeps = {}): ExplainEvaluation {
   return async (request) => {
     let endpoint: string | null;
+    let tokenEndpoint: string | null;
     try {
       endpoint = getEndpoint();
+      tokenEndpoint = getIssuanceEndpoint();
     } catch {
       return { ok: false, code: 'not_configured' };
     }
-    if (endpoint === null) return { ok: false, code: 'not_configured' };
-    let installationToken: string;
-    try {
-      installationToken = await getOrCreateInstallationToken(generateToken);
-    } catch {
-      return { ok: false, code: 'token_unavailable' };
-    }
-    return requestExplanations(request, { endpoint, installationToken, fetchFn, timeoutMs });
+    if (endpoint === null || tokenEndpoint === null) return { ok: false, code: 'not_configured' };
+    if (!isSecureEndpoint(endpoint)) return { ok: false, code: 'insecure_endpoint' };
+    const secureEndpoint = endpoint;
+    return withInstallationToken({ endpoint: tokenEndpoint, fetchFn }, (installationToken) =>
+      requestExplanations(request, { endpoint: secureEndpoint, installationToken, fetchFn, timeoutMs }),
+    );
   };
 }
 

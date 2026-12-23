@@ -8,14 +8,19 @@
   "preview_urls": false,
   "send_metrics": false,
   "durable_objects": {
-    "bindings": [{ "name": "LLM_PROXY", "class_name": "LlmProxyObject" }]
+    "bindings": [{ "name": "LLM_PROXY", "class_name": "LlmProxyObject" }],
+    // Wrangler's default lets a busy object keep the old code for up to 5 minutes; a rollback or the
+    // kill switch cannot wait. Tradeoff: a request in flight during a deployment may fail.
+    "code_update_strategy": { "mode": "immediate" }
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LlmProxyObject"] }],
   // Entered with `wrangler secret put`; the deployment checks that they exist.
-  "secrets": { "required": ["ANTHROPIC_AUTH_TOKEN", "RATE_LIMIT_HMAC_KEY"] },
+  "secrets": { "required": ["ANTHROPIC_AUTH_TOKEN", "RATE_LIMIT_HMAC_KEY", "TOKEN_SIGNING_KEY"] },
   "vars": {
     "ANTHROPIC_BASE_URL": "https://inference.devexpert.io",
-    "ANTHROPIC_MODEL": "chat"
+    "ANTHROPIC_MODEL": "chat",
+    // Provider calls per UTC day for the whole deployment (a string; "0" stops them all).
+    "DAILY_CALL_CAP": "200"
   },
   // Only the ProxyLogEvent lines: invocation logs would record request URLs and headers.
   "observability": {

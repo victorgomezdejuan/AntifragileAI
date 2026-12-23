@@ -13,6 +13,8 @@ import {
   memoryLogger,
   proxyRequest,
   TEST_ENV,
+  TEST_GUARDS,
+  TEST_TOKEN,
 } from '../testing/fakes';
 
 function setup(overrides: Partial<ExtractionHandlerDeps> = {}) {
@@ -20,7 +22,7 @@ function setup(overrides: Partial<ExtractionHandlerDeps> = {}) {
   const fetchFn = fakeFetch(200, fixtureText('valid-es.json'));
   let clock = 1_700_000_000_000;
   const now = () => clock;
-  const handler = createExtractionHandler({ env: TEST_ENV, fetchFn, now, logger, ...overrides });
+  const handler = createExtractionHandler({ ...TEST_GUARDS, env: TEST_ENV, fetchFn, now, logger, ...overrides });
   return { handler, logger, fetchFn, advance: (ms: number) => (clock += ms) };
 }
 
@@ -104,7 +106,8 @@ describe('scenario 3: invalid request', () => {
     ['no header', {}],
     ['short token', { authorization: 'Bearer short' }],
     ['token with disallowed characters', { authorization: 'Bearer install token with spaces!!!!' }],
-    ['no Bearer', { authorization: 'install_token_ABCDEFGHIJKLMNOP_0123' }],
+    ['no Bearer', { authorization: TEST_TOKEN }],
+    ['a UUID (the old self-generated format)', { authorization: 'Bearer 6f1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d' }],
   ])('token %s -> 401 without calling the upstream', async (_name, headers) => {
     const { handler, fetchFn } = setup();
     const response = await handler(proxyRequest({ headers }));
@@ -115,7 +118,7 @@ describe('scenario 3: invalid request', () => {
   it('the header is read case-insensitively', async () => {
     const { handler } = setup();
     const response = await handler(
-      proxyRequest({ headers: { Authorization: 'Bearer install_token_ABCDEFGHIJKLMNOP_0123' } }),
+      proxyRequest({ headers: { Authorization: `Bearer ${TEST_TOKEN}` } }),
     );
     expect(response.status).toBe(200);
   });

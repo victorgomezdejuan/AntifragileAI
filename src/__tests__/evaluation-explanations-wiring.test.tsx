@@ -1,6 +1,6 @@
 // llm-explanations after integrating llm-facts-prefill: the default gateway `getExplainEvaluation()` is
-// the real one (URL from `app.json` -> `expo.extra.explanationEndpoint`, anonymous installation token and
-// `platformFetch`). The gateway is not replaced here: only the URL is set in `Constants` and the global
+// the real one (URLs from `app.json` -> `expo.extra`, installation token issued by the proxy and
+// `platformFetch`). The gateway is not replaced here: only the URLs are set in `Constants` and the global
 // `fetch` is swapped for a double (no real network, no key).
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, renderRouter, screen, waitFor } from 'expo-router/testing-library';
@@ -13,10 +13,11 @@ import { createFixedClock } from '@/lib/clock';
 import {
   getExplainEvaluation,
   INSTALLATION_TOKEN_KEY,
-  INSTALLATION_TOKEN_PATTERN,
   notConfiguredExplainEvaluation,
   setExplainEvaluation,
+  TOKEN_TIMEOUT_MS,
 } from '@/llm';
+import { createFakeProxyFetch, fakeToken, reply, TOKEN_ENDPOINT, type FakeProxyFetch } from '@/llm/testing/fakeProxyFetch';
 import { saveDisclaimerAcceptance } from '@/onboarding';
 import '@/navigation/testing/preloadRoutes';
 
@@ -74,9 +75,9 @@ const PROXY_BODY = JSON.stringify({
   },
 });
 
-type FetchArgs = [string, { method: string; headers: Record<string, string>; body: string }];
 const realFetch = global.fetch;
-let fetchMock: jest.Mock<Promise<{ status: number; text: () => Promise<string> }>, FetchArgs>;
+let proxy: FakeProxyFetch;
+const requests = () => proxy.token.mock.calls.length + proxy.content.mock.calls.length;
 
 // `Constants.expoConfig` is not configurable: a mutable `extra` is served on top of the real module.
 const mockExtra: { current: Record<string, unknown> | undefined } = { current: undefined };
@@ -100,8 +101,8 @@ beforeEach(async () => {
   await i18n.changeLanguage('es');
   // The active gateway is the real one (default); no test replaces it.
   setExplainEvaluation();
-  fetchMock = jest.fn<ReturnType<typeof fetchMock>, FetchArgs>(async () => ({ status: 200, text: async () => PROXY_BODY }));
-  global.fetch = fetchMock as unknown as typeof fetch;
+  proxy = createFakeProxyFetch(async () => reply(200, PROXY_BODY));
+  global.fetch = proxy.fetchFn as unknown as typeof fetch;
 });
 
 afterEach(() => {
@@ -156,7 +157,7 @@ async function closeEvaluation() {
 describe('explanations gateway wired by default (app.json URL + token + platformFetch)', () => {
   it('without explanationEndpoint: templates, no note, no fetch, no token and the reservation is released', async () => {
     // Not even the extraction URL enables explanations: each endpoint has its own key.
-    setExtra({ extractionEndpoint: 'https://proxy.example.test/extract' });
+    setExtra({ extractionEndpoint: 'https://proxy.example.test/extract', tokenEndpoint: TOKEN_ENDPOINT });
     const { id, cafe } = await seed();
     await openEvaluation(id);
     await settle();
@@ -164,13 +165,13 @@ describe('explanations gateway wired by default (app.json URL + token + platform
     expect(within(`evaluation-warning-${cafe}`)).toContain(TEMPLATE_WARNING);
     expect(within(`evaluation-signal-${cafe}-via_negativa`)).toContain(TEMPLATE_VIA);
     expect(screen.queryByText(NOTE)).toBeNull();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(requests()).toBe(0);
     expect(await AsyncStorage.getItem(INSTALLATION_TOKEN_KEY)).toBeNull();
     expect(await explanationRow(id)).toBeNull();
   });
 
   it('with explanationEndpoint: LLM text via platformFetch with the anonymous token, a single call per confirmation', async () => {
-    setExtra({ explanationEndpoint: ` ${ENDPOINT} ` });
+    setExtra({ explanationEndpoint: ` ${ENDPOINT} `, tokenEndpoint: TOKEN_ENDPOINT });
     const { id, cafe, sq } = await seed();
     await openEvaluation(id);
 
@@ -180,13 +181,12 @@ describe('explanations gateway wired by default (app.json URL + token + platform
     expect(screen.queryByText(TEMPLATE_WARNING)).toBeNull();
     expect(await explanationRow(id)).toEqual({ state: 'ready' });
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0];
+    expect(proxy.content).toHaveBeenCalledTimes(1);
+    const [url, init] = proxy.content.mock.calls[0];
     expect(url).toBe(ENDPOINT);
     expect(init.method).toBe('POST');
-    const token = await AsyncStorage.getItem(INSTALLATION_TOKEN_KEY);
-    expect(token).toMatch(INSTALLATION_TOKEN_PATTERN);
-    expect(init.headers.authorization).toBe(`Bearer ${token}`);
+    expect(await AsyncStorage.getItem(INSTALLATION_TOKEN_KEY)).toBe(fakeToken(1));
+    expect(proxy.bearer(0)).toBe(fakeToken(1));
     const body = JSON.parse(init.body) as { text: string; items: { id: string }[] };
     expect(body.text).toBe(TEXT);
     expect(body.items.map((item) => item.id)).toEqual([
@@ -203,7 +203,7 @@ describe('explanations gateway wired by default (app.json URL + token + platform
     await openEvaluation(id);
     expect(await screen.findByText(NOTE)).toBeTruthy();
     await settle();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(proxy.content).toHaveBeenCalledTimes(1);
 
     // Reconfirming the Facts enables one (and only one) more call, with the same token.
     await closeEvaluation();
@@ -212,19 +212,43 @@ describe('explanations gateway wired by default (app.json URL + token + platform
     await openEvaluation(id);
     await screen.findByText(NOTE);
     await settle();
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(fetchMock.mock.calls[1][1].headers.authorization).toBe(`Bearer ${token}`);
+    expect(proxy.content).toHaveBeenCalledTimes(2);
+    expect(proxy.token).toHaveBeenCalledTimes(1);
+    expect(proxy.bearer(1)).toBe(fakeToken(1));
   });
 
   it('with an http:// explanationEndpoint it does not call fetch and keeps templates (insecure_endpoint releases the reservation)', async () => {
-    setExtra({ explanationEndpoint: 'http://proxy.example.test/explain' });
+    setExtra({ explanationEndpoint: 'http://proxy.example.test/explain', tokenEndpoint: TOKEN_ENDPOINT });
     const { id, cafe } = await seed();
     await openEvaluation(id);
     await settle();
     expect(within(`evaluation-warning-${cafe}`)).toContain(TEMPLATE_WARNING);
     expect(screen.queryByText(NOTE)).toBeNull();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(requests()).toBe(0);
     expect(await explanationRow(id)).toBeNull();
+  });
+
+  it('proxy-abuse-hardening: a token request that times out keeps templates, sends no content and is retried on reopening', async () => {
+    setExtra({ explanationEndpoint: ENDPOINT, tokenEndpoint: TOKEN_ENDPOINT });
+    proxy = createFakeProxyFetch(
+      async () => reply(200, PROXY_BODY),
+      (n) => (n === 1 ? new Promise(() => undefined) : Promise.resolve(reply(200, { token: fakeToken(n) }))),
+    );
+    global.fetch = proxy.fetchFn as unknown as typeof fetch;
+    const { id, cafe } = await seed();
+    await openEvaluation(id);
+    await waitFor(() => expect(proxy.token).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(TOKEN_TIMEOUT_MS);
+    });
+    expect(within(`evaluation-warning-${cafe}`)).toContain(TEMPLATE_WARNING);
+    expect(proxy.content).not.toHaveBeenCalled();
+    expect(await explanationRow(id)).toBeNull();
+
+    await closeEvaluation();
+    await openEvaluation(id);
+    expect(await screen.findByText(NOTE)).toBeTruthy();
+    expect(proxy.content).toHaveBeenCalledTimes(1);
   });
 
   it('the default active gateway is the real one (not the offline double)', () => {

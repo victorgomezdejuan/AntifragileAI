@@ -5,7 +5,7 @@
 // - the proxy (`proxy/`) only uses `console` in `logger.ts`, does not read the clock
 //   (`Date.now`/`new Date()`) and only imports from `proxy/` or the contracts `src/llm/extraction/`
 //   and `src/llm/explanation/`; the only exceptions are `Date.now` in `worker/index.ts` (production
-//   entry) and `node:crypto` in `worker/keyHash.ts` (`llm-proxy-deployment`);
+//   entry) and `node:crypto` in `worker/keyHash.ts` and `worker/tokenAuthority.ts`;
 // - the explanations contract (`src/llm/explanation/`, `llm-explanations`) only imports from itself.
 import fs from 'fs';
 import path from 'path';
@@ -19,7 +19,7 @@ const EXPLANATION_CLIENT_FILE = path.join(ROOT, 'src', 'llm', 'explanationClient
 const PROXY_CLIENT_MODULE = path.join(ROOT, 'src', 'llm', 'proxyClient');
 const PROXY_LOGGER = path.join(PROXY_DIR, 'logger.ts');
 const PROXY_ENTRY = path.join(PROXY_DIR, 'worker', 'index.ts');
-const PROXY_KEY_HASH = path.join(PROXY_DIR, 'worker', 'keyHash.ts');
+const PROXY_CRYPTO_FILES = ['keyHash.ts', 'tokenAuthority.ts'].map((file) => path.join(PROXY_DIR, 'worker', file));
 // Proxy test doubles (Jest) and local smoke entry: never deployed; they may read fixtures with `fs`.
 const PROXY_TESTING_DIR = path.join(PROXY_DIR, 'testing');
 
@@ -74,6 +74,15 @@ describe('app boundaries with the LLM', () => {
         { name: 'fetch(', pattern: /\bfetch\s*\(/ },
       ],
       (file, name) => name === 'fetch(' && file === CLIENT_FILE,
+    );
+    expect(violations).toEqual([]);
+  });
+
+  it('the app does not generate installation tokens: src/llm uses no source of randomness', () => {
+    const violations = lineViolations(
+      appFiles.filter((file) => file.startsWith(path.join(ROOT, 'src', 'llm') + path.sep)),
+      [{ name: 'randomness', pattern: /expo-crypto|randomUUID|getRandomValues|Math\.random/ }],
+      () => false,
     );
     expect(violations).toEqual([]);
   });
@@ -145,7 +154,7 @@ describe('proxy boundaries', () => {
     expect(proxyFiles).toContain(path.join(PROXY_DIR, 'handler.ts'));
     expect(proxyFiles).toContain(path.join(PROXY_DIR, 'explanationHandler.ts'));
     expect(proxyFiles).toContain(PROXY_ENTRY);
-    expect(proxyFiles).toContain(PROXY_KEY_HASH);
+    expect(proxyFiles).toEqual(expect.arrayContaining(PROXY_CRYPTO_FILES));
   });
 
   it('console only in logger.ts; Date.now only in worker/index.ts; no new Date()', () => {
@@ -161,12 +170,12 @@ describe('proxy boundaries', () => {
     expect(violations).toEqual([]);
   });
 
-  it('only imports from proxy/ and the contracts src/llm/extraction/ and src/llm/explanation/; node:crypto only in worker/keyHash.ts', () => {
+  it('only imports from proxy/ and the contracts src/llm/extraction/ and src/llm/explanation/; node:crypto only in worker/keyHash.ts and worker/tokenAuthority.ts', () => {
     const violations = proxyFiles.flatMap((file) =>
       [...fs.readFileSync(file, 'utf8').matchAll(IMPORT_SPECIFIER)]
         .map((match) => match[1])
         .filter((specifier) => {
-          if (specifier === 'node:crypto' && file === PROXY_KEY_HASH) return false;
+          if (specifier === 'node:crypto' && PROXY_CRYPTO_FILES.includes(file)) return false;
           if (!specifier.startsWith('.')) return true;
           const resolved = path.resolve(path.dirname(file), specifier);
           return ![PROXY_DIR, CONTRACT_DIR, EXPLANATION_CONTRACT_DIR].some((dir) => resolved === dir || resolved.startsWith(dir + path.sep));

@@ -16,6 +16,8 @@
     "ANTHROPIC_BASE_URL": "https://provider.example.test",
     "ANTHROPIC_MODEL": "fixture-model",
     "ANTHROPIC_AUTH_TOKEN": "fake-provider-token",
-    "RATE_LIMIT_HMAC_KEY": "fake-hmac-key-for-the-local-smoke-only"
+    "RATE_LIMIT_HMAC_KEY": "fake-hmac-key-for-the-local-smoke-only",
+    "TOKEN_SIGNING_KEY": "fake-signing-key-for-the-local-smoke-only",
+    "DAILY_CALL_CAP": "200"
   }
 }

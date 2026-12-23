@@ -1,8 +1,8 @@
 /**
- * Keyed hash of the rate-limit identifiers (token, IP): the store never receives them raw. The only
- * file in `proxy/` that uses `node:crypto` (Web Crypto is asynchronous and does not fit
- * `RateLimiter.hit()`). An HMAC of an IP is pseudonymous, not anonymous; rotating the secret makes
- * old rows unlinkable.
+ * Keyed hash of the rate-limit identifiers (token, IP): the store never receives them raw. With
+ * `tokenAuthority.ts`, the only files in `proxy/` that use `node:crypto` (Web Crypto is asynchronous
+ * and does not fit `RateLimiter.hit()`). An HMAC of an IP is pseudonymous, not anonymous; rotating
+ * the secret makes old rows unlinkable.
  */
 import { createHmac } from 'node:crypto';
 
