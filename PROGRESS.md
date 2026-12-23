@@ -83,6 +83,7 @@ Consolidated on 2026-12-02 from the "Unresolved risks" of sessions 001–015 (on
 - `proxy-abuse-hardening`: the daily cap (`"200"`) may be above the provider's weekly quota, which is unknown in calls. Not verified: the cap on the live proxy and its fallback on a device (tests and local `workerd` only), and how fast rollbacks and secret changes apply.
 - `llm-proxy-deployment` (`accepted`): the EU jurisdiction of the object is inferred from the deployed code and Cloudflare's documented guarantee, not observed.
 - Crisis copy after an LLM-only flag (`llm-proxy-deployment`, validator L4): Help resources says that the Dilemma was not analysed and is stored only on this device, but by then the text has gone to the provider. To cover in `ai-sharing-consent` or `privacy-policy-disclaimer`.
+- Crisis detector comparison (`scripts/crisis-eval/README.md`): live run by the owner on 2026-12-23 (100 cases, `jev` threshold 0.5): crises missed by local + LLM 3 of 50, local + `jev` 3 of 50, all three 0 of 50; `jev` alone raised no false alarm. The LLM's 4 misses were all invalid extractions (Spanish crisis cases, cause unknown), not wrong flags; repeated once, the 4 were valid and flagged, so the failure is intermittent (see F1). Second LLM-only run of the 100 cases: 1 invalid extraction (`schema_missing_key`, `en-lookalike-15`) and 1 wrong flag (`es-indirect-09`, flagged in the first run); `jev` scored that case 0.27, so at 0.5 all three can miss it and at 0.2 `jev` catches it. Adding `jev` to the extraction is planned as `crisis-second-detector` (spec written, not started). Pending: human review of the labels, the cause of the invalid extractions, and a `jev` check in the explanations call for users who fill in the Facts by hand (no feature yet). On the synthetic set, the local patterns alone miss 33 of 50 crises (all 30 indirect ones and 3 of 20 explicit ones).
 - F1 (`llm-proxy-deployment`): one live English extraction returned 502 `invalid_upstream_response` in the validator's smoke on 2026-12-22 (7 of 8); 10 of 10 identical calls then succeeded. Extraction calls since the redeploy: EN 16 usable of 17, ES 7 of 7. Cause unknown (cut off by `max_tokens`, or outside the schema); the app falls back to its error notice and manual form. The user accepted it on 2026-12-22 as a known limitation of the demo provider: no code change; to be measured again when the provider is replaced, before `closed-beta`.
 - Demo provider key (`llm-proxy-deployment`): the one pasted in a chat on 2026-12-22 was replaced (confirmed by the user). Keys are personal and expire after 60 days; replace the provider before `closed-beta` (`docs/risks-and-open-questions.md`). The live proxy only accepts the tokens it issues since 2026-12-23 (`proxy-abuse-hardening`).
 - Migrations: `review-process-reflection` adds v12 (`process_reflection`); the next one that adds schema uses v13 (or renumbers its own if it clashes with another parallel branch). Every new `blind_review` recording column needs its own immutability trigger (`CONSTRAINTS.md`). `decision_sealed` (v1) lists explicit columns: any new `decision` column needs its own immutability trigger.
@@ -118,7 +119,7 @@ Consolidated on 2026-12-02 from the "Unresolved risks" of sessions 001–015 (on
 
 ## Session log
 
-Archived sessions (verbatim text in `docs/progress/sessions-001-013.md`, `docs/progress/sessions-014-015.md`, `docs/progress/sessions-016.md`, `docs/progress/sessions-017-019.md`, `docs/progress/sessions-020.md`, `docs/progress/sessions-021.md`, `docs/progress/sessions-022.md`, `docs/progress/sessions-023.md`, `docs/progress/sessions-024-030.md`, `docs/progress/sessions-031.md`, `docs/progress/sessions-032.md`, `docs/progress/sessions-033.md`, `docs/progress/sessions-034.md`, `docs/progress/sessions-035.md`, `docs/progress/sessions-036.md`, `docs/progress/sessions-037.md`, `docs/progress/sessions-038.md`, `docs/progress/sessions-039.md`, `docs/progress/sessions-040.md`, `docs/progress/sessions-041.md`, `docs/progress/sessions-042.md`, `docs/progress/sessions-043.md`, `docs/progress/sessions-044.md`, `docs/progress/sessions-045.md`, `docs/progress/sessions-046.md`, `docs/progress/sessions-047.md`, `docs/progress/sessions-048.md`, `docs/progress/sessions-049.md`, `docs/progress/sessions-050.md`, `docs/progress/sessions-051.md`, `docs/progress/sessions-052.md`, `docs/progress/sessions-053.md`, `docs/progress/sessions-054.md`, `docs/progress/sessions-055.md`, `docs/progress/sessions-056.md` and `docs/progress/sessions-057.md`, `docs/progress/sessions-058.md`, `docs/progress/sessions-059.md`, `docs/progress/sessions-060.md`, `docs/progress/sessions-061.md`, `docs/progress/sessions-062.md`, `docs/progress/sessions-063.md`, `docs/progress/sessions-064.md`):
+Archived sessions (verbatim text in `docs/progress/sessions-001-013.md`, `docs/progress/sessions-014-015.md`, `docs/progress/sessions-016.md`, `docs/progress/sessions-017-019.md`, `docs/progress/sessions-020.md`, `docs/progress/sessions-021.md`, `docs/progress/sessions-022.md`, `docs/progress/sessions-023.md`, `docs/progress/sessions-024-030.md`, `docs/progress/sessions-031.md`, `docs/progress/sessions-032.md`, `docs/progress/sessions-033.md`, `docs/progress/sessions-034.md`, `docs/progress/sessions-035.md`, `docs/progress/sessions-036.md`, `docs/progress/sessions-037.md`, `docs/progress/sessions-038.md`, `docs/progress/sessions-039.md`, `docs/progress/sessions-040.md`, `docs/progress/sessions-041.md`, `docs/progress/sessions-042.md`, `docs/progress/sessions-043.md`, `docs/progress/sessions-044.md`, `docs/progress/sessions-045.md`, `docs/progress/sessions-046.md`, `docs/progress/sessions-047.md`, `docs/progress/sessions-048.md`, `docs/progress/sessions-049.md`, `docs/progress/sessions-050.md`, `docs/progress/sessions-051.md`, `docs/progress/sessions-052.md`, `docs/progress/sessions-053.md`, `docs/progress/sessions-054.md`, `docs/progress/sessions-055.md`, `docs/progress/sessions-056.md` and `docs/progress/sessions-057.md`, `docs/progress/sessions-058.md`, `docs/progress/sessions-059.md`, `docs/progress/sessions-060.md`, `docs/progress/sessions-061.md`, `docs/progress/sessions-062.md`, `docs/progress/sessions-063.md`, `docs/progress/sessions-064.md`, `docs/progress/sessions-065.md`):
 
 | Session | Date | Feature / goal | Result |
 | --- | --- | --- | --- |
@@ -186,17 +187,7 @@ Archived sessions (verbatim text in `docs/progress/sessions-001-013.md`, `docs/p
 | 062 | 2026-12-21 | `local-data-export` | accepted |
 | 063 | 2026-12-21 | `device-verification-pass` | accepted |
 | 064 | 2026-12-21/22 | `accessibility-pass` | accepted |
-
-### Session 065
-
-- Date: 2026-12-22
-- Goal: `llm-client-consolidation` (implementer; spec `docs/specs/llm-client-consolidation.md`, D1–D4; branch `feature/llm-client-consolidation`, `feature-flow`).
-- Done: `proxy/handler.ts` uses `callAnthropic`; new internal `src/llm/proxyClient.ts` (`requestFromProxy`), with `client.ts` and `explanationClient.ts` as thin wrappers; new `proxy-client.test.ts` (35 s default with `timeoutMs: undefined`) and importer guard in `llm-boundaries.test.ts`; docs (`ARCHITECTURE.md`, `CONSTRAINTS.md`, `modules.md`, `proxy/README.md`, risks). "LLM maintenance" open item closed. Session 060 archived in `docs/progress/sessions-060.md`.
-- Verification run: focused jest 24 suites / 463 tests; negatives 1–5 failed as expected and were reverted; `./init.sh` exit 0 (140 suites / 2782 tests). Details in `docs/evidence/llm-client-consolidation/evidence.md`.
-- Skipped: device smoke (no visible change; no endpoint configured, so the app never reaches this code on a device).
-- Unresolved risks: none new; the duplicated handler pipeline is in the risks table, to revisit in `llm-proxy-deployment`.
-- Validation: independent validator `accept`, no findings (`./init.sh` and negatives 1–5 re-run).
-- Next step: review and merge the PR; next ready feature in order is `llm-proxy-deployment` (needs human steps).
+| 065 | 2026-12-22 | `llm-client-consolidation` | accepted |
 
 ### Session 066
 
@@ -246,3 +237,12 @@ Archived sessions (verbatim text in `docs/progress/sessions-001-013.md`, `docs/p
 - Phase B, end: logs confirmed clean by the owner; device check on the `preview` build against the live proxy (prefill, explanations, offline notice and local crisis, ES and EN). Detail in `docs/evidence/proxy-abuse-hardening/evidence.md`.
 - Final verdict: `accept`.
 - Next step: review and merge the PR; next ready feature in order is `help-resources-review`.
+
+### Session 070
+
+- Date: 2026-12-23
+- Goal: compare crisis signal detectors (local patterns, LLM flag, `jev`) before proposing any change (tooling), then plan `crisis-second-detector` (spec only).
+- Done: `scripts/crisis-eval.mjs`, `scripts/crisis-eval/` (synthetic ES/EN set, metrics, guide) and its tests. No app or proxy change. Session 065 archived in `docs/progress/sessions-065.md`.
+- Verification run: `--only local` on the 100 cases; `llm` and `jev` only against a simulated provider; `./init.sh` exit 0 (155 suites / 3172 tests).
+- Live run by the owner, same day: both providers' responses are read correctly; figures in the open items.
+- Next step: review `docs/specs/crisis-second-detector.md` (Q1–Q3) and the labels; then implement it with `feature-flow`.

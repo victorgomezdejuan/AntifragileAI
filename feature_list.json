@@ -1017,6 +1017,28 @@
     "evidence": []
   },
   {
+    "id": "crisis-second-detector",
+    "area": "safety",
+    "title": "A second detector checks for crisis signals before the analysis",
+    "user_visible_behavior": "When the user requests an analysis of a Dilemma that implies a crisis, the app shows the Help resources even if the LLM misses it or its extraction fails, and that content stays blocked until it is edited.",
+    "depends_on": [
+      "crisis-signal-interruption",
+      "persist-llm-crisis-flag",
+      "llm-proxy-deployment",
+      "proxy-abuse-hardening"
+    ],
+    "verification": [
+      "The proxy asks jev before the LLM: a score at or above the threshold returns only a crisis signal without calling the LLM; a jev failure falls back to today's extraction; jev never clears the LLM's flag (tests with call counts)",
+      "Every provider call passes the token check and its own daily cap reservation; the score and the content are never returned, logged or stored (tests)",
+      "Flow tests in ES and EN: Help resources are shown, nothing is prefilled, and the content stays blocked after a restart until it is edited",
+      "The threshold is confirmed on 60 unseen cases whose labels the owner reviewed before the run: 0 of 10 explicit and at most 2 of 20 indirect crises missed, at most 3 of 30 false alarms",
+      "Deployed: live smoke and emulator check in ES and EN with an indirect crisis without local patterns; ./init.sh passes"
+    ],
+    "notes": "Phase 2 (safety, privacy and legal; gate for the closed beta). Spec: docs/specs/crisis-second-detector.md. Measured with scripts/crisis-eval.mjs on 2026-12-23. Only the extraction call; the explanations call (users who fill in the Facts by hand) is a separate feature. Human steps: label review, live run and deployment. The final provider must also offer jev.",
+    "status": "not_started",
+    "evidence": []
+  },
+  {
     "id": "persist-llm-crisis-flag",
     "area": "safety",
     "title": "A crisis signal detected by the LLM survives an app restart",
