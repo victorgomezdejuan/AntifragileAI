@@ -23,3 +23,6 @@ coverage/
 
 # Claude Code: ajustes personales (allow, etc.)
 .claude/settings.local.json
+
+# Crisis detector comparison: saved answers (scripts/crisis-eval.mjs)
+/scripts/crisis-eval/results/
