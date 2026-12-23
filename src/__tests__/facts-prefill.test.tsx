@@ -15,11 +15,11 @@ import {
   createExtractDilemma,
   parseExtractionResult,
   setExtractDilemma,
-  type ClientFetch,
   type ExtractDilemma,
   type ExtractDilemmaResult,
   type ExtractionResult,
 } from '@/llm';
+import { createFakeProxyFetch, reply, TOKEN_ENDPOINT } from '@/llm/testing/fakeProxyFetch';
 import { saveDisclaimerAcceptance } from '@/onboarding';
 import '@/navigation/testing/preloadRoutes';
 
@@ -49,6 +49,8 @@ const ERRORS_ES = {
   rateLimited: 'Has pedido muchos análisis seguidos. Espera un rato o responde tú.',
   generic: 'El análisis no está disponible ahora. Responde tú o inténtalo de nuevo.',
 };
+
+const URLS = { getEndpoint: () => 'https://proxy.example.test/extract', getIssuanceEndpoint: () => TOKEN_ENDPOINT };
 
 const spies: jest.SpyInstance[] = [];
 const spy = <T extends jest.SpyInstance>(instance: T): T => {
@@ -190,6 +192,8 @@ describe('Facts form prefill', () => {
     ['rate_limited', ERRORS_ES.rateLimited],
     ['invalid_response', ERRORS_ES.generic],
     ['server_error', ERRORS_ES.generic],
+    ['daily_cap_reached', ERRORS_ES.generic],
+    ['token_unavailable', ERRORS_ES.generic],
   ] as const)('scenario 2: error %s leaves the form empty with its notice; retrying prefills', async (code, text) => {
     const proxy = fakeProxy({ ok: false, code }, ok());
     const { id, own } = await seed();
@@ -214,21 +218,38 @@ describe('Facts form prefill', () => {
     const consoleSpies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((m) =>
       spy(jest.spyOn(console, m).mockImplementation(() => undefined)),
     );
-    const fetchFn = jest.fn<ReturnType<ClientFetch>, Parameters<ClientFetch>>(async () => {
+    const { fetchFn, content } = createFakeProxyFetch(async () => {
       const raw = JSON.parse(fixtureText('invalid-extra-field.json')) as { content: { input: unknown }[] };
-      return { status: 200, text: async () => JSON.stringify({ result: raw.content[0].input }) };
+      return reply(200, { result: raw.content[0].input });
     });
-    setExtractDilemma(createExtractDilemma({ getEndpoint: () => 'https://proxy.example.test/extract', fetchFn }));
+    setExtractDilemma(createExtractDilemma({ ...URLS, fetchFn }));
     const { id, own } = await seed();
     await openFacts(id);
 
     await requestAnalysis();
-    expect(fetchFn).toHaveBeenCalledTimes(1);
+    expect(content).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('prefill-error').props.children).toBe(ERRORS_ES.generic);
     expect(anyChecked(own[0], 'reversibility')).toBe(false);
     await expectUntouched(id);
     const logged = consoleSpies.flatMap((s) => s.mock.calls).map((args) => JSON.stringify(args));
     expect(logged.filter((line) => line.includes('consultora') || line.includes('cafetería'))).toEqual([]);
+  });
+
+  it.each([
+    ['the daily cap is reached', undefined, 429, '{"error":"daily_cap_reached"}', ERRORS_ES.generic],
+    ['the proxy issues no token (404)', async () => reply(404, ''), 200, '', ERRORS_ES.generic],
+    ['the token request has no connection', async () => Promise.reject(new Error('offline')), 200, '', ERRORS_ES.offline],
+  ])('proxy-abuse-hardening: %s, through the real gateway -> notice and an empty, usable form', async (_name, issue, status, body, text) => {
+    const { fetchFn } = createFakeProxyFetch(async () => reply(status, body), issue);
+    setExtractDilemma(createExtractDilemma({ ...URLS, fetchFn }));
+    const { id, own } = await seed();
+    await openFacts(id);
+    await requestAnalysis();
+    expect(screen.getByTestId('prefill-error').props.children).toBe(text);
+    expect(progress()).toBe('0/18 respuestas');
+    await answer(own[0], 'reversibility', 'no');
+    expect(isChecked(own[0], 'reversibility', 'no')).toBe(true);
+    await expectUntouched(id);
   });
 
   it('scenario 3: never evaluates without confirmation; leaving writes nothing; only "Confirmar Hechos" evaluates', async () => {

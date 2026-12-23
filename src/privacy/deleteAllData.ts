@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { wipeDatabase } from '@/db';
 import { restoreLanguagePreference } from '@/i18n';
+import { advanceStorageGeneration } from '@/lib/storageGeneration';
 import { getNotificationScheduler } from '@/notifications';
 import { restoreDisclaimerAcceptance } from '@/onboarding';
 
@@ -29,6 +30,8 @@ async function step(
 }
 
 async function removeAppStorageKeys(): Promise<void> {
+  // Again, for a request started during the earlier steps: its token must not be written after this point.
+  advanceStorageGeneration();
   const keys = (await AsyncStorage.getAllKeys()).filter((key) => key.startsWith(APP_STORAGE_PREFIX));
   if (keys.length > 0) {
     await AsyncStorage.multiRemove(keys);
@@ -42,9 +45,11 @@ async function removeAppStorageKeys(): Promise<void> {
  * 3) scheduled notifications, 4) `antifragile.*` AsyncStorage keys, 5) in-memory state
  * (system language and disclaimer not accepted: the layout guard leads to `/onboarding`). The LLM
  * crisis flags live in `antifragile.db` (`llm_crisis_flag`, v6, `persist-llm-crisis-flag`), so step 1
- * deletes them with the file. Stops at the first failure with `DeleteAllDataError`; retrying is idempotent.
+ * deletes them with the file. Before step 1 it invalidates the LLM requests still waiting for an
+ * installation token: they write no token and send no Dilemma, even if a step fails. Stops at the first failure with `DeleteAllDataError`; retrying is idempotent.
  */
 export async function deleteAllData(): Promise<void> {
+  advanceStorageGeneration();
   await step('database', wipeDatabase);
   await step('exports', () => getExportSink().clear());
   await step('notifications', () => getNotificationScheduler().cancelAll());

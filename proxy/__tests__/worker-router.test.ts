@@ -58,7 +58,7 @@ describe('Worker routing', () => {
     },
   );
 
-  it.each(['/v1/extract', '/v1/explain'])('%s goes to the one object with a fixed name in the EU', async (path) => {
+  it.each(['/v1/extract', '/v1/explain', '/v1/token'])('%s goes to the one object with a fixed name in the EU', async (path) => {
     const { send, steps, forwarded } = setup();
     const response = await send(path, { method: 'POST', body: '{}' });
     expect(response.status).toBe(207);
@@ -110,6 +110,13 @@ describe('internal request', () => {
     const text = '{"text":"¿Lo dejo? \u{1F914}"}';
     await send('/v1/extract', { method: 'POST', body: text });
     expect(new TextDecoder().decode(forwarded[0].init.body as Uint8Array)).toBe(text);
+  });
+
+  it('/v1/token: an empty body stays empty, and one byte is enough to answer 413', async () => {
+    const { send, forwarded } = setup();
+    await send('/v1/token', { method: 'POST' });
+    await send('/v1/token', { method: 'POST', body: 'private' });
+    expect(forwarded.map(({ init }) => (init.body as Uint8Array).length)).toEqual([0, 1]);
   });
 
   it('stops reading just above the limit and cancels the rest', async () => {

@@ -7,7 +7,8 @@ import { committedDecision, FIXED_NOW, repositories } from '@/db/testing/fixture
 import { deleteExpoSqliteDatabase } from '@/db/expoSqliteDatabase';
 import { i18n, restoreLanguagePreference } from '@/i18n';
 import { LANGUAGE_PREFERENCE_KEY } from '@/i18n/preferenceStorage';
-import { getOrCreateInstallationToken, INSTALLATION_TOKEN_KEY } from '@/llm';
+import { createExtractDilemma, INSTALLATION_TOKEN_KEY } from '@/llm';
+import { createFakeProxyFetch, fakeToken, reply, TOKEN_ENDPOINT } from '@/llm/testing/fakeProxyFetch';
 import { noopNotificationScheduler, setNotificationScheduler } from '@/notifications';
 import { createFakeNotificationScheduler, type FakeNotificationScheduler } from '@/notifications/testing/fakeNotificationScheduler';
 import { DISCLAIMER_ACCEPTANCE_KEY, restoreDisclaimerAcceptance, saveDisclaimerAcceptance } from '@/onboarding';
@@ -30,7 +31,7 @@ import { nonEmptyTables, SEEDED_SECRET, seedUserData } from '../testing/seedUser
 
 const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;
 const THIRD_PARTY_KEY = 'third.party';
-const SEEDED_TOKEN = 'install_token_SEEDED_0000000000_0001';
+const SEEDED_TOKEN = fakeToken(99);
 
 let scheduler: FakeNotificationScheduler;
 let exportSink: FakeExportSink;
@@ -47,7 +48,7 @@ beforeEach(async () => {
   await AsyncStorage.setItem(LANGUAGE_PREFERENCE_KEY, 'en');
   await AsyncStorage.setItem(THIRD_PARTY_KEY, 'keep');
   // Anonymous install token of the LLM proxy (`llm-facts-prefill`).
-  await getOrCreateInstallationToken(() => SEEDED_TOKEN);
+  await AsyncStorage.setItem(INSTALLATION_TOKEN_KEY, SEEDED_TOKEN);
   // Consent and identifier of the beta's anonymous events (`beta-anonymous-events`, D10).
   await grantBetaEventsConsent(createFixedClock(FIXED_NOW));
   await restoreLanguagePreference();
@@ -74,7 +75,96 @@ afterEach(async () => {
 
 const appKeys = async () => (await AsyncStorage.getAllKeys()).filter((key) => key.startsWith(APP_STORAGE_PREFIX));
 
+const extractWith = (fetchFn: ReturnType<typeof createFakeProxyFetch>['fetchFn']) =>
+  createExtractDilemma({
+    getEndpoint: () => 'https://proxy.example.test/v1/extract',
+    getIssuanceEndpoint: () => TOKEN_ENDPOINT,
+    fetchFn,
+  })({ language: 'es', text: SEEDED_SECRET });
+
 describe('deleteAllData', () => {
+  it('proxy-abuse-hardening (scenario 11): a token issued during the deletion is not written back and the Dilemma is not sent', async () => {
+    await AsyncStorage.removeItem(INSTALLATION_TOKEN_KEY);
+    let release = () => {};
+    const { fetchFn, token, content } = createFakeProxyFetch(
+      async () => reply(500, ''),
+      (n) => new Promise((resolve) => (release = () => resolve(reply(200, { token: fakeToken(n) })))),
+    );
+    const extraction = extractWith(fetchFn);
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(token).toHaveBeenCalledTimes(1);
+
+    await deleteAllData();
+    release();
+
+    await expect(extraction).resolves.toEqual({ ok: false, code: 'token_unavailable' });
+    expect(await appKeys()).toEqual([]);
+    expect(content).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['arrives before the storage step', false],
+    ['arrives after an earlier step has failed', true],
+  ])('proxy-abuse-hardening (scenario 11): a token that %s is not stored and the Dilemma is not sent', async (_case, stepFails) => {
+    await AsyncStorage.removeItem(INSTALLATION_TOKEN_KEY);
+    let release = () => {};
+    const { fetchFn, token, content } = createFakeProxyFetch(
+      async () => reply(500, ''),
+      (n) => new Promise((resolve) => (release = () => resolve(reply(200, { token: fakeToken(n) })))),
+    );
+    const extraction = extractWith(fetchFn);
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(token).toHaveBeenCalledTimes(1);
+
+    // Already a mock (`jest.setup.ts`): only its calls are cleared, a restored spy would break it.
+    const stored = jest.mocked(AsyncStorage.setItem);
+    stored.mockClear();
+    spies.push(
+      jest.spyOn(exportSink, 'clear').mockImplementationOnce(async () => {
+        if (stepFails) throw new Error('boom');
+        release();
+        // The answer is handled completely before the deletion reaches the storage step.
+        await extraction;
+      }),
+    );
+
+    if (stepFails) {
+      await expect(deleteAllData()).rejects.toMatchObject({ code: 'delete_failed', step: 'exports' });
+      release();
+    } else {
+      await deleteAllData();
+    }
+
+    await expect(extraction).resolves.toEqual({ ok: false, code: 'token_unavailable' });
+    expect(stored).not.toHaveBeenCalledWith(INSTALLATION_TOKEN_KEY, expect.anything());
+    expect(await AsyncStorage.getItem(INSTALLATION_TOKEN_KEY)).toBeNull();
+    expect(content).not.toHaveBeenCalled();
+  });
+
+  it('proxy-abuse-hardening (scenario 11): a request started during the deletion does not store its token or send the Dilemma after it', async () => {
+    let release = () => {};
+    const { fetchFn, token, content } = createFakeProxyFetch(
+      async () => reply(500, ''),
+      (n) => new Promise((resolve) => (release = () => resolve(reply(200, { token: fakeToken(n) })))),
+    );
+    let extraction: ReturnType<typeof extractWith> | undefined;
+    spies.push(
+      jest.spyOn(exportSink, 'clear').mockImplementationOnce(async () => {
+        await AsyncStorage.removeItem(INSTALLATION_TOKEN_KEY);
+        extraction = extractWith(fetchFn);
+        await new Promise((resolve) => setImmediate(resolve));
+      }),
+    );
+
+    await deleteAllData();
+    expect(token).toHaveBeenCalledTimes(1);
+    release();
+
+    await expect(extraction).resolves.toEqual({ ok: false, code: 'token_unavailable' });
+    expect(await appKeys()).toEqual([]);
+    expect(content).not.toHaveBeenCalled();
+  });
+
   it('scenario 1: empty migrated database, no notifications or antifragile.* keys, system language and disclaimer not accepted', async () => {
     expect(await nonEmptyTables(getDatabase())).toEqual(
       expect.arrayContaining([
@@ -122,8 +212,10 @@ describe('deleteAllData', () => {
       createRecordBetaEvent({ getEndpoint: () => 'https://events.test/beta', fetchFn })({ name: 'dilema_evaluado' }),
     ).resolves.toEqual({ ok: false, code: 'no_consent' });
     expect(fetchFn).not.toHaveBeenCalled();
-    // The next request generates a new token (no in-memory cache).
-    expect(await getOrCreateInstallationToken(() => 'install_token_AFTER_DELETE_000_0002')).not.toBe(SEEDED_TOKEN);
+    // The next request asks for a new token (no in-memory cache).
+    const proxy = createFakeProxyFetch(async () => reply(500, ''));
+    await extractWith(proxy.fetchFn);
+    expect(proxy.bearer(0)).toBe(fakeToken(1));
     await AsyncStorage.removeItem(INSTALLATION_TOKEN_KEY);
     expect(await AsyncStorage.getItem(THIRD_PARTY_KEY)).toBe('keep');
     // System language (es-ES in Jest) and disclaimer not accepted, in memory and in storage.

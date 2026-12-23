@@ -11,15 +11,15 @@ import {
   getExplainEvaluation,
   getExplanationEndpoint,
   INSTALLATION_TOKEN_KEY,
-  INSTALLATION_TOKEN_PATTERN,
   notConfiguredExplainEvaluation,
   parseExplanationRequest,
   setExplainEvaluation,
-  type ClientFetch,
   type ExplainEvaluation,
   type ExplanationRequest,
 } from '@/llm';
 import { deleteAllData } from '@/privacy';
+
+import { createFakeProxyFetch, fakeToken, reply, TOKEN_ENDPOINT } from '../testing/fakeProxyFetch';
 
 const REQUEST: ExplanationRequest = (() => {
   const parsed = parseExplanationRequest({
@@ -35,13 +35,8 @@ const REQUEST: ExplanationRequest = (() => {
 const ENDPOINT = 'https://proxy.example.test/explain';
 const RESULT = { explanations: [{ id: 'warning:o1', text: 'The loss of moving has no clear ceiling.' }] };
 
-type FetchMock = jest.Mock<ReturnType<ClientFetch>, Parameters<ClientFetch>>;
-const okFetch = (): FetchMock =>
-  jest.fn<ReturnType<ClientFetch>, Parameters<ClientFetch>>(async () => ({
-    status: 200,
-    text: async () => JSON.stringify({ result: RESULT }),
-  }));
-const bearer = (fetchFn: FetchMock, call: number) => fetchFn.mock.calls[call][1].headers.authorization;
+const okProxy = () => createFakeProxyFetch(async () => reply(200, { result: RESULT }));
+const URLS = { getEndpoint: () => ENDPOINT, getIssuanceEndpoint: () => TOKEN_ENDPOINT };
 
 describe('explanations gateway', () => {
   const realFetch = global.fetch;
@@ -81,19 +76,18 @@ describe('explanations gateway', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it('no endpoint: not_configured without generating a token or calling fetch', async () => {
-    const fetchFn = okFetch();
-    const generateToken = jest.fn(() => 'install_token_ABCDEFGHIJKLMNOP_0123');
-    const explain = createExplainEvaluation({ getEndpoint: () => null, generateToken, fetchFn });
+  it.each(['getEndpoint', 'getIssuanceEndpoint'])('without %s: not_configured without any request', async (key) => {
+    const fetchFn = jest.fn();
+    const explain = createExplainEvaluation({ ...URLS, [key]: () => null, fetchFn });
     await expect(explain(REQUEST)).resolves.toEqual({ ok: false, code: 'not_configured' });
-    expect(generateToken).not.toHaveBeenCalled();
     expect(fetchFn).not.toHaveBeenCalled();
     expect(await AsyncStorage.getItem(INSTALLATION_TOKEN_KEY)).toBeNull();
   });
 
   it('if reading the URL throws: not_configured without network', async () => {
-    const fetchFn = okFetch();
+    const fetchFn = jest.fn();
     const explain = createExplainEvaluation({
+      ...URLS,
       getEndpoint: () => {
         throw new Error('x');
       },
@@ -103,62 +97,63 @@ describe('explanations gateway', () => {
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
-  it('token unavailable (invalid generator or AsyncStorage fails): token_unavailable without network', async () => {
-    const fetchFn = okFetch();
-    const invalid = createExplainEvaluation({ getEndpoint: () => ENDPOINT, generateToken: () => 'short', fetchFn });
-    await expect(invalid(REQUEST)).resolves.toEqual({ ok: false, code: 'token_unavailable' });
+  it('token unavailable (invalid response or AsyncStorage fails): token_unavailable and the content is not sent', async () => {
+    const { fetchFn, content } = createFakeProxyFetch(async () => reply(200, { result: RESULT }), async () => reply(200, 'x'));
+    const explain = createExplainEvaluation({ ...URLS, fetchFn });
+    await expect(explain(REQUEST)).resolves.toEqual({ ok: false, code: 'token_unavailable' });
 
     jest.spyOn(AsyncStorage, 'getItem').mockRejectedValueOnce(new Error('storage'));
-    const failing = createExplainEvaluation({ getEndpoint: () => ENDPOINT, fetchFn });
-    await expect(failing(REQUEST)).resolves.toEqual({ ok: false, code: 'token_unavailable' });
-    expect(fetchFn).not.toHaveBeenCalled();
+    await expect(explain(REQUEST)).resolves.toEqual({ ok: false, code: 'token_unavailable' });
+    expect(content).not.toHaveBeenCalled();
   });
 
   it('with URL: uses the client with the persistent token (the same as extraction) and the injected fetch', async () => {
-    const fetchFn = okFetch();
-    const explain = createExplainEvaluation({ getEndpoint: () => ENDPOINT, fetchFn });
+    const { fetchFn, content, token, bearer } = okProxy();
+    const explain = createExplainEvaluation({ ...URLS, fetchFn });
     await expect(explain(REQUEST)).resolves.toEqual({ ok: true, result: RESULT });
     await expect(explain(REQUEST)).resolves.toEqual({ ok: true, result: RESULT });
-    expect(fetchFn).toHaveBeenCalledTimes(2);
-    expect(fetchFn.mock.calls[0][0]).toBe(ENDPOINT);
-    const token = await AsyncStorage.getItem(INSTALLATION_TOKEN_KEY);
-    expect(token).toMatch(INSTALLATION_TOKEN_PATTERN);
-    expect(bearer(fetchFn, 0)).toBe(`Bearer ${token}`);
-    expect(bearer(fetchFn, 1)).toBe(`Bearer ${token}`);
+    expect(content).toHaveBeenCalledTimes(2);
+    expect(content.mock.calls[0][0]).toBe(ENDPOINT);
+    expect(await AsyncStorage.getItem(INSTALLATION_TOKEN_KEY)).toBe(fakeToken(1));
+    expect([bearer(0), bearer(1)]).toEqual([fakeToken(1), fakeToken(1)]);
 
     // Extraction reuses the same installation token.
-    const extractFetch: FetchMock = jest.fn<ReturnType<ClientFetch>, Parameters<ClientFetch>>(async () => ({
-      status: 500,
-      text: async () => '',
-    }));
-    await createExtractDilemma({ getEndpoint: () => 'https://proxy.example.test/extract', fetchFn: extractFetch })({
-      language: 'es',
-      text: 'Un dilema ficticio',
-    });
-    expect(bearer(extractFetch, 0)).toBe(`Bearer ${token}`);
+    const extraction = { ...URLS, getEndpoint: () => 'https://proxy.example.test/extract', fetchFn };
+    await createExtractDilemma(extraction)({ language: 'es', text: 'Un dilema ficticio' });
+    expect(bearer(2)).toBe(fakeToken(1));
+    expect(token).toHaveBeenCalledTimes(1);
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
+  it('extraction and explanation running together share one issuance', async () => {
+    const { fetchFn, token, bearer } = okProxy();
+    await Promise.all([
+      createExplainEvaluation({ ...URLS, fetchFn })(REQUEST),
+      createExtractDilemma({ ...URLS, fetchFn })({ language: 'es', text: 'Un dilema ficticio' }),
+    ]);
+    expect(token).toHaveBeenCalledTimes(1);
+    expect([bearer(0), bearer(1)]).toEqual([fakeToken(1), fakeToken(1)]);
+  });
+
   it('with an http:// URL: insecure_endpoint without calling fetch', async () => {
-    const fetchFn = okFetch();
-    const insecure = createExplainEvaluation({ getEndpoint: () => 'http://proxy.example.test', fetchFn });
+    const fetchFn = jest.fn();
+    const insecure = createExplainEvaluation({ ...URLS, getEndpoint: () => 'http://proxy.example.test', fetchFn });
     await expect(insecure(REQUEST)).resolves.toEqual({ ok: false, code: 'insecure_endpoint' });
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
   it('uses platformFetch (the global fetch) by default when there is a URL', async () => {
-    const globalFetch = jest.fn(async () => ({ status: 200, text: async () => JSON.stringify({ result: RESULT }) }));
-    global.fetch = globalFetch as unknown as typeof fetch;
-    const explain = createExplainEvaluation({ getEndpoint: () => ENDPOINT });
+    const { fetchFn, token, content } = okProxy();
+    global.fetch = fetchFn as unknown as typeof fetch;
+    const explain = createExplainEvaluation(URLS);
     await expect(explain(REQUEST)).resolves.toEqual({ ok: true, result: RESULT });
-    expect(globalFetch).toHaveBeenCalledTimes(1);
+    expect([token.mock.calls.length, content.mock.calls.length]).toEqual([1, 1]);
   });
 
   it('deleteAllData erases the token: the next explanation uses a new one', async () => {
-    const fetchFn = okFetch();
-    const explain = createExplainEvaluation({ getEndpoint: () => ENDPOINT, fetchFn });
+    const { fetchFn, bearer } = okProxy();
+    const explain = createExplainEvaluation({ ...URLS, fetchFn });
     await explain(REQUEST);
-    const before = await AsyncStorage.getItem(INSTALLATION_TOKEN_KEY);
 
     resetDatabaseForTests();
     await initDatabase();
@@ -166,10 +161,8 @@ describe('explanations gateway', () => {
     expect(await AsyncStorage.getItem(INSTALLATION_TOKEN_KEY)).toBeNull();
 
     await explain(REQUEST);
-    const after = await AsyncStorage.getItem(INSTALLATION_TOKEN_KEY);
-    expect(after).toMatch(INSTALLATION_TOKEN_PATTERN);
-    expect(after).not.toBe(before);
-    expect(bearer(fetchFn, 1)).toBe(`Bearer ${after}`);
+    expect(await AsyncStorage.getItem(INSTALLATION_TOKEN_KEY)).toBe(fakeToken(2));
+    expect(bearer(1)).toBe(fakeToken(2));
     await getDatabase().close();
     resetDatabaseForTests();
   });

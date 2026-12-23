@@ -7,13 +7,13 @@ import {
   createExtractDilemma,
   getExtractDilemma,
   INSTALLATION_TOKEN_KEY,
-  INSTALLATION_TOKEN_PATTERN,
   setExtractDilemma,
-  type ClientFetch,
   type ExtractDilemma,
   type ExtractionRequest,
 } from '@/llm';
 import { deleteAllData } from '@/privacy';
+
+import { createFakeProxyFetch, fakeToken, reply, TOKEN_ENDPOINT } from '../testing/fakeProxyFetch';
 
 const ENDPOINT = 'https://proxy.example.test/extract';
 const REQUEST: ExtractionRequest = { language: 'es', text: 'Un dilema ficticio', options: ['Opción ficticia'] };
@@ -50,10 +50,8 @@ const BODY = JSON.stringify({
   },
 });
 
-type FetchMock = jest.Mock<ReturnType<ClientFetch>, Parameters<ClientFetch>>;
-const okFetch = (): FetchMock =>
-  jest.fn<ReturnType<ClientFetch>, Parameters<ClientFetch>>(async () => ({ status: 200, text: async () => BODY }));
-const bearer = (fetchFn: FetchMock, call: number) => fetchFn.mock.calls[call][1].headers.authorization;
+const okProxy = () => createFakeProxyFetch(async () => reply(200, BODY));
+const URLS = { getEndpoint: () => ENDPOINT, getIssuanceEndpoint: () => TOKEN_ENDPOINT };
 
 beforeEach(async () => {
   await AsyncStorage.clear();
@@ -64,41 +62,43 @@ afterEach(() => {
 });
 
 describe('createExtractDilemma', () => {
-  it('scenario 8: no endpoint -> not_configured, without generating a token or calling fetch', async () => {
-    const fetchFn = okFetch();
-    const extract = createExtractDilemma({ getEndpoint: () => null, fetchFn });
+  it.each(['getEndpoint', 'getIssuanceEndpoint'])('scenario 8: without %s -> not_configured, without any request', async (key) => {
+    const fetchFn = jest.fn();
+    const extract = createExtractDilemma({ ...URLS, [key]: () => null, fetchFn });
     await expect(extract(REQUEST)).resolves.toEqual({ ok: false, code: 'not_configured' });
     expect(fetchFn).not.toHaveBeenCalled();
     expect(await AsyncStorage.getItem(INSTALLATION_TOKEN_KEY)).toBeNull();
   });
 
   it('the default configuration (app.json without extractionEndpoint) gives not_configured', async () => {
-    const fetchFn = okFetch();
+    const fetchFn = jest.fn();
     await expect(createExtractDilemma({ fetchFn })(REQUEST)).resolves.toEqual({ ok: false, code: 'not_configured' });
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
   it('http:// endpoint -> insecure_endpoint without fetch', async () => {
-    const fetchFn = okFetch();
-    const extract = createExtractDilemma({ getEndpoint: () => 'http://proxy.example.test/extract', fetchFn });
+    const fetchFn = jest.fn();
+    const extract = createExtractDilemma({ ...URLS, getEndpoint: () => 'http://proxy.example.test/extract', fetchFn });
     await expect(extract(REQUEST)).resolves.toEqual({ ok: false, code: 'insecure_endpoint' });
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
-  it('scenario 7: generates and stores the token, sends it as Bearer and reuses it; deleteAllData erases it', async () => {
-    const fetchFn = okFetch();
-    const extract = createExtractDilemma({ getEndpoint: () => ENDPOINT, fetchFn });
+  it('scenario 7: requests and stores the token, sends it as Bearer and reuses it; deleteAllData erases it', async () => {
+    const { fetchFn, content, token, bearer } = okProxy();
+    const extract = createExtractDilemma({ ...URLS, fetchFn });
 
     const first = await extract(REQUEST);
     expect(first.ok).toBe(true);
-    const stored = await AsyncStorage.getItem(INSTALLATION_TOKEN_KEY);
-    expect(stored).toMatch(INSTALLATION_TOKEN_PATTERN);
-    expect(fetchFn.mock.calls[0][0]).toBe(ENDPOINT);
-    expect(bearer(fetchFn, 0)).toBe(`Bearer ${stored}`);
-    expect(JSON.parse(fetchFn.mock.calls[0][1].body)).toEqual(REQUEST);
+    expect(await AsyncStorage.getItem(INSTALLATION_TOKEN_KEY)).toBe(fakeToken(1));
+    expect(content.mock.calls[0][0]).toBe(ENDPOINT);
+    expect(bearer(0)).toBe(fakeToken(1));
+    expect(JSON.parse(content.mock.calls[0][1].body)).toEqual(REQUEST);
+    // The token request carries nothing about the Dilemma.
+    expect(token.mock.calls[0][1].body).toBe('');
 
     await extract(REQUEST);
-    expect(bearer(fetchFn, 1)).toBe(`Bearer ${stored}`);
+    expect(bearer(1)).toBe(fakeToken(1));
+    expect(token).toHaveBeenCalledTimes(1);
 
     resetDatabaseForTests();
     await initDatabase();
@@ -106,26 +106,24 @@ describe('createExtractDilemma', () => {
     expect(await AsyncStorage.getItem(INSTALLATION_TOKEN_KEY)).toBeNull();
 
     await extract(REQUEST);
-    const regenerated = await AsyncStorage.getItem(INSTALLATION_TOKEN_KEY);
-    expect(regenerated).toMatch(INSTALLATION_TOKEN_PATTERN);
-    expect(regenerated).not.toBe(stored);
-    expect(bearer(fetchFn, 2)).toBe(`Bearer ${regenerated}`);
+    expect(await AsyncStorage.getItem(INSTALLATION_TOKEN_KEY)).toBe(fakeToken(2));
+    expect(bearer(2)).toBe(fakeToken(2));
     await getDatabase().close();
     resetDatabaseForTests();
   });
 
   it('AsyncStorage failure -> token_unavailable without fetch', async () => {
-    const fetchFn = okFetch();
+    const fetchFn = jest.fn();
     const spy = jest.spyOn(AsyncStorage, 'getItem').mockRejectedValueOnce(new Error('storage'));
-    const extract = createExtractDilemma({ getEndpoint: () => ENDPOINT, fetchFn });
+    const extract = createExtractDilemma({ ...URLS, fetchFn });
     await expect(extract(REQUEST)).resolves.toEqual({ ok: false, code: 'token_unavailable' });
     expect(fetchFn).not.toHaveBeenCalled();
     spy.mockRestore();
   });
 
   it('propagates the client codes (network down -> network)', async () => {
-    const fetchFn = jest.fn<ReturnType<ClientFetch>, Parameters<ClientFetch>>(() => Promise.reject(new Error('offline')));
-    const extract = createExtractDilemma({ getEndpoint: () => ENDPOINT, fetchFn });
+    const { fetchFn } = createFakeProxyFetch(() => Promise.reject(new Error('offline')));
+    const extract = createExtractDilemma({ ...URLS, fetchFn });
     await expect(extract(REQUEST)).resolves.toEqual({ ok: false, code: 'network' });
   });
 });

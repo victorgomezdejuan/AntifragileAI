@@ -262,6 +262,7 @@ describe('LLM-written explanations in the Evaluation', () => {
       'invalid_input',
       'network',
       'rate_limited',
+      'daily_cap_reached',
       'unauthorized',
       'timeout',
       'server_error',
@@ -292,6 +293,8 @@ describe('LLM-written explanations in the Evaluation', () => {
   it.each([
     ['network', 2, null],
     ['not_configured', 2, null],
+    ['daily_cap_reached', 2, null],
+    ['token_unavailable', 2, null],
     ['timeout', 1, 'failed'],
     ['server_error', 1, 'failed'],
     ['invalid_response', 1, 'failed'],

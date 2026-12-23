@@ -1,9 +1,12 @@
 // Smoke check of a running LLM proxy (deployed or `wrangler dev`). Guide: proxy/README.md.
 // Usage:
-//   node scripts/proxy-smoke.mjs <base-url> [--rate-limit]
-// <base-url>: https://, or http:// only for localhost. It sends fictitious Dilemmas with a random
-// token and prints only check name, status, error code and result. Exits 1 on any failure.
-// --rate-limit adds 11 extractions with one token (about 10 calls of the provider's quota).
+//   node scripts/proxy-smoke.mjs <base-url> [--rate-limit | --daily-cap]
+// <base-url>: https://, or http:// only for localhost. It sends fictitious Dilemmas with a token
+// from /v1/token and prints only check name, status, error code and result. Exits 1 on any failure.
+// It makes 5 provider calls.
+// --rate-limit adds 11 extractions with one token (10 more calls of the provider's quota).
+// --daily-cap only checks that DAILY_CALL_CAP (9 or less) is reached. It uses up the cap, so it refuses
+// any host that is not local.
 import { randomUUID } from 'node:crypto';
 
 const TIMEOUT_MS = 35_000;
@@ -11,7 +14,9 @@ const TOKEN_LIMIT = 10;
 
 const args = process.argv.slice(2);
 const rateLimit = args.includes('--rate-limit');
-const [rawUrl, ...extra] = args.filter((arg) => arg !== '--rate-limit');
+const dailyCap = args.includes('--daily-cap');
+const [rawUrl, ...extra] = args.filter((arg) => !['--rate-limit', '--daily-cap'].includes(arg));
+const USAGE = 'Usage: node scripts/proxy-smoke.mjs <base-url> [--rate-limit | --daily-cap]';
 
 function fail(message) {
   console.error(message);
@@ -23,16 +28,17 @@ function readOrigin(raw) {
   try {
     url = new URL(raw);
   } catch {
-    fail('Usage: node scripts/proxy-smoke.mjs <base-url> [--rate-limit]');
+    fail(USAGE);
   }
   const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
   if (url.protocol !== 'https:' && !(url.protocol === 'http:' && isLocal)) {
     fail('The base URL must be https:// (http:// only for localhost).');
   }
+  if (dailyCap && !isLocal) fail('--daily-cap uses up the cap of the day: only for a local proxy.');
   return url.origin;
 }
 
-if (!rawUrl || extra.length > 0) fail('Usage: node scripts/proxy-smoke.mjs <base-url> [--rate-limit]');
+if (!rawUrl || extra.length > 0 || (rateLimit && dailyCap)) fail(USAGE);
 const origin = readOrigin(rawUrl);
 
 const EXTRACTION = {
@@ -107,36 +113,74 @@ const keepsOptions = ({ body }, sent) => {
 };
 const isExplanation = ({ status, body }) => status === 200 && body?.result?.explanations?.length > 0;
 
-const token = randomUUID();
+const isTokenResponse = ({ status, body }) => status === 200 && /^p1_[0-9a-f]{104}$/.test(body?.token);
 
-const health = await call('/healthz', { method: 'GET' });
-report('healthz', health, health.status === 200);
-const unknown = await call('/unknown', { method: 'GET' });
-report('unknown route', unknown, unknown.status === 404);
-const anonymous = await call('/v1/extract', { json: EXTRACTION.es });
-report('no token', anonymous, anonymous.status === 401);
-
-for (const language of ['es', 'en']) {
-  const response = await call('/v1/extract', { token, json: EXTRACTION[language] });
-  const passed = isExtraction(response, false) && keepsOptions(response, EXTRACTION[language].options);
-  report(`extraction ${language} (keeps the Options sent)`, response, passed);
-}
-const crisis = await call('/v1/extract', { token, json: CRISIS });
-report('extraction with a crisis signal', crisis, isExtraction(crisis, true));
-for (const language of ['es', 'en']) {
-  const response = await call('/v1/explain', { token, json: EXPLANATION[language] });
-  report(`explanation ${language}`, response, isExplanation(response));
+/** Checks the issuance and returns the token; without one there is nothing else to check. */
+async function issueToken(name) {
+  const issued = await call('/v1/token');
+  report(name, issued, isTokenResponse(issued));
+  if (!isTokenResponse(issued)) fail('No installation token: the other checks were not run.');
+  return issued.body.token;
 }
 
-if (rateLimit) {
-  const limited = randomUUID();
+async function checkEndpoints() {
+  const health = await call('/healthz', { method: 'GET' });
+  report('healthz', health, health.status === 200);
+  const unknown = await call('/unknown', { method: 'GET' });
+  report('unknown route', unknown, unknown.status === 404);
+
+  const token = await issueToken('token issued');
+  const altered = token.slice(0, -1) + (token.endsWith('0') ? '1' : '0');
+  for (const [name, forged] of [
+    ['no token', undefined],
+    ['self-generated token (UUID)', randomUUID()],
+    ['altered token', altered],
+  ]) {
+    const response = await call('/v1/extract', { token: forged, json: EXTRACTION.es });
+    report(name, response, response.status === 401);
+  }
+
+  for (const language of ['es', 'en']) {
+    const response = await call('/v1/extract', { token, json: EXTRACTION[language] });
+    const passed = isExtraction(response, false) && keepsOptions(response, EXTRACTION[language].options);
+    report(`extraction ${language} (keeps the Options sent)`, response, passed);
+  }
+  const crisis = await call('/v1/extract', { token, json: CRISIS });
+  report('extraction with a crisis signal', crisis, isExtraction(crisis, true));
+  for (const language of ['es', 'en']) {
+    const response = await call('/v1/explain', { token, json: EXPLANATION[language] });
+    report(`explanation ${language}`, response, isExplanation(response));
+  }
+}
+
+async function checkRateLimit() {
+  const token = await issueToken('second token issued');
   let last;
   let early = 0;
   for (let i = 0; i <= TOKEN_LIMIT; i += 1) {
-    last = await call('/v1/extract', { token: limited, json: EXTRACTION.es });
+    last = await call('/v1/extract', { token, json: EXTRACTION.es });
     if (i < TOKEN_LIMIT && last.status === 429) early += 1;
   }
-  report('rate limit after 10 extractions', last, last.status === 429 && early === 0);
+  report('rate limit after 10 extractions', last, last.status === 429 && last.body?.error === 'rate_limited' && early === 0);
+}
+
+async function checkDailyCap() {
+  const token = await issueToken('token issued');
+  let response;
+  let served = 0;
+  for (let i = 0; i < TOKEN_LIMIT; i += 1) {
+    response = await call('/v1/extract', { token, json: EXTRACTION.es });
+    if (response.status !== 200) break;
+    served += 1;
+  }
+  report(`daily cap after ${served} extraction(s)`, response, response.status === 429 && response.body?.error === 'daily_cap_reached');
+}
+
+if (dailyCap) {
+  await checkDailyCap();
+} else {
+  await checkEndpoints();
+  if (rateLimit) await checkRateLimit();
 }
 
 console.log(failures === 0 ? 'All checks passed.' : `${failures} check(s) failed.`);

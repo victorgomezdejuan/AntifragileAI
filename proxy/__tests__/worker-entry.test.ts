@@ -4,8 +4,9 @@ import fs from 'fs';
 import path from 'path';
 import ts from 'typescript';
 
+import { readDailyCallCap } from '../config';
 import { createFakeObjectStorage } from '../testing/fakeObjectStorage';
-import { DILEMMA_TEXT_ES, fixtureText, TEST_TOKEN } from '../testing/fakes';
+import { DILEMMA_TEXT_ES, fixtureText, TEST_SIGNING_KEY, TEST_TOKEN } from '../testing/fakes';
 import worker, { LlmProxyObject } from '../worker';
 import type { ObjectNamespace, WorkerEnv } from '../worker/platform';
 
@@ -30,6 +31,8 @@ describe('production entry', () => {
         ANTHROPIC_MODEL: 'chat',
         ANTHROPIC_AUTH_TOKEN: 'test-token',
         RATE_LIMIT_HMAC_KEY: 'test-hmac-key-0123456789-0123456789',
+        TOKEN_SIGNING_KEY: TEST_SIGNING_KEY,
+        DAILY_CALL_CAP: '200',
       };
       const object = new LlmProxyObject({ storage: createFakeObjectStorage() }, env as WorkerEnv);
       const namespace: ObjectNamespace = {
@@ -75,9 +78,14 @@ describe('Wrangler configuration', () => {
   it('declares the SQLite object and the secrets by name; no credential among the variables', () => {
     const config = readConfig('wrangler.jsonc');
     expect(config.durable_objects.bindings).toEqual([{ name: 'LLM_PROXY', class_name: LlmProxyObject.name }]);
+    // Without it, a busy object keeps the old code for up to 5 minutes after a deployment or rollback.
+    expect(config.durable_objects.code_update_strategy).toEqual({ mode: 'immediate' });
     expect(config.migrations).toEqual([{ tag: 'v1', new_sqlite_classes: [LlmProxyObject.name] }]);
-    expect(config.secrets).toEqual({ required: ['ANTHROPIC_AUTH_TOKEN', 'RATE_LIMIT_HMAC_KEY'] });
-    expect(Object.keys(config.vars).sort()).toEqual(['ANTHROPIC_BASE_URL', 'ANTHROPIC_MODEL']);
+    expect(config.secrets).toEqual({ required: ['ANTHROPIC_AUTH_TOKEN', 'RATE_LIMIT_HMAC_KEY', 'TOKEN_SIGNING_KEY'] });
+    expect(Object.keys(config.vars).sort()).toEqual(['ANTHROPIC_BASE_URL', 'ANTHROPIC_MODEL', 'DAILY_CALL_CAP']);
+    // A number would be dropped with the bindings, and the deployment would fail closed.
+    expect(typeof config.vars.DAILY_CALL_CAP).toBe('string');
+    expect(readDailyCallCap(config.vars)).toBeGreaterThan(0);
     expect(config.vars.ANTHROPIC_BASE_URL).toMatch(/^https:\/\//);
   });
 
@@ -87,6 +95,7 @@ describe('Wrangler configuration', () => {
     expect(smoke.workers_dev).toBe(false);
     expect(smoke.vars.ANTHROPIC_AUTH_TOKEN).toMatch(/^fake-/);
     expect(smoke.vars.RATE_LIMIT_HMAC_KEY).toMatch(/^fake-/);
+    expect(smoke.vars.TOKEN_SIGNING_KEY).toMatch(/^fake-/);
     expect(fs.readFileSync(path.join(PROXY_DIR, 'testing', 'smoke-worker.ts'), 'utf8')).not.toMatch(/from '\.\/fakes'/);
   });
 });

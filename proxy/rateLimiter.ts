@@ -18,9 +18,10 @@ export interface FixedWindowOptions {
 }
 
 export const HOUR_MS = 60 * 60 * 1000;
-/** Default limits: per installation token and per IP. */
+/** Default limits: per installation token and per IP, and tokens issued per IP. */
 export const DEFAULT_TOKEN_LIMIT = 10;
 export const DEFAULT_IP_LIMIT = 30;
+export const DEFAULT_ISSUANCE_LIMIT = 10;
 
 // Above this number of keys, expired windows are purged.
 const SWEEP_THRESHOLD = 10_000;

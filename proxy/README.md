@@ -1,10 +1,12 @@
-# LLM proxy (extraction and explanations)
+# LLM proxy (extraction, explanations and installation tokens)
 
 Platform-independent TypeScript handler (`createExtractionHandler` in `handler.ts`) that receives the text of a Dilemma, calls the LLM (Messages API, forced tool use `record_extraction`) and returns validated Extracted Facts (`{ "result": ExtractionResult }`) or a content-free error `{ "error": "<code>" }`. Spec: `docs/specs/llm-proxy-extraction.md`.
 
 Second handler (`llm-explanations`): `createExplanationHandler` in `explanationHandler.ts` receives the Dilemma text, its Options with the class and profile the Engine has already decided, and a closed list of slots (Warnings and Signals), calls the LLM (forced tool use `record_explanations`, `temperature` 0) and returns `{ "result": { "explanations": [{ id, text }] } }` validated against the requested slots. Spec: `docs/specs/llm-explanations.md`. Each endpoint has its own route in the adapter.
 
-`worker/` adapts both handlers to Cloudflare Workers (`llm-proxy-deployment`, spec `docs/specs/llm-proxy-deployment.md`): the Worker validates the route and forwards the request to a single Durable Object in the EU, which runs the handlers and keeps the shared rate limits.
+Third handler (`proxy-abuse-hardening`): `createTokenHandler` in `tokenHandler.ts` issues the signed installation tokens that the other two require. Together with a global daily cap on provider calls, it is described in "What the token and the cap protect against". Spec: `docs/specs/proxy-abuse-hardening.md`.
+
+`worker/` adapts the handlers to Cloudflare Workers (`llm-proxy-deployment`, spec `docs/specs/llm-proxy-deployment.md`): the Worker validates the route and forwards the request to a single Durable Object in the EU, which runs the handlers and keeps the shared rate limits.
 
 The app does not import this directory. The shared contracts (types, limits, validators) live in `src/llm/extraction/` and `src/llm/explanation/`.
 
@@ -20,35 +22,61 @@ The platform adapter passes the environment as an object (`env`). Values are nev
 | `ANTHROPIC_MODEL` | Variable | Extraction model. Required with a custom base URL; otherwise defaults to `claude-sonnet-5-5`. |
 | `ANTHROPIC_EXPLANATION_MODEL` | Variable | Explanation-writing model. Defaults to the same as `ANTHROPIC_MODEL`. |
 | `RATE_LIMIT_HMAC_KEY` | Secret | At least 32 characters. Key of the HMAC under which tokens and IPs are counted. Required by the Worker adapter. |
+| `TOKEN_SIGNING_KEY` | Secret | At least 32 characters. Signs the installation tokens; rotating it revokes them all. Required by the Worker adapter. |
+| `DAILY_CALL_CAP` | Variable | Provider calls allowed per UTC day for the whole deployment, as a string from `"0"` (none) to `"999999"`. Required by the Worker adapter. |
+
+If any of the last three is missing or invalid, every `/v1/*` route answers `500 config_error` without calling the provider.
 
 Exactly one of the two credentials must be set. None, both or the wrong host is `500 config_error` without calling the provider: during a provider switch, neither provider can receive the other's key. The app never holds any of them, not even as `EXPO_PUBLIC_*`.
 
 ## Request and response
 
-- Extraction: `POST` with `Authorization: Bearer <installation token>` (`^[A-Za-z0-9_-]{22,128}$`) and JSON body `{ language: 'es' | 'en', text, options? }` (≤ 16 KB).
+- Token: `POST /v1/token` with an empty body returns `{ "token": "p1_…" }`. It needs no credential, never calls the provider, and works with the cap reached.
+- Extraction: `POST` with `Authorization: Bearer <installation token>` (one issued by this proxy and not expired) and JSON body `{ language: 'es' | 'en', text, options? }` (≤ 16 KB).
 - Explanations: same token and size limit; body `{ language, text, options: [{ key: 'o1'…'o6', description, isStatusQuo, class, profile }], items: [{ id, kind, option, code, byDoubt }] }` with no extra keys. A model response with an unrequested or duplicated `id`, an extra key or a text with digits, `%` or `‰` is `502 invalid_upstream_response` (it is never repaired).
-- Routes: `POST /v1/extract`, `POST /v1/explain` and `GET /healthz` (200, no configuration check). Any other path is 404 `not_found`.
-- Errors (both handlers): 405 `method_not_allowed`, 401 `unauthorized`, 413 `payload_too_large`, 400 `invalid_request`, 429 `rate_limited` (+ `Retry-After`), 500 `config_error`, 502 `upstream_error`, 502 `invalid_upstream_response`, 504 `upstream_timeout`. The adapter adds 500 `internal_error` for an unexpected failure of its own; it leaves no log line.
+- Routes: `POST /v1/token`, `POST /v1/extract`, `POST /v1/explain` and `GET /healthz` (200, no configuration check). Any other path is 404 `not_found`.
+- Errors: 405 `method_not_allowed`, 401 `unauthorized` (the same for a missing, forged, altered or expired token), 413 `payload_too_large`, 400 `invalid_request`, 429 `rate_limited` (+ `Retry-After`), 429 `daily_cap_reached` (+ `Retry-After` up to 00:00 UTC), 500 `config_error`, 502 `upstream_error`, 502 `invalid_upstream_response`, 504 `upstream_timeout`. The adapter adds 500 `internal_error` for an unexpected failure of its own; it leaves no log line.
 
 ## Privacy
 
-- No content is persisted (no disk, no content cache). The only stored data are the rate limiting rows (below).
-- Each request emits a single `ProxyLogEvent` (`event`: `extraction` or `explanation`, `status`, `errorCode`, `latencyMs`, `model`, `inputTokens`, `outputTokens`, `upstreamStatus`). The body, the token, the IP and the model response are never logged; `console` is only used in `logger.ts`, and the platform's invocation logs are off in `wrangler.jsonc`.
+- No content is persisted (no disk, no content cache). The only stored data are the rate limiting rows and one total of provider calls for the current day (below). Issued tokens are not stored.
+- Each request emits a single `ProxyLogEvent` (`event`: `extraction`, `explanation` or `token`, `status`, `errorCode`, `latencyMs`, `model`, `inputTokens`, `outputTokens`, `upstreamStatus`). The body, the token, the IP and the model response are never logged; `console` is only used in `logger.ts`, and the platform's invocation logs are off in `wrangler.jsonc`.
 - The body of an upstream error is neither read nor forwarded. Its HTTP status is only logged (`upstreamStatus`: 401 expired or wrong key, 429 exhausted quota).
 - **What is in the EU**: only the object (handlers, call to the provider, rate limits). TLS ends at the Cloudflare edge nearest the user, possibly outside the EU, and the Worker there handles the bytes in memory.
 - **What is unknown**: where DevExpert Inference processes the text, how long it keeps it and whether it trains with it. The onboarding notice says so.
 
 ## Rate limiting
 
-Fixed window: 10 requests/hour per token and 30/hour per IP, separate for each endpoint. The deployment keeps the counters in the object's SQLite storage, shared by all instances (`worker/sqlRateLimiter.ts`); without injected limiters the handlers use an in-memory version.
+Fixed window: 10 requests/hour per token and 30/hour per IP, separate for each endpoint, and 10 tokens issued/hour per IP. An IPv6 address counts by its /64 prefix (`clientIp.ts`). The deployment keeps the counters in the object's SQLite storage, shared by all instances (`worker/sqlRateLimiter.ts`); without injected limiters the handlers use an in-memory version.
 
 Each row has the scope, the HMAC-SHA256 of the token or the IP, the window start and the count. Expired rows are deleted on every request and by an alarm, so a row lives less than two hours. Two caveats: an HMAC of an IP is pseudonymous, not anonymous; and Cloudflare can restore the storage to any point of the past 30 days ([docs](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/)), so deleted rows may remain recoverable by the account owner. Rotating `RATE_LIMIT_HMAC_KEY` makes old rows unlinkable.
+
+## Daily cap
+
+At most `DAILY_CALL_CAP` calls to the provider per UTC day, counting both endpoints, every token and every IP (`worker/sqlDailyCap.ts`). It counts calls, not money: each call is already bounded (16 KiB of input, 2048 output tokens), so the daily cost is at most the cap times the cost of the largest call. A call is counted just before it is made and never refunded, because a failed or timed-out one may have been charged. Requests rejected earlier do not count.
+
+To change it, edit `DAILY_CALL_CAP` in `wrangler.jsonc` and deploy. `"0"` stops all calls. `200` is about 100 Dilemmas a day, at two calls each.
+
+## What the token and the cap protect against
+
+A token has a 30-day expiry and an HMAC-SHA256 signature. It proves that this proxy issued it, **not that the caller is the app**. The daily cap is what bounds the cost.
+
+| Threat | Result |
+| --- | --- |
+| Self-generated, altered or expired token | Rejected before any store write or provider call. |
+| Script that requests tokens from `/v1/token` | **Not prevented.** It gets valid tokens like the app. Limits: 10 tokens and 30 calls per endpoint, per hour and IP (/64), and the daily cap. |
+| Token copied from a device | Works elsewhere until it expires; it is not bound to a device. It keeps its own 10 calls per hour and endpoint. |
+| Many IPs at once | Cost stays under the cap. |
+| Someone using up the cap on purpose | **Not prevented**: AI help stops for everyone until 00:00 UTC. One IP can do it in a few hours with a cap of 200. The app keeps working by hand. |
+| Request floods | Can still use up Cloudflare's free daily quota; that stops the service and does not call the provider. |
+
+Platform attestation (Play Integrity) was not used because today's builds are not installed from Google Play. Reconsider it when they are, if the logs show abuse; `/v1/token` is where it would go.
 
 ## Deployment (Cloudflare Workers)
 
 Only the repository owner does this: it needs a Cloudflare account and the provider key. Never give a key to an agent, put it in a file or type it as part of a command. Commands are for PowerShell, from the repository root, with Node 22.19 or later. Wrangler runs through `npx`, so it is not a project dependency.
 
-**The demo provider key is personal, expires after 60 days and has a weekly quota. Anyone who finds the URL can spend it: do not distribute the app with it, and replace the provider before the closed beta.**
+**The demo provider key is personal, expires after 60 days and has a weekly quota. Anyone who finds the URL can still spend it, up to the daily cap each day: do not distribute the app with it, and replace the provider before the closed beta.**
 
 1. Create a free account at <https://dash.cloudflare.com/sign-up>. Open **Workers & Pages** once and choose your `workers.dev` subdomain.
 2. Sign in from the terminal (it opens the browser):
@@ -64,11 +92,13 @@ Only the repository owner does this: it needs a Cloudflare account and the provi
    npx --yes wrangler@4.177.0 secret put ANTHROPIC_AUTH_TOKEN --config proxy/wrangler.jsonc
    ```
 
-4. Create a random HMAC key directly in the clipboard, paste it when the command asks for it, and clear the clipboard (also the history, Win+V, if you have it on). You do not need to keep a copy:
+4. Create two different random keys, one for the rate limits and one for the tokens. Each goes directly to the clipboard; paste it when the command asks for it. Then clear the clipboard (also the history, Win+V, if you have it on). You do not need to keep a copy:
 
    ```powershell
    node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('hex'))" | Set-Clipboard
    npx --yes wrangler@4.177.0 secret put RATE_LIMIT_HMAC_KEY --config proxy/wrangler.jsonc
+   node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('hex'))" | Set-Clipboard
+   npx --yes wrangler@4.177.0 secret put TOKEN_SIGNING_KEY --config proxy/wrangler.jsonc
    Set-Clipboard -Value ' '
    ```
 
@@ -78,7 +108,7 @@ Only the repository owner does this: it needs a Cloudflare account and the provi
    npx --yes wrangler@4.177.0 deploy --config proxy/wrangler.jsonc
    ```
 
-6. Check it with fictitious Dilemmas (5 provider calls; `--rate-limit` adds about 10):
+6. Check it with fictitious Dilemmas (5 provider calls; `--rate-limit` adds 10). It also checks that forged tokens are refused:
 
    ```powershell
    node scripts/proxy-smoke.mjs https://antifragile-llm-proxy.<subdomain>.workers.dev
@@ -86,11 +116,13 @@ Only the repository owner does this: it needs a Cloudflare account and the provi
 
    | Result | Meaning |
    | --- | --- |
+   | `404` on `/v1/token` | The old version is still answering. Wait up to 5 minutes and repeat before you consider a rollback. |
    | `500 config_error` | A secret or variable is missing or does not match its host. |
    | `502 upstream_error` | The provider refused the request: look at `upstreamStatus` in the logs. |
    | `502 invalid_upstream_response` | The provider answered outside the schema: the model may be incompatible. Do not loosen the validators. |
    | `200` on a failed extraction | The model changed an Option sent, so the app would prefill nothing (or the crisis signal is wrong). |
-   | `429 rate_limited` | More than 30 requests in an hour from your IP. Wait. |
+   | `429 rate_limited` | More than 30 requests, or 10 tokens, in an hour from your IP. Wait. |
+   | `429 daily_cap_reached` | `DAILY_CALL_CAP` is used up. It resets at 00:00 UTC. |
 
 7. Check the logs in the dashboard: **Workers & Pages** → `antifragile-llm-proxy` → **Logs**. There must be only `ProxyLogEvent` lines, without text, token, IP, headers or URL. Do not use `wrangler tail` for this: it streams request metadata that is not stored. The EU jurisdiction is not checked here: Cloudflare's docs describe reading it only from code (`id.jurisdiction`), not in the dashboard. `worker/router.ts` reaches the object only through `jurisdiction('eu')`, with no fallback, so a `200` from `/v1/*` comes from the EU object ([guarantee](https://developers.cloudflare.com/durable-objects/reference/data-location/)).
 8. Set the URLs in `app.json`, run `./init.sh` and make a new build (`extra` is embedded in it):
@@ -98,18 +130,36 @@ Only the repository owner does this: it needs a Cloudflare account and the provi
    ```json
    "extra": {
      "extractionEndpoint": "https://antifragile-llm-proxy.<subdomain>.workers.dev/v1/extract",
-     "explanationEndpoint": "https://antifragile-llm-proxy.<subdomain>.workers.dev/v1/explain"
+     "explanationEndpoint": "https://antifragile-llm-proxy.<subdomain>.workers.dev/v1/explain",
+     "tokenEndpoint": "https://antifragile-llm-proxy.<subdomain>.workers.dev/v1/token"
    }
    ```
 
-   Keep the existing `eas` entry. The app reads them in `src/llm/config.ts`; without them it answers `not_configured` without network, and shows the empty form and the templates.
+   Keep the existing `eas` entry. The app reads them in `src/llm/config.ts`; without the three of them it answers `not_configured` without network, and shows the empty form and the templates.
 
 Steps 3 to 5 worked in this order on the first deployment (2026-12-22).
 
+### When a change takes effect
+
+A busy object can keep running its old code for a while after a change ([code updates](https://developers.cloudflare.com/durable-objects/deployments/durable-objects-code-updates/)):
+
+- **`deploy` and `rollback`**: at once, because of `code_update_strategy` in `wrangler.jsonc`. A request in flight at that moment may fail, and the app falls back.
+- **`secret put` and `secret delete`**: up to 5 minutes. They do not use that setting. To apply a new secret at once, run step 5 afterwards.
+
+The setting belongs to each deployment, not to the version: Wrangler sends the value of the local `wrangler.jsonc`. A rollback run from this checkout is therefore immediate even if the restored version is older than the setting. From a checkout without it, add `--durable-objects-code-update-mode immediate`. This comes from Cloudflare's docs and the source of Wrangler 4.177.0; it has not been tested live.
+
+### Moving a deployment without issued tokens to this version
+
+The version deployed on 2026-12-22 accepts any UUID and has no `/v1/token`. Enter `TOKEN_SIGNING_KEY` (second half of step 4) first: the running version ignores it. Then deploy, which applies at once, run the smoke script, and only then merge and make a new build.
+
+- **Older builds** hold a UUID, get 401 and fall back to the empty form and the templates. There is no grace period.
+- **The new app against the old version** gets 404 from `/v1/token` and falls back the same way, unless it already holds an issued token.
+
 ### Rotating secrets
 
-- **Provider key**: create the new key at the provider, repeat step 3 (it creates and deploys a new version at once), run the smoke script and revoke the old key. Do it before the key expires, and at once if it has been shared or pasted anywhere.
-- **`RATE_LIMIT_HMAC_KEY`**: repeat step 4. The current counters start again, and the old rows can no longer be linked to anyone.
+- **Provider key**: create the new key at the provider, repeat step 3, then step 5 so that it applies at once (otherwise wait 5 minutes: until then the smoke script may pass with the old key), run the smoke script and revoke the old key. Do it before the key expires, and without delay if it has been shared or pasted anywhere.
+- **`RATE_LIMIT_HMAC_KEY`**: repeat its part of step 4 (not the one for `TOKEN_SIGNING_KEY`, which would revoke every token). The current counters start again, and the old rows can no longer be linked to anyone.
+- **`TOKEN_SIGNING_KEY`**: repeat its part of step 4, then step 5 if it cannot wait 5 minutes. Every issued token stops working, and the apps renew theirs without the user noticing. Use it if someone collects tokens; it does not stop them from asking for new ones.
 
 ### Rollback and kill switch
 
@@ -120,12 +170,16 @@ Steps 3 to 5 worked in this order on the first deployment (2026-12-22).
   npx --yes wrangler@4.177.0 rollback <version-id> --config proxy/wrangler.jsonc
   ```
 
-  A rollback changes the code and configuration, not the object's stored data, and it cannot cross an object migration (`migrations` in `wrangler.jsonc`). A version from before a secret rotation may bring back the old secret: run the smoke script afterwards.
-- **Kill switch**: delete the provider key. The proxy answers `500 config_error` without calling the provider, and the app falls back to the manual form and the templates:
+  A rollback changes the code and configuration, not the object's stored data, and it cannot cross an object migration (`migrations` in `wrangler.jsonc`). A version from before a secret rotation may bring back the old secret: run the smoke script afterwards. The version from before the issued tokens accepts them too, but it brings back the forgeable ones and has no daily cap.
+- **Kill switch**: deploy with the daily cap at `"0"`. It applies at once. The proxy answers `429 daily_cap_reached` without calling the provider, the app falls back to the manual form and the templates, and it asks for the explanations again later:
 
   ```powershell
-  npx --yes wrangler@4.177.0 secret delete ANTHROPIC_AUTH_TOKEN --config proxy/wrangler.jsonc
+  npx --yes wrangler@4.177.0 deploy --config proxy/wrangler.jsonc --var DAILY_CALL_CAP:0
   ```
+
+  To turn the proxy on again, deploy without `--var`. Run both from this version or a later one: older code has no cap.
+- **Alternative**: delete the provider key with `secret delete ANTHROPIC_AUTH_TOKEN`. It can take up to 5 minutes, the proxy answers `500 config_error`, and an Evaluation opened meanwhile keeps the templates until its Facts are confirmed again. Enter the key again before the next deployment, which requires it.
+- **After a rollback**, `secret put` and `secret delete` are rejected (errors 10214 and 10215) until the latest version is deployed again; this was read in Wrangler's source, not tested live. To stop the calls then, use the kill switch above or revoke the key at the provider.
 
 ### Free plan limits
 
@@ -133,7 +187,7 @@ Checked on 2026-12-22 ([Workers](https://developers.cloudflare.com/workers/platf
 
 ### Switching to Anthropic
 
-1. In `wrangler.jsonc`, remove both `vars` (or keep only `ANTHROPIC_MODEL` with a Claude model) and replace `ANTHROPIC_AUTH_TOKEN` with `ANTHROPIC_API_KEY` in `secrets.required`. Update `__tests__/worker-entry.test.ts`.
+1. In `wrangler.jsonc`, remove `ANTHROPIC_BASE_URL` and `ANTHROPIC_MODEL` (or keep the latter with a Claude model) and replace `ANTHROPIC_AUTH_TOKEN` with `ANTHROPIC_API_KEY` in `secrets.required`. Update `__tests__/worker-entry.test.ts`.
 2. Delete the `ANTHROPIC_AUTH_TOKEN` secret, enter `ANTHROPIC_API_KEY` as in step 3 and deploy. In between, the proxy answers `config_error`.
 3. Update `disclaimer.data.body` in ES and EN and bump `DISCLAIMER_VERSION`: the notice names who receives the text.
 
@@ -146,7 +200,16 @@ npx --yes wrangler@4.177.0 dev --config proxy/testing/wrangler.smoke.jsonc
 node scripts/proxy-smoke.mjs http://localhost:8787 --rate-limit   # in another terminal
 ```
 
-The counters survive a restart (in `proxy/testing/.wrangler/`, not versioned); delete that directory to reset them. `npx --yes wrangler@4.177.0 deploy --dry-run --config proxy/wrangler.jsonc --outdir <temporary directory>` checks that the production bundle builds, without an account.
+The counters survive a restart (in `proxy/testing/.wrangler/`, not versioned); delete that directory to reset them.
+
+To check the daily cap, start it with a low one on an empty store and use `--daily-cap`, which refuses any host that is not local. After a restart the cap must still be reached:
+
+```powershell
+npx --yes wrangler@4.177.0 dev --config proxy/testing/wrangler.smoke.jsonc --var DAILY_CALL_CAP:3
+node scripts/proxy-smoke.mjs http://localhost:8787 --daily-cap    # in another terminal
+```
+
+ `npx --yes wrangler@4.177.0 deploy --dry-run --config proxy/wrangler.jsonc --outdir <temporary directory>` checks that the production bundle builds, without an account.
 
 ## Tests
 

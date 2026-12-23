@@ -13,6 +13,7 @@ import {
   memoryLogger,
   proxyRequest,
   TEST_ENV,
+  TEST_GUARDS,
   TEST_TOKEN,
 } from '../testing/fakes';
 
@@ -89,6 +90,7 @@ describe('proxy log privacy', () => {
     let clock = 0;
     const now = () => clock;
     const handler = createExtractionHandler({
+      ...TEST_GUARDS,
       env: TEST_ENV,
       fetchFn: fakeFetch(200, fixtureText('valid-es.json')),
       now,
@@ -137,6 +139,7 @@ describe('proxy log privacy', () => {
 
   it('without an injected logger, the handler uses the default logger without content', async () => {
     const handler = createExtractionHandler({
+      ...TEST_GUARDS,
       env: TEST_ENV,
       fetchFn: fakeFetch(200, fixtureText('valid-es.json')),
       now: () => 0,
@@ -218,6 +221,7 @@ describe('explanations proxy log privacy', () => {
     let clock = 0;
     const now = () => clock;
     const handler = createExplanationHandler({
+      ...TEST_GUARDS,
       env: TEST_ENV,
       fetchFn: fakeFetch(200, fixtureText('explanation-valid-es.json')),
       now,
@@ -250,6 +254,7 @@ describe('explanations proxy log privacy', () => {
 
   it('without an injected logger, the handler uses the default logger without content', async () => {
     const handler = createExplanationHandler({
+      ...TEST_GUARDS,
       env: TEST_ENV,
       fetchFn: fakeFetch(200, fixtureText('explanation-valid-es.json')),
       now: () => 0,

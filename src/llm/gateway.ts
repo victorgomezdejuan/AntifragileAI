@@ -1,9 +1,10 @@
 /**
  * The app's single gateway to the extraction proxy (D9 of `llm-facts-prefill`), following the
  * `setNotificationScheduler` pattern: the UI and services call `getExtractDilemma()`; tests replace
- * it with a simulated proxy via `setExtractDilemma`. The default value composes the `app.json` URL,
- * the anonymous installation token, `platformFetch` and `requestExtraction` (the only one that
- * sends content off the device). It never throws or logs anything: errors are codes.
+ * it with a simulated proxy via `setExtractDilemma`. The default value composes the `app.json` URLs,
+ * the installation token issued by the proxy (`withInstallationToken`), `platformFetch` and
+ * `requestExtraction` (the only one that sends content off the device). It never throws or logs
+ * anything: errors are codes.
  */
 import {
   platformFetch,
@@ -12,9 +13,9 @@ import {
   type ExtractionClientErrorCode,
   type ExtractionClientResult,
 } from './client';
-import { getExtractionEndpoint } from './config';
+import { getExtractionEndpoint, getTokenEndpoint, isSecureEndpoint } from './config';
 import type { ExtractionRequest } from './extraction/contract';
-import { getOrCreateInstallationToken, randomInstallationToken } from './installationToken';
+import { withInstallationToken } from './installationToken';
 
 export type ExtractDilemmaErrorCode = ExtractionClientErrorCode | 'not_configured' | 'token_unavailable';
 
@@ -26,28 +27,26 @@ export type ExtractDilemma = (request: ExtractionRequest) => Promise<ExtractDile
 
 export interface ExtractDilemmaDeps {
   getEndpoint?: () => string | null;
-  generateToken?: () => string;
+  getIssuanceEndpoint?: () => string | null;
   fetchFn?: ClientFetch;
   timeoutMs?: number;
 }
 
-/** Composes config + token + `fetch` + client. Without an endpoint it neither generates a token nor calls `fetch`. */
+/** Composes config + token + `fetch` + client. Without both URLs it neither requests a token nor calls `fetch`. */
 export function createExtractDilemma({
   getEndpoint = () => getExtractionEndpoint(),
-  generateToken = randomInstallationToken,
+  getIssuanceEndpoint = () => getTokenEndpoint(),
   fetchFn = platformFetch,
   timeoutMs,
 }: ExtractDilemmaDeps = {}): ExtractDilemma {
   return async (request) => {
     const endpoint = getEndpoint();
-    if (endpoint === null) return { ok: false, code: 'not_configured' };
-    let installationToken: string;
-    try {
-      installationToken = await getOrCreateInstallationToken(generateToken);
-    } catch {
-      return { ok: false, code: 'token_unavailable' };
-    }
-    return requestExtraction(request, { endpoint, installationToken, fetchFn, timeoutMs });
+    const tokenEndpoint = getIssuanceEndpoint();
+    if (endpoint === null || tokenEndpoint === null) return { ok: false, code: 'not_configured' };
+    if (!isSecureEndpoint(endpoint)) return { ok: false, code: 'insecure_endpoint' };
+    return withInstallationToken({ endpoint: tokenEndpoint, fetchFn }, (installationToken) =>
+      requestExtraction(request, { endpoint, installationToken, fetchFn, timeoutMs }),
+    );
   };
 }
 

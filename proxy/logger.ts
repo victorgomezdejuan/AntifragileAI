@@ -9,18 +9,20 @@ export type ProxyErrorCode =
   | 'payload_too_large'
   | 'invalid_request'
   | 'rate_limited'
+  | 'daily_cap_reached'
   | 'config_error'
   | 'upstream_error'
   | 'invalid_upstream_response'
   | 'upstream_timeout';
 
 export interface ProxyLogEvent {
-  /** `extraction` (`handler.ts`) or `explanation` (`explanationHandler.ts`). */
-  readonly event: 'extraction' | 'explanation';
+  /** `extraction` (`handler.ts`), `explanation` (`explanationHandler.ts`) or `token` (`tokenHandler.ts`). */
+  readonly event: 'extraction' | 'explanation' | 'token';
   readonly status: number;
   readonly errorCode?: ProxyErrorCode;
   readonly latencyMs: number;
-  readonly model: string;
+  /** Absent in `token` events, which use no model. */
+  readonly model?: string;
   readonly inputTokens?: number;
   readonly outputTokens?: number;
   /** HTTP status of a non-2xx provider response (e.g. 401 expired key, 429 quota). Never sent to the client. */

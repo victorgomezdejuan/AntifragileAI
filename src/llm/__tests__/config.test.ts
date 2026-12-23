@@ -5,19 +5,21 @@ import {
   createExtractDilemma,
   getExplanationEndpoint,
   getExtractionEndpoint,
+  getTokenEndpoint,
   type ExplanationRequest,
 } from '@/llm';
 
 // llm-proxy-deployment, D9 (`jest.setup.ts`): even if the platform config carried the deployed URLs,
 // the default gateways of any test would not see them.
 describe('tests never reach the deployed proxy', () => {
-  it('with both URLs in the platform config, the default gateways stay not_configured without fetch', async () => {
+  it('with the three URLs in the platform config, the default gateways stay not_configured without fetch', async () => {
     const actual = jest.requireActual<{ default: typeof ExpoConstants }>('expo-constants').default;
     const config = actual.expoConfig as { extra?: Record<string, unknown> };
     const previous = config.extra;
     config.extra = {
       extractionEndpoint: 'https://proxy.example.test/v1/extract',
       explanationEndpoint: 'https://proxy.example.test/v1/explain',
+      tokenEndpoint: 'https://proxy.example.test/v1/token',
       other: 'kept',
     };
     try {
@@ -67,4 +69,14 @@ describe('getExplanationEndpoint (expo.extra.explanationEndpoint)', () => {
       expect(getExplanationEndpoint(extra)).toBeNull();
     },
   );
+});
+
+describe('getTokenEndpoint (expo.extra.tokenEndpoint)', () => {
+  it('returns the trimmed URL if it is a non-empty string; it is not derived from the others', () => {
+    expect(getTokenEndpoint({ tokenEndpoint: ' https://proxy.example.test/v1/token ' })).toBe(
+      'https://proxy.example.test/v1/token',
+    );
+    expect(getTokenEndpoint({ extractionEndpoint: 'https://proxy.example.test/v1/extract' })).toBeNull();
+    expect(getTokenEndpoint({ tokenEndpoint: '  ' })).toBeNull();
+  });
 });

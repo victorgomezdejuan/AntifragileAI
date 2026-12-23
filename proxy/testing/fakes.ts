@@ -6,8 +6,10 @@ import fs from 'fs';
 import path from 'path';
 
 import type { ProxyFetch } from '../anthropic';
+import type { DailyCap } from '../dailyCap';
 import type { ProxyRequest } from '../handler';
 import type { ProxyLogEvent, ProxyLogger } from '../logger';
+import { createTokenAuthority } from '../worker/tokenAuthority';
 
 const FIXTURES_DIR = path.join(__dirname, '..', '__tests__', 'fixtures');
 
@@ -47,7 +49,16 @@ export function memoryLogger(): ProxyLogger & { events: ProxyLogEvent[] } {
   return { events, log: (event) => events.push(event) };
 }
 
-export const TEST_TOKEN = 'install_token_ABCDEFGHIJKLMNOP_0123';
+export const TEST_SIGNING_KEY = 'test-signing-key-0123456789-0123456789';
+/** A new token under `TEST_SIGNING_KEY`, issued far in the future: valid at any clock the tests use. */
+export const issueTestToken = (): string =>
+  createTokenAuthority(TEST_SIGNING_KEY, () => Date.UTC(2099, 0, 1))!.issue();
+export const TEST_TOKEN = issueTestToken();
+/** What `verifyToken` and `dailyCap` have no default for: real verification, and a cap never reached. */
+export const TEST_GUARDS = {
+  verifyToken: createTokenAuthority(TEST_SIGNING_KEY, () => 0)!.verify,
+  dailyCap: { reserve: () => ({ allowed: true }) } as DailyCap,
+};
 export const TEST_ENV = { ANTHROPIC_API_KEY: 'test-key' } as const;
 export const DILEMMA_TEXT_ES =
   'Llevo ocho años en la consultora y quiero dejarlo para abrir una cafetería con mi socia Marta en Lavapiés.';

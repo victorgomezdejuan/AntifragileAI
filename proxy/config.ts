@@ -74,3 +74,12 @@ export function readProxyConfig(env: ProxyEnv): ProxyConfig {
   const explanationModel = env.ANTHROPIC_EXPLANATION_MODEL?.trim() || model;
   return { upstream: readUpstream(env), model, explanationModel };
 }
+
+/**
+ * Provider calls allowed per UTC day (`DAILY_CALL_CAP`): a plain decimal from 0 to 999999, where `0`
+ * stops all calls. `undefined` if missing or invalid: the deployment fails closed.
+ */
+export function readDailyCallCap(env: ProxyEnv): number | undefined {
+  const raw = env.DAILY_CALL_CAP;
+  return raw !== undefined && /^(0|[1-9]\d{0,5})$/.test(raw) ? Number(raw) : undefined;
+}

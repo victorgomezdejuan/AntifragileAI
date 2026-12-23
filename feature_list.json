@@ -974,9 +974,12 @@
       "A global daily cost or call cap is enforced and tested; reaching it returns a defined error code that the app maps to the existing fallback",
       "Device check: prefill still works with a valid token; ./init.sh passes"
     ],
-    "notes": "Phase 1 (shippable build). Today the anonymous token is self-generated (forgeable). Any new local store (e.g. a server-issued token) must be added to deleteAllData and its test (CONSTRAINTS.md).",
-    "status": "not_started",
-    "evidence": []
+    "notes": "Phase 1 (shippable build). The proxy issues the token since 2026-12-23. Any new local store (e.g. a server-issued token) must be added to deleteAllData and its test (CONSTRAINTS.md).",
+    "status": "accepted",
+    "evidence": [
+      "2026-12-23 validator (independiente): accept, after one revise before the deployment. ./init.sh exit 0 (154 suites / 3155 tests); local workerd with caps 3 and 0 and 10 concurrent requests; 22 mutations caught. Live smoke 11 of 11 and emulator check by the orchestrator, platform logs by the owner. Not verified: the cap on the live proxy or its fallback on a device, iOS."
+    ],
+    "evidence_file": "docs/evidence/proxy-abuse-hardening/evidence.md"
   },
   {
     "id": "help-resources-review",

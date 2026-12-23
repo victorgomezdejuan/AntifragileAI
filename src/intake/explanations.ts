@@ -40,6 +40,7 @@ export const NO_CALL_ERROR_CODES: readonly ExplainEvaluationErrorCode[] = [
   'invalid_input',
   'network',
   'rate_limited',
+  'daily_cap_reached',
   'unauthorized',
 ];
 

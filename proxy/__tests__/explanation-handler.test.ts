@@ -17,6 +17,7 @@ import {
   memoryLogger,
   proxyRequest,
   TEST_ENV,
+  TEST_GUARDS,
 } from '../testing/fakes';
 
 function setup(overrides: Partial<ExplanationHandlerDeps> = {}) {
@@ -24,7 +25,7 @@ function setup(overrides: Partial<ExplanationHandlerDeps> = {}) {
   const fetchFn = fakeFetch(200, fixtureText('explanation-valid-es.json'));
   let clock = 1_700_000_000_000;
   const now = () => clock;
-  const handler = createExplanationHandler({ env: TEST_ENV, fetchFn, now, logger, ...overrides });
+  const handler = createExplanationHandler({ ...TEST_GUARDS, env: TEST_ENV, fetchFn, now, logger, ...overrides });
   return { handler, logger, fetchFn, advance: (ms: number) => (clock += ms) };
 }
 

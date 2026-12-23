@@ -71,6 +71,7 @@
     "extra": {
       "extractionEndpoint": "https://antifragile-llm-proxy.victorgomezdejuan.workers.dev/v1/extract",
       "explanationEndpoint": "https://antifragile-llm-proxy.victorgomezdejuan.workers.dev/v1/explain",
+      "tokenEndpoint": "https://antifragile-llm-proxy.victorgomezdejuan.workers.dev/v1/token",
       "eas": {
         "projectId": "43ae58de-b764-4988-a57e-2f83cd8b4ff8"
       }

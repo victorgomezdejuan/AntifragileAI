@@ -3,17 +3,18 @@
  * platform adapter (`worker/`, Cloudflare Workers) translates its request into these types and passes
  * the environment, `fetch`, the clock and the shared limiters.
  *
- * Order: method -> token -> size -> JSON/validation -> rate limit -> config -> upstream (timeout)
- * -> validation -> 200. Errors are content-free `{ "error": "<code>" }`; the upstream body is
+ * Order: method -> token -> size -> JSON/validation -> rate limit -> config -> daily cap -> upstream
+ * (timeout) -> validation -> 200. Errors are content-free `{ "error": "<code>" }`; the upstream body is
  * never forwarded or logged. Each request emits exactly one `ProxyLogEvent`.
  * The handler persists nothing (no disk, no content cache); an injected limiter may store HMAC keys
  * (`worker/sqlRateLimiter.ts`).
  */
-import { EXTRACTION_LIMITS, INSTALLATION_TOKEN_PATTERN, type ExtractionResult } from '../src/llm/extraction/contract';
+import { EXTRACTION_LIMITS, type ExtractionResult } from '../src/llm/extraction/contract';
 import { parseExtractionRequest, parseExtractionResult } from '../src/llm/extraction/validate';
 
 import { buildAnthropicBody, readToolUse, type ProxyFetch } from './anthropic';
 import { DEFAULT_UPSTREAM_TIMEOUT_MS, readProxyConfig, type ProxyEnv } from './config';
+import type { DailyCap } from './dailyCap';
 import { consoleLogger, type ProxyErrorCode, type ProxyLogger } from './logger';
 import {
   createFixedWindowRateLimiter,
@@ -45,14 +46,15 @@ export interface ExtractionHandlerDeps {
   readonly fetchFn: ProxyFetch;
   /** Current epoch ms (the proxy does not read the clock directly). */
   readonly now: () => number;
+  /** Whether this proxy issued the token and it has not expired. Required: there is no permissive default. */
+  readonly verifyToken: (token: string) => boolean;
+  /** Global cap on provider calls, shared by both endpoints. Required: there is no permissive default. */
+  readonly dailyCap: DailyCap;
   readonly logger?: ProxyLogger;
   readonly tokenLimiter?: RateLimiter;
   readonly ipLimiter?: RateLimiter;
   readonly timeoutMs?: number;
 }
-
-/** Anonymous installation token (defined in the shared contract). */
-export { INSTALLATION_TOKEN_PATTERN };
 
 const BASE_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } as const;
 
@@ -62,6 +64,7 @@ const ERROR_STATUS: Readonly<Record<ProxyErrorCode, number>> = {
   payload_too_large: 413,
   invalid_request: 400,
   rate_limited: 429,
+  daily_cap_reached: 429,
   config_error: 500,
   upstream_error: 502,
   invalid_upstream_response: 502,
@@ -83,10 +86,8 @@ const header = (headers: ProxyRequest['headers'], name: string): string | undefi
 
 const byteLength = (value: string): number => new TextEncoder().encode(value).length;
 
-const bearerToken = (headers: ProxyRequest['headers']): string | null => {
-  const match = /^Bearer (.+)$/.exec(header(headers, 'authorization') ?? '');
-  return match && INSTALLATION_TOKEN_PATTERN.test(match[1]) ? match[1] : null;
-};
+const bearerToken = (headers: ProxyRequest['headers']): string | null =>
+  /^Bearer (.+)$/.exec(header(headers, 'authorization') ?? '')?.[1] ?? null;
 
 export function createExtractionHandler(deps: ExtractionHandlerDeps): (req: ProxyRequest) => Promise<ProxyResponse> {
   const logger = deps.logger ?? consoleLogger;
@@ -108,7 +109,7 @@ export function createExtractionHandler(deps: ExtractionHandlerDeps): (req: Prox
     try {
       if (req.method.toUpperCase() !== 'POST') throw new HandlerError('method_not_allowed', { allow: 'POST' });
       const token = bearerToken(req.headers);
-      if (token === null) throw new HandlerError('unauthorized');
+      if (token === null || !deps.verifyToken(token)) throw new HandlerError('unauthorized');
       if (typeof req.body !== 'string' || byteLength(req.body) > EXTRACTION_LIMITS.bodyMaxBytes) {
         throw new HandlerError('payload_too_large');
       }
@@ -133,6 +134,11 @@ export function createExtractionHandler(deps: ExtractionHandlerDeps): (req: Prox
       }
 
       if (config.upstream === undefined) throw new HandlerError('config_error');
+      // Last step before the provider, with no `await` in between: concurrent requests cannot exceed the cap.
+      const budget = deps.dailyCap.reserve();
+      if (!budget.allowed) {
+        throw new HandlerError('daily_cap_reached', { 'retry-after': String(budget.retryAfterSeconds) });
+      }
       let text: string;
       try {
         text = await callAnthropic({

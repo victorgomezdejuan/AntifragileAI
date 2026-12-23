@@ -10,19 +10,21 @@ import fs from 'fs';
 import path from 'path';
 import { Linking } from 'react-native';
 
-import { getDatabase, resetDatabaseForTests } from '@/db';
+import { createLlmCrisisFlagRepository, getDatabase, resetDatabaseForTests } from '@/db';
 import { expectAccessibleControls } from '@/components/testing/accessibilityAudit';
 import { i18n } from '@/i18n';
-import { createDraft, FACT_FIELDS, loadDraft } from '@/intake';
+import { createDraft, FACT_FIELDS, loadDraft, loadFactsForm } from '@/intake';
 import { createFixedClock } from '@/lib/clock';
 import {
   parseExtractionResult,
+  createExtractDilemma,
   setExtractDilemma,
   type ExtractDilemma,
   type ExtractDilemmaResult,
   type ExtractionResult,
 } from '@/llm';
 import { saveDisclaimerAcceptance } from '@/onboarding';
+import { crisisFingerprint } from '@/safety';
 import '@/navigation/testing/preloadRoutes';
 
 const FIXTURES = path.resolve(__dirname, '../../proxy/__tests__/fixtures');
@@ -231,6 +233,29 @@ describe('crisis signal interruption', () => {
     await openFacts(id);
     await fireEvent.press(screen.getByRole('button', { name: 'Pedir análisis' }));
     await expectResourcesScreen();
+    await expectUntouched(id);
+  });
+
+  it.each([
+    ['a local signal', CRISIS_ES, false],
+    ['a persisted LLM flag', TEXT_ES, true],
+  ])('proxy-abuse-hardening (scenario 10): %s, with the real gateway and no token -> resources and zero requests', async (_name, text, flagged) => {
+    setExtractDilemma(
+      createExtractDilemma({
+        getEndpoint: () => 'https://proxy.example.test/v1/extract',
+        getIssuanceEndpoint: () => 'https://proxy.example.test/v1/token',
+      }),
+    );
+    const { id } = await seed(text);
+    if (flagged) {
+      const form = (await loadFactsForm(db(), id))!;
+      const content = [form.dilemma.text, ...form.options.map(({ option }) => option.description)];
+      await createLlmCrisisFlagRepository(db()).flag(id, crisisFingerprint(content));
+    }
+    await openFacts(id);
+    await fireEvent.press(screen.getByRole('button', { name: 'Pedir análisis' }));
+    await expectResourcesScreen();
+    expect(fetchMock).not.toHaveBeenCalled();
     await expectUntouched(id);
   });
 

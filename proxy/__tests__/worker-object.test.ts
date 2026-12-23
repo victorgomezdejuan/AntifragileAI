@@ -2,15 +2,32 @@
 // store. In every case it looks at the console and at everything stored.
 import type { ProxyFetch } from '../anthropic';
 import { PROXY_LOG_EVENT_KEYS } from '../logger';
-import { DEFAULT_IP_LIMIT, DEFAULT_TOKEN_LIMIT, HOUR_MS } from '../rateLimiter';
+import { DEFAULT_IP_LIMIT, DEFAULT_ISSUANCE_LIMIT, DEFAULT_TOKEN_LIMIT, HOUR_MS } from '../rateLimiter';
 import { createFakeObjectStorage, type FakeObjectStorage } from '../testing/fakeObjectStorage';
-import { DILEMMA_TEXT_ES, explanationRequestJson, fakeFetch, fixtureText, TEST_TOKEN } from '../testing/fakes';
+import {
+  DILEMMA_TEXT_ES,
+  explanationRequestJson,
+  fakeFetch,
+  fixtureText,
+  hangingFetch,
+  issueTestToken,
+  TEST_SIGNING_KEY,
+  TEST_TOKEN,
+} from '../testing/fakes';
 import { ProxyObject } from '../worker/proxyObject';
+import { DAY_MS } from '../worker/sqlDailyCap';
+import { TOKEN_LIFETIME_MS } from '../worker/tokenAuthority';
 
 const IP = '198.51.100.23';
 const HMAC_KEY = 'test-hmac-key-0123456789-0123456789';
-const ENV = { ANTHROPIC_API_KEY: 'test-key', RATE_LIMIT_HMAC_KEY: HMAC_KEY, LLM_PROXY: {} };
-const SECRETS = [TEST_TOKEN, IP, HMAC_KEY, 'test-key', 'Lavapiés', 'cafetería', 'private detail'];
+const ENV = {
+  ANTHROPIC_API_KEY: 'test-key',
+  RATE_LIMIT_HMAC_KEY: HMAC_KEY,
+  TOKEN_SIGNING_KEY: TEST_SIGNING_KEY,
+  DAILY_CALL_CAP: '1000',
+  LLM_PROXY: {},
+};
+const SECRETS = [TEST_TOKEN, IP, HMAC_KEY, TEST_SIGNING_KEY, 'test-key', 'Lavapiés', 'cafetería', 'private detail'];
 const EXTRACTION = { language: 'es', text: DILEMMA_TEXT_ES };
 
 interface Call {
@@ -77,8 +94,8 @@ describe('proxy object', () => {
     expect((await explanation.json()).result.explanations.length).toBeGreaterThan(0);
 
     expect(events().map(({ event }) => event)).toEqual(['extraction', 'explanation']);
-    // Token and IP, on each route.
-    expect(storage.rowCount()).toBe(4);
+    // Token and IP, on each route, and the total of the day.
+    expect(storage.rowCount()).toBe(5);
     expectPrivate(2);
   });
 
@@ -126,19 +143,35 @@ describe('proxy object', () => {
 
   it('IP limit with a different token each time', async () => {
     const object = createObject(fakeFetch(200, fixtureText('valid-es.json')));
-    const token = (i: number) => `${TEST_TOKEN}${i}`;
-    for (let i = 0; i < DEFAULT_IP_LIMIT; i += 1) expect((await send(object, { token: token(i) })).status).toBe(200);
-    expect((await send(object, { token: token(99) })).status).toBe(429);
-    expect((await send(object, { token: token(99), ip: '198.51.100.24' })).status).toBe(200);
+    for (let i = 0; i < DEFAULT_IP_LIMIT; i += 1) {
+      expect((await send(object, { token: issueTestToken() })).status).toBe(200);
+    }
+    expect((await send(object, { token: issueTestToken() })).status).toBe(429);
+    expect((await send(object, { token: issueTestToken(), ip: '198.51.100.24' })).status).toBe(200);
   });
 
   it.each([
-    ['missing', undefined],
-    ['short', 'x'.repeat(31)],
-    ['padded with spaces', `${'x'.repeat(31)}   `],
-  ])('RATE_LIMIT_HMAC_KEY %s: 500 config_error, one event, nothing stored or called', async (_name, key) => {
+    ['RATE_LIMIT_HMAC_KEY', 'missing', undefined],
+    ['RATE_LIMIT_HMAC_KEY', 'short', 'x'.repeat(31)],
+    ['RATE_LIMIT_HMAC_KEY', 'padded with spaces', `${'x'.repeat(31)}   `],
+    ['TOKEN_SIGNING_KEY', 'missing', undefined],
+    ['TOKEN_SIGNING_KEY', 'short', 'x'.repeat(31)],
+    ['TOKEN_SIGNING_KEY', 'padded with spaces', `${'x'.repeat(31)}   `],
+    ['DAILY_CALL_CAP', 'missing', undefined],
+    ['DAILY_CALL_CAP', 'not a plain integer', '1e3'],
+    ['DAILY_CALL_CAP', 'a number instead of text', 200],
+  ])('%s %s: 500 config_error, one event, nothing stored or called', async (name, _case, value) => {
     const fetchFn = fakeFetch(200, fixtureText('valid-es.json'));
-    const response = await send(createObject(fetchFn, { ...ENV, RATE_LIMIT_HMAC_KEY: key }));
+    const env = { ...ENV, [name]: value };
+    for (const path of ['/v1/explain', '/v1/token']) {
+      expect((await send(createObject(fetchFn, env), { path, body: '' })).status).toBe(500);
+    }
+    expect(events().map(({ event, errorCode }) => [event, errorCode])).toEqual([
+      ['explanation', 'config_error'],
+      ['token', 'config_error'],
+    ]);
+    consoleSpies[0].mockClear();
+    const response = await send(createObject(fetchFn, env));
     expect(response.status).toBe(500);
     expect(await response.json()).toEqual({ error: 'config_error' });
     expect(fetchFn.calls).toHaveLength(0);
@@ -191,17 +224,160 @@ describe('proxy object', () => {
     expectPrivate(1, text);
   });
 
+  describe('installation tokens', () => {
+    const issue = async (object: ProxyObject, call: Call = {}): Promise<string> => {
+      const response = await send(object, { path: '/v1/token', body: '', ...call });
+      expect(response.status).toBe(200);
+      const body = await response.json();
+      expect(Object.keys(body)).toEqual(['token']);
+      return body.token;
+    };
+
+    it('an issued token works on both routes, and neither it nor the IP is logged or stored', async () => {
+      const fetchFn = fakeFetch(200, fixtureText('valid-es.json'));
+      const object = createObject(fetchFn);
+      const token = await issue(object);
+      expect(fetchFn.calls).toHaveLength(0);
+      expect((await send(object, { token })).status).toBe(200);
+      const explain = createObject(fakeFetch(200, fixtureText('explanation-valid-es.json')));
+      const body = JSON.stringify(explanationRequestJson('es'));
+      expect((await send(explain, { path: '/v1/explain', body, token })).status).toBe(200);
+      expect(events()[0]).toEqual({ event: 'token', status: 200, latencyMs: 0 });
+      expectPrivate(3);
+      expect(JSON.stringify(events()) + storage.dump()).not.toContain(token.slice(11, 43));
+    });
+
+    it('is issued with no valid provider and with the cap reached', async () => {
+      await issue(createObject(fakeFetch(200, ''), { ...ENV, ANTHROPIC_API_KEY: undefined, DAILY_CALL_CAP: '0' }));
+    });
+
+    it('forged tokens: the same 401 on both routes, no provider call and no row stored', async () => {
+      const fetchFn = fakeFetch(200, fixtureText('valid-es.json'));
+      const object = createObject(fetchFn);
+      const other = createObject(fetchFn, { ...ENV, TOKEN_SIGNING_KEY: 'another-key-0123456789-0123456789-01' });
+      const foreign = await issue(other);
+      const expired = await issue(object);
+      clock += TOKEN_LIFETIME_MS;
+      storage = createFakeObjectStorage();
+      const checked = createObject(fetchFn);
+      const flipped = TEST_TOKEN.slice(0, -1) + (TEST_TOKEN.endsWith('0') ? '1' : '0');
+      const forged = ['6f1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d', flipped, TEST_TOKEN.toUpperCase(), foreign, expired];
+      for (const path of ['/v1/extract', '/v1/explain']) {
+        for (const token of forged) {
+          const response = await send(checked, { path, token });
+          expect([response.status, await response.text()]).toEqual([401, '{"error":"unauthorized"}']);
+        }
+      }
+      expect(fetchFn.calls).toHaveLength(0);
+      expect(storage.rowCount()).toBe(0);
+    });
+
+    it('the 11th issuance in an hour from one IP is 429; a /64 of IPv6 counts as one IP on every route', async () => {
+      const object = createObject(fakeFetch(200, fixtureText('valid-es.json')));
+      for (let i = 0; i < DEFAULT_ISSUANCE_LIMIT; i += 1) await issue(object, { ip: `2001:db8:1:2::${i + 1}` });
+      const denied = await send(object, { path: '/v1/token', body: '', ip: '2001:db8:1:2:ffff::9' });
+      expect([denied.status, await denied.json()]).toEqual([429, { error: 'rate_limited' }]);
+      expect(denied.headers.get('retry-after')).toBe('3600');
+      await issue(object, { ip: '2001:db8:1:3::1' });
+
+      for (let i = 0; i < DEFAULT_IP_LIMIT; i += 1) {
+        expect((await send(object, { token: issueTestToken(), ip: `2001:db8:1:2::${i + 1}` })).status).toBe(200);
+      }
+      expect((await send(object, { token: issueTestToken(), ip: '2001:db8:1:2:a::1' })).status).toBe(429);
+
+      clock += HOUR_MS;
+      await issue(object, { ip: '2001:db8:1:2::1' });
+    });
+  });
+
+  describe('daily cap', () => {
+    const env = (cap: number) => ({ ...ENV, DAILY_CALL_CAP: String(cap) });
+    const explainCall = () => ({ path: '/v1/explain', body: JSON.stringify(explanationRequestJson('es')) });
+
+    it('is shared by both routes, every token and IP and two objects, until 00:00 UTC', async () => {
+      const extractionFetch = fakeFetch(200, fixtureText('valid-es.json'));
+      const explanationFetch = fakeFetch(200, fixtureText('explanation-valid-es.json'));
+      const first = createObject(extractionFetch, env(3));
+      const second = createObject(explanationFetch, env(3));
+      clock = 19_675 * DAY_MS + 10 * HOUR_MS;
+      expect((await send(first)).status).toBe(200);
+      expect((await send(second, { ...explainCall(), token: issueTestToken(), ip: '192.0.2.1' })).status).toBe(200);
+      expect((await send(first, { token: issueTestToken(), ip: '192.0.2.2' })).status).toBe(200);
+      for (const [object, call] of [[first, {}], [second, explainCall()]] as const) {
+        const denied = await send(object, { ...call, token: issueTestToken(), ip: '192.0.2.3' });
+        expect([denied.status, await denied.json()]).toEqual([429, { error: 'daily_cap_reached' }]);
+        expect(denied.headers.get('retry-after')).toBe(String(14 * 3600));
+      }
+      expect(extractionFetch.calls.length + explanationFetch.calls.length).toBe(3);
+
+      clock = 19_676 * DAY_MS;
+      expect((await send(second, explainCall())).status).toBe(200);
+      expectPrivate(6);
+    });
+
+    it('two concurrent requests with one call left make exactly one provider call', async () => {
+      const fetchFn = fakeFetch(200, fixtureText('valid-es.json'));
+      const objects = [createObject(fetchFn, env(1)), createObject(fetchFn, env(1))];
+      const statuses = (await Promise.all(objects.map((object) => send(object)))).map(({ status }) => status);
+      expect(statuses.sort()).toEqual([200, 429]);
+      expect(fetchFn.calls).toHaveLength(1);
+    });
+
+    it('a failed call stays counted', async () => {
+      expect((await send(createObject(fakeFetch(500, ''), env(1)))).status).toBe(502);
+      expect((await send(createObject(fakeFetch(200, fixtureText('valid-es.json')), env(1)))).status).toBe(429);
+    });
+
+    it('a timed-out call stays counted', async () => {
+      jest.useFakeTimers();
+      try {
+        const pending = send(createObject(hangingFetch, env(1)));
+        await jest.advanceTimersByTimeAsync(30_000);
+        expect((await pending).status).toBe(504);
+        expect((await send(createObject(hangingFetch, env(1)))).status).toBe(429);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('a request rejected before the provider does not count', async () => {
+      const fetchFn = fakeFetch(200, fixtureText('valid-es.json'));
+      const object = createObject(fetchFn, env(DEFAULT_TOKEN_LIMIT + 1));
+      const token = issueTestToken();
+      for (let i = 0; i < DEFAULT_TOKEN_LIMIT; i += 1) expect((await send(object, { token })).status).toBe(200);
+      const noProvider = createObject(fetchFn, { ...env(DEFAULT_TOKEN_LIMIT + 1), ANTHROPIC_API_KEY: undefined });
+      const rejected = [
+        await send(object, { token: 'nope' }),
+        await send(object, { body: 'x'.repeat(16 * 1024 + 1) }),
+        await send(object, { body: '{}' }),
+        await send(object, { token }),
+        await send(noProvider),
+      ];
+      expect(rejected.map(({ status }) => status)).toEqual([401, 413, 400, 429, 500]);
+      expect((await send(object)).status).toBe(200);
+      const denied = await send(object);
+      expect(await denied.json()).toEqual({ error: 'daily_cap_reached' });
+    });
+
+    it('a cap of 0 stops every call', async () => {
+      const fetchFn = fakeFetch(200, fixtureText('valid-es.json'));
+      expect(await (await send(createObject(fetchFn, env(0)))).json()).toEqual({ error: 'daily_cap_reached' });
+      expect(fetchFn.calls).toHaveLength(0);
+    });
+  });
+
   describe('alarm', () => {
     it('is set to the end of the newest window and leaves the store empty', async () => {
       const object = createObject(fakeFetch(200, fixtureText('valid-es.json')));
       await send(object);
       clock += 1000;
-      await send(object, { token: `${TEST_TOKEN}2` });
+      await send(object, { token: issueTestToken() });
       expect(storage.alarmAt).toBe(clock + HOUR_MS);
 
       clock = storage.alarmAt!;
       await object.alarm();
-      expect(storage.rowCount()).toBe(0);
+      // Only the total of the day is left: it identifies nobody.
+      expect(storage.dump()).toBe('[["rate_limit",[]],["daily_usage",[{"day":19675,"count":2}]]]');
     });
 
     it('if it runs early, it keeps the live rows and comes back for them', async () => {
@@ -211,7 +387,7 @@ describe('proxy object', () => {
       storage.alarmAt = null;
       clock = windowEnd - 1;
       await object.alarm();
-      expect(storage.rowCount()).toBe(2);
+      expect(storage.rowCount()).toBe(3);
       expect(storage.alarmAt).toBe(windowEnd);
     });
 
