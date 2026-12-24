@@ -157,6 +157,7 @@ describe('Evaluation screen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Completar Hechos' }));
     await screen.findByTestId('facts-form');
     await answerAll(own[0], VENTANA_UI);
+    await fireEvent.press(screen.getByTestId('facts-status-quo-toggle'));
     await answerAll(sq, CANICA_UI);
     await fireEvent.press(screen.getByRole('button', { name: 'Confirmar Hechos' }));
 
@@ -225,7 +226,8 @@ describe('Evaluation screen', () => {
     expect(screen.queryByTestId('evaluation-warnings')).toBeNull();
     expect(screen.queryByText('Avisos')).toBeNull();
     expect(screen.queryByText('Señales Heurísticas')).toBeNull();
-    expect(screen.getAllByText('CONVEXO')).toHaveLength(2);
+    // Once per Option in the first step and once in its own.
+    expect(screen.getAllByText('CONVEXO')).toHaveLength(4);
     expect(screen.queryByText('POR DUDA')).toBeNull();
     expect(screen.queryByText('VENTANA')).toBeNull();
 
@@ -233,6 +235,29 @@ describe('Evaluation screen', () => {
     expect(screen.getByRole('button', { name: 'Comprometer Decisión' })).toBeTruthy();
     expect(screen.queryByTestId('evaluation-commit-ventana-pending')).toBeNull();
     expect(screen.queryByTestId('evaluation-commit-ventana')).toBeNull();
+  });
+
+  it('guided-dilemma-flow: without the status quo the first step offers the comparison and a row opens its Option', async () => {
+    await start();
+    const { id, own, sq } = await seed();
+    await confirmFacts(db(), PAST, id, { [own[0]]: canica() });
+    await openEvaluation(id);
+    expect(screen.queryByTestId(`evaluation-option-${sq}`)).toBeNull();
+    expect(within('evaluation-not-compared')).toContain('No actuar no está en la comparación');
+    expect(screen.getByTestId('evaluation-steps-title').props.children).toBe('Resultado');
+    await fireEvent.press(screen.getByRole('button', { name: 'Ver el detalle de Emprender: CONVEXO' }));
+    expect(screen.getByTestId('evaluation-steps-title').props.children).toBe('Tu alternativa');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Comparar con no actuar' }));
+    expect(screen).toHavePathname(`/facts/${id}`);
+    await screen.findByTestId('facts-form');
+    // It opens at the questions of the status quo; the user's own answers are kept.
+    expect(screen.getByTestId('facts-steps-count').props.children).toBe('10 de 18');
+    await answerAll(sq, CANICA_UI);
+    await fireEvent.press(screen.getByRole('button', { name: 'Confirmar Hechos' }));
+    await waitFor(() => expect(screen).toHavePathname(`/evaluation/${id}`));
+    expect(await screen.findByTestId(`evaluation-option-${sq}`)).toBeTruthy();
+    expect(screen.queryByTestId('evaluation-not-compared')).toBeNull();
   });
 
   it('scenario 3: by doubt uses the doubt templates and the POR DUDA chip; firm Signals before by-doubt ones', async () => {
@@ -287,7 +312,11 @@ describe('Evaluation screen', () => {
       'No has declarado si las consecuencias recaen sobre otros',
     );
     expect(within(`evaluation-option-${own[0]}-class`)).toContain('• No has declarado si se puede deshacer.');
-    expect(screen.getByText('Señales Heurísticas')).toBeTruthy();
+    // Two Signals per step at most, so that they fit without scrolling.
+    expect(evaluationIds().filter((testID) => testID.startsWith(`evaluation-option-${own[0]}-signals-`))).toHaveLength(3);
+    await fireEvent.press(screen.getByTestId(`evaluation-overview-${own[0]}`));
+    await fireEvent.press(screen.getByTestId('evaluation-steps-next'));
+    expect(screen.getByTestId('evaluation-steps-title').props.children).toBe('Señales Heurísticas');
     // accessibility-pass F3: section labels are headings for TalkBack navigation, in the app language.
     expect(screen.getAllByRole('header', { name: 'Tipo de decisión' }).length).toBe(3);
     expect(screen.getAllByRole('header', { name: 'Perfil de Asimetría' }).length).toBe(2);
@@ -379,7 +408,7 @@ describe('Evaluation screen', () => {
     expect(screen.getByText(/^This is a Window/)).toBeTruthy();
     expect(screen.getByText(/^"Emprender" has a concave profile/)).toBeTruthy();
     expect(screen.getAllByText('CONCAVE').length).toBeGreaterThan(0);
-    expect(screen.getByText('CONVEX')).toBeTruthy();
+    expect(screen.getAllByText('CONVEX').length).toBeGreaterThan(0);
     expect(screen.getByText('BY DOUBT')).toBeTruthy();
     expect(screen.getByText('SKIN IN THE GAME')).toBeTruthy();
     expect(screen.getByText('STATUS QUO')).toBeTruthy();
@@ -393,7 +422,7 @@ describe('Evaluation screen', () => {
     expect(screen.getByRole('header', { name: SQ_ES })).toBeTruthy();
     expect(screen.getAllByRole('header', { name: 'Type of decision' }).length).toBe(3);
     expect(screen.getAllByRole('header', { name: 'Asymmetry Profile' }).length).toBe(2);
-    expect(screen.getAllByRole('header', { name: 'Heuristic Signals' }).length).toBeGreaterThan(0);
+    expect(screen.getByTestId(`evaluation-signal-${sq}-skin_in_the_game-doubt`)).toBeTruthy();
     expect(screen.queryByText('VENTANA')).toBeNull();
     expect(screen.queryByText('Corregir Hechos')).toBeNull();
     expect(allText().filter((text) => text.includes('%'))).toEqual([]);
@@ -414,6 +443,7 @@ describe('Evaluation screen', () => {
     await act(async () => router.push({ pathname: '/facts/[id]', params: { id: String(id) } }));
     await screen.findByTestId('facts-form');
     await answerAll(own[0], VENTANA_UI);
+    await fireEvent.press(screen.getByTestId('facts-status-quo-toggle'));
     await answerAll(sq, CANICA_UI);
     await fireEvent.press(screen.getByRole('button', { name: 'Confirmar Hechos' }));
     await waitFor(() => expect(screen).toHavePathname(`/evaluation/${id}`));

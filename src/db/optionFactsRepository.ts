@@ -130,6 +130,10 @@ export function createOptionFactsRepository(db: SqlDatabase, clock: Clock) {
         ],
       );
     },
+    /** Deletes an Option's Facts (the status quo the user chose not to compare). */
+    async deleteByOption(optionId: number): Promise<void> {
+      await db.run('DELETE FROM option_facts WHERE option_id = ?', [optionId]);
+    },
     async getByOption(optionId: number): Promise<OptionFactsRecord | null> {
       const row = await db.getFirst<OptionFactsRow>('SELECT * FROM option_facts WHERE option_id = ?', [optionId]);
       return row ? toRecord(row) : null;

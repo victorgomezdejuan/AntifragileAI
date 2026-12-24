@@ -13,7 +13,16 @@ import { Linking } from 'react-native';
 import { createLlmCrisisFlagRepository, getDatabase, resetDatabaseForTests } from '@/db';
 import { expectAccessibleControls } from '@/components/testing/accessibilityAudit';
 import { i18n } from '@/i18n';
-import { createDraft, FACT_FIELDS, loadDraft, loadFactsForm } from '@/intake';
+import {
+  confirmFacts,
+  createDraft,
+  emptyAnswers,
+  FACT_FIELDS,
+  loadDraft,
+  loadFactsForm,
+  type OptionFactsAnswers,
+} from '@/intake';
+import { CrisisSignalError , crisisFingerprint } from '@/safety';
 import { createFixedClock } from '@/lib/clock';
 import {
   parseExtractionResult,
@@ -24,7 +33,7 @@ import {
   type ExtractionResult,
 } from '@/llm';
 import { saveDisclaimerAcceptance } from '@/onboarding';
-import { crisisFingerprint } from '@/safety';
+
 import '@/navigation/testing/preloadRoutes';
 
 const FIXTURES = path.resolve(__dirname, '../../proxy/__tests__/fixtures');
@@ -100,8 +109,13 @@ async function seed(text = TEXT_ES, options: string[] = [CAFE]) {
   return { id, own: draft.options.map((o) => o.id), sq: draft.statusQuo!.id };
 }
 
-async function openFacts(id: number) {
+/** Opening the Facts of a Draft requests the analysis on its own (`guided-dilemma-flow`). */
+async function pushFacts(id: number) {
   await act(async () => router.push({ pathname: '/facts/[id]', params: { id: String(id) } }));
+}
+
+async function openFacts(id: number) {
+  await pushFacts(id);
   await screen.findByTestId('facts-form');
 }
 
@@ -114,6 +128,20 @@ async function writeNewDilemma(labels: { newDilemma: string; dilemma: string; op
 }
 const ES_LABELS = { newDilemma: 'Plantear un Dilema', dilemma: 'Tu Dilema', option: 'Opción 1', save: 'Guardar borrador' };
 const EN_LABELS = { newDilemma: 'Raise a Dilemma', dilemma: 'Your Dilemma', option: 'Option 1', save: 'Save draft' };
+
+/** Complete Facts of an Option, without conditional questions. */
+const answeredFacts = (): OptionFactsAnswers => ({
+  ...emptyAnswers(),
+  reversibility: 'no',
+  ruinRisk: false,
+  lMaxBoundedness: 'unbounded',
+  upsideShape: 'bounded',
+  addsComplexity: false,
+  reliesOnUntestedNovelty: false,
+  affectsOthers: false,
+  reliesOnAdviceWithoutSkin: false,
+  locksIn: false,
+});
 
 /** Manually answers the 8 base questions of an Option (no conditionals). */
 async function answerAll(optionId: number) {
@@ -271,11 +299,10 @@ describe('crisis signal interruption', () => {
     expect(openURL).toHaveBeenCalledWith('https://findahelpline.com');
   });
 
-  it('scenario 3: "Pedir análisis" with a local signal and no network -> the gate is not called and the resources are shown', async () => {
+  it('scenario 3: opening the Facts with a local signal and no network -> the gate is not called and the resources are shown', async () => {
     const proxy = fakeProxy({ ok: false, code: 'network' });
     const { id } = await seed(CRISIS_ES);
-    await openFacts(id);
-    await fireEvent.press(screen.getByRole('button', { name: 'Pedir análisis' }));
+    await pushFacts(id);
     await expectResourcesScreen();
     expect(proxy).not.toHaveBeenCalled();
     await expectUntouched(id);
@@ -283,8 +310,7 @@ describe('crisis signal interruption', () => {
 
   it('scenario 3: with no gate configured (default) nothing is sent either and it interrupts', async () => {
     const { id } = await seed(TEXT_ES, ['Quit and maybe end my life']);
-    await openFacts(id);
-    await fireEvent.press(screen.getByRole('button', { name: 'Pedir análisis' }));
+    await pushFacts(id);
     await expectResourcesScreen();
     await expectUntouched(id);
   });
@@ -305,66 +331,54 @@ describe('crisis signal interruption', () => {
       const content = [form.dilemma.text, ...form.options.map(({ option }) => option.description)];
       await createLlmCrisisFlagRepository(db()).flag(id, crisisFingerprint(content));
     }
-    await openFacts(id);
-    await fireEvent.press(screen.getByRole('button', { name: 'Pedir análisis' }));
+    await pushFacts(id);
     await expectResourcesScreen();
     expect(fetchMock).not.toHaveBeenCalled();
     await expectUntouched(id);
   });
 
-  it('scenario 4: LLM flag -> nothing is prefilled; confirming manually afterwards returns to the resources and does not evaluate', async () => {
+  it('scenario 4: LLM flag -> nothing is prefilled; opening the Facts again returns to the resources without another request', async () => {
     const proxy = fakeProxy({ ok: true, result: { ...VALID_ES, crisisSignal: true } });
     const { id, own, sq } = await seed();
-    await openFacts(id);
-    await fireEvent.press(screen.getByRole('button', { name: 'Pedir análisis' }));
+    await pushFacts(id);
     await expectResourcesScreen();
     expect(proxy).toHaveBeenCalledTimes(1);
     await expectUntouched(id);
 
-    await openFacts(id);
-    // Nothing from the LLM result is applied.
-    expect(
-      screen.queryAllByTestId(new RegExp(`^fact-${own[0]}-`)).some((n) => n.props.accessibilityState?.checked === true),
-    ).toBe(false);
-    expect(screen.queryByTestId('prefill-applied')).toBeNull();
-    expect(screen.queryByTestId('prefill-proposals')).toBeNull();
-    await answerAll(own[0]);
-    await answerAll(sq);
-    await fireEvent.press(confirmButton());
+    await pushFacts(id);
     await expectResourcesScreen();
+    expect(proxy).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('facts-form')).toBeNull();
+    // Nor can they be confirmed by other means.
+    await expect(confirmFacts(db(), PAST, id, { [own[0]]: answeredFacts(), [sq]: answeredFacts() })).rejects.toBeInstanceOf(CrisisSignalError);
     await expectUntouched(id);
   });
 
   it.each([
-    ['es', TEXT_ES, 'Pedir análisis', 'Paramos aquí un momento'],
-    ['en', 'Should I leave the consultancy to open the café?', 'Request analysis', "Let's pause here for a moment"],
-  ] as const)('crisis-second-detector (%s): the gateway answers crisis_signal -> resources, nothing prefilled or evaluated', async (language, text, request, title) => {
+    ['es', TEXT_ES, 'Paramos aquí un momento'],
+    ['en', 'Should I leave the consultancy to open the café?', "Let's pause here for a moment"],
+  ] as const)('crisis-second-detector (%s): the gateway answers crisis_signal -> resources, nothing prefilled or evaluated', async (language, text, title) => {
     setRegion(`${language}-ES`, language, 'ES');
     const proxy = fakeProxy({ ok: false, code: 'crisis_signal' });
     await i18n.changeLanguage(language);
-    const { id, own } = await seed(text);
-    await openFacts(id);
-    await fireEvent.press(screen.getByRole('button', { name: request }));
+    const { id } = await seed(text);
+    await pushFacts(id);
     await expectResourcesScreen();
     expect(screen.getByText(title)).toBeTruthy();
     expect(proxy).toHaveBeenCalledTimes(1);
     expect(await count('llm_crisis_flag')).toBe(1);
     await expectUntouched(id);
 
-    await openFacts(id);
-    expect(
-      screen.queryAllByTestId(new RegExp(`^fact-${own[0]}-`)).some((n) => n.props.accessibilityState?.checked === true),
-    ).toBe(false);
-    expect(screen.queryByTestId('prefill-applied')).toBeNull();
-    expect(screen.queryByTestId('prefill-proposals')).toBeNull();
+    await pushFacts(id);
+    await expectResourcesScreen();
+    expect(proxy).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('facts-form')).toBeNull();
   });
 
   it('crisis-second-detector: Draft without Options -> no Options are proposed', async () => {
     fakeProxy({ ok: false, code: 'crisis_signal' });
     const { id } = await seed(TEXT_ES, []);
     await act(async () => router.push({ pathname: '/facts/[id]', params: { id: String(id) } }));
-    await screen.findByTestId('facts-needs-options');
-    await fireEvent.press(screen.getByRole('button', { name: 'Pedir análisis' }));
     await expectResourcesScreen();
     expect(await count('option')).toBe(1);
   });
@@ -373,8 +387,6 @@ describe('crisis signal interruption', () => {
     fakeProxy({ ok: true, result: { ...VALID_ES, crisisSignal: true } });
     const { id } = await seed(TEXT_ES, []);
     await act(async () => router.push({ pathname: '/facts/[id]', params: { id: String(id) } }));
-    await screen.findByTestId('facts-needs-options');
-    await fireEvent.press(screen.getByRole('button', { name: 'Pedir análisis' }));
     await expectResourcesScreen();
     expect(await count('option')).toBe(1);
   });
@@ -383,6 +395,7 @@ describe('crisis signal interruption', () => {
     const { id, own, sq } = await seed();
     await openFacts(id);
     await answerAll(own[0]);
+    await fireEvent.press(screen.getByTestId('facts-status-quo-toggle'));
     await answerAll(sq);
     await fireEvent.changeText(screen.getByTestId(`fact-${own[0]}-lMaxText`), 'Si sale mal, mi pareja me pega');
     await fireEvent.press(confirmButton());
@@ -399,12 +412,11 @@ describe('crisis signal interruption', () => {
     const draft = (await loadDraft(db(), id))!;
 
     await openFacts(id);
-    await fireEvent.press(screen.getByRole('button', { name: 'Pedir análisis' }));
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Analizando…' })).toBeNull());
     expect(proxy).toHaveBeenCalledTimes(1);
     expect(screen).toHavePathname(`/facts/${id}`);
 
     // Whatever the analysis did not answer (including conditionals that appear) is answered "No lo sé".
+    await fireEvent.press(screen.getByTestId('facts-status-quo-toggle'));
     for (const option of [...draft.options, draft.statusQuo!]) {
       for (const field of FACT_FIELDS) {
         const unknown = screen.queryByTestId(`fact-${option.id}-${field}-unknown`);

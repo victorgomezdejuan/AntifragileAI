@@ -303,7 +303,11 @@ export function CommitCanicaScreen({ dilemmaId }: Props) {
   // Ruin gate (D8 of `commit-ruin-block`): a missing answer counts as "I don't know".
   const chosenRuin = chosenOptionId === null ? undefined : (form.ruinRiskByOption[chosenOptionId] ?? null);
   const ruinBlocked = chosenRuin !== undefined && chosenRuin !== false;
-  const allRuin = form.options.every((option) => (form.ruinRiskByOption[option.id] ?? null) !== false);
+  // The status quo's Facts are optional (`guided-dilemma-flow`): without them it cannot be committed.
+  const chosenNotCompared = chosenOptionId !== null && !(chosenOptionId in form.ruinRiskByOption);
+  const allRuin = form.options
+    .filter((option) => option.id in form.ruinRiskByOption)
+    .every((option) => (form.ruinRiskByOption[option.id] ?? null) !== false);
   const correctFacts = () => router.push({ pathname: '/facts/[id]', params: { id: String(form.dilemma.id) } });
 
   return (
@@ -353,11 +357,25 @@ export function CommitCanicaScreen({ dilemmaId }: Props) {
           </View>
         </Card>
 
-        {ruinBlocked ? (
+        {chosenNotCompared ? (
+          <Card style={styles.card} testID="commit-not-compared">
+            <Text style={styles.cardTitle} accessibilityRole="header">
+              {t('commit.notCompared.title')}
+            </Text>
+            <Text style={styles.note}>{t('commit.notCompared.body')}</Text>
+            <GhostButton
+              label={t('commit.notCompared.action')}
+              onPress={() => router.push({ pathname: '/facts/[id]', params: { id: String(form.dilemma.id), compare: '1' } })}
+              testID="commit-compare-status-quo"
+            />
+          </Card>
+        ) : null}
+
+        {ruinBlocked && !chosenNotCompared ? (
           <RuinBlock ruinRisk={chosenRuin === true ? true : null} allOptions={allRuin} onCorrectFacts={correctFacts} />
         ) : null}
 
-        {isVentana ? (
+        {isVentana && !chosenNotCompared ? (
           <VentanaGateFields
             lMaxBoundedness={chosenLMax}
             lMaxText={lMaxText}

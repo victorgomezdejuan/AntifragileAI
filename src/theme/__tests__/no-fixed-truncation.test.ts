@@ -20,6 +20,7 @@ const ALLOWLIST: Record<string, string[]> = {
   'src/intake/components/DiscardedList.tsx': [PREVIEW],
   'src/intake/components/DraftList.tsx': [PREVIEW],
   'src/intake/components/EvaluatedList.tsx': [PREVIEW],
+  'src/intake/components/EvaluationScreen.tsx': [PREVIEW],
   'src/review/components/BlindReviewCard.tsx': [PREVIEW],
   'src/review/components/BlindReviewReveal.tsx': [PREVIEW],
   'src/review/components/BlindReviewScreen.tsx': [PREVIEW],

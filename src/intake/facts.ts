@@ -202,15 +202,19 @@ const isValidAnswer = (field: FactField, value: unknown): boolean =>
   value === UNKNOWN ||
   (FACT_FIELD_VALUES[field] as readonly unknown[]).includes(value);
 
+/** Options with answers. The status quo is optional (`guided-dilemma-flow`): no entry = not compared. */
+const answeredOptions = <T extends OptionRef>(options: readonly T[], answers: AnswersByOptionId): T[] =>
+  options.filter((option) => !option.isStatusQuo || answers[option.id] !== undefined);
+
 const sameIds = (options: readonly OptionRef[], answers: AnswersByOptionId): boolean => {
   const keys = Object.keys(answers).map(Number).sort((a, b) => a - b);
-  const ids = options.map((option) => option.id).sort((a, b) => a - b);
+  const ids = answeredOptions(options, answers).map((option) => option.id).sort((a, b) => a - b);
   return keys.length === ids.length && keys.every((key, i) => key === ids[i]);
 };
 
 /**
- * Validates the answers of every Option of the Dilemma. Returns the first error (with the affected
- * Option, if any) or `null`. Pure.
+ * Validates the answers of every user Option of the Dilemma and, only if it has an entry, of the
+ * status quo. Returns the first error (with the affected Option, if any) or `null`. Pure.
  */
 export function validateFactsInput(
   options: readonly OptionRef[],
@@ -218,7 +222,8 @@ export function validateFactsInput(
 ): { code: FactsValidationCode; optionId?: number } | null {
   if (!options.some((option) => !option.isStatusQuo)) return { code: 'options_required' };
   if (!sameIds(options, answersByOptionId)) return { code: 'option_mismatch' };
-  for (const option of options) {
+  const answered = answeredOptions(options, answersByOptionId);
+  for (const option of answered) {
     const answers = answersByOptionId[option.id];
     const validAnswers =
       FACT_FIELDS.every((field) => isValidAnswer(field, answers[field])) &&
@@ -231,7 +236,7 @@ export function validateFactsInput(
       return { code: 'text_too_long', optionId: option.id };
     }
   }
-  for (const option of options) {
+  for (const option of answered) {
     if (missingAnswers(answersByOptionId[option.id]).length > 0) {
       return { code: 'answer_required', optionId: option.id };
     }
@@ -323,6 +328,8 @@ export function answersFromRecord(record: OptionFactsRecord): OptionFactsAnswers
 export interface FactsFormOption {
   option: OptionRecord;
   answers: OptionFactsAnswers;
+  /** It has stored Facts (for the status quo: the user chose to compare it). */
+  stored: boolean;
 }
 
 export interface FactsForm {
@@ -357,7 +364,7 @@ export async function loadFactsForm(db: SqlDatabase, dilemmaId: number): Promise
     dilemma,
     options: options.map((option) => {
       const record = records.find((r) => r.optionId === option.id);
-      return { option, answers: record ? answersFromRecord(record) : emptyAnswers() };
+      return { option, answers: record ? answersFromRecord(record) : emptyAnswers(), stored: record !== undefined };
     }),
     confirmedAt: dilemma.factsConfirmedAt,
   };
@@ -408,7 +415,9 @@ const toOptionFacts = (option: OptionRecord, record: NewOptionFacts): OptionFact
  * Confirms the Facts and evaluates the Dilemma (D1 of `evaluation-screen`): validates the answers and
  * runs the Heuristic Engine (`evaluate`, pure) **before** writing; then, in a single transaction,
  * moves the Dilemma to `evaluated` (`markEvaluated`, only from `draft`/`evaluated`) and stores one
- * complete row per Option. The Evaluation is not persisted: it is recomputed when shown.
+ * complete row per answered Option. A status quo without answers is not compared: it is left out of
+ * the Engine input and any earlier row of it is deleted. The Evaluation is not persisted: it is
+ * recomputed when shown.
  * Throws `DraftNotEditableError` if it does not exist or is `committed`/`discarded`,
  * `FactsValidationError` if the answers are invalid or do not match the current Options,
  * `CrisisSignalError` if the text, the Options or the free texts contain a crisis signal (or the LLM
@@ -429,7 +438,8 @@ export async function confirmFacts(
   // Crisis gate (`crisis-signal-interruption` D1c, `persist-llm-crisis-flag` D4): before the Engine
   // and before opening the transaction.
   const content = dilemmaContentTexts(form);
-  const freeTexts = form.options.flatMap(({ option }) => [
+  const answered = answeredOptions(refs, answersByOptionId);
+  const freeTexts = answered.flatMap((option) => [
     answersByOptionId[option.id].lMaxText,
     answersByOptionId[option.id].upsideText,
   ]);
@@ -437,7 +447,7 @@ export async function confirmFacts(
   if (await isLlmCrisisFlagged(db, form)) throw new CrisisSignalError('llm');
   // The Engine runs on exactly what is about to be stored; if it throws, nothing is written.
   evaluate({
-    options: form.options.map(({ option }) =>
+    options: answered.map((option) =>
       toOptionFacts(option, toNewOptionFacts(option.id, answersByOptionId[option.id])),
     ),
     candidateAssumptions: [],
@@ -455,7 +465,9 @@ export async function confirmFacts(
     const current = await optionsRepo.listByDilemma(dilemmaId);
     if (!sameIds(current, answersByOptionId)) throw new FactsValidationError('option_mismatch');
     for (const option of current) {
-      await factsRepo.upsert(toNewOptionFacts(option.id, answersByOptionId[option.id]));
+      const answers = answersByOptionId[option.id];
+      if (answers) await factsRepo.upsert(toNewOptionFacts(option.id, answers));
+      else await factsRepo.deleteByOption(option.id);
     }
   });
 }
@@ -463,8 +475,9 @@ export async function confirmFacts(
 /**
  * A Dilemma's confirmed Extracted Facts, ready for the Engine (read by `evaluation.ts`): "I don't
  * know" and non-applicable answers arrive as `null`, `confirmedByUser: true`, with no candidate
- * Assumptions. `null` if it does not exist, if the Facts are not confirmed or if some Option has no
- * row (inconsistent state: the user is asked to confirm again).
+ * Assumptions. The status quo is left out if it has no row (the user chose not to compare it).
+ * `null` if it does not exist, if the Facts are not confirmed or if some user Option has no row
+ * (inconsistent state: the user is asked to confirm again).
  */
 export async function loadConfirmedFacts(db: SqlDatabase, dilemmaId: number): Promise<DilemmaFacts | null> {
   const dilemma = await createDilemmaRepository(db, READ_ONLY_CLOCK).getById(dilemmaId);
@@ -474,7 +487,10 @@ export async function loadConfirmedFacts(db: SqlDatabase, dilemmaId: number): Pr
   const facts: OptionFacts[] = [];
   for (const option of options) {
     const record = records.find((r) => r.optionId === option.id);
-    if (!record) return null;
+    if (!record) {
+      if (option.isStatusQuo) continue;
+      return null;
+    }
     facts.push(toOptionFacts(option, record));
   }
   return { options: facts, candidateAssumptions: [], confirmedByUser: true };

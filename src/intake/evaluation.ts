@@ -173,8 +173,10 @@ export function buildEvaluationView(
 
 export interface LoadedEvaluation {
   dilemma: DilemmaRecord;
-  /** User Options by `position`, with the status quo last. */
+  /** Evaluated Options: the user's by `position`, with the status quo last if it was compared. */
   options: OptionRecord[];
+  /** The status quo has confirmed Facts (they are optional, `guided-dilemma-flow`). */
+  statusQuoCompared: boolean;
   evaluation: Evaluation;
   view: EvaluationView;
 }
@@ -197,9 +199,13 @@ export async function loadEvaluation(db: SqlDatabase, dilemmaId: number): Promis
   if (!dilemma || dilemma.status !== 'evaluated') return null;
   const facts = await loadConfirmedFacts(db, dilemmaId);
   if (!facts) return null;
-  const options = formOrder(await createOptionRepository(db, READ_ONLY_CLOCK).listByDilemma(dilemmaId));
+  const evaluated = new Set(facts.options.map((option) => option.optionId));
+  const options = formOrder(await createOptionRepository(db, READ_ONLY_CLOCK).listByDilemma(dilemmaId)).filter((option) =>
+    evaluated.has(option.id),
+  );
+  const statusQuoCompared = options.some((option) => option.isStatusQuo);
   const evaluation = evaluate(facts);
-  return { dilemma, options, evaluation, view: buildEvaluationView(evaluation, options) };
+  return { dilemma, options, statusQuoCompared, evaluation, view: buildEvaluationView(evaluation, options) };
 }
 
 export interface EvaluatedSummary {
