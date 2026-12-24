@@ -121,7 +121,7 @@ Consolidated on 2026-12-02 from the "Unresolved risks" of sessions 001–015 (on
 
 ## Session log
 
-Archived sessions (verbatim text in `docs/progress/sessions-001-013.md`, `docs/progress/sessions-014-015.md`, `docs/progress/sessions-016.md`, `docs/progress/sessions-017-019.md`, `docs/progress/sessions-020.md`, `docs/progress/sessions-021.md`, `docs/progress/sessions-022.md`, `docs/progress/sessions-023.md`, `docs/progress/sessions-024-030.md`, `docs/progress/sessions-031.md`, `docs/progress/sessions-032.md`, `docs/progress/sessions-033.md`, `docs/progress/sessions-034.md`, `docs/progress/sessions-035.md`, `docs/progress/sessions-036.md`, `docs/progress/sessions-037.md`, `docs/progress/sessions-038.md`, `docs/progress/sessions-039.md`, `docs/progress/sessions-040.md`, `docs/progress/sessions-041.md`, `docs/progress/sessions-042.md`, `docs/progress/sessions-043.md`, `docs/progress/sessions-044.md`, `docs/progress/sessions-045.md`, `docs/progress/sessions-046.md`, `docs/progress/sessions-047.md`, `docs/progress/sessions-048.md`, `docs/progress/sessions-049.md`, `docs/progress/sessions-050.md`, `docs/progress/sessions-051.md`, `docs/progress/sessions-052.md`, `docs/progress/sessions-053.md`, `docs/progress/sessions-054.md`, `docs/progress/sessions-055.md`, `docs/progress/sessions-056.md` and `docs/progress/sessions-057.md`, `docs/progress/sessions-058.md`, `docs/progress/sessions-059.md`, `docs/progress/sessions-060.md`, `docs/progress/sessions-061.md`, `docs/progress/sessions-062.md`, `docs/progress/sessions-063.md`, `docs/progress/sessions-064.md`, `docs/progress/sessions-065.md`, `docs/progress/sessions-066.md`, `docs/progress/sessions-067.md`, `docs/progress/sessions-068.md`):
+Archived sessions (verbatim text in `docs/progress/sessions-001-013.md`, `docs/progress/sessions-014-015.md`, `docs/progress/sessions-016.md`, `docs/progress/sessions-017-019.md`, `docs/progress/sessions-020.md`, `docs/progress/sessions-021.md`, `docs/progress/sessions-022.md`, `docs/progress/sessions-023.md`, `docs/progress/sessions-024-030.md`, `docs/progress/sessions-031.md`, `docs/progress/sessions-032.md`, `docs/progress/sessions-033.md`, `docs/progress/sessions-034.md`, `docs/progress/sessions-035.md`, `docs/progress/sessions-036.md`, `docs/progress/sessions-037.md`, `docs/progress/sessions-038.md`, `docs/progress/sessions-039.md`, `docs/progress/sessions-040.md`, `docs/progress/sessions-041.md`, `docs/progress/sessions-042.md`, `docs/progress/sessions-043.md`, `docs/progress/sessions-044.md`, `docs/progress/sessions-045.md`, `docs/progress/sessions-046.md`, `docs/progress/sessions-047.md`, `docs/progress/sessions-048.md`, `docs/progress/sessions-049.md`, `docs/progress/sessions-050.md`, `docs/progress/sessions-051.md`, `docs/progress/sessions-052.md`, `docs/progress/sessions-053.md`, `docs/progress/sessions-054.md`, `docs/progress/sessions-055.md`, `docs/progress/sessions-056.md` and `docs/progress/sessions-057.md`, `docs/progress/sessions-058.md`, `docs/progress/sessions-059.md`, `docs/progress/sessions-060.md`, `docs/progress/sessions-061.md`, `docs/progress/sessions-062.md`, `docs/progress/sessions-063.md`, `docs/progress/sessions-064.md`, `docs/progress/sessions-065.md`, `docs/progress/sessions-066.md`, `docs/progress/sessions-067.md`, `docs/progress/sessions-068.md`, `docs/progress/sessions-069.md`):
 
 | Session | Date | Feature / goal | Result |
 | --- | --- | --- | --- |
@@ -193,19 +193,7 @@ Archived sessions (verbatim text in `docs/progress/sessions-001-013.md`, `docs/p
 | 066 | 2026-12-22 | `heuristic-guards-ast` | accepted |
 | 067 | 2026-12-22 | `jest-stability` | accepted |
 | 068 | 2026-12-22 | `llm-proxy-deployment` | accepted |
-
-### Session 069
-
-- Date: 2026-12-23
-- Goal: `proxy-abuse-hardening`, phase A (implementer; spec `docs/specs/proxy-abuse-hardening.md`, D1–D9; branch `feature/proxy-abuse-hardening`, `feature-flow`).
-- Done: `/v1/token` with signed 30-day tokens, required token check and daily cap in both handlers, fail-closed configuration, IPv6 by /64; in the app, `withInstallationToken` (issue, renew once, shared issuance, deletion race), `daily_cap_reached`, `extra.tokenEndpoint`; smoke script with `--daily-cap`; docs. Session 064 archived in `docs/progress/sessions-064.md`.
-- Validation of phase A: `revise`. Repaired: immediate code updates in `proxy/wrangler.jsonc`; README on when changes apply, the kill switch (`DAILY_CALL_CAP` at `"0"`) and secrets after a rollback; `deleteAllData` also discards a token that arrives during its first steps or after one fails.
-- Verification run: `./init.sh` exit 0 after the repair (154 suites / 3155 tests); 18 negative checks (3 of the repair) failed as expected and were reverted; Wrangler dry run builds; local `workerd` smoke 13 of 13, and the cap is still reached after a restart. Details in `feature_list.json`.
-- Not verified: the cap on the live proxy and its fallback on a device, and how fast rollbacks apply.
-- Phase B, same day: the repair was revalidated (`accept` for phase A only); the owner deployed; live smoke 11 of 11.
-- Phase B, end: logs confirmed clean by the owner; device check on the `preview` build against the live proxy (prefill, explanations, offline notice and local crisis, ES and EN). Detail in `docs/evidence/proxy-abuse-hardening/evidence.md`.
-- Final verdict: `accept`.
-- Next step: review and merge the PR; next ready feature in order is `help-resources-review`.
+| 069 | 2026-12-23 | `proxy-abuse-hardening` | accepted |
 
 ### Session 070
 
@@ -258,3 +246,11 @@ Archived sessions (verbatim text in `docs/progress/sessions-001-013.md`, `docs/p
 - Validation: independent validator, **revise** (a false notice on repeated requests, a missing test, a missing pointer in the old spec); the three are fixed, `./init.sh` exit 0 (156 suites / 3279 tests).
 - Status: `accepted`: independent validator, **accept** on the repair, 2026-12-24.
 - Next step: review and merge the PR; next ready feature: `crisis-patterns-review`. `es-short-text.png` can be retaken the next time the emulator is open. The installed `preview` build does not have this change: it needs a new build.
+
+### Session 074
+
+- Date: 2026-12-24
+- Goal: README and GitHub repository details, requested by the user (docs only, no feature; branch `claude/project-readme-setup-7c23d6`).
+- Done: `README.md` created; description and topics set in the GitHub repository. Session 069 archived in `docs/progress/sessions-069.md`.
+- Verification run: `./init.sh` exit 0 (156 suites / 3279 tests); every relative link and image in the README exists.
+- Next step: review and merge the PR; the owner chooses a license (the README says that all rights are reserved); next ready feature: `crisis-patterns-review`.
