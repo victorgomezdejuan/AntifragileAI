@@ -34,8 +34,12 @@ import {
   addProposedOptions,
   applyExtraction,
   isBlankAnswers,
+  isLowCoverage,
+  prefillCoverage,
   proposedOptions,
   requestPrefill,
+  type AppliedExtraction,
+  type PrefillCoverage,
   type PrefillErrorCode,
 } from '../prefill';
 import { FactMultiQuestion, FactQuestion, type FactChoice } from './FactQuestion';
@@ -80,6 +84,14 @@ const prefillNoticeKey = (code: PrefillNotice): PrefillNoticeKey => {
   }
 };
 
+type PrefillSummaryKey = 'applied' | 'textsOnly' | 'none';
+
+/** What the analysis contributed: some answers, only optional texts or nothing. */
+const prefillSummaryKey = ({ answered, hasTexts }: PrefillCoverage): PrefillSummaryKey => {
+  if (answered > 0) return 'applied';
+  return hasTexts ? 'textsOnly' : 'none';
+};
+
 type Proposals = {
   result: ExtractionResult;
   descriptions: string[];
@@ -109,6 +121,8 @@ export function FactsForm({ dilemmaId }: Props) {
   const [analysis, setAnalysis] = useState<'idle' | 'running' | 'done' | 'error'>('idle');
   const [prefillError, setPrefillError] = useState<PrefillNotice | null>(null);
   const [partial, setPartial] = useState(false);
+  // Counted when the result is applied: later answers from the user do not change it.
+  const [coverage, setCoverage] = useState<PrefillCoverage | null>(null);
   const [proposals, setProposals] = useState<Proposals | null>(null);
   const [adding, setAdding] = useState(false);
   const mounted = useRef(true);
@@ -200,11 +214,21 @@ export function FactsForm({ dilemmaId }: Props) {
     0,
   );
 
+  const showApplied = (applied: AppliedExtraction) => {
+    const contributed = prefillCoverage(applied);
+    setAnswers(applied.answers);
+    setPartial(applied.unmatchedOptionIds.length > 0);
+    // No blank Option was left (the user answered in the meantime): there is nothing to report.
+    setCoverage(contributed.total > 0 ? contributed : null);
+    setAnalysis('done');
+  };
+
   const requestAnalysis = async () => {
     if (!form || dilemmaId === null || analysis === 'running' || adding) return;
     setAnalysis('running');
     setPrefillError(null);
     setPartial(false);
+    setCoverage(null);
     setProposals(null);
     const outcome = await requestPrefill(getDatabase(), dilemmaId);
     // Nothing is logged: the result is user content.
@@ -236,9 +260,7 @@ export function FactsForm({ dilemmaId }: Props) {
     // Only changes the form state (counts as an unconfirmed change); never evaluates here.
     const applied = applyExtraction(form, answersRef.current, outcome.result);
     setError(null);
-    setAnswers(applied.answers);
-    setPartial(applied.unmatchedOptionIds.length > 0);
-    setAnalysis('done');
+    showApplied(applied);
   };
 
   const toggleProposal = (index: number) => {
@@ -276,10 +298,8 @@ export function FactsForm({ dilemmaId }: Props) {
       const applied = applyExtraction(loaded, loadedAnswers, proposals.result);
       setForm(loaded);
       setInitial(loadedAnswers);
-      setAnswers(applied.answers);
-      setPartial(applied.unmatchedOptionIds.length > 0);
+      showApplied(applied);
       setProposals(null);
-      setAnalysis('done');
       setStatus('ready');
     } catch {
       if (mounted.current) {
@@ -351,9 +371,14 @@ export function FactsForm({ dilemmaId }: Props) {
           testID="prefill-request"
         />
       ) : null}
-      {analysis === 'done' ? (
+      {analysis === 'done' && coverage ? (
         <Text style={styles.note} accessibilityLiveRegion="polite" testID="prefill-applied">
-          {t('prefill.applied')}
+          {t(`prefill.${prefillSummaryKey(coverage)}`, { answered: coverage.answered, total: coverage.total })}
+        </Text>
+      ) : null}
+      {analysis === 'done' && coverage && isLowCoverage(coverage) ? (
+        <Text style={styles.note} accessibilityLiveRegion="polite" testID="prefill-tip">
+          {t('prefill.tip')}
         </Text>
       ) : null}
       {analysis === 'done' && partial ? (

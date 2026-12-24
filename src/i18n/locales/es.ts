@@ -250,7 +250,10 @@ export const es = {
     body: 'La IA puede proponer respuestas a partir de tu texto. Tu texto se envía al servidor de análisis solo al pulsar el botón, y nada se evalúa hasta que confirmes.',
     request: 'Pedir análisis',
     running: 'Analizando…',
-    applied: 'Respuestas propuestas por la IA a partir de tu texto: revísalas antes de confirmar.',
+    applied: 'En este análisis la IA propone respuesta a {{answered}} de {{total}} preguntas: revisa sus propuestas antes de confirmar.',
+    textsOnly: 'La IA no ha encontrado en tu texto respuesta a ninguna pregunta. Solo propone textos opcionales: revísalos antes de confirmar.',
+    none: 'La IA no ha encontrado en tu texto respuesta a ninguna pregunta.',
+    tip: 'Solo responde lo que tu texto dice con claridad. Para que proponga más, añade detalles en el borrador y vuelve a pedir el análisis: si podrías dar marcha atrás, cuánto perderías como mucho, a quién más afecta, qué compromisos trae y qué pasa si no haces nada.',
     partial: 'Alguna Opción no aparece en el análisis: respóndela tú.',
     proposals: {
       title: 'Opciones propuestas por la IA',

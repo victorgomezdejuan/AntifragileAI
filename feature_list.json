@@ -1353,6 +1353,27 @@
     "evidence": []
   },
   {
+    "id": "prefill-coverage-notice",
+    "area": "intake",
+    "title": "The Facts form says how much the AI answered",
+    "user_visible_behavior": "After requesting an analysis, the Facts form says how many questions the AI answered and, when they are few or none, suggests what to add to the text.",
+    "depends_on": [
+      "llm-facts-prefill"
+    ],
+    "verification": [
+      "Unit tests: only the Options that were blank are counted; optional texts are not answers",
+      "Flow tests in ES and EN: some, only texts and no answers; the suggestion appears below half; nothing is written or evaluated",
+      "Emulator check with the deployed proxy: a short and a detailed Dilemma",
+      "./init.sh passes"
+    ],
+    "notes": "Spec: docs/specs/prefill-coverage-notice.md. Reported by the user on 2026-12-24. App only: the extraction prompt and the proxy do not change.",
+    "status": "passing",
+    "evidence": [
+      "2026-12-24 implementer: ./init.sh exit 0 (156 suites / 3277 tests). Three negative checks failed as expected and were reverted: texts not detected (4 failures), the user's Options counted (2), suggestion always hidden (4).",
+      "2026-12-24 Emulator (Medium_Phone_API_36.1, Expo Go, ES, deployed proxy, fictitious Dilemma): a one-sentence text shows the texts-only notice and the suggestion with 0/18; the same Dilemma with details shows \"15 de 22 preguntas\", no suggestion and 15/22 in the progress. Screenshots in docs/evidence/prefill-coverage-notice/. EN only in the flow tests. Not independently validated yet."
+    ]
+  },
+  {
     "id": "facts-flow-user-validation",
     "area": "verification",
     "title": "The Facts confirmation flow is validated with target users",

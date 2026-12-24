@@ -25,10 +25,13 @@ import { crisisFingerprint, hasCrisisSignal } from '@/safety';
 import { DRAFT_LIMITS, loadDraft, saveDraft } from './drafts';
 import { DraftNotEditableError } from './errors';
 import {
+  applicableFields,
   dilemmaContentTexts,
+  emptyAnswers,
   FACT_FIELDS,
   isLlmCrisisFlagged,
   loadFactsForm,
+  missingAnswers,
   type AnswersByOptionId,
   type FactsForm,
   type OptionFactsAnswers,
@@ -99,6 +102,34 @@ export function applyExtraction(
   }
   return { answers, prefilledOptionIds, unmatchedOptionIds };
 }
+
+export interface PrefillCoverage {
+  /** Questions the extraction answered. */
+  answered: number;
+  /** Questions that apply in the Options that were blank (matched or not). */
+  total: number;
+  /** Whether it proposed any optional free text (L_max or Upside), which is not a question. */
+  hasTexts: boolean;
+}
+
+/**
+ * What an extraction contributed (`prefill-coverage-notice`): only the Options that were blank
+ * count, so the user's own answers are never attributed to the AI. Pure; counts only, no content.
+ */
+export function prefillCoverage({ answers, prefilledOptionIds, unmatchedOptionIds }: AppliedExtraction): PrefillCoverage {
+  const coverage: PrefillCoverage = { answered: 0, total: 0, hasTexts: false };
+  for (const id of [...prefilledOptionIds, ...unmatchedOptionIds]) {
+    const option = answers[id] ?? emptyAnswers();
+    const applicable = applicableFields(option).length;
+    coverage.total += applicable;
+    coverage.answered += applicable - missingAnswers(option).length;
+    if (option.lMaxText.trim().length > 0 || option.upsideText.trim().length > 0) coverage.hasTexts = true;
+  }
+  return coverage;
+}
+
+/** Below half of the questions, the form suggests adding detail to the text. */
+export const isLowCoverage = ({ answered, total }: PrefillCoverage): boolean => answered * 2 < total;
 
 /**
  * Options proposed by the LLM for a Draft with no user Options (D5): no status quo, no normalized
