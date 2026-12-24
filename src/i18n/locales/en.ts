@@ -8,6 +8,11 @@ export const en: Catalog = {
     calibration: 'Calibration',
     a11yLabel: '{{title}}, {{position}} of {{total}}',
   },
+  pager: {
+    back: 'Previous',
+    next: 'Next',
+    progress: '{{current}} of {{total}}',
+  },
   intake: {
     intro: 'Write down the decision on your mind and your alternatives. It is stored only on this device.',
     newDilemma: 'Raise a Dilemma',
@@ -45,7 +50,6 @@ export const en: Catalog = {
         template: 'I am thinking about training or studying: … What I hope to gain is …',
       },
     },
-    optionsLabel: 'Options',
     optionPlaceholder: 'Write an alternative',
     optionInput: 'Option {{n}}',
     addOption: 'Add Option',
@@ -58,6 +62,48 @@ export const en: Catalog = {
     },
     replacesNote:
       'This Draft reopens a Stale Decision. Review the text and the Options and declare the Facts again: the context has changed.',
+    guided: {
+      steps: {
+        situation: 'Your situation',
+        options: 'Your alternative',
+        stakes: 'What is at stake',
+        ties: 'Ties and people',
+        draft: 'This draft',
+      },
+      optional: 'The more you tell us, the fewer questions you will have to answer afterwards. Leave blank whatever does not apply.',
+      situationHint:
+        '• What you have to decide, and by when\n• How things are today and what happens if you do nothing\n• The figures that matter: money, time, savings',
+      optionsHint: 'What would you do instead of carrying on as you are? One is usually enough. If you leave it blank, the AI will suggest some.',
+      statusQuoHint: 'Carrying on as you are is always included: you do not need to write it.',
+      aiNote: 'Completing the Facts sends this text and your alternatives to the AI server to suggest answers.',
+      aiNoteEvaluated: 'If you save without Options, or with one that is new or has no Facts, this text and your alternatives are sent to the AI server to suggest answers.',
+      sections: {
+        downside: {
+          label: 'What could go wrong?',
+          hint: 'The most you could lose, whether it has a limit, whether you would recover and whether a bigger setback would make it snowball.',
+          placeholder: 'E.g. at worst I lose my savings for this year, but I would recover',
+          heading: 'What could go wrong:',
+        },
+        upside: {
+          label: 'What could you gain?',
+          hint: 'The best that could happen, whether it has a ceiling and whether surprises could work in your favour.',
+          placeholder: 'E.g. a better salary, and contacts that could open other doors',
+          heading: 'What I could gain:',
+        },
+        wayBack: {
+          label: 'Could you go back?',
+          hint: 'How much undoing it would cost, and which contracts, debts or commitments would tie you down.',
+          placeholder: 'E.g. I could return to my job within a year, but the rent has a penalty',
+          heading: 'Going back and commitments:',
+        },
+        others: {
+          label: 'Who and what does it depend on?',
+          hint: 'Who else would bear the consequences, who is advising you and what they risk, and whether it relies on something new or well proven.',
+          placeholder: 'E.g. it affects my partner; the agent who advises me gets paid either way',
+          heading: 'Who and what it depends on:',
+        },
+      },
+    },
     save: 'Save draft',
     saving: 'Saving…',
     errors: {
@@ -86,7 +132,6 @@ export const en: Catalog = {
       confirmed: 'Facts confirmed',
       open: 'Complete Facts',
       review: 'Review Facts',
-      saveFirst: 'Save the draft before completing the Facts.',
     },
     factsConfirmedChip: 'FACTS CONFIRMED',
     discard: {
@@ -110,10 +155,31 @@ export const en: Catalog = {
   },
   facts: {
     title: 'Facts',
-    intro:
-      'Answer for each Option, including doing nothing. The rules will evaluate your Dilemma from these answers. Everything is stored only on this device.',
     doubtNote: 'If you do not know, choose "I don\'t know": it is treated with caution, never as a yes or a no.',
     progress: '{{answered}}/{{total}} answers',
+    startTitle: 'Analysis',
+    summaryTitle: 'Summary',
+    goToSummary: 'Go to the summary',
+    summaryIntro: 'Review your answers, then confirm them to see the result. Tap an Option to go to its questions.',
+    optionOf: 'Option {{n}} of {{total}}',
+    goToOption: 'Go to the questions of {{option}}: {{progress}}',
+    statusQuo: {
+      title: 'Compare it with doing nothing (optional)',
+      body: 'It is not required. If you answer the same questions for carrying on as you are, the result can also tell you whether acting is worse than not acting and whether it closes doors. You also need it to commit to doing nothing.',
+      add: 'Compare it too',
+      remove: 'Remove from the comparison',
+    },
+    pages: {
+      wayBack: 'The way back',
+      ruin: 'Risk of Ruin',
+      loss: 'The worst case',
+      gain: 'The best case',
+      surprises: 'Setbacks and surprises',
+      burden: 'What it adds',
+      freedom: 'Room to change',
+      trackRecord: 'Track record',
+      people: 'Other people',
+    },
     confirm: 'Confirm Facts',
     confirming: 'Confirming…',
     missing_one: '{{count}} answer is missing. Answer the marked question (you can choose "I don\'t know").',
@@ -246,13 +312,14 @@ export const en: Catalog = {
   },
   prefill: {
     title: 'Analysis of your text',
-    body: 'The AI can suggest answers based on your text. Your text is sent to the analysis server only when you tap the button, and nothing is evaluated until you confirm.',
-    request: 'Request analysis',
-    running: 'Analyzing…',
+    running: 'Analyzing your Dilemma…',
+    runningBody: 'The AI is reading your text to suggest answers to the questions. It can take up to half a minute. Nothing is evaluated until you confirm.',
+    skip: 'Answer without waiting',
+    retry: 'Try again',
     applied: 'In this analysis the AI suggests answers to {{answered}} of {{total}} questions: review its suggestions before confirming.',
     textsOnly: 'In this analysis the AI suggests no answers for the Options that were blank. It only suggests optional texts: review them before confirming.',
     none: 'In this analysis the AI suggests no answers for the Options that were blank.',
-    tip: 'It only answers what your text clearly says. To get more suggestions, add details to the draft and request the analysis again: whether you could go back, the most you could lose, who else is affected, what commitments it brings and what happens if you do nothing.',
+    tip: 'It only answers what your text clearly says. To get more suggestions, go back and add details to the draft: whether you could go back, the most you could lose, who else is affected, what commitments it brings and what happens if you do nothing.',
     partial: 'Some Option is missing from the analysis: answer it yourself.',
     proposals: {
       title: 'Options suggested by the AI',
@@ -269,6 +336,26 @@ export const en: Catalog = {
   evaluation: {
     title: 'Evaluation',
     intro: 'The Heuristic Engine applied fixed rules to the Facts you confirmed. It is not a prediction or a recommendation: the decision is yours.',
+    overviewTitle: 'Result',
+    doingNothing: 'Doing nothing',
+    nextTitle: 'What now?',
+    openOption: 'See the detail of {{option}}: {{profile}}',
+    door: {
+      ventana: 'One-way door',
+      canica: 'Two-way door',
+    },
+    curve: {
+      loss: 'You can lose',
+      gain: 'You can gain',
+      convex: 'Drawing: small, limited losses and gains that grow.',
+      linear: 'Drawing: losses and gains of a similar size.',
+      concave: 'Drawing: large losses that grow and small gains.',
+    },
+    notCompared: {
+      title: 'Doing nothing is not compared',
+      body: 'This result only looks at your alternatives. To know whether acting is worse than carrying on as you are, answer the questions for doing nothing too.',
+      action: 'Compare with doing nothing',
+    },
     classLabel: 'Type of decision',
     classNote: 'The Engine computes the class from your Facts. To change it, correct the Facts.',
     class: {
@@ -400,6 +487,11 @@ export const en: Catalog = {
       "Write down what you will do and what you expect. When you seal it, your reasoning is stored as is: you won't be able to edit it and you won't see it until you record the Actual Outcome in the Blind Review.",
     option: {
       label: 'Chosen Option',
+    },
+    notCompared: {
+      title: 'You have not answered for doing nothing',
+      body: 'To commit to carrying on as you are, first answer its Facts: they are needed to know what you could lose.',
+      action: 'Answer for doing nothing',
     },
     criterion: {
       label: 'Success criterion',

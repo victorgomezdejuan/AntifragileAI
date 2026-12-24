@@ -178,6 +178,7 @@ async function runAllActions() {
   ids.push(facts.id, facts.own, facts.sq);
   await push('/facts/[id]', facts.id);
   await screen.findByTestId('facts-form');
+  await fireEvent.press(screen.getByTestId('facts-status-quo-toggle'));
   for (const optionId of [facts.own, facts.sq]) {
     for (const [field, key] of [
       ['reversibility', 'no'],

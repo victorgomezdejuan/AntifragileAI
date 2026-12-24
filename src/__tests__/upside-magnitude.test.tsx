@@ -218,6 +218,7 @@ describe.each(['es', 'en'] as const)('Upside magnitude (U >> L) in %s', (languag
     ]);
 
     // Status quo: medium loss with a ceiling -> the question is not shown (scenario 4).
+    await fireEvent.press(screen.getByTestId('facts-status-quo-toggle'));
     await answerAll(sq, [
       ['reversibility', 'yes'],
       ['reversalCost', 'low'],
@@ -367,8 +368,7 @@ describe('Upside magnitude: unchanged cases, prefill, migration, older sealed Ev
     await start();
     const { id, own, sq } = await seed();
     await openFacts(id);
-    await fireEvent.press(screen.getByRole('button', { name: 'Pedir análisis' }));
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Analizando…' })).toBeNull());
+    await fireEvent.press(screen.getByTestId('facts-status-quo-toggle'));
     expect(proxy).toHaveBeenCalledTimes(1);
     expect(isChecked(own, 'upsideMagnitude', 'much_larger')).toBe(true);
     expect(question(sq)).toBeTruthy();

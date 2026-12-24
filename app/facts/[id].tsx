@@ -11,6 +11,7 @@ const parseId = (raw: string | string[] | undefined): number | null => {
 };
 
 export default function FactsScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  return <FactsForm dilemmaId={parseId(id)} />;
+  // `compare=1`: opened to answer for the status quo too (a flag, never content).
+  const { id, compare } = useLocalSearchParams<{ id: string; compare?: string }>();
+  return <FactsForm dilemmaId={parseId(id)} compareStatusQuo={compare === '1'} />;
 }

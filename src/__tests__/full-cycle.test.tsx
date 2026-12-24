@@ -28,7 +28,6 @@ type Lang = {
   newDilemma: string;
   dilemmaLabel: string;
   optionLabel: string;
-  removeOption2: string;
   saveDraft: string;
   openDraft: string;
   completeFacts: string;
@@ -75,7 +74,6 @@ const LANGS: Lang[] = [
     newDilemma: 'Plantear un Dilema',
     dilemmaLabel: 'Tu Dilema',
     optionLabel: 'Opción 1',
-    removeOption2: 'Quitar Opción 2',
     saveDraft: 'Guardar borrador',
     openDraft: 'Abrir borrador: ',
     completeFacts: 'Completar Hechos',
@@ -120,7 +118,6 @@ const LANGS: Lang[] = [
     newDilemma: 'Raise a Dilemma',
     dilemmaLabel: 'Your Dilemma',
     optionLabel: 'Option 1',
-    removeOption2: 'Remove Option 2',
     saveDraft: 'Save draft',
     openDraft: 'Open draft: ',
     completeFacts: 'Complete Facts',
@@ -234,7 +231,6 @@ async function createDilemmaAndEvaluate(L: Lang) {
   expectAccessibleControls();
   await fireEvent.changeText(screen.getByLabelText(L.dilemmaLabel), L.user.dilemma);
   await fireEvent.changeText(screen.getByLabelText(L.optionLabel), L.user.option);
-  await fireEvent.press(screen.getByRole('button', { name: L.removeOption2 }));
   await fireEvent.press(screen.getByRole('button', { name: L.saveDraft }));
   await waitFor(() => expect(screen).toHavePathname('/'));
 
@@ -274,7 +270,8 @@ async function createDilemmaAndEvaluate(L: Lang) {
     await answer(own, field, key);
   }
   await fireEvent.changeText(screen.getByTestId(`fact-${own}-lMaxText`), L.user.lMax);
-  // Status quo: Canica.
+  // Status quo (optional, added to the comparison): Canica.
+  await fireEvent.press(screen.getByTestId('facts-status-quo-toggle'));
   for (const [field, key] of [
     ['reversibility', 'yes'],
     ['reversalCost', 'low'],
