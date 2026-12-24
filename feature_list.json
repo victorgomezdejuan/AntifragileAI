@@ -1367,13 +1367,11 @@
       "./init.sh passes"
     ],
     "notes": "Spec: docs/specs/prefill-coverage-notice.md. Reported by the user on 2026-12-24. App only: the extraction prompt and the proxy do not change.",
-    "status": "passing",
+    "status": "accepted",
     "evidence": [
-      "2026-12-24 implementer: ./init.sh exit 0 (156 suites / 3277 tests). Three negative checks failed as expected and were reverted: texts not detected (4 failures), the user's Options counted (2), suggestion always hidden (4).",
-      "2026-12-24 Emulator (Medium_Phone_API_36.1, Expo Go, ES, deployed proxy, fictitious Dilemma): a one-sentence text shows the texts-only notice and the suggestion with 0/18; the same Dilemma with details shows \"15 de 22 preguntas\", no suggestion and 15/22 in the progress. Screenshots in docs/evidence/prefill-coverage-notice/. EN only in the flow tests.",
-      "2026-12-24 validator (independent): revise. F1 a repeated request could say the text answers nothing with AI answers on screen; F2 the D4 branch had no test; F3 D12 of llm-facts-prefill not marked as superseded.",
-      "2026-12-24 implementer, repair: the none and textsOnly notices speak only of the Options that were blank in this analysis (ES and EN); flow tests for a repeated request and for D4 (it fails if the branch is removed); D2 and the old spec updated. ./init.sh exit 0 (156 suites / 3279 tests). es-short-text.png predates this wording: the layout is the same, the first sentence of the notice is not."
-    ]
+      "2026-12-24 validator (independent): accept after one revise. ./init.sh exit 0 (156 suites / 3279 tests); 3 negative checks re-run on the repair (D4 branch, stale answers, old texts) failed as expected and were reverted. Not verified by the validator: the new wording on a device, TalkBack, the deployed proxy."
+    ],
+    "evidence_file": "docs/evidence/prefill-coverage-notice/evidence.md"
   },
   {
     "id": "facts-flow-user-validation",
