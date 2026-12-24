@@ -250,8 +250,8 @@ export const en: Catalog = {
     request: 'Request analysis',
     running: 'Analyzing…',
     applied: 'In this analysis the AI suggests answers to {{answered}} of {{total}} questions: review its suggestions before confirming.',
-    textsOnly: 'The AI found no answer to any question in your text. It only suggests optional texts: review them before confirming.',
-    none: 'The AI found no answer to any question in your text.',
+    textsOnly: 'In this analysis the AI suggests no answers for the Options that were blank. It only suggests optional texts: review them before confirming.',
+    none: 'In this analysis the AI suggests no answers for the Options that were blank.',
     tip: 'It only answers what your text clearly says. To get more suggestions, add details to the draft and request the analysis again: whether you could go back, the most you could lose, who else is affected, what commitments it brings and what happens if you do nothing.',
     partial: 'Some Option is missing from the analysis: answer it yourself.',
     proposals: {

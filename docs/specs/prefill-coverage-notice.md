@@ -16,7 +16,7 @@ The analysis was working: the LLM leaves a fact `null` unless the text clearly s
 ## Decisions
 
 - **D1 — What is counted**: `prefillCoverage` counts the applicable questions of the Options that were blank, matched or not. Options the user had answered are never counted, so their answers are not attributed to the AI. In the usual case (everything blank) it equals the progress in the footer.
-- **D2 — Three notices**, replacing the D12 notice of `llm-facts-prefill`: `applied` ("N de M preguntas"), `textsOnly` (only the optional L_max or Upside texts) and `none`.
+- **D2 — Three notices**, replacing the D12 notice of `llm-facts-prefill`: `applied` ("N de M preguntas"), `textsOnly` (only the optional L_max or Upside texts) and `none`. All three speak of "this analysis", and `textsOnly` and `none` of the Options that were blank: when the request is repeated with some Options already answered, the notice reports only the ones still blank and must not say that the text answers nothing.
 - **D3 — Suggestion** below half of the questions (`isLowCoverage`): what to add to the text. Half is a presentation choice, not a domain rule.
 - **D4 — Fixed at the time of the analysis**: later answers from the user do not change the notice. A new request clears it. If the user answered every Option while it was running, there is no notice.
 - **D5 — The prompt does not change**: `null` is still better than a guess, because the Facts feed the Heuristic Engine. No proxy change and no deployment.
@@ -29,6 +29,6 @@ Marking each prefilled question; changing the extraction prompt; keeping the pre
 ## Verification
 
 - Unit: counts with blank, unmatched and user-answered Options; texts reported apart; the half limit.
-- Flow, ES and EN: the three notices, the suggestion shown or hidden, cleared on a retry, unchanged when the user answers afterwards; nothing written or evaluated.
+- Flow, ES and EN: the three notices, the suggestion shown or hidden, cleared on a retry, a repeated request, every Option answered during the analysis, unchanged when the user answers afterwards; nothing written or evaluated.
 - Emulator with the deployed proxy: a short and a detailed Dilemma.
 - `./init.sh`.

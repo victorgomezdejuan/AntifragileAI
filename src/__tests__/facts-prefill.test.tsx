@@ -44,9 +44,9 @@ const PAST = createFixedClock(new Date('2026-01-01T00:00:00.000Z'));
 
 const appliedEs = (answered: number, total: number) =>
   `En este análisis la IA propone respuesta a ${answered} de ${total} preguntas: revisa sus propuestas antes de confirmar.`;
-const NONE_ES = 'La IA no ha encontrado en tu texto respuesta a ninguna pregunta.';
+const NONE_ES = 'En este análisis la IA no propone respuesta a ninguna pregunta de las Opciones que estaban en blanco.';
 const TEXTS_ONLY_ES =
-  'La IA no ha encontrado en tu texto respuesta a ninguna pregunta. Solo propone textos opcionales: revísalos antes de confirmar.';
+  'En este análisis la IA no propone respuesta a ninguna pregunta de las Opciones que estaban en blanco. Solo propone textos opcionales: revísalos antes de confirmar.';
 const TIP_ES =
   'Solo responde lo que tu texto dice con claridad. Para que proponga más, añade detalles en el borrador y vuelve a pedir el análisis: si podrías dar marcha atrás, cuánto perderías como mucho, a quién más afecta, qué compromisos trae y qué pasa si no haces nada.';
 const PARTIAL_ES = 'Alguna Opción no aparece en el análisis: respóndela tú.';
@@ -313,17 +313,63 @@ describe('Facts form prefill', () => {
     await expectUntouched(id);
   });
 
+  it('prefill-coverage-notice: repeating the request reports only the Options still blank, not the whole form', async () => {
+    const quiet = silent(VALID_ES);
+    // The own Option is answered and the status quo gets nothing: the button stays available.
+    const result = { ...VALID_ES, options: VALID_ES.options.map((o, i) => (o.isStatusQuo ? quiet.options[i] : o)) };
+    const proxy = fakeProxy(ok(result));
+    const { id, own } = await seed();
+    await openFacts(id);
+    await requestAnalysis();
+    const [answered, total] = progressCounts();
+    expect(answered).toBeGreaterThan(0);
+    expect(screen.getByTestId('prefill-applied').props.children).toBe(appliedEs(answered, total));
+
+    await requestAnalysis();
+    expect(proxy).toHaveBeenCalledTimes(2);
+    expect(progressCounts()).toEqual([answered, total]);
+    expect(isChecked(own[0], 'reversibility', 'partial')).toBe(true);
+    expect(screen.getByTestId('prefill-applied').props.children).toBe(NONE_ES);
+    await expectUntouched(id);
+  });
+
+  it('prefill-coverage-notice: no notice if the user answered every Option during the analysis (D4)', async () => {
+    const { id, own, sq } = await seed();
+    let finish!: (result: ExtractDilemmaResult) => void;
+    const proxy = jest.fn(() => new Promise<ExtractDilemmaResult>((resolve) => (finish = resolve)));
+    setExtractDilemma(proxy);
+    await openFacts(id);
+    // Not `fireEvent.press`: it waits for the whole request, and here the user answers meanwhile.
+    await act(async () => {
+      requestButton().props.onClick({ persist: () => undefined, stopPropagation: () => undefined });
+    });
+    await waitFor(() => expect(proxy).toHaveBeenCalledTimes(1));
+    await answer(own[0], 'reversibility', 'no');
+    await answer(sq, 'reversibility', 'yes');
+    const confirmDisabled = () =>
+      screen.getByRole('button', { name: 'Confirmar Hechos' }).props.accessibilityState?.disabled;
+    expect(confirmDisabled()).toBe(true);
+    await act(async () => finish(ok()));
+    // "Confirmar Hechos" is enabled again when the analysis ends.
+    await waitFor(() => expect(confirmDisabled()).toBe(false));
+    expect(isChecked(own[0], 'reversibility', 'no')).toBe(true);
+    expect(anyChecked(own[0], 'ruinRisk')).toBe(false);
+    expect(screen.queryByTestId('prefill-applied')).toBeNull();
+    expect(screen.queryByTestId('prefill-tip')).toBeNull();
+    await expectUntouched(id);
+  });
+
   it('prefill-coverage-notice: in English', async () => {
     fakeProxy(ok(silent(VALID_EN)), ok(silent(VALID_EN, 'Live by the sea')));
     const { id } = await seed([LISBON], 'en');
     await act(async () => applyLanguagePreference('en'));
     await openFacts(id);
     await requestAnalysis('Request analysis');
-    expect(screen.getByTestId('prefill-applied').props.children).toBe('The AI found no answer to any question in your text.');
+    expect(screen.getByTestId('prefill-applied').props.children).toBe('In this analysis the AI suggests no answers for the Options that were blank.');
     expect(screen.getByTestId('prefill-tip').props.children).toMatch(/^It only answers what your text clearly says\./);
     await requestAnalysis('Request analysis');
     expect(screen.getByTestId('prefill-applied').props.children).toBe(
-      'The AI found no answer to any question in your text. It only suggests optional texts: review them before confirming.',
+      'In this analysis the AI suggests no answers for the Options that were blank. It only suggests optional texts: review them before confirming.',
     );
     await expectUntouched(id);
   });

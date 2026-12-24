@@ -255,4 +255,5 @@ Archived sessions (verbatim text in `docs/progress/sessions-001-013.md`, `docs/p
 - Done: the Facts form says how many questions the AI answered (some, only optional texts or none) and suggests what to add to the text when they are fewer than half. App only: no prompt or proxy change. Session 068 archived in `docs/progress/sessions-068.md`.
 - Finding: on the emulator, Spanish accents could not be typed because the PC keyboard acted as a physical keyboard without a layout and the on-screen one was hidden. Not an app defect: `adb shell settings put secure show_ime_with_hard_keyboard 1` and "Mostrar teclado en pantalla" in the keyboard bubble.
 - Verification run: `./init.sh` exit 0 (156 suites / 3277 tests); 3 negative checks failed as expected and were reverted; emulator (Expo Go) in ES with the deployed proxy. EN only in the flow tests. Details in `feature_list.json`.
-- Next step: independent validation (`feature-validator`), then PR. The installed `preview` build does not have this change: it needs a new build.
+- Validation: independent validator, **revise** (a false notice on repeated requests, a missing test, a missing pointer in the old spec); the three are fixed, `./init.sh` exit 0 (156 suites / 3279 tests).
+- Next step: revalidation, then PR. The installed `preview` build does not have this change: it needs a new build.
