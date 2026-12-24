@@ -44,10 +44,13 @@ export {
   applyExtraction,
   buildExtractionRequest,
   isBlankAnswers,
+  isLowCoverage,
   normalizeDescription,
+  prefillCoverage,
   proposedOptions,
   requestPrefill,
   type AppliedExtraction,
+  type PrefillCoverage,
   type PrefillErrorCode,
   type PrefillResult,
 } from './prefill';

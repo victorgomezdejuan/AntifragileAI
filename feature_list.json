@@ -1353,6 +1353,27 @@
     "evidence": []
   },
   {
+    "id": "prefill-coverage-notice",
+    "area": "intake",
+    "title": "The Facts form says how much the AI answered",
+    "user_visible_behavior": "After requesting an analysis, the Facts form says how many questions the AI answered and, when they are few or none, suggests what to add to the text.",
+    "depends_on": [
+      "llm-facts-prefill"
+    ],
+    "verification": [
+      "Unit tests: only the Options that were blank are counted; optional texts are not answers",
+      "Flow tests in ES and EN: some, only texts and no answers; the suggestion appears below half; nothing is written or evaluated",
+      "Emulator check with the deployed proxy: a short and a detailed Dilemma",
+      "./init.sh passes"
+    ],
+    "notes": "Spec: docs/specs/prefill-coverage-notice.md. Reported by the user on 2026-12-24. App only: the extraction prompt and the proxy do not change.",
+    "status": "accepted",
+    "evidence": [
+      "2026-12-24 validator (independent): accept after one revise. ./init.sh exit 0 (156 suites / 3279 tests); 3 negative checks re-run on the repair (D4 branch, stale answers, old texts) failed as expected and were reverted. Not verified by the validator: the new wording on a device, TalkBack, the deployed proxy."
+    ],
+    "evidence_file": "docs/evidence/prefill-coverage-notice/evidence.md"
+  },
+  {
     "id": "facts-flow-user-validation",
     "area": "verification",
     "title": "The Facts confirmation flow is validated with target users",

@@ -19,10 +19,12 @@ import {
   emptyAnswers,
   FACT_FIELDS,
   isBlankAnswers,
+  isLowCoverage,
   loadDraft,
   loadFactsForm,
   missingAnswers,
   normalizeDescription,
+  prefillCoverage,
   proposedOptions,
   requestPrefill,
   UNKNOWN,
@@ -208,6 +210,68 @@ describe('applyExtraction', () => {
     const twice: ExtractionResult = { ...VALID_ES, options: [VALID_ES.options[0], VALID_ES.options[2]] };
     const applied = applyExtraction(form, answers, twice);
     expect(applied.unmatchedOptionIds).toEqual([]);
+  });
+});
+
+describe('prefillCoverage (prefill-coverage-notice)', () => {
+  /** The extraction with every fact `null`, optionally keeping the free texts. */
+  const silent = (texts: { lMaxText: string; upsideText: string }): ExtractionResult => ({
+    ...VALID_ES,
+    options: VALID_ES.options.map((option) => ({
+      ...option,
+      facts: {
+        ...(Object.fromEntries(Object.keys(option.facts).map((key) => [key, null])) as unknown as typeof option.facts),
+        ruinDomains: [],
+        ...texts,
+      },
+    })),
+  });
+
+  it('counts the answered and applicable questions of the blank Options', async () => {
+    const { form, answers } = await seed([CAFE]);
+    const { sq } = ids(form);
+    const applied = applyExtraction(form, answers, VALID_ES);
+    const coverage = prefillCoverage(applied);
+    const missing = Object.values(applied.answers).reduce((sum, option) => sum + missingAnswers(option).length, 0);
+    expect(missingAnswers(applied.answers[sq])).toHaveLength(6);
+    expect(coverage.total - coverage.answered).toBe(missing);
+    expect(coverage.answered).toBeGreaterThan(0);
+    expect(coverage.hasTexts).toBe(true);
+  });
+
+  it('an unmatched Option counts as unanswered', async () => {
+    const { form, answers } = await seed(['Option A']);
+    const matched = prefillCoverage({ ...applyExtraction(form, answers, VALID_ES), unmatchedOptionIds: [] });
+    const all = prefillCoverage(applyExtraction(form, answers, VALID_ES));
+    expect(all.answered).toBe(matched.answered);
+    expect(all.total).toBe(matched.total + 9);
+  });
+
+  it('never counts the Options the user had answered', async () => {
+    const { form, answers } = await seed([CAFE]);
+    const { own, sq } = ids(form);
+    const mine = { ...answers, [own[0]]: completeAnswers() };
+    const nothing = silent({ lMaxText: '', upsideText: '' });
+    expect(prefillCoverage(applyExtraction(form, mine, nothing))).toEqual({ answered: 0, total: 9, hasTexts: false });
+    const allMine = { ...mine, [sq]: completeAnswers() };
+    expect(prefillCoverage(applyExtraction(form, allMine, VALID_ES))).toEqual({ answered: 0, total: 0, hasTexts: false });
+  });
+
+  it('optional texts are reported apart: they are not answers', async () => {
+    const { form, answers } = await seed([CAFE]);
+    const texts = silent({ lMaxText: '', upsideText: 'Vivir en un pueblo' });
+    expect(prefillCoverage(applyExtraction(form, answers, texts))).toEqual({ answered: 0, total: 18, hasTexts: true });
+    const blank = silent({ lMaxText: '  ', upsideText: '' });
+    expect(prefillCoverage(applyExtraction(form, answers, blank))).toEqual({ answered: 0, total: 18, hasTexts: false });
+  });
+
+  it.each([
+    [0, 18, true],
+    [8, 18, true],
+    [9, 18, false],
+    [18, 18, false],
+  ])('low coverage is less than half: %i of %i -> %s', (answered, total, low) => {
+    expect(isLowCoverage({ answered, total, hasTexts: false })).toBe(low);
   });
 });
 

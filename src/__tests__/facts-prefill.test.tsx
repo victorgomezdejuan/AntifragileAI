@@ -42,7 +42,13 @@ const SQ_EN = 'Do nothing / keep the current situation';
 const TEXT_ES = '¿Dejo la consultora para abrir la cafetería con mi socia?';
 const PAST = createFixedClock(new Date('2026-01-01T00:00:00.000Z'));
 
-const APPLIED_ES = 'Respuestas propuestas por la IA a partir de tu texto: revísalas antes de confirmar.';
+const appliedEs = (answered: number, total: number) =>
+  `En este análisis la IA propone respuesta a ${answered} de ${total} preguntas: revisa sus propuestas antes de confirmar.`;
+const NONE_ES = 'En este análisis la IA no propone respuesta a ninguna pregunta de las Opciones que estaban en blanco.';
+const TEXTS_ONLY_ES =
+  'En este análisis la IA no propone respuesta a ninguna pregunta de las Opciones que estaban en blanco. Solo propone textos opcionales: revísalos antes de confirmar.';
+const TIP_ES =
+  'Solo responde lo que tu texto dice con claridad. Para que proponga más, añade detalles en el borrador y vuelve a pedir el análisis: si podrías dar marcha atrás, cuánto perderías como mucho, a quién más afecta, qué compromisos trae y qué pasa si no haces nada.';
 const PARTIAL_ES = 'Alguna Opción no aparece en el análisis: respóndela tú.';
 const ERRORS_ES = {
   offline: 'Sin conexión: no se pudo pedir el análisis. Responde tú o inténtalo de nuevo.',
@@ -86,6 +92,20 @@ const fakeProxy = (...results: ExtractDilemmaResult[]): ExtractMock => {
   return mock;
 };
 const ok = (result: ExtractionResult = VALID_ES): ExtractDilemmaResult => ({ ok: true, result });
+/** Same Options with every fact `null`: the text does not answer any question. */
+const silent = (result: ExtractionResult, upsideText = ''): ExtractionResult => ({
+  ...result,
+  options: result.options.map((option) => ({
+    ...option,
+    facts: {
+      ...(Object.fromEntries(Object.keys(option.facts).map((key) => [key, null])) as unknown as typeof option.facts),
+      ruinDomains: [],
+      lMaxText: '',
+      upsideText: option.isStatusQuo ? '' : upsideText,
+    },
+  })),
+});
+const progressCounts = () => /^(\d+)\/(\d+)/.exec(progress())!.slice(1).map(Number) as [number, number];
 
 const db = () => getDatabase();
 const count = async (table: string) => (await db().getFirst<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table}`))?.n;
@@ -177,7 +197,16 @@ describe('Facts form prefill', () => {
     expect(anyChecked(sq, 'lMaxBoundedness')).toBe(false);
     expect(anyChecked(sq, 'affectsOthers')).toBe(false);
     expect(screen.queryAllByTestId(/-unknown$/).filter((node) => node.props.accessibilityState?.checked)).toEqual([]);
-    expect(screen.getByTestId('prefill-applied').props.children).toBe(APPLIED_ES);
+    // The notice counts what the AI answered: with everything blank before, the same as the progress.
+    const [answered, total] = progressCounts();
+    expect(screen.getByTestId('prefill-applied').props.children).toBe(appliedEs(answered, total));
+    expect(screen.getByTestId('prefill-applied').props.accessibilityLiveRegion).toBe('polite');
+    expect(answered * 2).toBeGreaterThanOrEqual(total);
+    expect(screen.queryByTestId('prefill-tip')).toBeNull();
+    // Answering afterwards does not attribute the user's answers to the AI.
+    await answer(sq, 'affectsOthers', 'no');
+    expect(progressCounts()[0]).toBe(answered + 1);
+    expect(screen.getByTestId('prefill-applied').props.children).toBe(appliedEs(answered, total));
     expect(screen.queryByTestId('prefill-partial')).toBeNull();
     expect(screen.queryByTestId('prefill-error')).toBeNull();
     expect(progress()).not.toBe('0/18 respuestas');
@@ -249,6 +278,99 @@ describe('Facts form prefill', () => {
     expect(progress()).toBe('0/18 respuestas');
     await answer(own[0], 'reversibility', 'no');
     expect(isChecked(own[0], 'reversibility', 'no')).toBe(true);
+    await expectUntouched(id);
+  });
+
+  it.each([
+    ['no answers', '', NONE_ES],
+    ['only optional texts', 'Vivir en un pueblo', TEXTS_ONLY_ES],
+  ])('prefill-coverage-notice: %s -> says so and suggests what to add', async (_name, upsideText, text) => {
+    fakeProxy(ok(silent(VALID_ES, upsideText)), { ok: false, code: 'network' });
+    const { id, own } = await seed();
+    await openFacts(id);
+    await requestAnalysis();
+    expect(progress()).toBe('0/18 respuestas');
+    expect(screen.getByTestId(`fact-${own[0]}-upsideText`).props.value).toBe(upsideText);
+    expect(screen.getByTestId('prefill-applied').props.children).toBe(text);
+    expect(screen.getByTestId('prefill-tip').props.children).toBe(TIP_ES);
+    expect(screen.queryByTestId('prefill-error')).toBeNull();
+    // Retrying with an error replaces the notice.
+    await requestAnalysis();
+    expect(screen.getByTestId('prefill-error').props.children).toBe(ERRORS_ES.offline);
+    expect(screen.queryByTestId('prefill-applied')).toBeNull();
+    expect(screen.queryByTestId('prefill-tip')).toBeNull();
+    await expectUntouched(id);
+  });
+
+  it('prefill-coverage-notice: few answers -> the count and the suggestion', async () => {
+    const few = silent(VALID_ES);
+    fakeProxy(ok({ ...few, options: few.options.map((o) => ({ ...o, facts: { ...o.facts, affectsOthers: false } })) }));
+    const { id } = await seed();
+    await openFacts(id);
+    await requestAnalysis();
+    expect(screen.getByTestId('prefill-applied').props.children).toBe(appliedEs(2, 18));
+    expect(screen.getByTestId('prefill-tip').props.children).toBe(TIP_ES);
+    await expectUntouched(id);
+  });
+
+  it('prefill-coverage-notice: repeating the request reports only the Options still blank, not the whole form', async () => {
+    const quiet = silent(VALID_ES);
+    // The own Option is answered and the status quo gets nothing: the button stays available.
+    const result = { ...VALID_ES, options: VALID_ES.options.map((o, i) => (o.isStatusQuo ? quiet.options[i] : o)) };
+    const proxy = fakeProxy(ok(result));
+    const { id, own } = await seed();
+    await openFacts(id);
+    await requestAnalysis();
+    const [answered, total] = progressCounts();
+    expect(answered).toBeGreaterThan(0);
+    expect(screen.getByTestId('prefill-applied').props.children).toBe(appliedEs(answered, total));
+
+    await requestAnalysis();
+    expect(proxy).toHaveBeenCalledTimes(2);
+    expect(progressCounts()).toEqual([answered, total]);
+    expect(isChecked(own[0], 'reversibility', 'partial')).toBe(true);
+    expect(screen.getByTestId('prefill-applied').props.children).toBe(NONE_ES);
+    await expectUntouched(id);
+  });
+
+  it('prefill-coverage-notice: no notice if the user answered every Option during the analysis (D4)', async () => {
+    const { id, own, sq } = await seed();
+    let finish!: (result: ExtractDilemmaResult) => void;
+    const proxy = jest.fn(() => new Promise<ExtractDilemmaResult>((resolve) => (finish = resolve)));
+    setExtractDilemma(proxy);
+    await openFacts(id);
+    // Not `fireEvent.press`: it waits for the whole request, and here the user answers meanwhile.
+    await act(async () => {
+      requestButton().props.onClick({ persist: () => undefined, stopPropagation: () => undefined });
+    });
+    await waitFor(() => expect(proxy).toHaveBeenCalledTimes(1));
+    await answer(own[0], 'reversibility', 'no');
+    await answer(sq, 'reversibility', 'yes');
+    const confirmDisabled = () =>
+      screen.getByRole('button', { name: 'Confirmar Hechos' }).props.accessibilityState?.disabled;
+    expect(confirmDisabled()).toBe(true);
+    await act(async () => finish(ok()));
+    // "Confirmar Hechos" is enabled again when the analysis ends.
+    await waitFor(() => expect(confirmDisabled()).toBe(false));
+    expect(isChecked(own[0], 'reversibility', 'no')).toBe(true);
+    expect(anyChecked(own[0], 'ruinRisk')).toBe(false);
+    expect(screen.queryByTestId('prefill-applied')).toBeNull();
+    expect(screen.queryByTestId('prefill-tip')).toBeNull();
+    await expectUntouched(id);
+  });
+
+  it('prefill-coverage-notice: in English', async () => {
+    fakeProxy(ok(silent(VALID_EN)), ok(silent(VALID_EN, 'Live by the sea')));
+    const { id } = await seed([LISBON], 'en');
+    await act(async () => applyLanguagePreference('en'));
+    await openFacts(id);
+    await requestAnalysis('Request analysis');
+    expect(screen.getByTestId('prefill-applied').props.children).toBe('In this analysis the AI suggests no answers for the Options that were blank.');
+    expect(screen.getByTestId('prefill-tip').props.children).toMatch(/^It only answers what your text clearly says\./);
+    await requestAnalysis('Request analysis');
+    expect(screen.getByTestId('prefill-applied').props.children).toBe(
+      'In this analysis the AI suggests no answers for the Options that were blank. It only suggests optional texts: review them before confirming.',
+    );
     await expectUntouched(id);
   });
 
@@ -420,8 +542,8 @@ describe('Facts form prefill', () => {
     );
     await requestAnalysis('Request analysis');
     expect(proxy).toHaveBeenLastCalledWith({ language: 'en', text: 'Should we move to Lisbon?', options: [LISBON] });
-    expect(screen.getByTestId('prefill-applied').props.children).toBe(
-      'Answers suggested by the AI from your text: review them before confirming.',
+    expect(screen.getByTestId('prefill-applied').props.children).toMatch(
+      /^In this analysis the AI suggests answers to [1-9]\d* of \d+ questions: review its suggestions before confirming\.$/,
     );
     expect(isChecked(own[0], 'reversibility', 'partial')).toBe(true);
     expect(isChecked(sq, 'reversibility', 'yes')).toBe(true);

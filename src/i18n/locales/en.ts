@@ -249,7 +249,10 @@ export const en: Catalog = {
     body: 'The AI can suggest answers based on your text. Your text is sent to the analysis server only when you tap the button, and nothing is evaluated until you confirm.',
     request: 'Request analysis',
     running: 'Analyzing…',
-    applied: 'Answers suggested by the AI from your text: review them before confirming.',
+    applied: 'In this analysis the AI suggests answers to {{answered}} of {{total}} questions: review its suggestions before confirming.',
+    textsOnly: 'In this analysis the AI suggests no answers for the Options that were blank. It only suggests optional texts: review them before confirming.',
+    none: 'In this analysis the AI suggests no answers for the Options that were blank.',
+    tip: 'It only answers what your text clearly says. To get more suggestions, add details to the draft and request the analysis again: whether you could go back, the most you could lose, who else is affected, what commitments it brings and what happens if you do nothing.',
     partial: 'Some Option is missing from the analysis: answer it yourself.',
     proposals: {
       title: 'Options suggested by the AI',
