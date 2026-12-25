@@ -250,6 +250,7 @@ describe.each(['es', 'en'] as const)('fragility test in %s', (language) => {
     ]);
 
     // Status quo: harm "I don't know" (scenario 2).
+    await fireEvent.press(screen.getByTestId('facts-status-quo-toggle'));
     await answerAll(sq, [
       ['reversibility', 'yes'],
       ['reversalCost', 'low'],
@@ -352,6 +353,7 @@ describe.each(['es', 'en'] as const)('fragility test in %s', (language) => {
       ['reliesOnAdviceWithoutSkin', 'no'],
       ['locksIn', 'no'],
     ]);
+    await fireEvent.press(screen.getByTestId('facts-status-quo-toggle'));
     await answerAll(sq, [
       ...base,
       ['lMaxMagnitude', 'medium'],
@@ -417,8 +419,7 @@ describe('fragility test: prefill, migration, older sealed Evaluations and commi
     await start();
     const { id, own, sq } = await seed();
     await openFacts(id);
-    await fireEvent.press(screen.getByRole('button', { name: 'Pedir análisis' }));
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Analizando…' })).toBeNull());
+    await fireEvent.press(screen.getByTestId('facts-status-quo-toggle'));
     expect(proxy).toHaveBeenCalledTimes(1);
     expect(isChecked(own, 'harmAccelerates', 'no')).toBe(true);
     expect(isChecked(own, 'gainsFromVariability', 'yes')).toBe(true);

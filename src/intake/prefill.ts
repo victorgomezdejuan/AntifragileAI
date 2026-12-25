@@ -114,11 +114,16 @@ export interface PrefillCoverage {
 
 /**
  * What an extraction contributed (`prefill-coverage-notice`): only the Options that were blank
- * count, so the user's own answers are never attributed to the AI. Pure; counts only, no content.
+ * count, so the user's own answers are never attributed to the AI. `excludedOptionId`: the status quo
+ * while the user is not comparing it. Pure; counts only, no content.
  */
-export function prefillCoverage({ answers, prefilledOptionIds, unmatchedOptionIds }: AppliedExtraction): PrefillCoverage {
+export function prefillCoverage(
+  { answers, prefilledOptionIds, unmatchedOptionIds }: AppliedExtraction,
+  excludedOptionId?: number,
+): PrefillCoverage {
   const coverage: PrefillCoverage = { answered: 0, total: 0, hasTexts: false };
   for (const id of [...prefilledOptionIds, ...unmatchedOptionIds]) {
+    if (id === excludedOptionId) continue;
     const option = answers[id] ?? emptyAnswers();
     const applicable = applicableFields(option).length;
     coverage.total += applicable;

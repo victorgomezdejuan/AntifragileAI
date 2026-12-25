@@ -117,6 +117,9 @@ async function seed(ruinA: Ruin, options: { ruinB?: Ruin; sqRuin?: Ruin; text?: 
   return { id, a, b, sq };
 }
 
+const loadDraftOptions = async (id: number) =>
+  (await db().getAll<{ id: number }>('SELECT id FROM option WHERE dilemma_id = ? AND is_status_quo = 0', [id])).map((o) => o.id);
+
 async function start(language: 'es' | 'en' = 'es') {
   await renderRouter('./app', { initialUrl: '/' });
   await screen.findByTestId('drafts-empty');
@@ -281,5 +284,28 @@ describe('privacy (scenario 9)', () => {
     expect(logged.filter((line) => line.includes(SECRET))).toEqual([]);
     const stored = await AsyncStorage.multiGet(await AsyncStorage.getAllKeys());
     expect(JSON.stringify(stored)).not.toContain(SECRET);
+  });
+
+  it('guided-dilemma-flow: a status quo without Facts cannot be committed and offers answering them', async () => {
+    await start();
+    const { id, a, sq } = await seed(true, { ruinB: true });
+    await confirmFacts(db(), PAST, id, Object.fromEntries((await loadDraftOptions(id)).map((o) => [o, ventana(true)])));
+    await openCommit(id);
+
+    await fireEvent.press(screen.getByTestId(`commit-option-${sq}`));
+    expect(screen.getByTestId('commit-not-compared')).toBeTruthy();
+    // It is not reported as Ruin or as an unknown maximum loss: it was simply not asked about.
+    expect(screen.queryByText(ES.title)).toBeNull();
+    expect(screen.getByTestId('commit-ventana-submit').props.accessibilityState?.disabled).toBe(true);
+    await fireEvent.press(screen.getByTestId(`commit-option-${a}`));
+    expect(screen.queryByTestId('commit-not-compared')).toBeNull();
+    expect(screen.getByText(ES.title)).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId(`commit-option-${sq}`));
+    await fireEvent.press(screen.getByRole('button', { name: 'Responder por no actuar' }));
+    expect(screen).toHavePathname(`/facts/${id}`);
+    await screen.findByTestId('facts-form');
+    expect(screen.getByTestId(`fact-${sq}-reversibility-yes`)).toBeTruthy();
+    expect((await counts()).decision).toBe(0);
   });
 });

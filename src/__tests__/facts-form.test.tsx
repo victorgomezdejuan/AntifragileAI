@@ -68,6 +68,9 @@ const BASE: [string, string][] = [
   ['locksIn', 'no'],
 ];
 
+/** The status quo is optional: its questions appear when the user adds it to the comparison. */
+const compareStatusQuo = () => fireEvent.press(screen.getByTestId('facts-status-quo-toggle'));
+
 async function answerBase(optionId: number, skip: string[] = []) {
   for (const [field, key] of BASE) {
     if (!skip.includes(field)) await answer(optionId, field, key);
@@ -138,10 +141,13 @@ describe('Facts form', () => {
     await screen.findByTestId('facts-form');
     expect(stackTitles()).toContain('Hechos');
 
-    // One card per Option: the user's own first and the status quo last, with its chip.
-    expect(screen.getByRole('header', { name: 'Mudarme a Lisboa' })).toBeTruthy();
-    expect(screen.getByRole('header', { name: SQ_ES })).toBeTruthy();
-    expect(screen.getByText('STATU QUO')).toBeTruthy();
+    // Only the user's Option is asked about; the status quo joins on demand, with its chip.
+    expect(screen.getAllByText('Mudarme a Lisboa').length).toBeGreaterThan(0);
+    expect(screen.queryByText(SQ_ES)).toBeNull();
+    expect(screen.getByTestId('facts-progress').props.children).toBe('0/9 respuestas');
+    await compareStatusQuo();
+    expect(screen.getAllByText(SQ_ES).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('STATU QUO').length).toBeGreaterThan(0);
     expect(screen.getByTestId('facts-progress').props.children).toBe('0/18 respuestas');
 
     await answerBase(own[0]);
@@ -185,6 +191,7 @@ describe('Facts form', () => {
     const { id, own, sq } = await seed();
     await openFactsFromEditor(id);
 
+    await compareStatusQuo();
     // Everything empty: accessible summary error, every pending question marked and nothing written.
     await fireEvent.press(confirmButton());
     const error = screen.getByTestId('facts-error');
@@ -263,6 +270,7 @@ describe('Facts form', () => {
     expect(pick(o, 'ruinDomains', 'finances')).toBeChecked();
 
     await answerBase(o, ['reversibility', 'ruinRisk', 'lMaxBoundedness', 'addsComplexity', 'reliesOnUntestedNovelty']);
+    await compareStatusQuo();
     await answerBase(sq);
     await fireEvent.press(confirmButton());
     await waitFor(() => expect(screen).toHavePathname(`/evaluation/${id}`));
@@ -288,6 +296,52 @@ describe('Facts form', () => {
     });
   });
 
+  it('guided-dilemma-flow: the user Options alone are enough; the status quo is left out of the Facts and the Engine', async () => {
+    await start();
+    const { id, own, sq } = await seed();
+    await openFactsFromEditor(id);
+    await answerBase(own[0]);
+    await fireEvent.press(confirmButton());
+    await waitFor(() => expect(screen).toHavePathname(`/evaluation/${id}`));
+    expect(await db().getAll('SELECT option_id FROM option_facts')).toEqual([{ option_id: own[0] }]);
+    expect((await loadConfirmedFacts(db(), id))?.options.map((o) => o.optionId)).toEqual([own[0]]);
+
+    // Adding it and taking it out again removes its row.
+    await confirmFacts(db(), PAST, id, { [own[0]]: full(), [sq]: full() });
+    expect(await count('option_facts')).toBe(2);
+    await act(async () => router.push({ pathname: '/facts/[id]', params: { id: String(id) } }));
+    await screen.findByTestId('facts-form');
+    await fireEvent.press(screen.getByRole('button', { name: 'Quitar de la comparación' }));
+    await fireEvent.press(confirmButton());
+    await waitFor(() => expect(screen).toHavePathname(`/evaluation/${id}`));
+    expect(await db().getAll('SELECT option_id FROM option_facts')).toEqual([{ option_id: own[0] }]);
+  });
+
+  it('guided-dilemma-flow: one step per theme; confirming with gaps opens the first step with a pending question', async () => {
+    await start();
+    const { id, own } = await seed();
+    await openFactsFromEditor(id);
+    const title = () => screen.getByTestId('facts-steps-title').props.children;
+    // The first step says how the analysis went; then the questions of the Option.
+    expect(title()).toBe('Análisis');
+    await fireEvent.press(screen.getByRole('button', { name: 'Siguiente' }));
+    expect(title()).toBe('La marcha atrás');
+    await fireEvent.press(screen.getByRole('button', { name: 'Siguiente' }));
+    expect(title()).toBe('Riesgo de Ruina');
+    await fireEvent.press(screen.getByRole('button', { name: 'Anterior' }));
+    expect(title()).toBe('La marcha atrás');
+
+    await answerBase(own[0], ['locksIn']);
+    await fireEvent.press(confirmButton());
+    expect(title()).toBe('Margen para cambiar');
+    expect(screen.getByTestId(`fact-${own[0]}-locksIn-missing`)).toBeTruthy();
+    // With the last answer it offers going straight to the summary.
+    expect(screen.queryByRole('button', { name: 'Ir al resumen' })).toBeNull();
+    await answer(own[0], 'locksIn', 'no');
+    await fireEvent.press(screen.getByRole('button', { name: 'Ir al resumen' }));
+    expect(title()).toBe('Resumen');
+  });
+
   it('scenario 4: reopening shows the answers (including "No lo sé") and changing one updates it', async () => {
     await start();
     const { id, own, sq } = await seed();
@@ -309,7 +363,7 @@ describe('Facts form', () => {
     });
   });
 
-  it('scenario 5 (Q8): renaming an Option keeps its Facts but forces reconfirmation; with unsaved changes the Facts do not open', async () => {
+  it('scenario 5 (Q8): renaming an Option keeps its Facts but forces reconfirmation; with unsaved changes the Facts button saves first', async () => {
     await start();
     const { id, own, sq } = await seed();
     await legacyConfirmed(id, { [own[0]]: full({ affectsOthers: true }), [sq]: full() });
@@ -317,23 +371,23 @@ describe('Facts form', () => {
     await openEditor(id);
     expect(screen.getByText('Hechos confirmados')).toBeTruthy();
     await fireEvent.changeText(screen.getByLabelText('Opción 1'), 'Mudarme a Oporto');
-    // With unsaved changes the Facts button is disabled and explains why.
-    expect(screen.getByRole('button', { name: 'Revisar Hechos' })).toBeDisabled();
-    expect(screen.getByText('Guarda el borrador antes de completar los Hechos.')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Guardar borrador' }));
-    await waitFor(() => expect(screen).toHavePathname('/'));
-    expect(screen.queryByTestId(`draft-facts-confirmed-${id}`)).toBeNull();
+    // With unsaved changes the Facts button saves them first: the Facts are pending again.
+    expect(screen.queryByRole('button', { name: 'Revisar Hechos' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Completar Hechos' }));
+    await waitFor(() => expect(screen).toHavePathname(`/facts/${id}`));
 
     const draft = await loadDraft(db(), id);
     expect(draft?.options.map((o) => [o.id, o.description])).toEqual([[own[0], 'Mudarme a Oporto']]);
     expect(await confirmedAt(id)).toBeNull();
     expect(await count('option_facts')).toBe(2);
 
-    await openEditor(id);
-    expect(screen.getByText('Pendientes de confirmar')).toBeTruthy();
+    // Back returns to the saved Draft, not to a blank form.
+    await act(async () => router.back());
+    expect(screen).toHavePathname(`/dilemma/${id}`);
+    expect(await screen.findByText('Pendientes de confirmar')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Completar Hechos' }));
     await screen.findByTestId('facts-form');
-    expect(screen.getByRole('header', { name: 'Mudarme a Oporto' })).toBeTruthy();
+    expect(screen.getAllByText('Mudarme a Oporto').length).toBeGreaterThan(0);
     expect(pick(own[0], 'affectsOthers', 'yes')).toBeChecked();
     await fireEvent.press(confirmButton());
     await waitFor(() => expect(screen).toHavePathname(`/evaluation/${id}`));
@@ -454,11 +508,12 @@ describe('Facts form', () => {
 
     expect(stackTitles()).toContain('Facts');
     expect(screen.getByRole('button', { name: 'Confirm Facts' })).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Compare it too' }));
     expect(screen.getAllByText('Can it be undone if it goes wrong?')).toHaveLength(2);
     expect(screen.getAllByText("I don't know").length).toBeGreaterThan(0);
-    expect(screen.getByText('STATUS QUO')).toBeTruthy();
-    expect(screen.getByRole('header', { name: 'Mudarme a Lisboa' })).toBeTruthy();
-    expect(screen.getByRole('header', { name: SQ_ES })).toBeTruthy();
+    expect(screen.getAllByText('STATUS QUO').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Mudarme a Lisboa').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(SQ_ES).length).toBeGreaterThan(0);
     expect(screen.queryByText('Confirmar Hechos')).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Confirm Facts' }));
     expect(screen.getByTestId('facts-error').props.children).toBe(
@@ -477,6 +532,7 @@ describe('Facts form', () => {
     await openFactsFromEditor(id);
     await fireEvent.changeText(screen.getByTestId(`fact-${own[0]}-upsideText`), `${secret} upside`);
     await answerBase(own[0]);
+    await compareStatusQuo();
     await answerBase(sq);
     await fireEvent.press(confirmButton());
     await waitFor(() => expect(screen).toHavePathname(`/evaluation/${id}`));

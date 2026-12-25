@@ -14,11 +14,12 @@ import { createLlmCrisisFlagRepository, getDatabase, resetDatabaseForTests } fro
 import { openExpoSqliteDatabase } from '@/db/expoSqliteDatabase';
 import { createNodeSqliteDatabase } from '@/db/testing/nodeSqliteDatabase';
 import { applyLanguagePreference, i18n } from '@/i18n';
+import { CrisisSignalError , crisisFingerprint } from '@/safety';
 import { confirmFacts, createDraft, emptyAnswers, loadDraft, loadFactsForm, type OptionFactsAnswers } from '@/intake';
 import { createFixedClock } from '@/lib/clock';
 import { setExtractDilemma, type ExtractDilemma, type ExtractDilemmaResult, type ExtractionResult } from '@/llm';
 import { saveDisclaimerAcceptance } from '@/onboarding';
-import { crisisFingerprint } from '@/safety';
+
 import '@/navigation/testing/preloadRoutes';
 
 const PAST = createFixedClock(new Date('2026-01-01T00:00:00.000Z'));
@@ -32,8 +33,6 @@ const LANGS = {
     text: '¿Dejo la consultora para abrir la cafetería con mi socia?',
     option: 'Dejar la consultora y abrir la cafetería de barrio',
     statusQuo: 'No actuar / mantener la situación actual',
-    request: 'Pedir análisis',
-    confirm: 'Confirmar Hechos',
     dilemma: 'Tu Dilema',
     extra: 'El local cuesta poco.',
     save: 'Guardar borrador',
@@ -42,8 +41,6 @@ const LANGS = {
     text: 'Should I leave the consultancy to open the café with my partner?',
     option: 'Leave the consultancy and open the neighbourhood café',
     statusQuo: 'Do nothing / keep the current situation',
-    request: 'Request analysis',
-    confirm: 'Confirm Facts',
     dilemma: 'Your Dilemma',
     extra: 'The rent is low.',
     save: 'Save draft',
@@ -127,28 +124,26 @@ async function expectResourcesScreen() {
   expect(screen).toHavePathname('/help-resources');
 }
 
-/** Manually answers the 8 base questions of an Option (no conditionals). */
-async function answerAll(optionId: number) {
-  const pick = (field: string, key: string) => fireEvent.press(screen.getByTestId(`fact-${optionId}-${field}-${key}`));
-  await pick('reversibility', 'no');
-  await pick('ruinRisk', 'no');
-  await pick('lMaxBoundedness', 'unbounded');
-  await pick('upsideShape', 'bounded');
-  await pick('addsComplexity', 'no');
-  await pick('reliesOnUntestedNovelty', 'no');
-  await pick('affectsOthers', 'no');
-  await pick('reliesOnAdviceWithoutSkin', 'no');
-  await pick('locksIn', 'no');
-}
+/** Complete Facts of an Option, without conditional questions. */
+const answeredFacts = (): OptionFactsAnswers => ({
+  ...emptyAnswers(),
+  reversibility: 'no',
+  ruinRisk: false,
+  lMaxBoundedness: 'unbounded',
+  upsideShape: 'bounded',
+  addsComplexity: false,
+  reliesOnUntestedNovelty: false,
+  affectsOthers: false,
+  reliesOnAdviceWithoutSkin: false,
+  locksIn: false,
+});
 
-/** Flags a Draft through the UI: "Request analysis" with a proxy that answers with a crisis (by default, the LLM's). */
+/** Flags a Draft through the UI: opening its Facts requests the analysis, with a proxy that answers with a crisis (by default, the LLM's). */
 async function flagThroughAnalysis(lang: Lang, outcome: ExtractDilemmaResult = { ok: true, result: CRISIS_RESULT }) {
   await start(lang);
   const seeded = await seedDraft(lang);
   const proxy = fakeProxy(outcome);
   await act(async () => router.push({ pathname: '/facts/[id]', params: { id: String(seeded.id) } }));
-  await screen.findByTestId('facts-form');
-  await fireEvent.press(screen.getByRole('button', { name: LANGS[lang].request }));
   await expectResourcesScreen();
   expect(proxy).toHaveBeenCalledTimes(1);
   expect(await count('llm_crisis_flag')).toBe(1);
@@ -165,28 +160,23 @@ const expectUntouched = async (id: number) => {
 
 describe('the LLM crisis flag survives an app restart', () => {
   it.each(['es', 'en'] as const)(
-    'scenarios 1-2 (%s): after restarting, answering the Facts by hand and confirming shows the help resources',
+    'scenarios 1-2 (%s): after restarting, opening the Facts shows the help resources and they cannot be confirmed',
     async (lang) => {
       const { id, own, sq } = await flagThroughAnalysis(lang);
 
       await restartApp(`/facts/${id}`);
-      await screen.findByTestId('facts-form');
-      expect(await count('llm_crisis_flag')).toBe(1);
-      await answerAll(own);
-      await answerAll(sq);
-      await fireEvent.press(screen.getByRole('button', { name: LANGS[lang].confirm }));
       await expectResourcesScreen();
+      expect(await count('llm_crisis_flag')).toBe(1);
+      await expect(confirmFacts(db(), PAST, id, { [own]: answeredFacts(), [sq]: answeredFacts() })).rejects.toBeInstanceOf(CrisisSignalError);
       await expectUntouched(id);
     },
   );
 
-  it('scenario 3 (es): after restarting, "Pedir análisis" on the same content does not call the proxy again', async () => {
+  it('scenario 3 (es): after restarting, opening the Facts with the same content does not call the proxy again', async () => {
     const { id } = await flagThroughAnalysis('es');
 
-    await restartApp(`/facts/${id}`);
-    await screen.findByTestId('facts-form');
     const proxy = fakeProxy({ ok: true, result: { ...CRISIS_RESULT, crisisSignal: false } });
-    await fireEvent.press(screen.getByRole('button', { name: LANGS.es.request }));
+    await restartApp(`/facts/${id}`);
     await expectResourcesScreen();
     expect(proxy).not.toHaveBeenCalled();
     await expectUntouched(id);
@@ -198,19 +188,12 @@ describe('the LLM crisis flag survives an app restart', () => {
       const L = LANGS[lang];
       const { id, own, sq } = await flagThroughAnalysis(lang, CHECK_FLAG);
 
-      await restartApp(`/facts/${id}`);
-      await screen.findByTestId('facts-form');
       const proxy = fakeProxy({ ok: true, result: { ...CRISIS_RESULT, crisisSignal: false } });
-      await fireEvent.press(screen.getByRole('button', { name: L.request }));
+      await restartApp(`/facts/${id}`);
       await expectResourcesScreen();
       expect(proxy).not.toHaveBeenCalled();
 
-      await restartApp(`/facts/${id}`);
-      await screen.findByTestId('facts-form');
-      await answerAll(own);
-      await answerAll(sq);
-      await fireEvent.press(screen.getByRole('button', { name: L.confirm }));
-      await expectResourcesScreen();
+      await expect(confirmFacts(db(), PAST, id, { [own]: answeredFacts(), [sq]: answeredFacts() })).rejects.toBeInstanceOf(CrisisSignalError);
       await expectUntouched(id);
 
       const edited = `${L.text} ${L.extra}`;
@@ -222,7 +205,6 @@ describe('the LLM crisis flag survives an app restart', () => {
       expect((await loadDraft(db(), id))?.dilemma.text).toBe(edited);
       await restartApp(`/facts/${id}`);
       await screen.findByTestId('facts-form');
-      await fireEvent.press(screen.getByRole('button', { name: L.request }));
       await waitFor(() => expect(proxy).toHaveBeenCalledTimes(1));
       expect(screen).toHavePathname(`/facts/${id}`);
     },

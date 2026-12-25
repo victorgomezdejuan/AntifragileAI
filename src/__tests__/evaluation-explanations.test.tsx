@@ -331,7 +331,8 @@ describe('LLM-written explanations in the Evaluation', () => {
     expect(within(`evaluation-warning-${cafe}`)).toContain(TEMPLATE.warning);
     expect(screen.queryByText(LLM.es.warning)).toBeNull();
     expect(screen.queryByText(NOTE.es)).toBeNull();
-    expect(allText().filter((text) => /[0-9%]/.test(text))).toEqual([]);
+    // Except the step counter ("1 de 5"), which is not about the Evaluation.
+    expect(allText().filter((text) => /[0-9%]/.test(text) && !/^\d+ de \d+$/.test(text))).toEqual([]);
     expect(await explanationRow(id)).toEqual({ state: 'failed', language: 'es' });
   });
 

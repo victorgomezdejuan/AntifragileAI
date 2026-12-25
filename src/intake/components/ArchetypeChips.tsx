@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { colors, MIN_TOUCH_TARGET, radii, spacing, typography } from '@/theme';
 
@@ -13,7 +13,7 @@ type Props = {
 
 const INDICATOR_SIZE = 14;
 
-/** Horizontal radio group (one or none). Selection is marked by shape (dot), not only by color. */
+/** Radio group (one or none). Selection is marked by shape (dot), not only by color. */
 export function ArchetypeChips({ value, onChange }: Props) {
   const { t } = useTranslation();
   return (
@@ -21,14 +21,8 @@ export function ArchetypeChips({ value, onChange }: Props) {
       <Text style={styles.section} nativeID="archetypes-label">
         {t('intake.archetypesLabel')}
       </Text>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        accessibilityRole="radiogroup"
-        accessibilityLabel={t('intake.archetypesLabel')}
-        contentContainerStyle={styles.row}
-      >
+      {/* They wrap: a horizontal scroll here would compete with swiping between steps. */}
+      <View accessibilityRole="radiogroup" accessibilityLabel={t('intake.archetypesLabel')} style={styles.row}>
         {ARCHETYPES.map((code) => {
           const checked = value === code;
           return (
@@ -47,7 +41,7 @@ export function ArchetypeChips({ value, onChange }: Props) {
             </Pressable>
           );
         })}
-      </ScrollView>
+      </View>
     </View>
   );
 }
@@ -61,6 +55,8 @@ const styles = StyleSheet.create({
     color: colors.onSurfaceVariant,
   },
   row: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: spacing.sm,
   },
   pill: {

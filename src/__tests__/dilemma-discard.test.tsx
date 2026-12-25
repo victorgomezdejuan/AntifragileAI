@@ -374,7 +374,7 @@ describe('discarding an Evaluated Dilemma from its Evaluation', () => {
     expect((await rowsOf(id)).facts).toBe(2);
 
     await openEvaluation(id, 'Abrir Evaluación: ¿Acepto la oferta de Lisboa?');
-    expect(screen.getByTestId('evaluation-discard')).toBeTruthy();
+    expect(screen.getByTestId('evaluation-discard-dilemma')).toBeTruthy();
 
     // "Cancelar": the dialog closes without writing anything and the Evaluation stays open.
     await fireEvent.press(screen.getByRole('button', { name: 'Descartar Dilema' }));

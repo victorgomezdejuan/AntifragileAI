@@ -13,7 +13,7 @@
 AntifragileAI is an Android app, in Spanish and English, for people who want to make better life decisions. It assesses a dilemma with Nassim Taleb's antifragile heuristics, seals your reasoning when you commit, and 30 days later asks what happened *before* showing you what you thought. Over time, it measures how overconfident you are.
 
 <p align="center">
-  <img src="docs/evidence/device-verification-pass/en-01b-evaluation-window.png" alt="Evaluation of a Dilemma classified as a Window" width="24%" />
+  <img src="docs/evidence/guided-dilemma-flow/en-back-from-facts.png" alt="Writing a Dilemma step by step" width="24%" />
   <img src="docs/evidence/device-verification-pass/en-02d-active.png" alt="Active Decisions with their class and Validity" width="24%" />
   <img src="docs/evidence/dependency-maintenance/en-14-revealed.png" alt="Blind Review comparing the original reasoning with the outcome" width="24%" />
   <img src="docs/evidence/device-verification-pass/en-09b-calibration-index.png" alt="Calibration by type of decision" width="24%" />
@@ -22,7 +22,7 @@ AntifragileAI is an Android app, in Spanish and English, for people who want to 
 ## How it works
 
 1. **Pose** a Dilemma in your own words. "Do nothing" is always one of the Options.
-2. **Confirm the Facts**: reversibility, maximum loss, upside, who bears the consequences. You can fill them in by hand or ask the AI for a first draft to correct.
+2. **Confirm the Facts**: reversibility, maximum loss, upside, who bears the consequences. The AI suggests answers from your text; you correct them, or answer without waiting for it.
 3. **Evaluate**: fixed rules classify the Dilemma and point out risks.
    - A **Window** (*Ventana*) is irreversible, very costly to undo or could lead to ruin. It needs a bounded maximum loss, a Pre-mortem and a Containment Plan before you can commit.
    - A **Marble** (*Canica*) is reversible and cheap to get wrong. You can commit quickly and frame it as an experiment.
@@ -37,7 +37,7 @@ The rules cover Reversibility, Asymmetry (convex, linear or concave), Barbell, V
 
 - **The AI never decides.** It drafts Facts and explanations; a deterministic, tested engine does the classification. The app also works without the AI.
 - **No invented probabilities.** The only confidence figure is the one you write.
-- **Your data stays on your device.** There are no accounts or cloud backup. For the AI features, the Dilemma's content passes through a proxy to the LLM provider; the proxy neither stores nor logs it.
+- **Your data stays on your device.** There are no accounts or cloud backup. The exception is the AI: when you open the Facts of a new Dilemma, its text and Options go through a proxy to the LLM provider, and the Evaluation's explanations are written the same way. The app tells you before you continue, and the proxy neither stores nor logs the content.
 - **Safety first.** Signs of a personal crisis interrupt the flow and show help resources.
 
 > [!IMPORTANT]

@@ -7,6 +7,11 @@ export const es = {
     calibration: 'Calibración',
     a11yLabel: '{{title}}, {{position}} de {{total}}',
   },
+  pager: {
+    back: 'Anterior',
+    next: 'Siguiente',
+    progress: '{{current}} de {{total}}',
+  },
   intake: {
     intro: 'Escribe la decisión que te ronda y tus alternativas. Se guarda solo en este dispositivo.',
     newDilemma: 'Plantear un Dilema',
@@ -44,7 +49,6 @@ export const es = {
         template: 'Me planteo formarme o estudiar: … Lo que espero conseguir es …',
       },
     },
-    optionsLabel: 'Opciones',
     optionPlaceholder: 'Escribe una alternativa',
     optionInput: 'Opción {{n}}',
     addOption: 'Añadir Opción',
@@ -57,6 +61,48 @@ export const es = {
     },
     replacesNote:
       'Este Borrador reabre una Decisión Stale. Revisa el texto y las Opciones y vuelve a declarar los Hechos: el contexto ha cambiado.',
+    guided: {
+      steps: {
+        situation: 'Tu situación',
+        options: 'Tu alternativa',
+        stakes: 'Qué está en juego',
+        ties: 'Ataduras y personas',
+        draft: 'Este borrador',
+      },
+      optional: 'Cuanto más cuentes, menos preguntas tendrás que responder después. Deja en blanco lo que no aplique.',
+      situationHint:
+        '• Qué tienes que decidir y para cuándo\n• Cómo estás hoy y qué pasa si no haces nada\n• Las cifras que importan: dinero, tiempo, ahorros',
+      optionsHint: '¿Qué harías en lugar de seguir como estás? Suele bastar con una. Si la dejas en blanco, la IA te propondrá alguna.',
+      statusQuoHint: 'Seguir como estás siempre está incluido: no hace falta que lo escribas.',
+      aiNote: 'Al completar los Hechos, este texto y tus alternativas se envían al servidor de IA para proponerte respuestas.',
+      aiNoteEvaluated: 'Si guardas sin Opciones, o con alguna nueva o sin Hechos, este texto y tus alternativas se envían al servidor de IA para proponerte respuestas.',
+      sections: {
+        downside: {
+          label: '¿Qué puede salir mal?',
+          hint: 'Lo máximo que podrías perder, si tiene un límite, si te recuperarías y si un revés mayor lo desbarataría todo.',
+          placeholder: 'P. ej.: como mucho pierdo los ahorros de este año, pero me recuperaría',
+          heading: 'Qué puede salir mal:',
+        },
+        upside: {
+          label: '¿Qué puedes ganar?',
+          hint: 'Lo mejor que podría pasar, si tiene techo y si las sorpresas podrían jugar a tu favor.',
+          placeholder: 'P. ej.: mejor sueldo y contactos que podrían abrirme otras puertas',
+          heading: 'Qué puedo ganar:',
+        },
+        wayBack: {
+          label: '¿Podrías dar marcha atrás?',
+          hint: 'Cuánto costaría deshacerlo y qué contratos, deudas o compromisos te atarían.',
+          placeholder: 'P. ej.: podría volver a mi trabajo en un año, pero el alquiler tiene penalización',
+          heading: 'Marcha atrás y compromisos:',
+        },
+        others: {
+          label: '¿De quién y de qué depende?',
+          hint: 'Quién más asumiría las consecuencias, quién te aconseja y qué arriesga, y si se apoya en algo nuevo o muy probado.',
+          placeholder: 'P. ej.: afecta a mi pareja; el agente que me aconseja cobra igual pase lo que pase',
+          heading: 'De quién y de qué depende:',
+        },
+      },
+    },
     save: 'Guardar borrador',
     saving: 'Guardando…',
     errors: {
@@ -85,7 +131,6 @@ export const es = {
       confirmed: 'Hechos confirmados',
       open: 'Completar Hechos',
       review: 'Revisar Hechos',
-      saveFirst: 'Guarda el borrador antes de completar los Hechos.',
     },
     factsConfirmedChip: 'HECHOS CONFIRMADOS',
     discard: {
@@ -109,10 +154,31 @@ export const es = {
   },
   facts: {
     title: 'Hechos',
-    intro:
-      'Responde por cada Opción, también por no actuar. Con estas respuestas las reglas evaluarán tu Dilema. Todo se guarda solo en este dispositivo.',
     doubtNote: 'Si no lo sabes, elige "No lo sé": se trata con prudencia, nunca como un sí o un no.',
     progress: '{{answered}}/{{total}} respuestas',
+    startTitle: 'Análisis',
+    summaryTitle: 'Resumen',
+    goToSummary: 'Ir al resumen',
+    summaryIntro: 'Repasa tus respuestas y confírmalas para ver el resultado. Pulsa una Opción para ir a sus preguntas.',
+    optionOf: 'Opción {{n}} de {{total}}',
+    goToOption: 'Ir a las preguntas de {{option}}: {{progress}}',
+    statusQuo: {
+      title: 'Compáralo con no actuar (opcional)',
+      body: 'No es obligatorio. Si respondes las mismas preguntas para seguir como estás, el resultado también podrá decirte si actuar es peor que no actuar y si te cierra puertas. También lo necesitas para comprometerte a no actuar.',
+      add: 'Compararlo también',
+      remove: 'Quitar de la comparación',
+    },
+    pages: {
+      wayBack: 'La marcha atrás',
+      ruin: 'Riesgo de Ruina',
+      loss: 'El peor caso',
+      gain: 'El mejor caso',
+      surprises: 'Reveses y sorpresas',
+      burden: 'Lo que añade',
+      freedom: 'Margen para cambiar',
+      trackRecord: 'Historial',
+      people: 'Otras personas',
+    },
     confirm: 'Confirmar Hechos',
     confirming: 'Confirmando…',
     missing_one: 'Falta {{count}} respuesta. Responde la pregunta marcada (puedes elegir "No lo sé").',
@@ -247,13 +313,14 @@ export const es = {
   // Heurístico; sin porcentajes ni probabilidades. `{{option}}` es la descripción de la Opción.
   prefill: {
     title: 'Análisis de tu texto',
-    body: 'La IA puede proponer respuestas a partir de tu texto. Tu texto se envía al servidor de análisis solo al pulsar el botón, y nada se evalúa hasta que confirmes.',
-    request: 'Pedir análisis',
-    running: 'Analizando…',
+    running: 'Analizando tu Dilema…',
+    runningBody: 'La IA está leyendo tu texto para proponerte respuestas a las preguntas. Puede tardar hasta medio minuto. Nada se evalúa hasta que confirmes.',
+    skip: 'Responder sin esperar',
+    retry: 'Reintentar',
     applied: 'En este análisis la IA propone respuesta a {{answered}} de {{total}} preguntas: revisa sus propuestas antes de confirmar.',
     textsOnly: 'En este análisis la IA no propone respuesta a ninguna pregunta de las Opciones que estaban en blanco. Solo propone textos opcionales: revísalos antes de confirmar.',
     none: 'En este análisis la IA no propone respuesta a ninguna pregunta de las Opciones que estaban en blanco.',
-    tip: 'Solo responde lo que tu texto dice con claridad. Para que proponga más, añade detalles en el borrador y vuelve a pedir el análisis: si podrías dar marcha atrás, cuánto perderías como mucho, a quién más afecta, qué compromisos trae y qué pasa si no haces nada.',
+    tip: 'Solo responde lo que tu texto dice con claridad. Para que proponga más, vuelve atrás y añade detalles en el borrador: si podrías dar marcha atrás, cuánto perderías como mucho, a quién más afecta, qué compromisos trae y qué pasa si no haces nada.',
     partial: 'Alguna Opción no aparece en el análisis: respóndela tú.',
     proposals: {
       title: 'Opciones propuestas por la IA',
@@ -270,6 +337,26 @@ export const es = {
   evaluation: {
     title: 'Evaluación',
     intro: 'El Motor Heurístico ha aplicado reglas fijas a los Hechos que confirmaste. No es una predicción ni una recomendación: la decisión es tuya.',
+    overviewTitle: 'Resultado',
+    doingNothing: 'No actuar',
+    nextTitle: '¿Y ahora?',
+    openOption: 'Ver el detalle de {{option}}: {{profile}}',
+    door: {
+      ventana: 'Puerta de un solo sentido',
+      canica: 'Puerta de doble sentido',
+    },
+    curve: {
+      loss: 'Puedes perder',
+      gain: 'Puedes ganar',
+      convex: 'Dibujo: pérdidas pequeñas y limitadas y ganancias que crecen.',
+      linear: 'Dibujo: pérdidas y ganancias de un tamaño parecido.',
+      concave: 'Dibujo: pérdidas grandes que crecen y ganancias pequeñas.',
+    },
+    notCompared: {
+      title: 'No actuar no está en la comparación',
+      body: 'Este resultado solo mira tus alternativas. Para saber si actuar es peor que seguir como estás, responde también las preguntas de no actuar.',
+      action: 'Comparar con no actuar',
+    },
     classLabel: 'Tipo de decisión',
     classNote: 'La clase la calcula el Motor con tus Hechos. Para cambiarla, corrige los Hechos.',
     class: {
@@ -403,6 +490,11 @@ export const es = {
       'Deja escrito qué vas a hacer y qué esperas. Al sellar, tu razonamiento se guarda tal cual: no podrás editarlo y no lo verás hasta registrar el Resultado Real en la Revisión a Ciegas.',
     option: {
       label: 'Opción elegida',
+    },
+    notCompared: {
+      title: 'No has respondido por no actuar',
+      body: 'Para comprometerte a seguir como estás, responde antes sus Hechos: hacen falta para saber qué podrías perder.',
+      action: 'Responder por no actuar',
     },
     criterion: {
       label: 'Criterio de Éxito',

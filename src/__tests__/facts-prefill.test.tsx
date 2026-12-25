@@ -1,4 +1,4 @@
-// llm-facts-prefill: "Pedir análisis" prefills the Facts form with the LLM extraction
+// llm-facts-prefill: opening the Facts form of a Draft prefills it with the LLM extraction
 // (proxy simulated with `setExtractDilemma`); nothing is evaluated without "Confirmar Hechos". No real network.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
@@ -48,7 +48,7 @@ const NONE_ES = 'En este análisis la IA no propone respuesta a ninguna pregunta
 const TEXTS_ONLY_ES =
   'En este análisis la IA no propone respuesta a ninguna pregunta de las Opciones que estaban en blanco. Solo propone textos opcionales: revísalos antes de confirmar.';
 const TIP_ES =
-  'Solo responde lo que tu texto dice con claridad. Para que proponga más, añade detalles en el borrador y vuelve a pedir el análisis: si podrías dar marcha atrás, cuánto perderías como mucho, a quién más afecta, qué compromisos trae y qué pasa si no haces nada.';
+  'Solo responde lo que tu texto dice con claridad. Para que proponga más, vuelve atrás y añade detalles en el borrador: si podrías dar marcha atrás, cuánto perderías como mucho, a quién más afecta, qué compromisos trae y qué pasa si no haces nada.';
 const PARTIAL_ES = 'Alguna Opción no aparece en el análisis: respóndela tú.';
 const ERRORS_ES = {
   offline: 'Sin conexión: no se pudo pedir el análisis. Responde tú o inténtalo de nuevo.',
@@ -128,7 +128,8 @@ const anyChecked = (optionId: number, field: string) =>
     .queryAllByTestId(new RegExp(`^fact-${optionId}-${field}-`))
     .some((node) => node.props.accessibilityState?.checked === true);
 const progress = () => screen.getByTestId('facts-progress').props.children as string;
-const requestButton = (name = 'Pedir análisis') => screen.getByRole('button', { name });
+/** The status quo is optional: its questions appear when the user adds it to the comparison. */
+const compareStatusQuo = () => fireEvent.press(screen.getByTestId('facts-status-quo-toggle'));
 
 /** The database is opened by the app layout: render before seeding. */
 async function start() {
@@ -154,9 +155,10 @@ async function openFacts(id: number, testID = 'facts-form') {
   await screen.findByTestId(testID);
 }
 
-async function requestAnalysis(name = 'Pedir análisis') {
-  await fireEvent.press(requestButton(name));
-  await waitFor(() => expect(screen.queryByRole('button', { name: 'Analizando…' })).toBeNull());
+/** Opening requests the analysis on its own; only a failed one can be repeated by hand. */
+async function retryAnalysis(name = 'Reintentar') {
+  await fireEvent.press(screen.getByRole('button', { name }));
+  await waitFor(() => expect(screen.queryByTestId('facts-analyzing')).toBeNull());
 }
 
 const full = (overrides: Partial<OptionFactsAnswers> = {}): OptionFactsAnswers => ({
@@ -179,11 +181,7 @@ describe('Facts form prefill', () => {
     const { id, own, sq } = await seed();
     await openFacts(id);
     expect(screen.getByTestId('prefill-card')).toBeTruthy();
-    expect(progress()).toBe('0/18 respuestas');
-    // Nothing is requested when the form opens (D1).
-    expect(proxy).not.toHaveBeenCalled();
-
-    await requestAnalysis();
+    // Requested once, on opening, without any button.
     expect(proxy).toHaveBeenCalledTimes(1);
     expect(proxy).toHaveBeenCalledWith({ language: 'es', text: TEXT_ES, options: [CAFE] });
 
@@ -192,24 +190,26 @@ describe('Facts form prefill', () => {
     expect(isChecked(own[0], 'reversalCost', 'high')).toBe(true);
     expect(isChecked(own[0], 'addsComplexity', 'yes')).toBe(true);
     expect(screen.getByTestId(`fact-${own[0]}-lMaxText`).props.value).toBe('Perder los ahorros del local tostador');
+    // Status quo: not part of the count until it is compared; its suggestions were kept.
+    const [answered, total] = progressCounts();
+    expect(screen.getByTestId('prefill-applied').props.children).toBe(appliedEs(answered, total));
+    await compareStatusQuo();
+    const before = progressCounts()[0];
+    expect(before).toBeGreaterThan(answered);
     // Status quo: matched by `isStatusQuo`; `null` values stay unanswered, never "No lo sé".
     expect(isChecked(sq, 'reversibility', 'yes')).toBe(true);
     expect(anyChecked(sq, 'lMaxBoundedness')).toBe(false);
     expect(anyChecked(sq, 'affectsOthers')).toBe(false);
     expect(screen.queryAllByTestId(/-unknown$/).filter((node) => node.props.accessibilityState?.checked)).toEqual([]);
-    // The notice counts what the AI answered: with everything blank before, the same as the progress.
-    const [answered, total] = progressCounts();
-    expect(screen.getByTestId('prefill-applied').props.children).toBe(appliedEs(answered, total));
     expect(screen.getByTestId('prefill-applied').props.accessibilityLiveRegion).toBe('polite');
     expect(answered * 2).toBeGreaterThanOrEqual(total);
     expect(screen.queryByTestId('prefill-tip')).toBeNull();
     // Answering afterwards does not attribute the user's answers to the AI.
     await answer(sq, 'affectsOthers', 'no');
-    expect(progressCounts()[0]).toBe(answered + 1);
+    expect(progressCounts()[0]).toBe(before + 1);
     expect(screen.getByTestId('prefill-applied').props.children).toBe(appliedEs(answered, total));
     expect(screen.queryByTestId('prefill-partial')).toBeNull();
     expect(screen.queryByTestId('prefill-error')).toBeNull();
-    expect(progress()).not.toBe('0/18 respuestas');
 
     expect(screen).toHavePathname(`/facts/${id}`);
     await expectUntouched(id);
@@ -227,16 +227,14 @@ describe('Facts form prefill', () => {
     const proxy = fakeProxy({ ok: false, code }, ok());
     const { id, own } = await seed();
     await openFacts(id);
-
-    await requestAnalysis();
     expect(screen.getByTestId('prefill-error').props.children).toBe(text);
     expect(screen.getByTestId('prefill-error').props.accessibilityLiveRegion).toBe('polite');
-    expect(progress()).toBe('0/18 respuestas');
+    expect(progress()).toBe('0/9 respuestas');
     expect(anyChecked(own[0], 'reversibility')).toBe(false);
     expect(screen.queryByTestId('prefill-applied')).toBeNull();
     await expectUntouched(id);
 
-    await requestAnalysis();
+    await retryAnalysis();
     expect(proxy).toHaveBeenCalledTimes(2);
     expect(screen.queryByTestId('prefill-error')).toBeNull();
     expect(isChecked(own[0], 'reversibility', 'partial')).toBe(true);
@@ -254,8 +252,6 @@ describe('Facts form prefill', () => {
     setExtractDilemma(createExtractDilemma({ ...URLS, fetchFn }));
     const { id, own } = await seed();
     await openFacts(id);
-
-    await requestAnalysis();
     expect(content).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('prefill-error').props.children).toBe(ERRORS_ES.generic);
     expect(anyChecked(own[0], 'reversibility')).toBe(false);
@@ -273,9 +269,8 @@ describe('Facts form prefill', () => {
     setExtractDilemma(createExtractDilemma({ ...URLS, fetchFn }));
     const { id, own } = await seed();
     await openFacts(id);
-    await requestAnalysis();
     expect(screen.getByTestId('prefill-error').props.children).toBe(text);
-    expect(progress()).toBe('0/18 respuestas');
+    expect(progress()).toBe('0/9 respuestas');
     await answer(own[0], 'reversibility', 'no');
     expect(isChecked(own[0], 'reversibility', 'no')).toBe(true);
     await expectUntouched(id);
@@ -285,20 +280,16 @@ describe('Facts form prefill', () => {
     ['no answers', '', NONE_ES],
     ['only optional texts', 'Vivir en un pueblo', TEXTS_ONLY_ES],
   ])('prefill-coverage-notice: %s -> says so and suggests what to add', async (_name, upsideText, text) => {
-    fakeProxy(ok(silent(VALID_ES, upsideText)), { ok: false, code: 'network' });
+    fakeProxy(ok(silent(VALID_ES, upsideText)));
     const { id, own } = await seed();
     await openFacts(id);
-    await requestAnalysis();
-    expect(progress()).toBe('0/18 respuestas');
+    expect(progress()).toBe('0/9 respuestas');
     expect(screen.getByTestId(`fact-${own[0]}-upsideText`).props.value).toBe(upsideText);
     expect(screen.getByTestId('prefill-applied').props.children).toBe(text);
     expect(screen.getByTestId('prefill-tip').props.children).toBe(TIP_ES);
     expect(screen.queryByTestId('prefill-error')).toBeNull();
-    // Retrying with an error replaces the notice.
-    await requestAnalysis();
-    expect(screen.getByTestId('prefill-error').props.children).toBe(ERRORS_ES.offline);
-    expect(screen.queryByTestId('prefill-applied')).toBeNull();
-    expect(screen.queryByTestId('prefill-tip')).toBeNull();
+    // It worked: there is nothing to retry.
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).toBeNull();
     await expectUntouched(id);
   });
 
@@ -307,45 +298,23 @@ describe('Facts form prefill', () => {
     fakeProxy(ok({ ...few, options: few.options.map((o) => ({ ...o, facts: { ...o.facts, affectsOthers: false } })) }));
     const { id } = await seed();
     await openFacts(id);
-    await requestAnalysis();
-    expect(screen.getByTestId('prefill-applied').props.children).toBe(appliedEs(2, 18));
+    expect(screen.getByTestId('prefill-applied').props.children).toBe(appliedEs(1, 9));
     expect(screen.getByTestId('prefill-tip').props.children).toBe(TIP_ES);
     await expectUntouched(id);
   });
 
-  it('prefill-coverage-notice: repeating the request reports only the Options still blank, not the whole form', async () => {
-    const quiet = silent(VALID_ES);
-    // The own Option is answered and the status quo gets nothing: the button stays available.
-    const result = { ...VALID_ES, options: VALID_ES.options.map((o, i) => (o.isStatusQuo ? quiet.options[i] : o)) };
-    const proxy = fakeProxy(ok(result));
-    const { id, own } = await seed();
-    await openFacts(id);
-    await requestAnalysis();
-    const [answered, total] = progressCounts();
-    expect(answered).toBeGreaterThan(0);
-    expect(screen.getByTestId('prefill-applied').props.children).toBe(appliedEs(answered, total));
-
-    await requestAnalysis();
-    expect(proxy).toHaveBeenCalledTimes(2);
-    expect(progressCounts()).toEqual([answered, total]);
-    expect(isChecked(own[0], 'reversibility', 'partial')).toBe(true);
-    expect(screen.getByTestId('prefill-applied').props.children).toBe(NONE_ES);
-    await expectUntouched(id);
-  });
-
   it('prefill-coverage-notice: no notice if the user answered every Option during the analysis (D4)', async () => {
-    const { id, own, sq } = await seed();
+    const { id, own } = await seed();
     let finish!: (result: ExtractDilemmaResult) => void;
     const proxy = jest.fn(() => new Promise<ExtractDilemmaResult>((resolve) => (finish = resolve)));
     setExtractDilemma(proxy);
-    await openFacts(id);
-    // Not `fireEvent.press`: it waits for the whole request, and here the user answers meanwhile.
-    await act(async () => {
-      requestButton().props.onClick({ persist: () => undefined, stopPropagation: () => undefined });
-    });
+    // The progress is shown alone, with a way to answer without waiting.
+    await openFacts(id, 'facts-analyzing');
+    expect(screen.getByText('Analizando tu Dilema…')).toBeTruthy();
+    expect(screen.queryByTestId('facts-form')).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Responder sin esperar' }));
     await waitFor(() => expect(proxy).toHaveBeenCalledTimes(1));
     await answer(own[0], 'reversibility', 'no');
-    await answer(sq, 'reversibility', 'yes');
     const confirmDisabled = () =>
       screen.getByRole('button', { name: 'Confirmar Hechos' }).props.accessibilityState?.disabled;
     expect(confirmDisabled()).toBe(true);
@@ -364,10 +333,11 @@ describe('Facts form prefill', () => {
     const { id } = await seed([LISBON], 'en');
     await act(async () => applyLanguagePreference('en'));
     await openFacts(id);
-    await requestAnalysis('Request analysis');
     expect(screen.getByTestId('prefill-applied').props.children).toBe('In this analysis the AI suggests no answers for the Options that were blank.');
     expect(screen.getByTestId('prefill-tip').props.children).toMatch(/^It only answers what your text clearly says\./);
-    await requestAnalysis('Request analysis');
+    // Suggestions are not unsaved work: leaving asks nothing, and opening again analyzes again.
+    await act(async () => router.back());
+    await openFacts(id);
     expect(screen.getByTestId('prefill-applied').props.children).toBe(
       'In this analysis the AI suggests no answers for the Options that were blank. It only suggests optional texts: review them before confirming.',
     );
@@ -379,14 +349,14 @@ describe('Facts form prefill', () => {
     fakeProxy(ok());
     const { id, own } = await seed();
     await openFacts(id);
-    await requestAnalysis();
 
     // Waiting and re-rendering changes nothing.
     for (let i = 0; i < 5; i += 1) await act(async () => undefined);
     expect(screen).toHavePathname(`/facts/${id}`);
     await expectUntouched(id);
 
-    // Prefilled answers count as unconfirmed changes.
+    // Suggestions alone leave without asking; with an answer of the user, it asks.
+    await answer(own[0], 'affectsOthers', 'unknown');
     await act(async () => router.back());
     expect(alert).toHaveBeenCalledTimes(1);
     const [title, , buttons] = alert.mock.calls[0] as [string, string, AlertButton[]];
@@ -398,7 +368,6 @@ describe('Facts form prefill', () => {
     // Again: completing what is pending and confirming evaluates and opens the Evaluation.
     await act(async () => router.push({ pathname: '/facts/[id]', params: { id: String(id) } }));
     await screen.findByTestId('facts-form');
-    await requestAnalysis();
     expect(isChecked(own[0], 'reversibility', 'partial')).toBe(true);
     // Confirming with unanswered questions only marks them (does not evaluate); they are answered with "No lo sé".
     for (let round = 0; round < 4; round += 1) {
@@ -414,16 +383,17 @@ describe('Facts form prefill', () => {
     }
     await waitFor(() => expect(screen).toHavePathname(`/evaluation/${id}`));
     expect((await dilemmaRow(id))?.status).toBe('evaluated');
-    expect(await count('option_facts')).toBe(2);
+    expect(await count('option_facts')).toBe(1);
   });
 
   it('scenario 4: does not overwrite an Option with answers; only changes the blank Option', async () => {
-    fakeProxy(ok());
+    fakeProxy({ ok: false, code: 'network' }, ok());
     const { id, own, sq } = await seed([CAFE, MARKET]);
     await openFacts(id);
     await answer(own[0], 'reversibility', 'no');
 
-    await requestAnalysis();
+    await retryAnalysis();
+    await compareStatusQuo();
     expect(isChecked(own[0], 'reversibility', 'no')).toBe(true);
     expect(anyChecked(own[0], 'ruinRisk')).toBe(false);
     expect(screen.getByTestId(`fact-${own[0]}-lMaxText`).props.value).toBe('');
@@ -440,8 +410,6 @@ describe('Facts form prefill', () => {
     await db().run("UPDATE dilemma SET status = 'draft', facts_confirmed_at = NULL WHERE id = ?", [id]);
     await db().run('DELETE FROM option_facts WHERE option_id = ?', [own[1]]);
     await openFacts(id);
-
-    await requestAnalysis();
     expect(isChecked(own[0], 'reversibility', 'no')).toBe(true);
     expect(isChecked(sq, 'reversibility', 'no')).toBe(true);
     expect(isChecked(own[1], 'reversibility', 'yes')).toBe(true);
@@ -453,13 +421,11 @@ describe('Facts form prefill', () => {
     fakeProxy(ok());
     const { id, own, sq } = await seed([CAFE, 'Pedir una excedencia de un año']);
     await openFacts(id);
-    await requestAnalysis();
     expect(isChecked(own[0], 'reversibility', 'partial')).toBe(true);
     expect(anyChecked(own[1], 'reversibility')).toBe(false);
+    await compareStatusQuo();
     expect(isChecked(sq, 'reversibility', 'yes')).toBe(true);
     expect(screen.getByTestId('prefill-partial').props.children).toBe(PARTIAL_ES);
-    // There is still a blank Option: it can be requested again.
-    expect(requestButton()).toBeTruthy();
     await expectUntouched(id);
   });
 
@@ -467,8 +433,7 @@ describe('Facts form prefill', () => {
     const proxy = fakeProxy(ok());
     const { id, sq } = await seed([]);
     await openFacts(id, 'facts-needs-options');
-
-    await requestAnalysis();
+    await screen.findByTestId('prefill-proposals');
     expect(proxy).toHaveBeenCalledWith({ language: 'es', text: TEXT_ES });
     expect(screen.getByTestId('prefill-proposals-0').props.accessibilityState?.checked).toBe(true);
     expect(screen.getByTestId('prefill-proposals-1').props.accessibilityState?.checked).toBe(true);
@@ -490,17 +455,119 @@ describe('Facts form prefill', () => {
     expect(draft.dilemma.text).toBe(TEXT_ES);
     expect(proxy).toHaveBeenCalledTimes(1);
     expect(isChecked(draft.options[0].id, 'reversibility', 'partial')).toBe(true);
-    expect(isChecked(sq, 'reversibility', 'yes')).toBe(true);
     expect(screen.getByTestId('prefill-applied')).toBeTruthy();
+    await compareStatusQuo();
+    expect(isChecked(sq, 'reversibility', 'yes')).toBe(true);
     expect(screen).toHavePathname(`/facts/${id}`);
     await expectUntouched(id);
+  });
+
+  it.each(['Completar Hechos', 'Guardar borrador'])(
+    'guided-dilemma-flow: going back after adding proposed Options and pressing "%s" keeps them (new Dilemma)',
+    async (button) => {
+      const proxy = fakeProxy(ok());
+      await start();
+      await act(async () => router.push('/dilemma/new'));
+      await fireEvent.changeText(await screen.findByTestId('dilemma-text-input'), TEXT_ES);
+      await fireEvent.press(screen.getByRole('button', { name: 'Completar Hechos' }));
+      await screen.findByTestId('prefill-proposals');
+      await fireEvent.press(screen.getByRole('button', { name: 'Añadir al Borrador' }));
+      await screen.findByTestId('facts-form');
+      const { id } = (await db().getFirst<{ id: number }>('SELECT id FROM dilemma'))!;
+      const saved = (await loadDraft(db(), id))!.options;
+      expect(saved.map((o) => o.description)).toEqual([CAFE, MARKET]);
+
+      await act(async () => router.back());
+      expect(screen).toHavePathname(`/dilemma/${id}`);
+      await screen.findByDisplayValue(CAFE);
+      expect(screen.getByDisplayValue(MARKET)).toBeTruthy();
+      await fireEvent.changeText(screen.getByLabelText('¿Qué puede salir mal?'), 'Pierdo los ahorros');
+      await fireEvent.press(screen.getByRole('button', { name: button }));
+      if (button === 'Completar Hechos') {
+        await screen.findByTestId('facts-form');
+        expect(screen.queryByTestId('prefill-proposals')).toBeNull();
+        // The Options are the same but still blank: analyzed again with the new detail.
+        expect(proxy).toHaveBeenCalledTimes(2);
+      } else {
+        await waitFor(() => expect(screen).toHavePathname('/'));
+      }
+      const after = (await loadDraft(db(), id))!;
+      expect(after.options.map((o) => o.id)).toEqual(saved.map((o) => o.id));
+      expect(after.dilemma.text).toContain('Pierdo los ahorros');
+    },
+  );
+
+  it('guided-dilemma-flow: an existing Draft without Options keeps the added ones after going back', async () => {
+    fakeProxy(ok());
+    const { id } = await seed([]);
+    await act(async () => router.push({ pathname: '/dilemma/[id]', params: { id: String(id) } }));
+    await screen.findByTestId('draft-editor');
+    await fireEvent.press(screen.getByRole('button', { name: 'Completar Hechos' }));
+    await screen.findByTestId('prefill-proposals');
+    await fireEvent.press(screen.getByRole('button', { name: 'Añadir al Borrador' }));
+    await screen.findByTestId('facts-form');
+    const ids = (await loadDraft(db(), id))!.options.map((o) => o.id);
+    await act(async () => router.back());
+    await screen.findByDisplayValue(CAFE);
+    await fireEvent.changeText(screen.getByTestId('dilemma-text-input'), 'Otro texto');
+    await fireEvent.press(screen.getByRole('button', { name: 'Guardar borrador' }));
+    await waitFor(() => expect(screen).toHavePathname('/'));
+    const after = (await loadDraft(db(), id))!;
+    expect(after.dilemma.text).toBe('Otro texto');
+    expect(after.options.map((o) => o.id)).toEqual(ids);
+  });
+
+  it('guided-dilemma-flow: unsaved changes are kept when another screen opens on top and closes', async () => {
+    const { id } = await seed();
+    await act(async () => router.push({ pathname: '/dilemma/[id]', params: { id: String(id) } }));
+    await fireEvent.changeText(await screen.findByTestId('dilemma-text-input'), 'Texto sin guardar');
+    await act(async () => router.push('/settings'));
+    expect(screen).toHavePathname('/settings');
+    await act(async () => router.back());
+    // The Draft is read again on focus: time for that read to finish.
+    await act(async () => void (await loadDraft(db(), id)));
+    expect(screen.getByTestId('dilemma-text-input').props.value).toBe('Texto sin guardar');
+    expect((await loadDraft(db(), id))!.dilemma.text).toBe(TEXT_ES);
+  });
+
+  it('guided-dilemma-flow: two quick taps on "Completar Hechos" open one form with one request', async () => {
+    const proxy = fakeProxy(ok());
+    const { id } = await seed();
+    await act(async () => router.push({ pathname: '/dilemma/[id]', params: { id: String(id) } }));
+    await screen.findByTestId('draft-editor');
+    const tap = screen.getByTestId('open-facts');
+    await fireEvent.press(tap);
+    await fireEvent.press(tap);
+    await screen.findByTestId('facts-form');
+    expect(proxy).toHaveBeenCalledTimes(1);
+    // Back once is the Draft again, and its button works again.
+    await act(async () => router.back());
+    expect(screen).toHavePathname(`/dilemma/${id}`);
+    await fireEvent.press(screen.getByTestId('open-facts'));
+    await screen.findByTestId('facts-form');
+    expect(screen).toHavePathname(`/facts/${id}`);
+  });
+
+  it('guided-dilemma-flow: two presses at once on a new Dilemma create only one', async () => {
+    const proxy = fakeProxy(ok());
+    await start();
+    await act(async () => router.push('/dilemma/new'));
+    await fireEvent.changeText(await screen.findByTestId('dilemma-text-input'), TEXT_ES);
+    const tap = screen.getByTestId('open-facts');
+    await act(async () => {
+      void fireEvent.press(tap);
+      void fireEvent.press(tap);
+    });
+    await screen.findByTestId('prefill-proposals');
+    expect(await count('dilemma')).toBe(1);
+    expect(proxy).toHaveBeenCalledTimes(1);
   });
 
   it('scenario 6: without valid proposals it shows the notice and writes nothing', async () => {
     fakeProxy(ok({ ...VALID_ES, options: [VALID_ES.options[2]] }));
     const { id } = await seed([]);
     await openFacts(id, 'facts-needs-options');
-    await requestAnalysis();
+    await screen.findByTestId('prefill-error');
     expect(screen.getByTestId('prefill-error').props.children).toBe(
       'El análisis no propuso Opciones nuevas. Añádelas tú en el borrador.',
     );
@@ -511,7 +578,6 @@ describe('Facts form prefill', () => {
   it('scenario 8: without a configured endpoint (real extraction by default) -> generic notice, no fetch', async () => {
     const { id, own } = await seed();
     await openFacts(id);
-    await requestAnalysis();
     expect(screen.getByTestId('prefill-error').props.children).toBe(ERRORS_ES.generic);
     expect(anyChecked(own[0], 'reversibility')).toBe(false);
     expect(fetchMock).not.toHaveBeenCalled();
@@ -524,7 +590,6 @@ describe('Facts form prefill', () => {
     await confirmFacts(db(), PAST, id, { [own[0]]: full(), [sq]: full() });
     await openFacts(id);
     expect(screen.queryByTestId('prefill-card')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Pedir análisis' })).toBeNull();
     expect(proxy).not.toHaveBeenCalled();
   });
 
@@ -536,21 +601,21 @@ describe('Facts form prefill', () => {
     await screen.findByTestId('facts-form');
 
     expect(screen.getByRole('header', { name: 'Analysis of your text' })).toBeTruthy();
-    await requestAnalysis('Request analysis');
     expect(screen.getByTestId('prefill-error').props.children).toBe(
       'You have requested many analyses in a row. Wait a while or answer yourself.',
     );
-    await requestAnalysis('Request analysis');
+    await retryAnalysis('Try again');
     expect(proxy).toHaveBeenLastCalledWith({ language: 'en', text: 'Should we move to Lisbon?', options: [LISBON] });
     expect(screen.getByTestId('prefill-applied').props.children).toMatch(
       /^In this analysis the AI suggests answers to [1-9]\d* of \d+ questions: review its suggestions before confirming\.$/,
     );
     expect(isChecked(own[0], 'reversibility', 'partial')).toBe(true);
+    await compareStatusQuo();
     expect(isChecked(sq, 'reversibility', 'yes')).toBe(true);
     // Option descriptions are not translated.
-    expect(screen.getByRole('header', { name: LISBON })).toBeTruthy();
-    expect(screen.getByRole('header', { name: SQ_EN })).toBeTruthy();
-    expect(screen.queryByText('Pedir análisis')).toBeNull();
+    expect(screen.getAllByText(LISBON).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(SQ_EN).length).toBeGreaterThan(0);
+    expect(screen.queryByText('Reintentar')).toBeNull();
     await expectUntouched(id);
   });
 
@@ -568,7 +633,6 @@ describe('Facts form prefill', () => {
     );
     const { id } = await seed([`${secret} option`]);
     await openFacts(id);
-    await requestAnalysis();
     expect(screen.getByTestId('prefill-applied')).toBeTruthy();
 
     const logged = consoleSpies.flatMap((s) => s.mock.calls).map((args) => JSON.stringify(args));

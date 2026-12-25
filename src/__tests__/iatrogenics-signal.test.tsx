@@ -201,6 +201,7 @@ describe.each(['es', 'en'] as const)('Iatrogenics Signal in %s', (language) => {
     // No new question: the form asks exactly what it asked before 0.10.0.
     expect(screen.queryByTestId(`fact-${own}-isStatusQuo`)).toBeNull();
     await answerAll(own, INTERVENTION_PAIRS);
+    await fireEvent.press(screen.getByTestId('facts-status-quo-toggle'));
     await answerAll(sq, LINEAR_PAIRS);
     await fireEvent.press(screen.getByRole('button', { name: T.confirm }));
     await waitFor(() => expect(screen).toHavePathname(`/evaluation/${id}`));

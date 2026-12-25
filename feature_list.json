@@ -1374,6 +1374,29 @@
     "evidence_file": "docs/evidence/prefill-coverage-notice/evidence.md"
   },
   {
+    "id": "guided-dilemma-flow",
+    "area": "intake",
+    "title": "Writing a Dilemma, its Facts and its Evaluation are guided in steps",
+    "user_visible_behavior": "The user describes the Dilemma in guided steps with one alternative, goes straight to its Facts, which the AI prefills on its own, answers a few questions per screen only for the alternatives (doing nothing is optional) and reads the Evaluation in graphic steps, swiping or with Previous/Next.",
+    "depends_on": [
+      "prefill-coverage-notice",
+      "evaluated-dilemma-edit",
+      "engine-iatrogenics-signal"
+    ],
+    "verification": [
+      "Unit tests: guided text composed and split back without loss; every question in exactly one step; Facts without the status quo",
+      "Flow tests in ES and EN: one alternative by default, save and go to the Facts, automatic analysis and retry after an error, status quo added and removed, Evaluation steps, commit of a status quo without Facts blocked",
+      "Emulator check with the deployed proxy: the whole flow without vertical scrolling, swiping and the on-screen keyboard",
+      "./init.sh passes"
+    ],
+    "notes": "Spec: docs/specs/guided-dilemma-flow.md. Requested by the owner on 2026-12-24. No Engine, prompt, proxy or schema change. ai-sharing-consent must gate the automatic analysis before the closed beta.",
+    "status": "accepted",
+    "evidence": [
+      "2026-12-24 validator (independent): accept after one revise. ./init.sh exit 0 (159 suites / 3301 tests); undoing each part of the repair makes its new tests fail. Not verified by the validator: the repair on a device, TalkBack, large font sizes, small screens, iOS."
+    ],
+    "evidence_file": "docs/evidence/guided-dilemma-flow/evidence.md"
+  },
+  {
     "id": "facts-flow-user-validation",
     "area": "verification",
     "title": "The Facts confirmation flow is validated with target users",

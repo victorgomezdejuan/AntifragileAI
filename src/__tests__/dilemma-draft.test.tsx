@@ -70,6 +70,7 @@ async function createDraftThroughUi(text = '¿Acepto la oferta de Lisboa?') {
   await fireEvent.changeText(dilemmaInput(), text);
   await fireEvent.press(screen.getByRole('radio', { name: 'Carrera' }));
   await fireEvent.changeText(optionInput(1), 'Mudarme a Lisboa');
+  await fireEvent.press(screen.getByRole('button', { name: 'Añadir Opción' }));
   await fireEvent.changeText(optionInput(2), 'Negociar teletrabajo');
   await fireEvent.press(saveButton());
   await waitFor(() => expect(screen).toHavePathname('/'));
@@ -120,9 +121,8 @@ describe('Draft capture', () => {
 
     expect(screen.getByText(SQ_ES)).toBeTruthy();
     expect(screen.getByText('STATU QUO')).toBeTruthy();
-    // Two empty Option rows invite typing; only they have a remove button.
-    expect(screen.getAllByRole('button', { name: /^Quitar Opción/ })).toHaveLength(2);
-    await fireEvent.press(screen.getByRole('button', { name: 'Quitar Opción 2' }));
+    // A single empty Option row invites typing; only it has a remove button.
+    expect(screen.getAllByRole('button', { name: /^Quitar Opción/ })).toHaveLength(1);
     await fireEvent.press(screen.getByRole('button', { name: 'Quitar Opción 1' }));
     expect(screen.queryAllByRole('button', { name: /^Quitar Opción/ })).toHaveLength(0);
     expect(screen.getByText(SQ_ES)).toBeTruthy();
@@ -246,6 +246,7 @@ describe('Draft capture', () => {
     await openNewEditor();
     await fireEvent.changeText(dilemmaInput(), text);
     for (const [i, value] of options.entries()) {
+      if (i > 0) await fireEvent.press(screen.getByRole('button', { name: 'Añadir Opción' }));
       await fireEvent.changeText(optionInput(i + 1), value);
     }
     await fireEvent.press(saveButton());
@@ -267,9 +268,7 @@ describe('Draft capture', () => {
     await openNewEditor();
     const add = () => screen.getByRole('button', { name: 'Añadir Opción' });
     expect(add()).toBeEnabled();
-    await fireEvent.press(add());
-    await fireEvent.press(add());
-    await fireEvent.press(add());
+    for (let i = 0; i < 4; i += 1) await fireEvent.press(add());
     expect(screen.getAllByRole('button', { name: /^Quitar Opción/ })).toHaveLength(5);
     expect(add()).toBeDisabled();
     expect(add().props.accessibilityState).toMatchObject({ disabled: true });
@@ -427,6 +426,44 @@ describe('Draft capture', () => {
     expect(await getDatabase().getFirst('SELECT description FROM option WHERE is_status_quo = 1')).toEqual({
       description: SQ_EN,
     });
+  });
+
+  it('guided-dilemma-flow: saves and goes to the Facts in one tap; the sections are stored in the text and restored', async () => {
+    await openNewEditor();
+    await fireEvent.changeText(dilemmaInput(), 'Acepto la oferta');
+    await fireEvent.changeText(optionInput(1), 'Mudarme');
+    await fireEvent.changeText(screen.getByLabelText('¿Qué puede salir mal?'), 'Pierdo los ahorros');
+    await fireEvent.changeText(screen.getByLabelText('¿De quién y de qué depende?'), 'De mi pareja');
+    await fireEvent.press(screen.getByRole('button', { name: 'Completar Hechos' }));
+    const row = async () => (await getDatabase().getFirst<{ id: number; text: string }>('SELECT id, text FROM dilemma'))!;
+    await waitFor(() => expect(screen).toHavePathname(expect.stringMatching(/^\/facts\/\d+$/)));
+    const { id, text } = await row();
+    expect(text).toBe('Acepto la oferta\n\nQué puede salir mal:\nPierdo los ahorros\n\nDe quién y de qué depende:\nDe mi pareja');
+    await screen.findByTestId('facts-form');
+
+    // Back: the Draft, with each text in its box and no second copy.
+    await act(async () => router.back());
+    expect(screen).toHavePathname(`/dilemma/${id}`);
+    await screen.findByTestId('draft-editor');
+    expect(dilemmaInput().props.value).toBe('Acepto la oferta');
+    expect(screen.getByLabelText('¿Qué puede salir mal?').props.value).toBe('Pierdo los ahorros');
+    expect(screen.getByLabelText('¿Qué puedes ganar?').props.value).toBe('');
+    expect(screen.getByLabelText('¿De quién y de qué depende?').props.value).toBe('De mi pareja');
+    await act(async () => router.back());
+    expect(screen).toHavePathname('/');
+    expect(await count('dilemma')).toBe(1);
+  });
+
+  it('guided-dilemma-flow: an error opens its step', async () => {
+    await openNewEditor();
+    const title = () => screen.getByTestId('draft-steps-title').props.children;
+    await fireEvent.press(screen.getByRole('button', { name: 'Siguiente' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Siguiente' }));
+    expect(title()).toBe('Qué está en juego');
+    await fireEvent.press(screen.getByRole('button', { name: 'Completar Hechos' }));
+    expect(title()).toBe('Tu situación');
+    expect(screen.getByTestId('draft-error')).toBeTruthy();
+    expect(screen).toHavePathname('/dilemma/new');
   });
 
   it('privacy: creating and editing through the UI writes no content to console.* or AsyncStorage', async () => {

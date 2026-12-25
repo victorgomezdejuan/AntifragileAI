@@ -191,6 +191,7 @@ describe.each(['es', 'en'] as const)('Optionality Signal in %s', (language) => {
     if (language === 'en') await act(async () => applyLanguagePreference('en'));
     await openFacts(id);
 
+    await fireEvent.press(screen.getByTestId('facts-status-quo-toggle'));
     // The lock-in question is always asked; new choices only after "Yes" or "I don't know".
     expect(locksInQuestion(own)).toBeTruthy();
     expect(locksInQuestion(sq)).toBeTruthy();
@@ -322,8 +323,7 @@ describe('Optionality: prefill, migration, older sealed Evaluations, commit and 
     await start();
     const { id, own, own2, sq } = await seed([OWN, OWN2]);
     await openFacts(id);
-    await fireEvent.press(screen.getByRole('button', { name: 'Pedir análisis' }));
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Analizando…' })).toBeNull());
+    await fireEvent.press(screen.getByTestId('facts-status-quo-toggle'));
     expect(proxy).toHaveBeenCalledTimes(1);
     expect(isChecked(own, 'locksIn', 'yes')).toBe(true);
     expect(isChecked(own, 'opensOptions', 'no')).toBe(true);
