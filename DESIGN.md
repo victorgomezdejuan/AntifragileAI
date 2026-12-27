@@ -111,7 +111,7 @@ A strategist's notebook: calm, dense but readable, numbers in monospace. It conv
 ## Layout
 
 - Mobile-first, one column, 16px side margin, 12–16px spacing between cards, 4/8px grid.
-- Bottom navigation with 4 tabs: **Intake**, **Active**, **Review**, **Calibration** (replaces "Convexity"; it shows I_s and ends with the "Decision history" link, which opens the history as a stack screen; `decision-history`).
+- Bottom navigation with 4 tabs: **Intake** (ES: "Dilemas"), **Active**, **Review**, **Calibration** (replaces "Convexity"; it shows I_s and ends with the "Decision history" link, which opens the history as a stack screen; `decision-history`).
 - Primary action anchored at the bottom, reachable with the thumb.
 - Tablet: out of MVP scope (the app must work, with no specific layout).
 

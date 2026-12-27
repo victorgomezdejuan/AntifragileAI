@@ -347,7 +347,7 @@ describe('Draft capture', () => {
     expect(screen.queryByTestId('draft-editor')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Guardar borrador' })).toBeNull();
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Volver a Intake' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Volver a Dilemas' }));
     expect(screen).toHavePathname('/');
     // It does not appear in Intake (only `draft` ones are listed).
     expect(screen.queryByRole('button', { name: /^Abrir borrador:/ })).toBeNull();

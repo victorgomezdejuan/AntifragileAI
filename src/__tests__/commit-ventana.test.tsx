@@ -201,7 +201,7 @@ describe('committing a Ventana', () => {
     expect(allText().filter((text) => sealed.some((value) => text.includes(value)))).toEqual([]);
     expect(allInputValues()).toEqual([]);
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Volver a Intake' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Volver a Dilemas' }));
     await waitFor(() => expect(screen).toHavePathname('/'));
     expect(screen.queryByTestId(`evaluated-row-${id}`)).toBeNull();
     expect(allText().filter((text) => sealed.some((value) => text.includes(value)))).toEqual([]);
@@ -431,7 +431,7 @@ describe('committing a Ventana', () => {
     await longPress();
     await screen.findByTestId('commit-done');
     expect(screen).toHavePathname(`/commit/${id}`);
-    await fireEvent.press(screen.getByRole('button', { name: 'Volver a Intake' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Volver a Dilemas' }));
     await waitFor(() => expect(screen).toHavePathname('/'));
 
     const logged = consoleSpies.flatMap((s) => s.mock.calls).map((args) => JSON.stringify(args));

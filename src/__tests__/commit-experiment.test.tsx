@@ -310,7 +310,7 @@ describe('Experiment framing when committing a Canica', () => {
     const decisionId = await decisionIdOf(id);
 
     // Active, Check-in and the unrevealed history detail: nothing of the Experiment.
-    await fireEvent.press(screen.getByRole('button', { name: 'Volver a Intake' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Volver a Dilemas' }));
     await waitFor(() => expect(screen).toHavePathname('/'));
     await act(async () => router.push('/active'));
     await screen.findByTestId(`active-decision-${decisionId}`);
@@ -477,7 +477,7 @@ describe('Experiment framing when committing a Canica', () => {
     await submit();
     await screen.findByTestId('commit-done');
     expect(screen).toHavePathname(`/commit/${id}`);
-    await fireEvent.press(screen.getByRole('button', { name: 'Volver a Intake' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Volver a Dilemas' }));
     await waitFor(() => expect(screen).toHavePathname('/'));
 
     const logged = consoleSpies.flatMap((s) => s.mock.calls).map((args) => JSON.stringify(args));
