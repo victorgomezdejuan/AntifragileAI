@@ -4,7 +4,8 @@
  * the environment, `fetch`, the clock and the shared limiters.
  *
  * Order: method -> token -> size -> JSON/validation -> rate limit -> config -> (daily cap -> crisis
- * check, if configured) -> daily cap -> upstream (timeout) -> validation -> 200. If the crisis check
+ * check, if configured) -> daily cap -> upstream (timeout) -> validation -> 200. An invalid response is
+ * discarded whole, never repaired, and the LLM is asked once more (`MIN_RETRY_MS`). If the crisis check
  * flags, the answer is 200 `{"crisisSignal":true}` and the LLM is not called; if it fails, the extraction
  * runs all the same and its own `crisisSignal` still counts. Errors are content-free
  * `{ "error": "<code>" }`; the upstream body is never forwarded or logged. Each request emits exactly
@@ -15,11 +16,17 @@
 import { EXTRACTION_LIMITS, type ExtractionResult } from '../src/llm/extraction/contract';
 import { parseExtractionRequest, parseExtractionResult } from '../src/llm/extraction/validate';
 
-import { buildAnthropicBody, readToolUse, type ProxyFetch } from './anthropic';
+import { buildAnthropicBody, readToolUse, toolUseFailure, type ProxyFetch } from './anthropic';
 import { DEFAULT_UPSTREAM_TIMEOUT_MS, readProxyConfig, type ProxyEnv } from './config';
 import { checkCrisis } from './crisisCheck';
 import type { DailyCap } from './dailyCap';
-import { consoleLogger, type ProxyErrorCode, type ProxyLogEvent, type ProxyLogger } from './logger';
+import {
+  consoleLogger,
+  type InvalidResponseReason,
+  type ProxyErrorCode,
+  type ProxyLogEvent,
+  type ProxyLogger,
+} from './logger';
 import {
   createFixedWindowRateLimiter,
   DEFAULT_IP_LIMIT,
@@ -60,6 +67,12 @@ export interface ExtractionHandlerDeps {
   readonly timeoutMs?: number;
 }
 
+/**
+ * Both attempts share `timeoutMs`, so that the answer arrives before the app gives up. With less than
+ * this left there is no retry.
+ */
+export const MIN_RETRY_MS = 5_000;
+
 const BASE_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } as const;
 
 const ERROR_STATUS: Readonly<Record<ProxyErrorCode, number>> = {
@@ -90,6 +103,28 @@ const header = (headers: ProxyRequest['headers'], name: string): string | undefi
 
 /** Exact body when the crisis check flags: not a fabricated `ExtractionResult`, and no score or detector name. */
 const CRISIS_BODY = JSON.stringify({ crisisSignal: true });
+
+type ExtractionReading = {
+  readonly inputTokens?: number;
+  readonly outputTokens?: number;
+} & ({ readonly ok: true; readonly result: ExtractionResult } | { readonly ok: false; readonly reason: InvalidResponseReason });
+
+/** Validates the text of a 2xx LLM response. */
+function readExtraction(text: string): ExtractionReading {
+  let response: unknown;
+  try {
+    response = JSON.parse(text);
+  } catch {
+    return { ok: false, reason: 'invalid_json' };
+  }
+  const toolUse = readToolUse(response);
+  if (toolUse === null) return { ok: false, reason: toolUseFailure(response) };
+  const { inputTokens, outputTokens } = toolUse;
+  const parsed = parseExtractionResult(toolUse.input);
+  return parsed.ok
+    ? { ok: true, result: parsed.value, inputTokens, outputTokens }
+    : { ok: false, reason: `schema_${parsed.code}`, inputTokens, outputTokens };
+}
 
 const byteLength = (value: string): number => new TextEncoder().encode(value).length;
 
@@ -124,6 +159,8 @@ export function createExtractionHandler(deps: ExtractionHandlerDeps): (req: Prox
     let outputTokens: number | undefined;
     let upstreamStatus: number | undefined;
     let crisisCheck: ProxyLogEvent['crisisCheck'];
+    let invalidReason: ProxyLogEvent['invalidReason'];
+    let retry: ProxyLogEvent['retry'];
 
     try {
       if (req.method.toUpperCase() !== 'POST') throw new HandlerError('method_not_allowed', { allow: 'POST' });
@@ -167,35 +204,42 @@ export function createExtractionHandler(deps: ExtractionHandlerDeps): (req: Prox
         }
       }
 
-      reserveCall();
-      let text: string;
-      try {
-        text = await callAnthropic({
-          fetchFn: deps.fetchFn,
-          upstream: config.upstream,
-          body: buildAnthropicBody(config.model, request.value),
-          timeoutMs,
-        });
-      } catch (error) {
-        if (error instanceof UpstreamFailure) throw new HandlerError(error.code, {}, error.upstreamStatus);
-        throw new HandlerError('upstream_error');
-      }
+      const { upstream } = config;
+      const callLlm = async (callTimeoutMs: number, isRetry: boolean): Promise<ExtractionReading> => {
+        let text: string;
+        try {
+          text = await callAnthropic({
+            fetchFn: deps.fetchFn,
+            upstream,
+            body: buildAnthropicBody(config.model, request.value, isRetry),
+            timeoutMs: callTimeoutMs,
+          });
+        } catch (error) {
+          if (error instanceof UpstreamFailure) throw new HandlerError(error.code, {}, error.upstreamStatus);
+          throw new HandlerError('upstream_error');
+        }
+        const reading = readExtraction(text);
+        ({ inputTokens, outputTokens } = reading);
+        if (!reading.ok) invalidReason = reading.reason;
+        return reading;
+      };
 
-      let upstream: unknown;
-      try {
-        upstream = JSON.parse(text);
-      } catch {
-        throw new HandlerError('invalid_upstream_response');
+      const llmStartedAt = deps.now();
+      reserveCall();
+      let reading = await callLlm(timeoutMs, false);
+      if (!reading.ok) {
+        const remainingMs = timeoutMs - (deps.now() - llmStartedAt);
+        // Without budget for the retry, the answer is the invalid response: the LLM did run.
+        if (remainingMs >= MIN_RETRY_MS && deps.dailyCap.reserve().allowed) {
+          retry = 'failed';
+          reading = await callLlm(remainingMs, true);
+          if (reading.ok) retry = 'ok';
+        }
       }
-      const toolUse = readToolUse(upstream);
-      inputTokens = toolUse?.inputTokens;
-      outputTokens = toolUse?.outputTokens;
-      if (toolUse === null) throw new HandlerError('invalid_upstream_response');
-      const result = parseExtractionResult(toolUse.input);
-      if (!result.ok) throw new HandlerError('invalid_upstream_response');
+      if (!reading.ok) throw new HandlerError('invalid_upstream_response');
 
       status = 200;
-      const payload: { result: ExtractionResult } = { result: result.value };
+      const payload: { result: ExtractionResult } = { result: reading.result };
       return { status, headers: { ...BASE_HEADERS }, body: JSON.stringify(payload) };
     } catch (error) {
       const failure = error instanceof HandlerError ? error : new HandlerError('upstream_error');
@@ -215,6 +259,8 @@ export function createExtractionHandler(deps: ExtractionHandlerDeps): (req: Prox
           ...(outputTokens !== undefined ? { outputTokens } : {}),
           ...(upstreamStatus !== undefined ? { upstreamStatus } : {}),
           ...(crisisCheck !== undefined ? { crisisCheck } : {}),
+          ...(invalidReason !== undefined ? { invalidReason } : {}),
+          ...(retry !== undefined ? { retry } : {}),
         });
       } catch {
         // A logger failure neither changes the response nor exposes content.

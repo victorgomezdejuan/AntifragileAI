@@ -4,7 +4,7 @@ import { ANTHROPIC_MESSAGES_URL, type ProxyFetch } from '../anthropic';
 import { DEFAULT_ANTHROPIC_MODEL, DEFAULT_UPSTREAM_TIMEOUT_MS } from '../config';
 import { buildCrisisCheckBody, CRISIS_CHECK_TIMEOUT_MS } from '../crisisCheck';
 import type { DailyCap } from '../dailyCap';
-import { createExtractionHandler, type ExtractionHandlerDeps } from '../handler';
+import { createExtractionHandler, MIN_RETRY_MS, type ExtractionHandlerDeps } from '../handler';
 import { SYSTEM_PROMPTS } from '../prompt';
 import { createFixedWindowRateLimiter } from '../rateLimiter';
 import {
@@ -96,6 +96,140 @@ describe('scenario 2: out-of-schema response -> controlled error', () => {
     expect(response.body).toBe(errorBody('invalid_upstream_response'));
     expect(logger.events).toHaveLength(1);
     expect(logger.events[0]).toMatchObject({ status: 502, errorCode: 'invalid_upstream_response' });
+  });
+});
+
+describe('retry after an invalid response', () => {
+  type Answer = { status?: number; body: string; ms?: number };
+  const VALID: Answer = { body: fixtureText('valid-es.json') };
+  const NO_TOOL: Answer = { body: fixtureText('invalid-no-tool-use.json') };
+
+  /** The LLM answers these in order; `ms` moves the clock during the call. */
+  function setupAnswers(answers: Answer[], overrides: Partial<ExtractionHandlerDeps> & { callsLeft?: number } = {}) {
+    const { callsLeft = 99, ...deps } = overrides;
+    const bodies: Record<string, unknown>[] = [];
+    let left = callsLeft;
+    let reservations = 0;
+    const fetchFn: ProxyFetch = async (_url, init) => {
+      const { status = 200, body, ms = 0 } = answers[bodies.length];
+      bodies.push(JSON.parse(init.body));
+      base.advance(ms);
+      return { status, text: async () => body };
+    };
+    const dailyCap: DailyCap = {
+      reserve: () => {
+        reservations += 1;
+        left -= 1;
+        return left >= 0 ? { allowed: true } : { allowed: false, retryAfterSeconds: 60 };
+      },
+    };
+    const base = setup({ fetchFn, dailyCap, ...deps });
+    return { ...base, bodies, reservations: () => reservations };
+  }
+
+  it('invalid, then valid -> 200 with the second answer; the reason stays in the log', async () => {
+    const { handler, logger, bodies, reservations } = setupAnswers([NO_TOOL, VALID]);
+    expect(await handler(proxyRequest())).toEqual(await setup().handler(proxyRequest()));
+    expect(bodies).toHaveLength(2);
+    expect(reservations()).toBe(2);
+    expect(logger.events).toEqual([
+      expect.objectContaining({ status: 200, invalidReason: 'no_tool_use', retry: 'ok', inputTokens: 1873, outputTokens: 412 }),
+    ]);
+    expect(logger.events[0]).not.toHaveProperty('errorCode');
+  });
+
+  it('the retry is not the same request: only the user message changes', async () => {
+    const { handler, bodies } = setupAnswers([NO_TOOL, VALID]);
+    await handler(proxyRequest());
+    const [{ messages: first, ...firstRest }, { messages: second, ...secondRest }] = bodies;
+    expect(secondRest).toEqual(firstRest);
+    expect(second).not.toEqual(first);
+    const content = (messages: unknown) => (messages as { content: string }[])[0].content;
+    expect(content(second).startsWith(content(first))).toBe(true);
+  });
+
+  it('a valid first answer is not asked again', async () => {
+    const { handler, logger, bodies } = setupAnswers([VALID]);
+    expect((await handler(proxyRequest())).status).toBe(200);
+    expect(bodies).toHaveLength(1);
+    expect(logger.events[0]).not.toHaveProperty('retry');
+    expect(logger.events[0]).not.toHaveProperty('invalidReason');
+  });
+
+  it('two invalid answers -> 502 after exactly two calls, with the reason of the last one', async () => {
+    const { handler, logger, bodies } = setupAnswers([NO_TOOL, { body: fixtureText('invalid-enum.json') }]);
+    expect(await handler(proxyRequest())).toMatchObject({ status: 502, body: errorBody('invalid_upstream_response') });
+    expect(bodies).toHaveLength(2);
+    expect(logger.events).toEqual([
+      expect.objectContaining({ status: 502, invalidReason: 'schema_invalid_fact', retry: 'failed' }),
+    ]);
+  });
+
+  it.each([
+    ['invalid-json.txt', 'invalid_json'],
+    ['invalid-no-tool-use.json', 'no_tool_use'],
+    ['invalid-max-tokens.json', 'max_tokens'],
+    ['invalid-extra-field.json', 'schema_unknown_key'],
+    ['invalid-two-status-quo.json', 'schema_too_many_status_quo'],
+  ])('%s is logged as %s and never returned', async (fixture, invalidReason) => {
+    const answer = { body: fixtureText(fixture) };
+    const { handler, logger } = setupAnswers([answer, answer]);
+    expect((await handler(proxyRequest())).body).toBe(errorBody('invalid_upstream_response'));
+    expect(logger.events[0].invalidReason).toBe(invalidReason);
+  });
+
+  it('an error of the provider is not retried', async () => {
+    const { handler, logger, bodies } = setupAnswers([{ status: 500, body: '' }]);
+    expect(await handler(proxyRequest())).toMatchObject({ status: 502, body: errorBody('upstream_error') });
+    expect(bodies).toHaveLength(1);
+    expect(logger.events[0]).not.toHaveProperty('retry');
+  });
+
+  it('an error of the provider in the retry is that error', async () => {
+    const { handler, logger } = setupAnswers([NO_TOOL, { status: 429, body: '' }]);
+    expect(await handler(proxyRequest())).toMatchObject({ status: 502, body: errorBody('upstream_error') });
+    expect(logger.events[0]).toMatchObject({ upstreamStatus: 429, invalidReason: 'no_tool_use', retry: 'failed' });
+  });
+
+  it('without budget for the retry the answer is still the invalid response', async () => {
+    const { handler, logger, bodies } = setupAnswers([NO_TOOL], { callsLeft: 1 });
+    expect(await handler(proxyRequest())).toMatchObject({ status: 502, body: errorBody('invalid_upstream_response') });
+    expect(bodies).toHaveLength(1);
+    expect(logger.events[0]).not.toHaveProperty('retry');
+  });
+
+  it.each([
+    [MIN_RETRY_MS, 2],
+    [MIN_RETRY_MS - 1, 1],
+  ])('with %i ms left of the timeout there are %i calls', async (leftMs, calls) => {
+    const slow = { ...NO_TOOL, ms: DEFAULT_UPSTREAM_TIMEOUT_MS - leftMs };
+    const { handler, bodies } = setupAnswers([slow, VALID]);
+    expect((await handler(proxyRequest())).status).toBe(calls === 2 ? 200 : 502);
+    expect(bodies).toHaveLength(calls);
+  });
+
+  it('both attempts share the timeout', async () => {
+    jest.useFakeTimers();
+    try {
+      let calls = 0;
+      const base = setup({
+        fetchFn: (url, init) => {
+          calls += 1;
+          if (calls === 2) return hangingFetch(url, init);
+          base.advance(DEFAULT_UPSTREAM_TIMEOUT_MS - 6_000);
+          return Promise.resolve({ status: 200, text: async () => NO_TOOL.body });
+        },
+      });
+      let status = 0;
+      const pending = base.handler(proxyRequest()).then((response) => (status = response.status));
+      await jest.advanceTimersByTimeAsync(5_999);
+      expect([calls, status]).toEqual([2, 0]);
+      await jest.advanceTimersByTimeAsync(1);
+      await pending;
+      expect(status).toBe(504);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });
 
