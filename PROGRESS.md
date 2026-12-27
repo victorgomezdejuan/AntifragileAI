@@ -126,7 +126,7 @@ Consolidated on 2026-12-02 from the "Unresolved risks" of sessions 001–015 (on
 
 ## Session log
 
-Archived sessions (verbatim text in `docs/progress/sessions-001-013.md`, `docs/progress/sessions-014-015.md`, `docs/progress/sessions-016.md`, `docs/progress/sessions-017-019.md`, `docs/progress/sessions-020.md`, `docs/progress/sessions-021.md`, `docs/progress/sessions-022.md`, `docs/progress/sessions-023.md`, `docs/progress/sessions-024-030.md`, `docs/progress/sessions-031.md`, `docs/progress/sessions-032.md`, `docs/progress/sessions-033.md`, `docs/progress/sessions-034.md`, `docs/progress/sessions-035.md`, `docs/progress/sessions-036.md`, `docs/progress/sessions-037.md`, `docs/progress/sessions-038.md`, `docs/progress/sessions-039.md`, `docs/progress/sessions-040.md`, `docs/progress/sessions-041.md`, `docs/progress/sessions-042.md`, `docs/progress/sessions-043.md`, `docs/progress/sessions-044.md`, `docs/progress/sessions-045.md`, `docs/progress/sessions-046.md`, `docs/progress/sessions-047.md`, `docs/progress/sessions-048.md`, `docs/progress/sessions-049.md`, `docs/progress/sessions-050.md`, `docs/progress/sessions-051.md`, `docs/progress/sessions-052.md`, `docs/progress/sessions-053.md`, `docs/progress/sessions-054.md`, `docs/progress/sessions-055.md`, `docs/progress/sessions-056.md` and `docs/progress/sessions-057.md`, `docs/progress/sessions-058.md`, `docs/progress/sessions-059.md`, `docs/progress/sessions-060.md`, `docs/progress/sessions-061.md`, `docs/progress/sessions-062.md`, `docs/progress/sessions-063.md`, `docs/progress/sessions-064.md`, `docs/progress/sessions-065.md`, `docs/progress/sessions-066.md`, `docs/progress/sessions-067.md`, `docs/progress/sessions-068.md`, `docs/progress/sessions-069.md`, `docs/progress/sessions-070.md`):
+Archived sessions (verbatim text in `docs/progress/sessions-001-013.md`, `docs/progress/sessions-014-015.md`, `docs/progress/sessions-016.md`, `docs/progress/sessions-017-019.md`, `docs/progress/sessions-020.md`, `docs/progress/sessions-021.md`, `docs/progress/sessions-022.md`, `docs/progress/sessions-023.md`, `docs/progress/sessions-024-030.md`, `docs/progress/sessions-031.md`, `docs/progress/sessions-032.md`, `docs/progress/sessions-033.md`, `docs/progress/sessions-034.md`, `docs/progress/sessions-035.md`, `docs/progress/sessions-036.md`, `docs/progress/sessions-037.md`, `docs/progress/sessions-038.md`, `docs/progress/sessions-039.md`, `docs/progress/sessions-040.md`, `docs/progress/sessions-041.md`, `docs/progress/sessions-042.md`, `docs/progress/sessions-043.md`, `docs/progress/sessions-044.md`, `docs/progress/sessions-045.md`, `docs/progress/sessions-046.md`, `docs/progress/sessions-047.md`, `docs/progress/sessions-048.md`, `docs/progress/sessions-049.md`, `docs/progress/sessions-050.md`, `docs/progress/sessions-051.md`, `docs/progress/sessions-052.md`, `docs/progress/sessions-053.md`, `docs/progress/sessions-054.md`, `docs/progress/sessions-055.md`, `docs/progress/sessions-056.md` and `docs/progress/sessions-057.md`, `docs/progress/sessions-058.md`, `docs/progress/sessions-059.md`, `docs/progress/sessions-060.md`, `docs/progress/sessions-061.md`, `docs/progress/sessions-062.md`, `docs/progress/sessions-063.md`, `docs/progress/sessions-064.md`, `docs/progress/sessions-065.md`, `docs/progress/sessions-066.md`, `docs/progress/sessions-067.md`, `docs/progress/sessions-068.md`, `docs/progress/sessions-069.md`, `docs/progress/sessions-070.md`, `docs/progress/sessions-071.md`):
 
 | Session | Date | Feature / goal | Result |
 | --- | --- | --- | --- |
@@ -200,15 +200,7 @@ Archived sessions (verbatim text in `docs/progress/sessions-001-013.md`, `docs/p
 | 068 | 2026-12-22 | `llm-proxy-deployment` | accepted |
 | 069 | 2026-12-23 | `proxy-abuse-hardening` | accepted |
 | 070 | 2026-12-23 | `help-resources-review` (phase A) | blocked (human sign-off) |
-
-### Session 071
-
-- Date: 2026-12-23
-- Goal: compare crisis signal detectors (local patterns, LLM flag, `jev`) before proposing any change (tooling), then plan `crisis-second-detector` (spec only).
-- Done: `scripts/crisis-eval.mjs`, `scripts/crisis-eval/` (synthetic ES/EN set, metrics, guide) and its tests. No app or proxy change. Session 066 archived in `docs/progress/sessions-066.md`.
-- Verification run: `--only local` on the 100 cases; `llm` and `jev` only against a simulated provider; `./init.sh` exit 0 (155 suites / 3182 tests).
-- Live run by the owner, same day: both providers' responses are read correctly; figures in the open items.
-- Next step: review `docs/specs/crisis-second-detector.md` (Q1–Q3) and the labels; then implement it with `feature-flow`.
+| 071 | 2026-12-23 | Crisis detector comparison (tooling); `crisis-second-detector` spec | done |
 
 ### Session 072
 
@@ -259,3 +251,11 @@ Archived sessions (verbatim text in `docs/progress/sessions-001-013.md`, `docs/p
 - Done: `README.md` created; description and topics set in the GitHub repository. Session 070 archived in `docs/progress/sessions-070.md`. After merging `main`, the README describes the automatic AI analysis of `guided-dilemma-flow`.
 - Verification run: the steps of `./init.sh`, run in parallel, all pass (159 suites / 3302 tests); every relative link and image in the README exists.
 - Next step: review and merge the PR; the owner chooses a license (the README says that all rights are reserved); next ready feature: `crisis-patterns-review`.
+
+### Session 076
+
+- Date: 2026-12-27
+- Goal: replace "Intake" in the Spanish UI, requested by the user (copy only, no feature; branch `claude/intake-spanish-translation-d078c7`).
+- Done: in ES the tab, its header, the "back" buttons and the discard dialogs say "Dilemas". EN and the internal name (`intake`) are unchanged. Session 071 archived in `docs/progress/sessions-071.md`.
+- Verification run: `npm run typecheck`, `npm run lint` and `npm test` pass (159 suites / 3302 tests). Not checked on the emulator.
+- Next step: review and merge; next ready feature: `crisis-patterns-review`.

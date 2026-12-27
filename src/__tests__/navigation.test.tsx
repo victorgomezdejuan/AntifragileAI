@@ -15,7 +15,7 @@ import { tabButton } from '@/navigation/testing/tabs';
 const systemLocales = (...tags: string[]) =>
   tags.map((languageTag) => ({ languageTag, languageCode: languageTag.split('-')[0] })) as unknown as ReturnType<typeof getLocales>;
 
-const ES_TITLES = ['Intake', 'Activas', 'Revisión', 'Calibración'];
+const ES_TITLES = ['Dilemas', 'Activas', 'Revisión', 'Calibración'];
 const EN_TITLES = ['Intake', 'Active', 'Review', 'Calibration'];
 
 beforeEach(async () => {
@@ -39,8 +39,8 @@ describe('tab navigation', () => {
     });
 
     expect(screen).toHavePathname('/');
-    expect(tabButton('Intake')).toBeSelected();
-    expect(screen.getByRole('header', { name: 'Intake' })).toBeTruthy();
+    expect(tabButton('Dilemas')).toBeSelected();
+    expect(screen.getByRole('header', { name: 'Dilemas' })).toBeTruthy();
     // dilemma-draft-capture: Intake is no longer a placeholder (own card + list of Drafts).
     expect(screen.getByTestId('intake-card')).toBeTruthy();
     expect(screen.queryByText('PRÓXIMAMENTE')).toBeNull();
@@ -105,7 +105,7 @@ describe('tab navigation', () => {
     ['/active', 'Activas'],
     ['/review', 'Revisión'],
     ['/calibration', 'Calibración'],
-    ['/', 'Intake'],
+    ['/', 'Dilemas'],
   ])('pressing the %s tab shows its "%s" screen', async (pathname, title) => {
     await renderRouter('./app', { initialUrl: pathname === '/' ? '/calibration' : '/' });
 
@@ -121,7 +121,7 @@ describe('tab navigation', () => {
     await renderRouter('./app', { initialUrl: '/calibration' });
 
     expect(screen.getByRole('button', { name: 'Calibración, 4 de 4' })).toBeSelected();
-    expect(screen.getByRole('button', { name: 'Intake, 1 de 4' })).not.toBeSelected();
+    expect(screen.getByRole('button', { name: 'Dilemas, 1 de 4' })).not.toBeSelected();
     expect(screen.queryAllByRole('button', { name: /tab/i })).toHaveLength(0);
 
     await act(() => i18n.changeLanguage('en'));

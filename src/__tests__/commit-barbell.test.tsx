@@ -420,7 +420,7 @@ describe('Barbell structure when committing', () => {
     await submit();
     await screen.findByTestId('commit-done');
     expect(screen).toHavePathname(`/commit/${id}`);
-    await fireEvent.press(screen.getByRole('button', { name: 'Volver a Intake' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Volver a Dilemas' }));
     await waitFor(() => expect(screen).toHavePathname('/'));
 
     const logged = consoleSpies.flatMap((s) => s.mock.calls).map((args) => JSON.stringify(args));

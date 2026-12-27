@@ -191,8 +191,8 @@ describe('committing a Canica', () => {
     expect(allText().filter((text) => sealed.some((value) => text.includes(value)))).toEqual([]);
     expect(allInputValues()).toEqual([]);
 
-    // "Volver a Intake": the Dilemma is no longer in Drafts, Evaluated or Discarded.
-    await fireEvent.press(screen.getByRole('button', { name: 'Volver a Intake' }));
+    // "Volver a Dilemas": the Dilemma is no longer in Drafts, Evaluated or Discarded.
+    await fireEvent.press(screen.getByRole('button', { name: 'Volver a Dilemas' }));
     await waitFor(() => expect(screen).toHavePathname('/'));
     await screen.findByTestId('drafts-empty');
     expect(screen.queryByTestId(`draft-row-${id}`)).toBeNull();
@@ -335,7 +335,7 @@ describe('committing a Canica', () => {
     await fillValidForm(own);
     await fireEvent.press(screen.getByRole('button', { name: 'Sellar y comprometer' }));
     await screen.findByTestId('commit-done');
-    await fireEvent.press(screen.getByRole('button', { name: 'Volver a Intake' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Volver a Dilemas' }));
     await waitFor(() => expect(screen).toHavePathname('/'));
 
     await act(async () => router.push({ pathname: '/evaluation/[id]', params: { id: String(id) } }));
@@ -423,7 +423,7 @@ describe('committing a Canica', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Sellar y comprometer' }));
     await screen.findByTestId('commit-done');
     expect(screen).toHavePathname(`/commit/${id}`);
-    await fireEvent.press(screen.getByRole('button', { name: 'Volver a Intake' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Volver a Dilemas' }));
     await waitFor(() => expect(screen).toHavePathname('/'));
 
     const logged = consoleSpies.flatMap((s) => s.mock.calls).map((args) => JSON.stringify(args));

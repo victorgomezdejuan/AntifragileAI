@@ -71,7 +71,7 @@ describe('onboarding with disclaimer', () => {
     await fireEvent.press(screen.getByTestId('onboarding-accept'));
 
     expect(screen).toHavePathname('/');
-    expect(tabButton('Intake')).toBeSelected();
+    expect(tabButton('Dilemas')).toBeSelected();
     expect(screen.queryByText('Antes de empezar')).toBeNull();
     expect(await AsyncStorage.getItem(DISCLAIMER_ACCEPTANCE_KEY)).toBe('{"version":2,"acceptedAt":1795428000000}');
   });
@@ -81,7 +81,7 @@ describe('onboarding with disclaimer', () => {
     await renderRouter('./app', { initialUrl: '/' });
 
     expect(screen).toHavePathname('/');
-    expect(tabButton('Intake')).toBeSelected();
+    expect(tabButton('Dilemas')).toBeSelected();
     expect(screen.queryByText('Antes de empezar')).toBeNull();
     expect(acceptButton()).toBeNull();
   });
@@ -160,7 +160,7 @@ describe('onboarding with disclaimer', () => {
     await fireEvent.press(screen.getByTestId('onboarding-accept'));
 
     expect(screen).toHavePathname('/');
-    expect(tabButton('Intake')).toBeSelected();
+    expect(tabButton('Dilemas')).toBeSelected();
     expect(warn).toHaveBeenCalledWith('[onboarding] disclaimer acceptance not saved');
     expect(await AsyncStorage.getItem(DISCLAIMER_ACCEPTANCE_KEY)).toBeNull();
 

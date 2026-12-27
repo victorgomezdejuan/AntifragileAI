@@ -1,7 +1,7 @@
 // Catálogo fuente (español). `en.ts` debe tener exactamente la misma forma.
 export const es = {
   tabs: {
-    index: 'Intake',
+    index: 'Dilemas',
     active: 'Activas',
     review: 'Revisión',
     calibration: 'Calibración',
@@ -123,7 +123,7 @@ export const es = {
     },
     unavailable: {
       title: 'Este Dilema ya no está disponible',
-      back: 'Volver a Intake',
+      back: 'Volver a Dilemas',
     },
     facts: {
       section: 'Hechos',
@@ -137,7 +137,7 @@ export const es = {
       action: 'Descartar Dilema',
       confirmTitle: '¿Descartar este Dilema?',
       confirmBody:
-        'Dejará de estar entre tus Borradores y no podrás volver a editarlo. Los cambios sin guardar se perderán. Después podrás borrarlo desde Intake.',
+        'Dejará de estar entre tus Borradores y no podrás volver a editarlo. Los cambios sin guardar se perderán. Después podrás borrarlo desde la pestaña Dilemas.',
       cancel: 'Cancelar',
       confirm: 'Descartar',
       failed: 'No se pudo descartar el Dilema. Inténtalo de nuevo.',
@@ -466,7 +466,7 @@ export const es = {
     editDilemmaHint: 'Abre el texto y las Opciones de este Dilema; al guardar cambios vuelve a Borrador',
     // Acción, título, botones y error se reutilizan de `intake.discard`; solo el cuerpo cambia.
     discardBody:
-      'Dejará de estar entre tus Evaluados y no podrás volver a corregir sus Hechos. Después podrás borrarlo desde Intake.',
+      'Dejará de estar entre tus Evaluados y no podrás volver a corregir sus Hechos. Después podrás borrarlo desde la pestaña Dilemas.',
     commit: {
       action: 'Comprometer Decisión',
       hint: 'Elige una Opción, tu Criterio de Éxito, tu Confianza Inicial y tus Supuestos, y séllalos',
@@ -660,7 +660,7 @@ export const es = {
     done: {
       title: 'Decisión comprometida',
       body: 'Tu razonamiento ha quedado sellado: no se puede editar y no lo verás hasta que registres el Resultado Real en la Revisión a Ciegas, dentro de {{days}} días. Así podrás comparar lo que pensabas con lo que pasó sin reescribirlo.',
-      back: 'Volver a Intake',
+      back: 'Volver a Dilemas',
       barbell: 'Con estructura Barbell: una parte segura y una apuesta convexa.',
       experiment:
         'Experimento sellado: verás qué querías aprender, tu tope de coste y tu regla de parada cuando reveles la Revisión a Ciegas.',

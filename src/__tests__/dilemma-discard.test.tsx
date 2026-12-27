@@ -118,7 +118,7 @@ describe('discarding and deleting a Dilemma', () => {
     const [title, body, buttons] = alert.mock.calls[0] as [string, string, AlertButton[]];
     expect(title).toBe('¿Descartar este Dilema?');
     expect(body).toBe(
-      'Dejará de estar entre tus Borradores y no podrás volver a editarlo. Los cambios sin guardar se perderán. Después podrás borrarlo desde Intake.',
+      'Dejará de estar entre tus Borradores y no podrás volver a editarlo. Los cambios sin guardar se perderán. Después podrás borrarlo desde la pestaña Dilemas.',
     );
     expect(buttons.map((b) => [b.text, b.style])).toEqual([
       ['Cancelar', 'cancel'],
@@ -268,7 +268,7 @@ describe('discarding and deleting a Dilemma', () => {
     await act(async () => router.push({ pathname: '/dilemma/[id]', params: { id: String(id) } }));
     expect(await screen.findByRole('header', { name: 'Este Dilema ya no está disponible' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Descartar Dilema' })).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: 'Volver a Intake' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Volver a Dilemas' }));
     expect(screen).toHavePathname('/');
 
     await act(async () => router.push({ pathname: '/facts/[id]', params: { id: String(id) } }));
@@ -382,7 +382,7 @@ describe('discarding an Evaluated Dilemma from its Evaluation', () => {
     let [title, body, buttons] = alert.mock.calls[0] as [string, string, AlertButton[]];
     expect(title).toBe('¿Descartar este Dilema?');
     expect(body).toBe(
-      'Dejará de estar entre tus Evaluados y no podrás volver a corregir sus Hechos. Después podrás borrarlo desde Intake.',
+      'Dejará de estar entre tus Evaluados y no podrás volver a corregir sus Hechos. Después podrás borrarlo desde la pestaña Dilemas.',
     );
     expect(body).not.toMatch(/Borradores/);
     expect(buttons.map((b) => [b.text, b.style])).toEqual([

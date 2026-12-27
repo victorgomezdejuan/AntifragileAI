@@ -31,7 +31,7 @@ beforeEach(async () => {
 describe('Settings: language', () => {
   it('switches to English without restarting and persists it (scenario 3)', async () => {
     await renderRouter('./app', { initialUrl: '/' });
-    ['Intake', 'Activas', 'Revisión', 'Calibración'].forEach((title, i) => {
+    ['Dilemas', 'Activas', 'Revisión', 'Calibración'].forEach((title, i) => {
       expect(screen.getByRole('button', { name: `${title}, ${i + 1} de 4` })).toBeTruthy();
     });
     expect(tabButton('Activas')).toBeTruthy();

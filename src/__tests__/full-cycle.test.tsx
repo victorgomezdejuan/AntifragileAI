@@ -70,7 +70,7 @@ type Lang = {
 const LANGS: Lang[] = [
   {
     lang: 'es',
-    tabs: { intake: 'Intake', active: 'Activas', review: 'Revisión', calibration: 'Calibración' },
+    tabs: { intake: 'Dilemas', active: 'Activas', review: 'Revisión', calibration: 'Calibración' },
     newDilemma: 'Plantear un Dilema',
     dilemmaLabel: 'Tu Dilema',
     optionLabel: 'Opción 1',
@@ -81,7 +81,7 @@ const LANGS: Lang[] = [
     ventanaChip: 'VENTANA',
     commitVentana: 'Comprometer Ventana',
     committedTitle: 'Decisión comprometida',
-    backToIntake: 'Volver a Intake',
+    backToIntake: 'Volver a Dilemas',
     checkinDue: 'CHECK-IN PENDIENTE',
     openCheckin: 'Abrir el Check-in de Supuestos de ',
     saveCheckin: 'Guardar Check-in',
