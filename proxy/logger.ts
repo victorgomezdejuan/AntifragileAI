@@ -3,6 +3,10 @@
  * serializes only its allowed keys. The only file in `proxy/` that uses `console`.
  * The request body, the token, the IP and the model response are never logged.
  */
+import type { ExtractionResultErrorCode } from '../src/llm/extraction/contract';
+
+import type { ToolUseFailure } from './anthropic';
+
 export type ProxyErrorCode =
   | 'method_not_allowed'
   | 'unauthorized'
@@ -14,6 +18,9 @@ export type ProxyErrorCode =
   | 'upstream_error'
   | 'invalid_upstream_response'
   | 'upstream_timeout';
+
+/** Why an extraction response was rejected: fixed codes, never a field value or a text of the response. */
+export type InvalidResponseReason = 'invalid_json' | ToolUseFailure | `schema_${ExtractionResultErrorCode}`;
 
 export interface ProxyLogEvent {
   /** `extraction` (`handler.ts`), `explanation` (`explanationHandler.ts`) or `token` (`tokenHandler.ts`). */
@@ -32,6 +39,10 @@ export interface ProxyLogEvent {
    * it answered (`crisisCheck.ts`). Do not add a more explicit field.
    */
   readonly crisisCheck?: 'ok' | 'failed';
+  /** `extraction` events: why the last rejected response of the LLM was invalid. Never sent to the client. */
+  readonly invalidReason?: InvalidResponseReason;
+  /** `extraction` events in which the LLM was asked again after an invalid response: how that ended. */
+  readonly retry?: 'ok' | 'failed';
 }
 
 export interface ProxyLogger {
@@ -48,6 +59,8 @@ export const PROXY_LOG_EVENT_KEYS = [
   'outputTokens',
   'upstreamStatus',
   'crisisCheck',
+  'invalidReason',
+  'retry',
 ] as const;
 
 /** Copies only the allowed keys (defense against casts that add fields). */

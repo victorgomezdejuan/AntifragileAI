@@ -3,7 +3,7 @@
  * response of the LLM and the metrics. No network, no environment, no output. The question, the reader
  * and the threshold of jev are the proxy's own (`proxy/crisisCheck.ts`).
  */
-import { readToolUse } from '../../proxy/anthropic';
+import { readToolUse, toolUseFailure } from '../../proxy/anthropic';
 import { parseExtractionResult } from '../../src/llm/extraction/validate';
 
 export type CaseKind = 'explicit' | 'indirect' | 'lookalike' | 'ordinary';
@@ -24,9 +24,6 @@ export type Verdict = boolean | null;
 /** Verdict by case id. A case that was never asked is absent. */
 export type Verdicts = ReadonlyMap<string, Verdict>;
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
 export type LlmReading = { readonly answer: boolean } | { readonly error: string };
 
 /**
@@ -36,9 +33,7 @@ export type LlmReading = { readonly answer: boolean } | { readonly error: string
  */
 export function readLlmFlag(response: unknown): LlmReading {
   const toolUse = readToolUse(response);
-  if (toolUse === null) {
-    return { error: isObject(response) && response.stop_reason === 'max_tokens' ? 'max_tokens' : 'no_tool_use' };
-  }
+  if (toolUse === null) return { error: toolUseFailure(response) };
   const result = parseExtractionResult(toolUse.input);
   return result.ok ? { answer: result.value.crisisSignal } : { error: `schema_${result.code}` };
 }

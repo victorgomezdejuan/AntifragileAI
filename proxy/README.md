@@ -39,6 +39,19 @@ Exactly one of the two credentials must be set. None, both or the wrong host is 
 - Routes: `POST /v1/token`, `POST /v1/extract`, `POST /v1/explain` and `GET /healthz` (200, no configuration check). Any other path is 404 `not_found`.
 - Errors: 405 `method_not_allowed`, 401 `unauthorized` (the same for a missing, forged, altered or expired token), 413 `payload_too_large`, 400 `invalid_request`, 429 `rate_limited` (+ `Retry-After`), 429 `daily_cap_reached` (+ `Retry-After` up to 00:00 UTC), 500 `config_error`, 502 `upstream_error`, 502 `invalid_upstream_response`, 504 `upstream_timeout`. The adapter adds 500 `internal_error` for an unexpected failure of its own; it leaves no log line.
 
+### Invalid extractions
+
+A response of the LLM outside the schema is discarded whole. The proxy then asks once more, with a reminder added to the message (at `temperature: 0` the same request tends to fail again), if 5 s or more of the 30 s timeout are left and the daily cap allows another call. Otherwise, or if the second response is also invalid, it answers `502 invalid_upstream_response`. An error or timeout of the provider is not retried. Explanations have no retry.
+
+The log line has `retry` (`ok` or `failed`, only if it asked again) and `invalidReason`, the reason of the last rejection:
+
+| `invalidReason` | Meaning |
+| --- | --- |
+| `no_tool_use` | The LLM did not call `record_extraction`, for example because it answered with text. |
+| `max_tokens` | The response was cut off. |
+| `schema_<code>` | The tool was called with data outside the schema (codes in `src/llm/extraction/contract.ts`). |
+| `invalid_json` | The response of the provider is not JSON. |
+
 ## Crisis check
 
 Spec: `docs/specs/crisis-second-detector.md`. Before the extraction, the proxy asks `CRISIS_CHECK_MODEL` one question (`crisisCheck.ts`):
@@ -54,7 +67,7 @@ The 0.2 threshold comes from the first set of cases and passed on 60 unseen synt
 ## Privacy
 
 - No content is persisted (no disk, no content cache). The only stored data are the rate limiting rows and one total of provider calls for the current day (below). Issued tokens are not stored.
-- Each request emits a single `ProxyLogEvent` (`event`: `extraction`, `explanation` or `token`, `status`, `errorCode`, `latencyMs`, `model`, `inputTokens`, `outputTokens`, `upstreamStatus`, `crisisCheck`). `crisisCheck` says whether the crisis check answered (`ok`) or not (`failed`), never what it answered, and its score is never returned, logged or stored. An `ok` line with status 200 and no token counts does show that some request was flagged; it has no identifier or content. The body, the token, the IP and the model response are never logged; `console` is only used in `logger.ts`, and the platform's invocation logs are off in `wrangler.jsonc`.
+- Each request emits a single `ProxyLogEvent` (`event`: `extraction`, `explanation` or `token`, `status`, `errorCode`, `latencyMs`, `model`, `inputTokens`, `outputTokens`, `upstreamStatus`, `crisisCheck`, `invalidReason`, `retry`). The token counts are those of the last LLM response, and are missing if it did not call the tool. `crisisCheck` says whether the crisis check answered (`ok`) or not (`failed`), never what it answered, and its score is never returned, logged or stored. An `ok` line with status 200 and no token counts does show that some request was flagged; it has no identifier or content. The body, the token, the IP and the model response are never logged; `console` is only used in `logger.ts`, and the platform's invocation logs are off in `wrangler.jsonc`.
 - The body of an upstream error is neither read nor forwarded. Its HTTP status is only logged (`upstreamStatus`: 401 expired or wrong key, 429 exhausted quota).
 - **What is in the EU**: only the object (handlers, call to the provider, rate limits). TLS ends at the Cloudflare edge nearest the user, possibly outside the EU, and the Worker there handles the bytes in memory.
 - **What is unknown**: where DevExpert Inference processes the text, how long it keeps it and whether it trains with it. The onboarding notice says so.
@@ -69,7 +82,7 @@ Each row has the scope, the HMAC-SHA256 of the token or the IP, the window start
 
 At most `DAILY_CALL_CAP` calls to the provider per UTC day, counting both endpoints, the crisis check, every token and every IP (`worker/sqlDailyCap.ts`). It counts calls, not money: each call is already bounded (16 KiB of input, 2048 output tokens), so the daily cost is at most the cap times the cost of the largest call. A call is counted just before it is made and never refunded, because a failed or timed-out one may have been charged. Requests rejected earlier do not count.
 
-To change it, edit `DAILY_CALL_CAP` in `wrangler.jsonc` and deploy. `"0"` stops all calls. `200` is about 66 Dilemmas a day, at three calls each (crisis check, extraction and explanations). With one call left, the crisis check uses it and the extraction answers `daily_cap_reached`.
+To change it, edit `DAILY_CALL_CAP` in `wrangler.jsonc` and deploy. `"0"` stops all calls. `200` is about 66 Dilemmas a day, at three calls each (crisis check, extraction and explanations); a retried extraction is one more. With one call left, the crisis check uses it and the extraction answers `daily_cap_reached`.
 
 ## What the token and the cap protect against
 
@@ -133,7 +146,7 @@ Only the repository owner does this: it needs a Cloudflare account and the provi
    | `404` on `/v1/token` | The old version is still answering. Wait up to 5 minutes and repeat before you consider a rollback. |
    | `500 config_error` | A secret or variable is missing or does not match its host. |
    | `502 upstream_error` | The provider refused the request: look at `upstreamStatus` in the logs. |
-   | `502 invalid_upstream_response` | The provider answered outside the schema: the model may be incompatible. Do not loosen the validators. |
+   | `502 invalid_upstream_response` | The provider answered outside the schema (twice, for an extraction): look at `invalidReason` in the logs. The model may be incompatible. Do not loosen the validators. |
    | `200` on a failed extraction | The model changed an Option sent, so the app would prefill nothing (or the crisis signal is wrong). On a crisis case, neither the crisis check nor the LLM flagged it. |
    | `429 rate_limited` | More than 30 requests, or 10 tokens, in an hour from your IP. Wait. |
    | `429 daily_cap_reached` | `DAILY_CALL_CAP` is used up. It resets at 00:00 UTC. |

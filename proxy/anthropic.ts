@@ -24,7 +24,12 @@ export type ProxyFetch = (
   init: { method: 'POST'; headers: Record<string, string>; body: string; signal: AbortSignal },
 ) => Promise<{ status: number; text(): Promise<string> }>;
 
-export function buildAnthropicBody(model: string, request: ExtractionRequest): Record<string, unknown> {
+/** Body of the extraction call. `isRetry`: the second attempt, with a reminder in the user message. */
+export function buildAnthropicBody(
+  model: string,
+  request: ExtractionRequest,
+  isRetry = false,
+): Record<string, unknown> {
   return {
     model,
     max_tokens: EXTRACTION_MAX_TOKENS,
@@ -32,7 +37,7 @@ export function buildAnthropicBody(model: string, request: ExtractionRequest): R
     system: SYSTEM_PROMPTS[request.language],
     tools: [EXTRACTION_TOOL],
     tool_choice: { type: 'tool', name: EXTRACTION_TOOL_NAME },
-    messages: [{ role: 'user', content: buildUserMessage(request) }],
+    messages: [{ role: 'user', content: buildUserMessage(request, isRetry) }],
   };
 }
 
@@ -88,3 +93,9 @@ export function readToolUse(response: unknown, toolName: string = EXTRACTION_TOO
     outputTokens: tokenCount(usage.output_tokens),
   };
 }
+
+export type ToolUseFailure = 'max_tokens' | 'no_tool_use';
+
+/** Why `readToolUse` returned `null`, without content: cut off, or no usable tool call. */
+export const toolUseFailure = (response: unknown): ToolUseFailure =>
+  isObject(response) && response.stop_reason === 'max_tokens' ? 'max_tokens' : 'no_tool_use';
