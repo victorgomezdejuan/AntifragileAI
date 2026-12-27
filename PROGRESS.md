@@ -126,7 +126,7 @@ Consolidated on 2026-12-02 from the "Unresolved risks" of sessions 001–015 (on
 
 ## Session log
 
-Archived sessions (verbatim text in `docs/progress/sessions-001-013.md`, `docs/progress/sessions-014-015.md`, `docs/progress/sessions-016.md`, `docs/progress/sessions-017-019.md`, `docs/progress/sessions-020.md`, `docs/progress/sessions-021.md`, `docs/progress/sessions-022.md`, `docs/progress/sessions-023.md`, `docs/progress/sessions-024-030.md`, `docs/progress/sessions-031.md`, `docs/progress/sessions-032.md`, `docs/progress/sessions-033.md`, `docs/progress/sessions-034.md`, `docs/progress/sessions-035.md`, `docs/progress/sessions-036.md`, `docs/progress/sessions-037.md`, `docs/progress/sessions-038.md`, `docs/progress/sessions-039.md`, `docs/progress/sessions-040.md`, `docs/progress/sessions-041.md`, `docs/progress/sessions-042.md`, `docs/progress/sessions-043.md`, `docs/progress/sessions-044.md`, `docs/progress/sessions-045.md`, `docs/progress/sessions-046.md`, `docs/progress/sessions-047.md`, `docs/progress/sessions-048.md`, `docs/progress/sessions-049.md`, `docs/progress/sessions-050.md`, `docs/progress/sessions-051.md`, `docs/progress/sessions-052.md`, `docs/progress/sessions-053.md`, `docs/progress/sessions-054.md`, `docs/progress/sessions-055.md`, `docs/progress/sessions-056.md` and `docs/progress/sessions-057.md`, `docs/progress/sessions-058.md`, `docs/progress/sessions-059.md`, `docs/progress/sessions-060.md`, `docs/progress/sessions-061.md`, `docs/progress/sessions-062.md`, `docs/progress/sessions-063.md`, `docs/progress/sessions-064.md`, `docs/progress/sessions-065.md`, `docs/progress/sessions-066.md`, `docs/progress/sessions-067.md`, `docs/progress/sessions-068.md`, `docs/progress/sessions-069.md`):
+Archived sessions (verbatim text in `docs/progress/sessions-001-013.md`, `docs/progress/sessions-014-015.md`, `docs/progress/sessions-016.md`, `docs/progress/sessions-017-019.md`, `docs/progress/sessions-020.md`, `docs/progress/sessions-021.md`, `docs/progress/sessions-022.md`, `docs/progress/sessions-023.md`, `docs/progress/sessions-024-030.md`, `docs/progress/sessions-031.md`, `docs/progress/sessions-032.md`, `docs/progress/sessions-033.md`, `docs/progress/sessions-034.md`, `docs/progress/sessions-035.md`, `docs/progress/sessions-036.md`, `docs/progress/sessions-037.md`, `docs/progress/sessions-038.md`, `docs/progress/sessions-039.md`, `docs/progress/sessions-040.md`, `docs/progress/sessions-041.md`, `docs/progress/sessions-042.md`, `docs/progress/sessions-043.md`, `docs/progress/sessions-044.md`, `docs/progress/sessions-045.md`, `docs/progress/sessions-046.md`, `docs/progress/sessions-047.md`, `docs/progress/sessions-048.md`, `docs/progress/sessions-049.md`, `docs/progress/sessions-050.md`, `docs/progress/sessions-051.md`, `docs/progress/sessions-052.md`, `docs/progress/sessions-053.md`, `docs/progress/sessions-054.md`, `docs/progress/sessions-055.md`, `docs/progress/sessions-056.md` and `docs/progress/sessions-057.md`, `docs/progress/sessions-058.md`, `docs/progress/sessions-059.md`, `docs/progress/sessions-060.md`, `docs/progress/sessions-061.md`, `docs/progress/sessions-062.md`, `docs/progress/sessions-063.md`, `docs/progress/sessions-064.md`, `docs/progress/sessions-065.md`, `docs/progress/sessions-066.md`, `docs/progress/sessions-067.md`, `docs/progress/sessions-068.md`, `docs/progress/sessions-069.md`, `docs/progress/sessions-070.md`):
 
 | Session | Date | Feature / goal | Result |
 | --- | --- | --- | --- |
@@ -198,17 +198,8 @@ Archived sessions (verbatim text in `docs/progress/sessions-001-013.md`, `docs/p
 | 066 | 2026-12-22 | `heuristic-guards-ast` | accepted |
 | 067 | 2026-12-22 | `jest-stability` | accepted |
 | 068 | 2026-12-22 | `llm-proxy-deployment` | accepted |
-
-### Session 070
-
-- Date: 2026-12-23
-- Goal: `help-resources-review`, phase A only (implementer; spec `docs/specs/help-resources-review.md`, D1–D8; branch `feature/help-resources-review`, `feature-flow`).
-- Done: own resources for MX, AR and CO in ES and EN; neutral Spanish in the `crisis` texts; directory text limited to what its source supports; unsigned sign-off sheet. No number or text has been approved by a person: marks kept, status `blocked` (human review not expected in the short term; the owner chose to publish phase A on its own). Session 065 archived in `docs/progress/sessions-065.md`.
-- Verification run: `./init.sh` exit 0 (154 suites / 3167 tests); focused jest 9 suites / 213 tests; 6 negative checks failed as expected and were reverted; emulator (Expo Go, per-app locale) in MX, AR and CO, ES and EN, without tapping any call button. Details in `feature_list.json`.
-- Not verified: that any line answers or works as described (nobody called; the sources are desk research); iOS.
-- Decision for the owner: a possible `CONSTRAINTS.md` rule requiring a human sign-off for these numbers was not added; it is mentioned in the sheet as optional.
-- Validation: independent validator, phase A only: ready for sign-off, no blocking findings (`./init.sh` and the 6 negatives re-run). Not an `accept` of the feature.
-- Next step: review and merge the phase A PR; when a named person signs `docs/evidence/help-resources-review/sign-off.md`, phase B on a new branch. Meanwhile, next ready feature: `crisis-patterns-review`.
+| 069 | 2026-12-23 | `proxy-abuse-hardening` | accepted |
+| 070 | 2026-12-23 | `help-resources-review` (phase A) | blocked (human sign-off) |
 
 ### Session 071
 
@@ -260,3 +251,11 @@ Archived sessions (verbatim text in `docs/progress/sessions-001-013.md`, `docs/p
 - Not verified: TalkBack, large font sizes, small screens, iOS.
 - Validation: independent validator, **revise** on 2026-12-24: going back from the Facts and saving deleted the Options added from the AI (F1); two quick taps opened the Facts twice (F2); a lost "I don't know" note and inaccurate copy and docs (F3, F4). All repaired, with tests. **Accept** on the repair, same day; its notes L1 and L3 were fixed afterwards.
 - Next step: review and merge the PR; next ready feature: `crisis-patterns-review`.
+
+### Session 075
+
+- Date: 2026-12-24/25
+- Goal: README and GitHub repository details, requested by the user (docs only, no feature; branch `claude/project-readme-setup-7c23d6`).
+- Done: `README.md` created; description and topics set in the GitHub repository. Session 070 archived in `docs/progress/sessions-070.md`. After merging `main`, the README describes the automatic AI analysis of `guided-dilemma-flow`.
+- Verification run: the steps of `./init.sh`, run in parallel, all pass (159 suites / 3302 tests); every relative link and image in the README exists.
+- Next step: review and merge the PR; the owner chooses a license (the README says that all rights are reserved); next ready feature: `crisis-patterns-review`.
