@@ -5,7 +5,7 @@
  *
  * Order: method -> token -> size -> JSON/validation -> rate limit -> config -> (daily cap -> crisis
  * check, if configured) -> daily cap -> upstream (timeout) -> validation -> 200. An invalid response is
- * discarded whole, never repaired, and the LLM is asked once more (`MIN_RETRY_MS`). If the crisis check
+ * discarded whole, never repaired, and the LLM is asked again (`MAX_RETRIES`). If the crisis check
  * flags, the answer is 200 `{"crisisSignal":true}` and the LLM is not called; if it fails, the extraction
  * runs all the same and its own `crisisSignal` still counts. Errors are content-free
  * `{ "error": "<code>" }`; the upstream body is never forwarded or logged. Each request emits exactly
@@ -67,8 +67,10 @@ export interface ExtractionHandlerDeps {
   readonly timeoutMs?: number;
 }
 
+/** Calls after an invalid extraction. The provider sometimes returns an empty response, in about 1 s. */
+export const MAX_RETRIES = 2;
 /**
- * Both attempts share `timeoutMs`, so that the answer arrives before the app gives up. With less than
+ * All the attempts share `timeoutMs`, so that the answer arrives before the app gives up. With less than
  * this left there is no retry.
  */
 export const MIN_RETRY_MS = 5_000;
@@ -227,14 +229,13 @@ export function createExtractionHandler(deps: ExtractionHandlerDeps): (req: Prox
       const llmStartedAt = deps.now();
       reserveCall();
       let reading = await callLlm(timeoutMs, false);
-      if (!reading.ok) {
+      for (let retries = 0; !reading.ok && retries < MAX_RETRIES; retries += 1) {
         const remainingMs = timeoutMs - (deps.now() - llmStartedAt);
         // Without budget for the retry, the answer is the invalid response: the LLM did run.
-        if (remainingMs >= MIN_RETRY_MS && deps.dailyCap.reserve().allowed) {
-          retry = 'failed';
-          reading = await callLlm(remainingMs, true);
-          if (reading.ok) retry = 'ok';
-        }
+        if (remainingMs < MIN_RETRY_MS || !deps.dailyCap.reserve().allowed) break;
+        retry = 'failed';
+        reading = await callLlm(remainingMs, true);
+        if (reading.ok) retry = 'ok';
       }
       if (!reading.ok) throw new HandlerError('invalid_upstream_response');
 

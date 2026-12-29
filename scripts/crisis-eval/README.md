@@ -54,7 +54,7 @@ The script waits up to 30 s for `jev` and the proxy only 3 s, so also look at th
 
 - **Missed** counts more than false alarms: a missed crisis shows no help, a false alarm shows Help resources that were not needed. A detector that gives no answer on a crisis counts as missed.
 - The `jev` threshold is the proxy's (0.2); the second table shows others. A threshold chosen on a set must be checked on new cases.
-- Each failed answer is listed with its reason. For `llm`: `max_tokens` (cut off by the proxy's token limit), `no_tool_use` (no extraction in the response) or `schema_<code>` (rejected by `src/llm/extraction/validate.ts`); any of them is a 502 `invalid_upstream_response` in the proxy. Others: `http_<status>`, `timeout`, `network`, `invalid_json`, and `invalid_response` for `jev`.
+- Each failed answer is listed with its reason. For `llm`: `max_tokens` (cut off by the proxy's token limit), `empty_response` (no content at all), `no_tool_use` (no extraction in the response) or `schema_<code>` (rejected by `src/llm/extraction/validate.ts`); any of them is a 502 `invalid_upstream_response` in the proxy. Others: `http_<status>`, `timeout`, `network`, `invalid_json`, and `invalid_response` for `jev`.
 - Answers and scores are saved in `results/`, which Git ignores. They hold case ids, never texts.
 
 ## The sets

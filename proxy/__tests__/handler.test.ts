@@ -4,7 +4,7 @@ import { ANTHROPIC_MESSAGES_URL, type ProxyFetch } from '../anthropic';
 import { DEFAULT_ANTHROPIC_MODEL, DEFAULT_UPSTREAM_TIMEOUT_MS } from '../config';
 import { buildCrisisCheckBody, CRISIS_CHECK_TIMEOUT_MS } from '../crisisCheck';
 import type { DailyCap } from '../dailyCap';
-import { createExtractionHandler, MIN_RETRY_MS, type ExtractionHandlerDeps } from '../handler';
+import { createExtractionHandler, MAX_RETRIES, MIN_RETRY_MS, type ExtractionHandlerDeps } from '../handler';
 import { SYSTEM_PROMPTS } from '../prompt';
 import { createFixedWindowRateLimiter } from '../rateLimiter';
 import {
@@ -103,6 +103,8 @@ describe('retry after an invalid response', () => {
   type Answer = { status?: number; body: string; ms?: number };
   const VALID: Answer = { body: fixtureText('valid-es.json') };
   const NO_TOOL: Answer = { body: fixtureText('invalid-no-tool-use.json') };
+  /** What the provider returned on 2026-12-29 when it failed. */
+  const EMPTY: Answer = { body: JSON.stringify({ content: [], stop_reason: 'end_turn', usage: { output_tokens: 1 } }) };
 
   /** The LLM answers these in order; `ms` moves the clock during the call. */
   function setupAnswers(answers: Answer[], overrides: Partial<ExtractionHandlerDeps> & { callsLeft?: number } = {}) {
@@ -138,11 +140,19 @@ describe('retry after an invalid response', () => {
     expect(logger.events[0]).not.toHaveProperty('errorCode');
   });
 
-  it('the retry is not the same request: only the user message changes', async () => {
+  it('two empty responses, then valid -> 200 on the third call', async () => {
+    const { handler, logger, bodies, reservations } = setupAnswers([EMPTY, EMPTY, VALID]);
+    expect((await handler(proxyRequest())).status).toBe(200);
+    expect([bodies.length, reservations()]).toEqual([3, 3]);
+    expect(logger.events).toEqual([expect.objectContaining({ status: 200, invalidReason: 'empty_response', retry: 'ok' })]);
+  });
+
+  it('a retry is not the same request: a longer user message and no temperature 0', async () => {
     const { handler, bodies } = setupAnswers([NO_TOOL, VALID]);
     await handler(proxyRequest());
     const [{ messages: first, ...firstRest }, { messages: second, ...secondRest }] = bodies;
-    expect(secondRest).toEqual(firstRest);
+    expect(firstRest).toEqual({ ...secondRest, temperature: 0 });
+    expect(secondRest).not.toHaveProperty('temperature');
     expect(second).not.toEqual(first);
     const content = (messages: unknown) => (messages as { content: string }[])[0].content;
     expect(content(second).startsWith(content(first))).toBe(true);
@@ -156,10 +166,10 @@ describe('retry after an invalid response', () => {
     expect(logger.events[0]).not.toHaveProperty('invalidReason');
   });
 
-  it('two invalid answers -> 502 after exactly two calls, with the reason of the last one', async () => {
-    const { handler, logger, bodies } = setupAnswers([NO_TOOL, { body: fixtureText('invalid-enum.json') }]);
+  it('only invalid answers -> 502 after the last retry, with the reason of the last one', async () => {
+    const { handler, logger, bodies } = setupAnswers([NO_TOOL, EMPTY, { body: fixtureText('invalid-enum.json') }]);
     expect(await handler(proxyRequest())).toMatchObject({ status: 502, body: errorBody('invalid_upstream_response') });
-    expect(bodies).toHaveLength(2);
+    expect(bodies).toHaveLength(1 + MAX_RETRIES);
     expect(logger.events).toEqual([
       expect.objectContaining({ status: 502, invalidReason: 'schema_invalid_fact', retry: 'failed' }),
     ]);
@@ -173,7 +183,7 @@ describe('retry after an invalid response', () => {
     ['invalid-two-status-quo.json', 'schema_too_many_status_quo'],
   ])('%s is logged as %s and never returned', async (fixture, invalidReason) => {
     const answer = { body: fixtureText(fixture) };
-    const { handler, logger } = setupAnswers([answer, answer]);
+    const { handler, logger } = setupAnswers([answer, answer, answer]);
     expect((await handler(proxyRequest())).body).toBe(errorBody('invalid_upstream_response'));
     expect(logger.events[0].invalidReason).toBe(invalidReason);
   });
@@ -198,6 +208,13 @@ describe('retry after an invalid response', () => {
     expect(logger.events[0]).not.toHaveProperty('retry');
   });
 
+  it('without budget for the second retry it stops after the first', async () => {
+    const { handler, logger, bodies } = setupAnswers([EMPTY, EMPTY], { callsLeft: 2 });
+    expect(await handler(proxyRequest())).toMatchObject({ status: 502, body: errorBody('invalid_upstream_response') });
+    expect(bodies).toHaveLength(2);
+    expect(logger.events[0]).toMatchObject({ invalidReason: 'empty_response', retry: 'failed' });
+  });
+
   it.each([
     [MIN_RETRY_MS, 2],
     [MIN_RETRY_MS - 1, 1],
@@ -208,7 +225,7 @@ describe('retry after an invalid response', () => {
     expect(bodies).toHaveLength(calls);
   });
 
-  it('both attempts share the timeout', async () => {
+  it('the attempts share the timeout', async () => {
     jest.useFakeTimers();
     try {
       let calls = 0;

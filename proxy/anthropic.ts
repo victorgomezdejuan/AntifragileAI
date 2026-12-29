@@ -24,7 +24,10 @@ export type ProxyFetch = (
   init: { method: 'POST'; headers: Record<string, string>; body: string; signal: AbortSignal },
 ) => Promise<{ status: number; text(): Promise<string> }>;
 
-/** Body of the extraction call. `isRetry`: the second attempt, with a reminder in the user message. */
+/**
+ * Body of the extraction call. `isRetry`: after an invalid response, with a reminder in the user message
+ * and the provider's default temperature, because at zero a failed request tends to fail again.
+ */
 export function buildAnthropicBody(
   model: string,
   request: ExtractionRequest,
@@ -33,7 +36,7 @@ export function buildAnthropicBody(
   return {
     model,
     max_tokens: EXTRACTION_MAX_TOKENS,
-    temperature: 0,
+    ...(isRetry ? {} : { temperature: 0 }),
     system: SYSTEM_PROMPTS[request.language],
     tools: [EXTRACTION_TOOL],
     tool_choice: { type: 'tool', name: EXTRACTION_TOOL_NAME },
@@ -94,8 +97,11 @@ export function readToolUse(response: unknown, toolName: string = EXTRACTION_TOO
   };
 }
 
-export type ToolUseFailure = 'max_tokens' | 'no_tool_use';
+export type ToolUseFailure = 'max_tokens' | 'empty_response' | 'no_tool_use';
 
-/** Why `readToolUse` returned `null`, without content: cut off, or no usable tool call. */
-export const toolUseFailure = (response: unknown): ToolUseFailure =>
-  isObject(response) && response.stop_reason === 'max_tokens' ? 'max_tokens' : 'no_tool_use';
+/** Why `readToolUse` returned `null`, without content: cut off, no content at all, or no usable tool call. */
+export function toolUseFailure(response: unknown): ToolUseFailure {
+  if (!isObject(response)) return 'no_tool_use';
+  if (response.stop_reason === 'max_tokens') return 'max_tokens';
+  return Array.isArray(response.content) && response.content.length === 0 ? 'empty_response' : 'no_tool_use';
+}
