@@ -103,7 +103,7 @@ const USER_INTRO: Readonly<Record<ExtractionLanguage, string>> = {
   en: 'Extract the facts of this Dilemma with the record_extraction tool.',
 };
 
-/** Added to the retry after an invalid response: at temperature zero, the same message tends to fail again. */
+/** Added to the retries after an invalid response. */
 const RETRY_REMINDER: Readonly<Record<ExtractionLanguage, string>> = {
   es: 'Responde solo con una llamada a la herramienta record_extraction, con todos sus campos y sin texto fuera de ella.',
   en: 'Answer only with a call to the record_extraction tool, with all its fields and no text outside it.',

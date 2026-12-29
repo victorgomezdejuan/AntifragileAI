@@ -41,12 +41,13 @@ Exactly one of the two credentials must be set. None, both or the wrong host is 
 
 ### Invalid extractions
 
-A response of the LLM outside the schema is discarded whole. The proxy then asks once more, with a reminder added to the message (at `temperature: 0` the same request tends to fail again), if 5 s or more of the 30 s timeout are left and the daily cap allows another call. Otherwise, or if the second response is also invalid, it answers `502 invalid_upstream_response`. An error or timeout of the provider is not retried. Explanations have no retry.
+A response of the LLM outside the schema is discarded whole. The proxy then asks up to twice more, with a reminder added to the message and without `temperature: 0` (at zero, a failed request tends to fail again), while 5 s or more of the 30 s timeout are left and the daily cap allows another call. If no response is valid, it answers `502 invalid_upstream_response`. An error or timeout of the provider is not retried. Explanations have no retry.
 
 The log line has `retry` (`ok` or `failed`, only if it asked again) and `invalidReason`, the reason of the last rejection:
 
 | `invalidReason` | Meaning |
 | --- | --- |
+| `empty_response` | The provider returned a response with no content (seen as `end_turn` with 1 output token). |
 | `no_tool_use` | The LLM did not call `record_extraction`, for example because it answered with text. |
 | `max_tokens` | The response was cut off. |
 | `schema_<code>` | The tool was called with data outside the schema (codes in `src/llm/extraction/contract.ts`). |
@@ -101,9 +102,32 @@ Platform attestation (Play Integrity) was not used because today's builds are no
 
 ## Deployment (Cloudflare Workers)
 
-Only the repository owner does this: it needs a Cloudflare account and the provider key. Never give a key to an agent, put it in a file or type it as part of a command. Commands are for PowerShell, from the repository root, with Node 22.19 or later. Wrangler runs through `npx`, so it is not a project dependency.
+Merging to `main` deploys the proxy by itself (next section). The steps after it are for the first deployment and for deploying by hand; only the repository owner does them: they need a Cloudflare account and the provider key. Never give a key to an agent, put it in a file or type it as part of a command. Commands are for PowerShell, from the repository root, with Node 22.19 or later. Wrangler runs through `npx`, so it is not a project dependency.
 
 **The demo provider key is personal, expires after 60 days and has a weekly quota. Anyone who finds the URL can still spend it, up to the daily cap each day: do not distribute the app with it, and replace the provider before the closed beta.**
+
+### Automatic deployment
+
+`.github/workflows/deploy-proxy.yml` runs when CI passes on `main`. It deploys if the files of the proxy (`proxy/`, `src/llm/`, `src/engine/facts.ts`; not docs or tests) have changed since its last successful run, and then runs the smoke script (about 10 provider calls). It skips a commit that is no longer the newest of `main`. **A merge that touches the proxy is therefore a deployment to production.**
+
+Set it up once, **before merging the workflow**:
+
+1. In Cloudflare, create an [API token](https://dash.cloudflare.com/profile/api-tokens) with the template **Edit Cloudflare Workers**, limited to your account. Set an expiry date and note it down: from then on the deployment fails until you replace the token. Copy the account ID from **Workers & Pages**.
+2. Save both in GitHub. Each command asks for the value, so it is not left in the terminal history:
+
+   ```powershell
+   gh secret set CLOUDFLARE_API_TOKEN
+   gh secret set CLOUDFLARE_ACCOUNT_ID
+   ```
+
+The provider key and the signing keys stay in Cloudflare: do not copy them to GitHub. Anyone who can push a branch to the repository can write a workflow that reads these two secrets.
+
+- **It fails**: GitHub notifies whoever triggered it. If the smoke check failed, the new version is **already live**: look at the output of the script and decide whether to roll back. The next merge to `main` deploys again, even if it does not touch the proxy.
+- **By hand**: **Actions** → **Deploy proxy** → **Run workflow**, on `main`. It deploys without looking for changes, only if CI passed for that commit.
+- **After a rollback or with the kill switch on**, the next deployment brings back the code and the cap of `main`. Disable the workflow meanwhile with `gh workflow disable deploy-proxy.yml` (and `enable` afterwards).
+- **A change that needs a new build of the app first** (as the crisis check did): do not merge it until the build is out.
+
+### By hand
 
 1. Create a free account at <https://dash.cloudflare.com/sign-up>. Open **Workers & Pages** once and choose your `workers.dev` subdomain.
 2. Sign in from the terminal (it opens the browser):

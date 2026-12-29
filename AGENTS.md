@@ -45,7 +45,7 @@ Before writing code:
 - `plan` is read-only; `execute` implements and, for each `accepted` feature, pushes its branch and opens the PR; `publish` republishes and resolves conflicts after each merge. It never merges: merging is human.
 - Inside a feature worktree the same rules apply (one feature, `./init.sh`); the worktree session does not push, the orchestrator publishes.
 - Outside `github-flow`, `feature-flow` works on `feature/<id>` (never on `main`) and, on acceptance, pushes and opens the PR.
-- **Only human steps**: review the PR and merge it.
+- **Only human steps**: review the PR and merge it. Merging a change of the proxy deploys it to production (`.github/workflows/deploy-proxy.yml`): say so in the PR.
 
 ## Agent permissions
 
